@@ -155,7 +155,7 @@ function showHome() {
   const rank = formatRank(currentProfile.rank);
   const name = currentProfile.agent_name?.trim() || "Agent";
   const accessibleNodes = getAllowedNodes(currentProfile);
-  homeTitleEl.textContent = `Welcome, ${rank} ${name}`;
+  homeTitleEl.textContent = `${rank} ${name}`;
   void renderHomeBadge(currentProfile);
   homeNodeGridEl.replaceChildren(...accessibleNodes.map((node) => {
     const card = document.createElement("button");

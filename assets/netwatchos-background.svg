@@ -1,0 +1,248 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080" style="background-color: #010204; font-family: 'Courier New', Courier, monospace;">
+  <defs>
+    <radialGradient id="cyberpunkVoid" cx="50%" cy="50%" r="85%">
+      <stop offset="0%" stop-color="#26030c" />
+      <stop offset="40%" stop-color="#0a0104" />
+      <stop offset="100%" stop-color="#010204" />
+    </radialGradient>
+    <pattern id="terminalScanlines" width="100" height="4" patternUnits="userSpaceOnUse">
+      <line x1="0" y1="0" x2="100" y2="0" stroke="#00f2fe" stroke-width="0.5" stroke-opacity="0.08" />
+    </pattern>
+    <pattern id="hexMatrix" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 20 0 L 40 11.5 L 40 34.5 L 20 46 L 0 34.5 L 0 11.5 Z" fill="none" stroke="#ff1c3b" stroke-width="0.35" stroke-opacity="0.1" />
+    </pattern>
+    <clipPath id="terminalViewport">
+      <rect x="25" y="90" width="1870" height="915" />
+    </clipPath>
+    <style>
+      @keyframes scrollText {
+        0% { transform: translateY(0px); }
+        100% { transform: translateY(-918px); }
+      }
+      .scrolling-stream {
+        animation: scrollText 60s linear infinite;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .scrolling-stream { animation: none; }
+      }
+    </style>
+    <g id="terminalTextStream1">
+      <text x="0" y="15">SRC: NETWATCH-REG-02 [NCFO] // REGISTRY_SECTOR_09</text>
+      <text x="0" y="32">WALL: BLACKWALL-GATEHOUSE-ALPHA [SEATED_ACTIVE]</text>
+      <text x="0" y="49">MONOLITH: GATEHOUSE_PROJECTION_02 [LIVE_FEED]</text>
+      <text x="0" y="66">NODES: NODE-01-WATCHTOWER | NODE-02-LIBRARY | NODE-03-SCHOOLHOUSE</text>
+      <text x="0" y="83">02:004 PKT_01 NCFO -&gt; NC-NET_GRID PROTO=0x91(TOPO_ANCHOR)</text>
+      <text x="0" y="100">[GATEHOUSE_ONLINE]: Local gatehouse spire seated on NC-NET;</text>
+      <text x="0" y="117">optic sweep active across Watchtower, Library, and Schoolhouse relays.</text>
+      <text x="0" y="134">02:188 PKT_02 NCFO -&gt; BW.GATE.ALPHA PROTO=0xFF(WALL_SYNC)</text>
+      <text x="0" y="151">[WALL_MONITOR_ARMED]: Local Blackwall/AI boundary watch live</text>
+      <text x="0" y="168">along top and side edges. Unshielded links incur feedback spike.</text>
+      <text x="0" y="185">02.102 RTE_03 [0x4E54 7K39 0x9F2A 6C4E] &gt; NODE-01-WATCHTOWER</text>
+      <text x="0" y="202">[ROLE=TRACE_ENGINE | BLOODHOUND=ARMED | ICE=NWSPEC ]:</text>
+      <text x="0" y="219">Trace node; locks bloodhound trails, maps origin hops &amp; vectors.</text>
+      <text x="0" y="236">02.108 RTE_04 [7G9p 0xA8E3 2mR4 5F1C] &gt; NODE-02-LIBRARY</text>
+      <text x="0" y="253">[ROLE=CLERICAL_ADMIN | LEDGER_SYNC=ON | STRIKE_INDEX=ACTIVE]:</text>
+      <text x="0" y="270">Clerical/admin node; writes case dockets, strike counts &amp; audit orders.</text>
+      <text x="0" y="287">02.115 RTE_05 [0x3D7B 4vN8 9E4A 1kP5] &gt; NODE-03-SCHOOLHOUSE</text>
+      <text x="0" y="304">[ROLE=NETWATCH_TRAINING | SIM_SANDBOX=ISOLATED | ICE=TRAIN_STBY]:</text>
+      <text x="0" y="321">Training node; executes operative drills &amp; compliance evaluations.</text>
+      <text x="0" y="338">0x7F800000: 7c4e 5f88 9b12 00ff 4e24 81a9 3c20 7f11  |..N_....N$..&lt; .|</text>
+      <text x="0" y="355">0x7F800010: ffa2 b91c 4488 3920 11ff e452 7a01 3b29  |..?.D.9 ...Rz.;)|</text>
+      <text x="0" y="372">SYS_MEM_MAP: ZONE_0_ALLOCATED [0x0000 - 0xFFFF]</text>
+      <text x="0" y="389">DAEMON_SIG: 424c 4143 4b57 414c 4c5f 4441 454d 4f4e  |BLACKWALL_DAEMON|</text>
+      <text x="0" y="406">PROT_CONF: _ACTIVE_DEFENSE_VECTOR_99_STABLE</text>
+      <text x="0" y="423">KERNEL_THREAD_Q: ACTIVE_TASKS=1024 PRIORITY=HIGH</text>
+      <text x="0" y="440">NETWATCH_GATEWAY_NODE: ALPHA_9_LISTENING</text>
+      <text x="0" y="457">STATUS_FLAGS: 0xF4A21109 [SECURE_LOCKED]</text>
+      <text x="0" y="474">BUFFER_INSPECT: QUEUE_DEPTH_ZERO_OVERFLOW_NIL</text>
+      <text x="0" y="491">NET_PACKET_VERIFY: HASH_CHECK_SUM_OK_0x99C2</text>
+      <text x="0" y="508">SECURITY_SUBSYSTEM: ACCESS_GRANTED_ROOT</text>
+      <text x="0" y="525">ICE_WALL_MATRIX: SUB_ROUTINE_ONLINE_VER_2.1</text>
+      <text x="0" y="542">MEMORY_DUMP_COMPLETE: ADDRESS_RANGE_VALID</text>
+      <text x="0" y="559">SYNC_CHECK: SUBNET_NODE_OK_RECV_ACK_99</text>
+      <text x="0" y="576">SUB_ROUTINE_ALPHA: CORE_DUMP_STREAM_01</text>
+      <text x="0" y="593">NET_STAT: INTERFACE_ETH0_UP_10G_FULL</text>
+      <text x="0" y="610">FIREWALL_HOOK: REGISTER_CALLBACK_SUCCESS</text>
+      <text x="0" y="627">DAEMON_WATCHDOG: PING_ACK_RECEIVED_OK</text>
+      <text x="0" y="644">MEMORY_GUARD: PROT_READ_WRITE_ENABLED</text>
+      <text x="0" y="661">SYSTEM_CORE_LOG: THREAT_VECTOR_CLEAR</text>
+      <text x="0" y="678">SEC_SLOT_09: ALLOCATION_LOCKED_SECURE</text>
+      <text x="0" y="695">NET_DAEMON_POOL: WORKER_THREAD_SPAWNED</text>
+      <text x="0" y="712">ROUTING_TABLE_UPDATE: OK_HASH_MATCH</text>
+      <text x="0" y="729">SYS_DIAGNOSTIC: ALL_SUBSYSTEMS_NOMINAL</text>
+      <text x="0" y="746">ICE_WALL_DAEMON: LISTENING_PORT_4E54</text>
+      <text x="0" y="763">BUFFER_FLUSH_STATE: IDLE_READY_STATE</text>
+      <text x="0" y="780">GATEWAY_PROJECTION_02: SCAN_VECTOR_STABLE</text>
+      <text x="0" y="797">SUBNET_NODE_SYNC: 0x4E54_OK</text>
+      <text x="0" y="814">NODE_01_WATCHTOWER: PING_ACK_NCFO</text>
+      <text x="0" y="831">NODE_02_LIBRARY: LEDGER_SYNC_ACTIVE</text>
+      <text x="0" y="848">NODE_03_SCHOOLHOUSE: SANDBOX_CONTAINED</text>
+      <text x="0" y="865">NETWATCH_SECURITY_CORE: OVERRIDE_ARMED</text>
+      <text x="0" y="882">BLACKWALL_HEURISTIC_CONTROLLER: ONLINE</text>
+      <text x="0" y="899">ALL_NET_SIGNATURES_INDEXED: TRUE</text>
+      <text x="0" y="916">END_BUFFER_SEQUENCE: CODE_BLOCK_0x07F8</text>
+    </g>
+    <g id="terminalTextStream2">
+      <text x="0" y="15">01001110 01000101 01010100 01010111 01000001 01010100</text>
+      <text x="0" y="32">02:510 CMD_06 [REALM = CORP_AP_SWEEP // AUTH = NCFO_FIELD]</text>
+      <text x="0" y="49">BLACKWALL_GATEWAY_ALPHA_ACTIVE_DEFENSE_ENGAGED</text>
+      <text x="0" y="80">[APPOLLICING_ACTIVE]: Corporate access points across sector under</text>
+      <text x="0" y="97">live NCFO surveillance. Bloodhound traces armed across relays.</text>
+      <text x="0" y="114">ROUTING_TABLE: NODE_01_WATCHTOWER [SYNC]</text>
+      <text x="0" y="131">ROUTING_TABLE: NODE_02_LIBRARY [SYNC]</text>
+      <text x="0" y="162">ROUTING_TABLE: NODE_03_SCHOOLHOUSE [SYNC]</text>
+      <text x="0" y="179">WARN: ANOMALOUS_AI_SIGNATURE_SECTOR_4</text>
+      <text x="0" y="210">ISOLATION_STATUS: CONTAINMENT_GRID_SECURE</text>
+      <text x="0" y="227">0xDEADBEEF 0xCAFEBAB0 0x11223344 0x55667788</text>
+      <text x="0" y="258">0x99AABBCC 0xDDEEFF00 0x00FFEECC 0xBBAA9988</text>
+      <text x="0" y="289">NETWATCH_SEC_CORE_STATUS: OK_99.8%_EFFICIENCY</text>
+      <text x="0" y="320">01010011 01000101 01000011 01010101 01010010 01000101</text>
+      <text x="0" y="351">DAEMON_THREAD_POOL: 64_ACTIVE_WORKERS</text>
+      <text x="0" y="382">MEMORY_ALLOC: 0x7F800000 TO 0x9F80FFFF [OK]</text>
+      <text x="0" y="413">FIREWALL_RULE_SET: DENY_ALL_INCOMING_UNKNOWN</text>
+      <text x="0" y="444">GATEWAY_ALPHA_LISTENING_PORT: 0x4E54</text>
+      <text x="0" y="475">BLACKWALL_DAEMON_HEARTBEAT: ACK_RECEIVED</text>
+      <text x="0" y="506">SEC_CORE_OVERRIDE_PIN: ******** [LOCKED]</text>
+      <text x="0" y="537">SUBNET_MASK: 255.255.255.0 (NC-NET)</text>
+      <text x="0" y="568">PACKET_INSPECTION: DEEP_PACKET_ANALYTICS_ON</text>
+      <text x="0" y="599">ENCRYPTION_STANDARD: ICE-WALL-QUANTUM-AES</text>
+      <text x="0" y="630">BUFFER_OVERFLOW_DETECT: FALSE</text>
+      <text x="0" y="661">KERNEL_PANIC_COUNTER: 0</text>
+      <text x="0" y="692">UPTIME: 4192_HOURS_12_MINUTES</text>
+      <text x="0" y="723">SYS_LOG: THREAT_MITIGATED_AI_BREACH_PREVENTED</text>
+      <text x="0" y="754">01001110 01000101 01010100 01010111 01000001 01010100</text>
+      <text x="0" y="785">NODE_HEALTH_CHECK: ALL_SYSTEMS_NOMINAL</text>
+      <text x="0" y="816">ACCESS_LOG: ROOT_USER_AUTHORIZED_LOCALLY</text>
+      <text x="0" y="847">SAFETY_PROTOCOL: ACTIVE_DEFENSE_ENGAGED</text>
+      <text x="0" y="878">DATA_FORTRESS_INTEGRITY: 100%</text>
+      <text x="0" y="909">SYNC_FREQUENCY: 60Hz_QUANTUM_PULSE</text>
+    </g>
+    <g id="terminalTextStream3">
+      <text x="0" y="15">01001110 01000101 01010100 01010111 01000001 01010100</text>
+      <text x="0" y="32">02:510 CMD_06 [REALM = CORP_AP_SWEEP // AUTH = NCFO_FIELD]</text>
+      <text x="0" y="49">BLACKWALL_GATEWAY_ALPHA_ACTIVE_DEFENSE_ENGAGED</text>
+      <text x="0" y="80">[APPOLLICING_ACTIVE]: Corporate access points across sector under</text>
+      <text x="0" y="97">live NCFO surveillance. Bloodhound traces armed across relays.</text>
+      <text x="0" y="114">ROUTING_TABLE: NODE_01_WATCHTOWER [SYNC]</text>
+      <text x="0" y="131">ROUTING_TABLE: NODE_02_LIBRARY [SYNC]</text>
+      <text x="0" y="162">ROUTING_TABLE: NODE_03_SCHOOLHOUSE [SYNC]</text>
+      <text x="0" y="179">WARN: ANOMALOUS_AI_SIGNATURE_SECTOR_4</text>
+      <text x="0" y="210">ISOLATION_STATUS: CONTAINMENT_GRID_SECURE</text>
+      <text x="0" y="227">0xDEADBEEF 0xCAFEBAB0 0x11223344 0x55667788</text>
+      <text x="0" y="258">0x99AABBCC 0xDDEEFF00 0x00FFEECC 0xBBAA9988</text>
+      <text x="0" y="289">NETWATCH_SEC_CORE_STATUS: OK_99.8%_EFFICIENCY</text>
+      <text x="0" y="320">01010011 01000101 01000011 01010101 01010010 01010001</text>
+      <text x="0" y="351">DAEMON_THREAD_POOL: 64_ACTIVE_WORKERS</text>
+      <text x="0" y="382">MEMORY_ALLOC: 0x7F800000 TO 0x9F80FFFF [OK]</text>
+      <text x="0" y="413">FIREWALL_RULE_SET: DENY_ALL_INCOMING_UNKNOWN</text>
+      <text x="0" y="444">GATEWAY_ALPHA_LISTENING_PORT: 0x4E54</text>
+      <text x="0" y="475">BLACKWALL_DAEMON_HEARTBEAT: ACK_RECEIVED</text>
+      <text x="0" y="506">SEC_CORE_OVERRIDE_PIN: ******** [LOCKED]</text>
+      <text x="0" y="537">SUBNET_MASK: 255.255.255.0 (NC-NET)</text>
+      <text x="0" y="568">PACKET_INSPECTION: DEEP_PACKET_ANALYTICS_ON</text>
+      <text x="0" y="599">ENCRYPTION_STANDARD: ICE-WALL-QUANTUM-AES</text>
+      <text x="0" y="630">BUFFER_OVERFLOW_DETECT: FALSE</text>
+      <text x="0" y="661">KERNEL_PANIC_COUNTER: 0</text>
+      <text x="0" y="692">UPTIME: 4192_HOURS_12_MINUTES</text>
+      <text x="0" y="723">SYS_LOG: THREAT_MITIGATED_AI_BREACH_PREVENTED</text>
+      <text x="0" y="754">01001110 01000101 01010100 01010111 01000001 01010100</text>
+      <text x="0" y="785">NODE_HEALTH_CHECK: ALL_SYSTEMS_NOMINAL</text>
+      <text x="0" y="816">ACCESS_LOG: ROOT_USER_AUTHORIZED_LOCALLY</text>
+      <text x="0" y="847">SAFETY_PROTOCOL: ACTIVE_DEFENSE_ENGAGED</text>
+      <text x="0" y="878">DATA_FORTRESS_INTEGRITY: 100%</text>
+      <text x="0" y="909">SYNC_FREQUENCY: 60Hz_QUANTUM_PULSE</text>
+    </g>
+    <g id="terminalTextStream4">
+      <text x="0" y="15">02.944 ALRT_07 VECTOR=AP_FILE_THEFT SRC=[MASKED]</text>
+      <text x="0" y="32">[UOF]: Prosecution matrix for unauthorized file pulls at monitored AP.</text>
+      <text x="0" y="49">Strike_01 -&gt; issue warning</text>
+      <text x="0" y="66">Strike_02 -&gt; fine [200-100k ed]</text>
+      <text x="0" y="83">Strike_03 -&gt; audit chair</text>
+      <text x="0" y="100">pre-Krash/NWND -&gt; investigate -&gt; confiscate</text>
+      <text x="0" y="117">BW/AI -&gt; terminate</text>
+      <text x="0" y="134">GATEHOUSE_DEDICATED_HEURISTIC_CONTROLLER</text>
+      <text x="0" y="151">[WATCHER]: ONLINE. Gatehouse established.</text>
+      <text x="0" y="168">All Net signatures now indexed.</text>
+      <text x="0" y="185">Investigations launching for hostile, high profile trace queues.</text>
+      <text x="0" y="202">Attacks on NetWatch priority. Now WATCHING.</text>
+      <text x="0" y="219">&gt;&gt; KERNEL_INIT: netwatch.blackwall.gateway.alpha(0x01)</text>
+      <text x="0" y="236">&gt;&gt; ALLOCATING SECURE MEMORY BUFFER... [SUCCESS]</text>
+      <text x="0" y="253">&gt;&gt; BYPASSING ICE_WALL_01 [0x4E54 // 7K39 // 0x9F2A]</text>
+      <text x="0" y="270">&gt;&gt; WARNING: ANOMALOUS ROGUE AI SIGNATURE DETECTED IN SECTOR 7</text>
+      <text x="0" y="287">&gt;&gt; ENABLING BLACKWALL CONTAINMENT PROTOCOL v9.42...</text>
+      <text x="0" y="304">0x8F900100: caca 1134 55ff aa00 7712 bb90 dead beef  |...4U...w.......|</text>
+      <text x="0" y="321">&gt;&gt; THREAT_ANALYSIS: SUB-ROUTINE COMPROMISED [0x1102]</text>
+      <text x="0" y="338">0x8F900120: 0100 0001 0101 0100 0101 0101 0100 0011  |...A...T...U...C|</text>
+      <text x="0" y="355">&gt;&gt; COUNTER_MEASURE: DEPLOYING ICE_ICE_BREAKERS...</text>
+      <text x="0" y="372">0x8F900140: 453f 205b 5452 5545 5d20 3a3a 2053 4543  |E? [TRUE] :: SEC|</text>
+      <text x="0" y="389">&gt;&gt; ALERT: DATA_CORRUPTION_INDEX_RISING_FAST</text>
+      <text x="0" y="406">0x8F900160: 99c2 3f78 6c27 3k71 5809 7u4m 4e54 0x9f  |..?xl'3k715809u4mNT.|</text>
+      <text x="0" y="423">&gt;&gt; NODE_01_WATCHTOWER [ONLINE] -- 0x4e54 // 7K39</text>
+      <text x="0" y="440">0x8F900180: 5b09 7d4m ff01 4e88 8b20 0000 3f61 c419  |[.}m..N.. ..?a..|</text>
+      <text x="0" y="457">&gt;&gt; NODE_02_LIBRARY [ONLINE] -- 0x3f78 // 99C2</text>
+      <text x="0" y="474">0x8F900190: 7a05 2e7a 1d6b b04c 5d92 8e27 9c33 71e4  |z..z.k.L]..'?.3q1|</text>
+      <text x="0" y="491">&gt;&gt; NODE_03_SCHOOLHOUSE [ONLINE] -- 0x1KIP // 0x6C27</text>
+      <text x="0" y="508">0x9F800000: 7c4e 5f88 9b12 00ff 4e24 81a9 3c20 7f11  |..N_....N$..&lt; .|</text>
+      <text x="0" y="525">&gt;&gt; NODE_04_OFFLINE [LOCKED] -- 0x9A12 // 0xff01</text>
+      <text x="0" y="542">0x9F800020: 8a21 4b33 9f2a 188d 0001 0000 3d7b 4vn8  |.!K3.*......={4vn8|</text>
+      <text x="0" y="559">&gt;&gt; NODE_05_OFFLINE [SECURE] -- 0x2f46 // 0x8F43</text>
+      <text x="0" y="576">0x9F800040: ff01 4e88 8b20 0000 3f61 c419 7a05 2e7a  |..N.. ..?a..z..z|</text>
+      <text x="0" y="593">&gt;&gt; NODE_06_OFFLINE [UNLINKED] -- 0x8E27 // 0x9C33</text>
+      <text x="0" y="610">0x9F800060: 424c 4143 4b57 414c 4c5f 4441 454d 4f4e  |BLACKWALL_DAEMON|</text>
+      <text x="0" y="627">&gt;&gt; STATUS: FIREWALL_INTEGRITY_CHECK_NOMINAL</text>
+      <text x="0" y="644">0x9F800080: 5359 5354 454d 5f52 4541 4459 5f5f 5f5f  |SYSTEM_READY____|</text>
+      <text x="0" y="661">&gt;&gt; PROTOCOL_OVERRIDE_AUTH_CODE: 0x99C2</text>
+      <text x="0" y="678">0x9F8000A0: 5345 4355 5245 5f4e 4f44 455f 5359 4e43  |SECURE_NODE_SYNC|</text>
+      <text x="0" y="695">&gt;&gt; BLACKWALL_DAEMON_HEARTBEAT: LOCKED</text>
+      <text x="0" y="712">0x9F8000C0: 414c 5048 415f 5345 435f 434f 5245 5f30  |ALPHA_SEC_CORE_0|</text>
+      <text x="0" y="729">&gt;&gt; INTRUSION_DETECTION_SYSTEM: ACTIVE_ARMED</text>
+      <text x="0" y="746">0x9F8000E0: b423 a109 0ff5 ccc2 1234 5678 9abc def0  |.#.......456789abc|</text>
+      <text x="0" y="763">&gt;&gt; ENCRYPTION_KEY_EXCHANGE: COMPLETED_OK</text>
+      <text x="0" y="780">0x9F800100: ffef beed feed face deaf beef cafe babe  |...............|</text>
+      <text x="0" y="797">&gt;&gt; DAEMON_THREAD_POOL: 64_WORKERS_ACTIVE</text>
+      <text x="0" y="814">0x9F800120: 0100 1110 0100 0101 0101 0100 0101 0111  |...N...E...T...W|</text>
+      <text x="0" y="831">&gt;&gt; MEMORY_SEGMENT: PROTECTED_ZONE_ALPHA</text>
+      <text x="0" y="848">0x9F800140: 453f 205b 5452 5545 5d20 3a3a 2053 4543  |E? [TRUE] :: SEC|</text>
+      <text x="0" y="865">&gt;&gt; SYSTEM_WARNING: ANOMALY_ISOLATED</text>
+      <text x="0" y="882">0x9F800160: 99c2 3f78 6c27 3k71 5809 7u4m 4e54 0x9f  |..?xl'3k715809u4mNT.|</text>
+      <text x="0" y="899">&gt;&gt; CORE_DUMP_ROUTINE: INITIALIZED_0x4E54</text>
+      <text x="0" y="916">0x9F800180: 3d7b 4vn8 9e4a 8c51 2a9e 1kp5 6c2f 3r7t  |={4vn8.J.Q*..kp5lc/3r7t|</text>
+    </g>
+  </defs>
+  <rect width="1920" height="1080" fill="url(#cyberpunkVoid)" />
+  <rect width="1920" height="1080" fill="url(#hexMatrix)" />
+  <rect width="1920" height="1080" fill="url(#terminalScanlines)" />
+  <g id="terminal-header">
+    <rect x="25" y="25" width="1870" height="50" fill="#03070c" fill-opacity="0.9" stroke="#00f2fe" stroke-width="1.2" opacity="0.4" />
+    <path d="M 25 50 L 25 25 L 50 25" fill="none" stroke="#ff1c3b" stroke-width="3" />
+    <path d="M 1895 50 L 1895 25 L 1870 25" fill="none" stroke="#ff1c3b" stroke-width="3" />
+    <text x="45" y="55" fill="#00f2fe" font-family="'Courier New', Courier, monospace" font-size="12" font-weight="bold" opacity="0.55" letter-spacing="3">NETWATCH // SRC: NETWATCH-REG-02 [NCFO] // WALL: BLACKWALL-GATEHOUSE-ALPHA</text>
+    <text x="1630" y="55" fill="#ff1c3b" font-family="'Courier New', Courier, monospace" font-size="12" font-weight="bold" opacity="0.55" letter-spacing="2">THREAT: CRITICAL</text>
+  </g>
+  <g clip-path="url(#terminalViewport)">
+    <g transform="translate(35, 90)">
+      <g class="scrolling-stream" fill="#00f2fe" font-size="10" opacity="0.4">
+        <use href="#terminalTextStream1" />
+        <use href="#terminalTextStream1" transform="translate(0, 918)" />
+      </g>
+    </g>
+    <g transform="translate(680, 90)">
+      <g class="scrolling-stream" fill="#00f2fe" opacity="0.22" font-size="9.5">
+        <use href="#terminalTextStream2" />
+        <use href="#terminalTextStream3" transform="translate(0, 918)" />
+      </g>
+    </g>
+    <g transform="translate(1885, 90)">
+      <g class="scrolling-stream" fill="#ff1c3b" opacity="0.42" font-size="10" text-anchor="end">
+        <use href="#terminalTextStream4" />
+        <use href="#terminalTextStream4" transform="translate(0, 918)" />
+      </g>
+    </g>
+  </g>
+  <g id="terminal-footer">
+    <rect x="25" y="1005" width="1870" height="50" fill="#03070c" fill-opacity="0.9" stroke="#00f2fe" stroke-width="1.2" opacity="0.4" />
+    <path d="M 25 1030 L 25 1055 L 50 1055" fill="none" stroke="#ff1c3b" stroke-width="3" />
+    <path d="M 1895 1030 L 1895 1055 L 1870 1055" fill="none" stroke="#ff1c3b" stroke-width="3" />
+    <text x="45" y="1036" fill="#00f2fe" font-family="'Courier New', Courier, monospace" font-size="11" opacity="0.48" letter-spacing="2">NETWATCH OS v9.42 // GATEWAY_PROJECTION_02 // BLACKWALL_HEURISTIC_CONTROLLER // STATUS: WATCHING</text>
+  </g>
+</svg>

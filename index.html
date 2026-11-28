@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
-    href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;600;700&family=Rajdhani:wght@400;500;600;700&display=swap"
+    href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;600;700;800;900&family=Rajdhani:wght@400;500;600;700&display=swap"
     rel="stylesheet"
   />
   <link rel="stylesheet" href="./style.css" />
@@ -40,24 +40,29 @@
 
   <main id="terminalApp" hidden>
     <header class="terminal-header">
-      <div class="terminal-brand">
-        <img class="terminal-logo" src="./assets/netwatch-logo.png" alt="NetWatch" />
-        <img class="terminal-logo" src="./assets/gateway-logo.png" alt="Gateway" />
-      </div>
+  <div class="terminal-brand">
+    <img class="terminal-logo" src="./assets/netwatch-logo.png" alt="NetWatch" />
+  </div>
+  <div class="terminal-navigation">
+    <div class="terminal-primary-row">
       <nav id="nodeNav" class="node-nav" aria-label="Nodes"></nav>
       <button id="signOutBtn" type="button">Disconnect</button>
+    </div>
+    <div class="terminal-subsection-row">
       <nav id="subNav" class="sub-nav" aria-label="Node Selections"></nav>
       <nav id="libraryBadgeNav" class="badge-nav" aria-label="Badges" hidden></nav>
-    </header>
+    </div>
+  </div>
+</header>
 
     <section id="homeView" class="home-view" hidden aria-labelledby="homeTitle">
       <div class="home-overview">
         <div class="home-welcome">
           <p class="home-kicker">NCRP // NETWATCH NCFO</p>
-          <h1 id="homeTitle" class="node-title">Welcome to NetWatch</h1>
+          <h1 id="homeTitle" class="node-title">Agent Name</h1>
+          <div id="homeBadge" class="home-badge" role="img" aria-label="Agent rank badge" hidden></div>
           <p class="home-intro">Choose a node to get started.</p>
         </div>
-        <div id="homeBadge" class="home-badge" role="img" aria-label="Agent rank badge" hidden></div>
       </div>
       <div id="homeNodeGrid" class="home-node-grid"></div>
     </section>
@@ -279,3 +284,5 @@
   <script type="module" src="./app.js"></script>
 </body>
 </html>
+
+

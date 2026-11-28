@@ -1,18 +1,18 @@
 :root {
-  --color-background: #05030d;
-  --color-panel: #0c0e05;
-  --color-input: #080b06;
-  --color-accent: #29ffff;
-  --color-accent-bright: #e0f9f3;
-  --color-body: #e0f9f3;
-  --color-muted: #9ab8ae;
-  --color-text: #e0f9f3;
-  --color-surface: #0a0d06;
-  --color-highlight: #f0fff9;
-  --color-accent-fill: #1ced82;
-  --color-signal-bright: #8dffcb;
-  --color-ink: #05030d;
-  --color-accent-soft: #9accc0;
+  --color-background: #040914;
+  --color-panel: #081525;
+  --color-input: #050e19;
+  --color-accent: #54dffc;
+  --color-accent-bright: #e0f7ff;
+  --color-body: #d6eaf3;
+  --color-muted: #91aaba;
+  --color-text: #deeff5;
+  --color-surface: #07111e;
+  --color-highlight: #f0fbff;
+  --color-accent-fill: #54dffc;
+  --color-signal-bright: #b8f2ff;
+  --color-ink: #03101a;
+  --color-accent-soft: #a6dceb;
   --color-document-ink: #173d49;
   --color-status-hostile: #d98f98;
   --color-status-monitored: #d3bd78;
@@ -24,32 +24,32 @@
   --color-document-header: #e1e5de;
   --color-document-link: #147286;
   --color-document-strong: #172f35;
-  --color-row-count: #a7cbc0;
-  --color-auth-message: #b9d1c9;
-  --color-help: #91ada3;
-  --rgb-accent: 41, 255, 255;
-  --rgb-accent-bright: 224, 249, 243;
-  --rgb-signal: 28, 237, 130;
-  --rgb-placeholder: 154, 220, 207;
-  --rgb-panel-wash: 20, 27, 11;
-  --rgb-home-start: 12, 14, 5;
-  --rgb-home-end: 5, 3, 13;
-  --rgb-card: 8, 14, 8;
-  --rgb-card-hover: 12, 43, 35;
-  --rgb-toolbar: 5, 10, 7;
-  --rgb-notes-panel: 10, 20, 13;
-  --rgb-deep-panel: 5, 7, 8;
-  --rgb-auth-panel: 12, 20, 14;
-  --rgb-auth-shadow: 5, 8, 6;
+  --color-row-count: #a7c8d6;
+  --color-auth-message: #bad3df;
+  --color-help: #91aebe;
+  --rgb-accent: 84, 223, 252;
+  --rgb-accent-bright: 224, 247, 255;
+  --rgb-signal: 84, 223, 252;
+  --rgb-placeholder: 145, 196, 216;
+  --rgb-panel-wash: 10, 24, 39;
+  --rgb-home-start: 8, 20, 33;
+  --rgb-home-end: 3, 8, 18;
+  --rgb-card: 6, 15, 26;
+  --rgb-card-hover: 9, 35, 56;
+  --rgb-toolbar: 4, 11, 21;
+  --rgb-notes-panel: 7, 20, 33;
+  --rgb-deep-panel: 3, 7, 15;
+  --rgb-auth-panel: 8, 24, 39;
+  --rgb-auth-shadow: 3, 9, 18;
   --rgb-status-hostile: 255, 55, 78;
   --rgb-status-monitored: 255, 198, 55;
-  --rgb-status-contained: 41, 210, 225;
+  --rgb-status-contained: 51, 184, 218;
   --rgb-dialog-backdrop: 0, 3, 6;
-  --rgb-note-meta: 201, 251, 235;
-  --rgb-document-rule: 0, 115, 106;
-  --rgb-document-strong-rule: 0, 85, 73;
-  --rgb-document-border: 23, 61, 55;
-  --rgb-document-row: 20, 75, 61;
+  --rgb-note-meta: 201, 231, 247;
+  --rgb-document-rule: 0, 100, 135;
+  --rgb-document-strong-rule: 0, 73, 105;
+  --rgb-document-border: 23, 55, 73;
+  --rgb-document-row: 20, 65, 90;
   --rgb-white: 255, 255, 255;
   --rgb-black: 0, 0, 0;
   --font-display: "Rajdhani", "Segoe UI", system-ui, sans-serif;
@@ -60,7 +60,7 @@ body {
   margin: 0;
   padding: 20px;
   background:
-    radial-gradient(ellipse at 50% -24%, rgba(var(--rgb-signal), 0.08), transparent 58%),
+    radial-gradient(ellipse at 50% -24%, rgba(var(--rgb-accent), 0.06), transparent 58%),
     linear-gradient(180deg, var(--color-panel) 0%, var(--color-background) 58%);
   background-attachment: fixed;
   color: var(--color-body);
@@ -84,9 +84,11 @@ body {
 #watchtowerView,
 #libraryView,
 #schoolhouseView {
-  max-width: 1120px;
-  margin: 36px auto;
-  padding: clamp(20px, 5vw, 48px);
+  max-width: 1600px;
+  min-height: min(68vh, 760px);
+  margin: 24px auto;
+  padding: clamp(18px, 3vw, 40px);
+  box-sizing: border-box;
   border: 1px solid rgba(var(--rgb-accent), 0.35);
   background: linear-gradient(135deg, rgba(var(--rgb-home-start), 0.94), rgba(var(--rgb-home-end), 0.9));
   box-shadow: inset 0 1px 0 rgba(var(--rgb-accent-bright), 0.07), 0 16px 36px rgba(var(--rgb-black), 0.22);
@@ -200,15 +202,19 @@ body {
 }
 
 .terminal-header {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "brand nodes disconnect"
+    "subnav subnav subnav"
+    "badges badges badges";
   align-items: center;
   gap: 8px 16px;
   margin-bottom: 14px;
   padding: 8px 10px;
   border: 1px solid rgba(var(--rgb-accent), 0.38);
-  background: linear-gradient(105deg, rgba(7, 23, 20, 0.96), rgba(var(--rgb-toolbar), 0.96));
-  box-shadow: inset 0 -2px 0 rgba(var(--rgb-signal), 0.14), 0 10px 28px rgba(var(--rgb-black), 0.2);
+  background: linear-gradient(105deg, rgba(8, 24, 39, 0.96), rgba(var(--rgb-toolbar), 0.96));
+  box-shadow: inset 0 -2px 0 rgba(var(--rgb-accent), 0.18), 0 10px 28px rgba(var(--rgb-black), 0.2);
   -webkit-backdrop-filter: blur(8px);
   backdrop-filter: blur(8px);
 }
@@ -222,6 +228,7 @@ body {
 }
 
 .terminal-brand {
+  grid-area: brand;
   display: flex;
   flex: 0 0 auto;
   align-items: center;
@@ -229,25 +236,48 @@ body {
 }
 
 .terminal-header .node-nav {
-  flex: 1 1 auto;
+  grid-area: nodes;
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
   min-width: 0;
   margin-bottom: 0;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(var(--rgb-accent), 0.35) transparent;
+}
+
+.terminal-header .node-nav button {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 118px;
+  min-height: 48px;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
 }
 
 .terminal-header .sub-nav {
-  flex: 1 1 100%;
+  grid-area: subnav;
+  display: flex;
+  flex-wrap: wrap;
   min-width: 0;
   min-height: 0;
   margin-bottom: 0;
   padding: 0;
   align-items: center;
+  border-top: 1px solid rgba(var(--rgb-accent), 0.16);
+  padding-top: 7px;
 }
 
 .terminal-header .badge-nav {
-  flex: 1 1 100%;
+  grid-area: badges;
+  display: flex;
+  flex-wrap: wrap;
   min-width: 0;
   margin-bottom: 0;
   align-items: center;
+  border-top: 1px solid rgba(var(--rgb-accent), 0.16);
+  padding-top: 7px;
 }
 
 .terminal-header .sub-nav:empty,
@@ -259,7 +289,7 @@ body {
 .sub-nav button,
 .badge-nav button {
   border-color: rgba(var(--rgb-accent), 0.5);
-  background: linear-gradient(135deg, rgba(5, 19, 17, 0.96), rgba(8, 21, 13, 0.94));
+  background: linear-gradient(135deg, rgba(5, 18, 30, 0.96), rgba(8, 20, 34, 0.94));
   color: var(--color-accent-bright);
   clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 9px 100%, 0 calc(100% - 9px));
   font-family: var(--font-body);
@@ -334,7 +364,7 @@ button.active {
 .watchtower-status-key {
   padding: 20px;
   border: 1px solid rgba(var(--rgb-accent), 0.38);
-  background: linear-gradient(145deg, rgba(9, 26, 23, 0.94), rgba(var(--rgb-panel-wash), 0.96));
+  background: linear-gradient(145deg, rgba(9, 25, 41, 0.94), rgba(var(--rgb-panel-wash), 0.96));
   box-shadow: inset 0 1px 0 rgba(var(--rgb-accent-bright), 0.05);
   clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
 }
@@ -476,7 +506,7 @@ td {
 }
 
 th {
-  background: linear-gradient(90deg, rgba(12, 27, 20, 0.98), rgba(var(--rgb-toolbar), 0.98));
+  background: linear-gradient(90deg, rgba(10, 25, 42, 0.98), rgba(var(--rgb-toolbar), 0.98));
   color: var(--color-accent-bright);
   font-family: var(--font-display);
   font-weight: 700;
@@ -1172,6 +1202,8 @@ button:disabled {
 }
 
 #signOutBtn {
+  grid-area: disconnect;
+  justify-self: end;
   flex: 0 0 auto;
   padding: 5px 10px;
   font-size: 16px;
@@ -1263,7 +1295,27 @@ button:disabled {
   }
 
   .terminal-header {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "brand disconnect"
+      "nodes nodes"
+      "subnav subnav"
+      "badges badges";
     gap: 8px 10px;
+  }
+
+  .terminal-header .node-nav button {
+    flex: 0 0 auto;
+    min-width: 112px;
+  }
+
+  .terminal-header .sub-nav,
+  .terminal-header .badge-nav {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 3px;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(var(--rgb-accent), 0.35) transparent;
   }
 
   .terminal-logo {

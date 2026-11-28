@@ -4,7 +4,7 @@
   --screen: #070c12;
   --screen-raised: #0b131d;
   --screen-inset: #05090e;
-  --panel-surface: rgb(7 12 18 / 64%);
+  --panel-surface: rgb(7 12 18 / 20%);
   --frame: #172635;
   --frame-edge: #31516b;
   --rule: #203a50;
@@ -86,7 +86,7 @@ select:focus-visible, textarea:focus-visible { outline: none; box-shadow: var(--
   padding: clamp(7px, .9vw, 13px);
   border: 1px solid var(--frame-edge);
   background-color: var(--screen-inset);
-  background-image: linear-gradient(rgb(3 6 10 / 45%), rgb(3 6 10 / 45%)), url("./assets/netwatchos-background.svg");
+  background-image: linear-gradient(rgb(3 6 10 / 65%), rgb(3 6 10 / 65%)), url("./assets/netwatchos-background.svg");
   background-size: cover, cover;
   background-position: center, center;
   background-repeat: no-repeat, no-repeat;
@@ -296,7 +296,9 @@ select:focus-visible, textarea:focus-visible { outline: none; box-shadow: var(--
 .home-node-description { color: var(--muted); font-size: var(--type-lead); font-weight: 400; line-height: 1.35; }
 
 #watchtowerView > .node-title { margin-bottom: 14px; }
-#watchtowerDatabasePanel { min-width: 0; overflow-x: auto; border: 1px solid var(--frame); background: var(--screen-inset); }
+#watchtowerDatabasePanel { width: 100%; max-width: 100%; min-width: 0; overflow-x: auto; border: 1px solid var(--frame); background: var(--screen-inset); }
+#watchtowerDatabasePanel table { width: 100%; max-width: 100%; min-width: 0; table-layout: fixed; }
+#watchtowerDatabasePanel th, #watchtowerDatabasePanel td { min-width: 0; overflow-wrap: anywhere; }
 .db-controls {
   display: flex;
   flex-wrap: wrap;
@@ -339,7 +341,7 @@ tbody tr.row-status-neutral { background: rgb(128 148 165 / 4%); }
 .status-monitored { color: var(--warning); }
 .status-neutral { color: var(--muted); font-weight: 600; }
 .status-contained { color: var(--blue-hi); }
-.person-name { min-height: 0; font-weight: 400; padding: 0; border: 0; background: transparent; color: inherit; text-align: left; text-decoration: underline; text-decoration-color: var(--frame-edge); text-underline-offset: 3px; }
+.person-name { max-width: 100%; min-height: 0; font-weight: 400; white-space: normal; overflow-wrap: anywhere; padding: 0; border: 0; background: transparent; color: inherit; text-align: left; text-decoration: underline; text-decoration-color: var(--frame-edge); text-underline-offset: 3px; }
 .person-name:hover, .person-name:focus-visible { color: var(--blue-hi); outline: 1px solid var(--blue); outline-offset: 3px; }
 .notes-marker { margin-left: 4px; color: var(--warning); font-weight: 800; text-decoration: none; }
 
@@ -582,7 +584,7 @@ tbody tr.row-status-neutral { background: rgb(128 148 165 / 4%); }
   .home-node-grid, .library-catalog { grid-template-columns: minmax(0, 1fr); }
   .home-node-card { min-height: 110px; }
   .node-title { margin-bottom: 13px; padding-bottom: 7px; font-size: var(--type-heading); }
-  #watchtowerDatabasePanel { margin-inline: -2px; }
+  #watchtowerDatabasePanel { margin-inline: 0; }
   .db-controls, .db-controls label { align-items: stretch; }
   .db-controls > *, .db-controls label, .db-controls label > input, .db-controls label > select { width: 100%; }
   .db-sort-label { width: 100%; }

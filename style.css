@@ -1,17 +1,18 @@
 :root {
-  --color-background: #050b12;
-  --color-panel: #091c28;
-  --color-input: #081722;
-  --color-accent: #18d0da;
-  --color-accent-bright: #9be7ed;
-  --color-body: #d7e2e5;
-  --color-muted: #bac9cd;
-  --color-text: #dae5e7;
-  --color-surface: #091823;
-  --color-highlight: #e0ebed;
-  --color-accent-fill: #35c4cc;
-  --color-ink: #02080c;
-  --color-accent-soft: #91cbd1;
+  --color-background: #05030d;
+  --color-panel: #0c0e05;
+  --color-input: #080b06;
+  --color-accent: #29ffff;
+  --color-accent-bright: #e0f9f3;
+  --color-body: #e0f9f3;
+  --color-muted: #9ab8ae;
+  --color-text: #e0f9f3;
+  --color-surface: #0a0d06;
+  --color-highlight: #f0fff9;
+  --color-accent-fill: #1ced82;
+  --color-signal-bright: #8dffcb;
+  --color-ink: #05030d;
+  --color-accent-soft: #9accc0;
   --color-document-ink: #173d49;
   --color-status-hostile: #d98f98;
   --color-status-monitored: #d3bd78;
@@ -23,41 +24,45 @@
   --color-document-header: #e1e5de;
   --color-document-link: #147286;
   --color-document-strong: #172f35;
-  --color-row-count: #a9c5c9;
-  --color-auth-message: #b8cbd1;
-  --color-help: #91a9b0;
-  --rgb-accent: 24, 208, 218;
-  --rgb-accent-bright: 155, 231, 237;
-  --rgb-placeholder: 185, 232, 245;
-  --rgb-panel-wash: 6, 21, 30;
-  --rgb-home-start: 10, 29, 39;
-  --rgb-home-end: 5, 12, 20;
-  --rgb-card: 8, 22, 31;
-  --rgb-card-hover: 15, 66, 74;
-  --rgb-toolbar: 9, 27, 37;
-  --rgb-notes-panel: 10, 37, 50;
-  --rgb-deep-panel: 5, 14, 24;
-  --rgb-auth-panel: 12, 34, 45;
-  --rgb-auth-shadow: 5, 14, 22;
+  --color-row-count: #a7cbc0;
+  --color-auth-message: #b9d1c9;
+  --color-help: #91ada3;
+  --rgb-accent: 41, 255, 255;
+  --rgb-accent-bright: 224, 249, 243;
+  --rgb-signal: 28, 237, 130;
+  --rgb-placeholder: 154, 220, 207;
+  --rgb-panel-wash: 20, 27, 11;
+  --rgb-home-start: 12, 14, 5;
+  --rgb-home-end: 5, 3, 13;
+  --rgb-card: 8, 14, 8;
+  --rgb-card-hover: 12, 43, 35;
+  --rgb-toolbar: 5, 10, 7;
+  --rgb-notes-panel: 10, 20, 13;
+  --rgb-deep-panel: 5, 7, 8;
+  --rgb-auth-panel: 12, 20, 14;
+  --rgb-auth-shadow: 5, 8, 6;
   --rgb-status-hostile: 255, 55, 78;
   --rgb-status-monitored: 255, 198, 55;
-  --rgb-status-contained: 30, 185, 225;
-  --rgb-dialog-backdrop: 0, 5, 12;
-  --rgb-note-meta: 201, 251, 255;
-  --rgb-document-rule: 0, 115, 130;
-  --rgb-document-strong-rule: 0, 85, 99;
-  --rgb-document-border: 23, 61, 73;
-  --rgb-document-row: 20, 75, 86;
+  --rgb-status-contained: 41, 210, 225;
+  --rgb-dialog-backdrop: 0, 3, 6;
+  --rgb-note-meta: 201, 251, 235;
+  --rgb-document-rule: 0, 115, 106;
+  --rgb-document-strong-rule: 0, 85, 73;
+  --rgb-document-border: 23, 61, 55;
+  --rgb-document-row: 20, 75, 61;
   --rgb-white: 255, 255, 255;
   --rgb-black: 0, 0, 0;
-  --font-display: "Orbitron", monospace;
+  --font-display: "Rajdhani", "Segoe UI", system-ui, sans-serif;
   --font-body: "Rajdhani", "Segoe UI", system-ui, sans-serif;
 }
 
 body {
   margin: 0;
   padding: 20px;
-  background: var(--color-background);
+  background:
+    radial-gradient(ellipse at 50% -24%, rgba(var(--rgb-signal), 0.08), transparent 58%),
+    linear-gradient(180deg, var(--color-panel) 0%, var(--color-background) 58%);
+  background-attachment: fixed;
   color: var(--color-body);
   font-family: var(--font-body);
   font-size: 18px;
@@ -69,16 +74,22 @@ body {
   font-family: var(--font-display);
   font-size: 23px;
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.075em;
   color: var(--color-accent-bright);
+  text-shadow: 0 0 10px rgba(var(--rgb-accent), 0.22);
+  text-transform: uppercase;
 }
 
-.home-view {
+.home-view,
+#watchtowerView,
+#libraryView,
+#schoolhouseView {
   max-width: 1120px;
   margin: 36px auto;
   padding: clamp(20px, 5vw, 48px);
   border: 1px solid rgba(var(--rgb-accent), 0.35);
   background: linear-gradient(135deg, rgba(var(--rgb-home-start), 0.94), rgba(var(--rgb-home-end), 0.9));
+  box-shadow: inset 0 1px 0 rgba(var(--rgb-accent-bright), 0.07), 0 16px 36px rgba(var(--rgb-black), 0.22);
 }
 
 .home-overview {
@@ -136,6 +147,7 @@ body {
   text-align: left;
   background: rgba(var(--rgb-card), 0.94);
   border-color: rgba(var(--rgb-accent), 0.45);
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px));
   transition: background-color 140ms ease, border-color 140ms ease, transform 140ms ease;
 }
 
@@ -143,13 +155,15 @@ body {
 .home-node-card:focus-visible {
   background: rgba(var(--rgb-card-hover), 0.52);
   border-color: var(--color-accent-bright);
+  box-shadow: inset 0 0 18px rgba(var(--rgb-accent), 0.07), 0 0 14px rgba(var(--rgb-accent), 0.1);
   transform: translateY(-2px);
 }
 
 .home-node-label {
-  color: var(--color-accent-bright);
+  color: var(--color-signal-bright);
   font-size: 14px;
-  letter-spacing: 0.035em;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
 }
 
 .home-node-title {
@@ -192,8 +206,11 @@ body {
   gap: 8px 16px;
   margin-bottom: 14px;
   padding: 8px 10px;
-  border: 1px solid rgba(var(--rgb-accent), 0.2);
-  background: rgba(var(--rgb-toolbar), 0.88);
+  border: 1px solid rgba(var(--rgb-accent), 0.38);
+  background: linear-gradient(105deg, rgba(7, 23, 20, 0.96), rgba(var(--rgb-toolbar), 0.96));
+  box-shadow: inset 0 -2px 0 rgba(var(--rgb-signal), 0.14), 0 10px 28px rgba(var(--rgb-black), 0.2);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
 }
 
 .terminal-logo {
@@ -241,8 +258,37 @@ body {
 .node-nav button,
 .sub-nav button,
 .badge-nav button {
-  font-family: var(--font-display);
-  letter-spacing: 0.025em;
+  border-color: rgba(var(--rgb-accent), 0.5);
+  background: linear-gradient(135deg, rgba(5, 19, 17, 0.96), rgba(8, 21, 13, 0.94));
+  color: var(--color-accent-bright);
+  clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 9px 100%, 0 calc(100% - 9px));
+  font-family: var(--font-body);
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-shadow: 0 0 7px rgba(var(--rgb-accent), 0.22);
+  text-transform: uppercase;
+  transition: background 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.node-nav button:hover,
+.sub-nav button:hover,
+.badge-nav button:hover,
+.node-nav button:focus-visible,
+.sub-nav button:focus-visible,
+.badge-nav button:focus-visible {
+  border-color: var(--color-accent-bright);
+  background: linear-gradient(135deg, rgba(var(--rgb-accent), 0.18), rgba(var(--rgb-signal), 0.1));
+  box-shadow: inset 0 0 18px rgba(var(--rgb-accent), 0.08), 0 0 14px rgba(var(--rgb-accent), 0.1);
+}
+
+.node-nav button.active,
+.sub-nav button.active,
+.badge-nav button.active {
+  border-color: rgba(var(--rgb-signal), 0.8);
+  background: linear-gradient(135deg, rgba(var(--rgb-accent), 0.2), rgba(var(--rgb-signal), 0.11));
+  color: var(--color-highlight);
+  font-weight: 700;
+  box-shadow: inset 0 -2px 0 rgba(var(--rgb-signal), 0.62), 0 0 16px rgba(var(--rgb-accent), 0.1);
 }
 
 .badge-prompt {
@@ -251,18 +297,21 @@ body {
 }
 
 button {
-  background: var(--color-panel);
+  background: rgba(var(--rgb-toolbar), 0.94);
   color: var(--color-accent-bright);
-  border: 1px solid var(--color-accent);
+  border: 1px solid rgba(var(--rgb-accent), 0.72);
   padding: 8px 12px;
   cursor: pointer;
   font: inherit;
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
 }
 
 button.active {
-  background: var(--color-accent);
-  color: var(--color-background);
+  background: linear-gradient(135deg, rgba(var(--rgb-accent), 0.2), rgba(var(--rgb-signal), 0.11));
+  border-color: rgba(var(--rgb-signal), 0.8);
+  color: var(--color-accent-bright);
   font-weight: bold;
+  box-shadow: inset 0 -2px 0 rgba(var(--rgb-signal), 0.62);
 }
 
 .workspace {
@@ -285,7 +334,9 @@ button.active {
 .watchtower-status-key {
   padding: 20px;
   border: 1px solid rgba(var(--rgb-accent), 0.38);
-  background: rgba(var(--rgb-panel-wash), 0.72);
+  background: linear-gradient(145deg, rgba(9, 26, 23, 0.94), rgba(var(--rgb-panel-wash), 0.96));
+  box-shadow: inset 0 1px 0 rgba(var(--rgb-accent-bright), 0.05);
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
 }
 
 .placeholder-panel {
@@ -411,7 +462,7 @@ table {
   width: 100%;
   border-collapse: collapse;
   background: var(--color-surface);
-  font-family: "Segoe UI", system-ui, sans-serif;
+  font-family: var(--font-body);
   font-size: 18px;
   line-height: 1.4;
   font-variant-numeric: tabular-nums;
@@ -425,7 +476,7 @@ td {
 }
 
 th {
-  background: var(--color-panel);
+  background: linear-gradient(90deg, rgba(12, 27, 20, 0.98), rgba(var(--rgb-toolbar), 0.98));
   color: var(--color-accent-bright);
   font-family: var(--font-display);
   font-weight: 700;
@@ -620,6 +671,7 @@ tbody tr.row-status-neutral {
   border-color: rgba(var(--rgb-accent), 0.5);
   border-left: 3px solid var(--color-accent);
   background: linear-gradient(110deg, rgba(var(--rgb-accent), 0.045), rgba(var(--rgb-panel-wash), 0.96) 45%);
+  clip-path: polygon(0 0, calc(100% - 11px) 0, 100% 11px, 100% 100%, 0 100%);
   text-align: left;
 }
 
@@ -671,6 +723,7 @@ tbody tr.row-status-neutral {
   font-size: 15px;
   letter-spacing: 0.025em;
   text-decoration: none;
+  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px));
 }
 
 .library-download:hover,
@@ -1017,6 +1070,7 @@ tbody tr.row-status-neutral {
   background: linear-gradient(145deg, rgba(var(--rgb-auth-panel), 0.98), rgba(var(--rgb-auth-shadow), 0.99));
   box-shadow: 0 8px 24px rgba(var(--rgb-black), 0.24);
   text-align: center;
+  clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 18px 100%, 0 calc(100% - 18px));
 }
 
 .auth-logo {
@@ -1035,7 +1089,7 @@ tbody tr.row-status-neutral {
 .auth-panel h1 {
   margin: 12px 0;
   color: var(--color-accent-bright);
-  font-family: var(--font-display);
+  font-family: var(--font-body);
   font-size: clamp(22px, 5vw, 30px);
   letter-spacing: 0.035em;
 }
@@ -1095,10 +1149,12 @@ tbody tr.row-status-neutral {
   letter-spacing: 0.04em;
   background: var(--color-accent-fill);
   color: var(--color-ink);
+  clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 9px 100%, 0 calc(100% - 9px));
 }
 
 .auth-button:hover:not(:disabled) {
-  background: var(--color-accent-bright);
+  background: var(--color-signal-bright);
+  box-shadow: 0 0 18px rgba(var(--rgb-signal), 0.2);
 }
 
 button:disabled {
@@ -1213,5 +1269,12 @@ button:disabled {
   .terminal-logo {
     width: 38px;
     height: 42px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button,
+  .home-node-card {
+    transition: none;
   }
 }

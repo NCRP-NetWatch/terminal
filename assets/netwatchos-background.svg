@@ -6,10 +6,10 @@
       <stop offset="100%" stop-color="#010204" />
     </radialGradient>
     <pattern id="terminalScanlines" width="100" height="4" patternUnits="userSpaceOnUse">
-      <line x1="0" y1="0" x2="100" y2="0" stroke="#00f2fe" stroke-width="0.5" stroke-opacity="0.08" />
+      <line x1="0" y1="0" x2="100" y2="0" stroke="#00f2fe" stroke-width="0.5" stroke-opacity="0.06" />
     </pattern>
     <pattern id="hexMatrix" width="40" height="40" patternUnits="userSpaceOnUse">
-      <path d="M 20 0 L 40 11.5 L 40 34.5 L 20 46 L 0 34.5 L 0 11.5 Z" fill="none" stroke="#ff1c3b" stroke-width="0.35" stroke-opacity="0.1" />
+      <path d="M 20 0 L 40 11.5 L 40 34.5 L 20 46 L 0 34.5 L 0 11.5 Z" fill="none" stroke="#ff1c3b" stroke-width="0.35" stroke-opacity="0.4" />
     </pattern>
     <clipPath id="terminalViewport">
       <rect x="25" y="90" width="1870" height="915" />

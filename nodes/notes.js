@@ -67,20 +67,20 @@ function element(tag, className, text) {
 function renderNote(note) {
   const item = element("li");
   if (note.tone) item.dataset.tone = note.tone;
-  if (note.title) item.append(element("strong", "", note.title), document.createElement("br"));
-  item.append(document.createTextNode(note.text || ""));
   const date = note.addedAt ? getWorldDatePresentation(note.addedAt) : null;
-  const details = [note.author, note.meta].filter(Boolean).join(" · ");
-  if (note.addedAt || details) {
-    const meta = element("span", "note-meta");
+  if (note.title || note.addedAt) {
+    const head = element("div", "note-head");
+    head.append(element("strong", "note-title", note.title ?? ""));
     if (note.addedAt) {
-      const time = element("time", "", date?.label ?? note.addedAt);
+      const time = element("time", "note-date", date?.label ?? note.addedAt);
       time.dateTime = date?.iso ?? note.addedAt;
-      meta.append(time);
+      head.append(time);
     }
-    if (details) meta.append(document.createTextNode(`${note.addedAt ? " · " : ""}${details}`));
-    item.append(meta);
+    item.append(head);
   }
+  item.append(element("p", "note-text", note.text || ""));
+  const details = [note.author, note.meta].filter(Boolean).join(" · ");
+  if (details) item.append(element("span", "note-meta", details));
   return item;
 }
 
@@ -156,6 +156,7 @@ function renderForm(block) {
   submit.type = "submit";
   const fields = element("div", "notes-fields");
   fields.append(...block.fields.map(renderField));
+  if (block.note) form.append(element("p", "notes-form-note", block.note));
   form.append(fields, submit, message);
 
   form.addEventListener("change", () => block.onChange?.(readFormValues(form, block.fields), form));
@@ -191,26 +192,127 @@ const BLOCK_RENDERERS = {
   facts(block) {
     const list = element("dl", "notes-facts");
     for (const item of block.items) {
-      const row = element("div", "notes-fact");
+      const row = element("div", `notes-fact${item.wide ? " notes-fact-wide" : ""}`);
       if (item.tone) row.dataset.tone = item.tone;
       row.append(element("dt", "", item.label), element("dd", "", item.value ?? "—"));
       list.append(row);
     }
     return list;
   },
-  form: renderForm
+  form: renderForm,
+  tabs(block, state) {
+    const wrapper = element("div", "notes-tabs");
+    const tablist = element("div", "notes-tablist");
+    tablist.setAttribute("role", "tablist");
+    if (block.heading) tablist.setAttribute("aria-label", block.heading);
+    const remembered = state.tabs.get(block.id);
+    let active = block.tabs.some((tab) => tab.id === remembered) ? remembered : block.tabs[0]?.id;
+    const buttons = [];
+    const panels = [];
+
+    const select = (id, focus = false) => {
+      active = id;
+      if (block.id) state.tabs.set(block.id, id);
+      block.tabs.forEach((tab, index) => {
+        const selected = tab.id === id;
+        buttons[index].setAttribute("aria-selected", String(selected));
+        buttons[index].tabIndex = selected ? 0 : -1;
+        panels[index].hidden = !selected;
+        if (selected && focus) buttons[index].focus();
+      });
+    };
+
+    block.tabs.forEach((tab, index) => {
+      const tabId = `notes-tab-${block.id ?? "tabs"}-${tab.id}`;
+      const button = element("button", "notes-tab", tab.label);
+      button.type = "button";
+      button.id = tabId;
+      button.setAttribute("role", "tab");
+      button.setAttribute("aria-controls", `${tabId}-panel`);
+      button.addEventListener("click", () => select(tab.id));
+      button.addEventListener("keydown", (event) => {
+        const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+        if (!step) return;
+        event.preventDefault();
+        select(block.tabs[(index + step + block.tabs.length) % block.tabs.length].id, true);
+      });
+      const panel = element("div", "notes-tabpanel");
+      panel.id = `${tabId}-panel`;
+      panel.setAttribute("role", "tabpanel");
+      panel.setAttribute("aria-labelledby", tabId);
+      panel.append(BLOCK_RENDERERS[tab.block.type](tab.block, state));
+      buttons.push(button);
+      panels.push(panel);
+    });
+    tablist.append(...buttons);
+    wrapper.append(tablist, ...panels);
+    if (active) select(active);
+    return wrapper;
+  }
 };
 
+const DOSSIER_AREAS = ["aside", "main", "ops"];
+
+function renderHeaderStrip(view) {
+  const strip = element("div", "notes-strip");
+  if (view.tags?.length) {
+    const tags = element("ul", "notes-tags");
+    for (const tag of view.tags) {
+      const item = element("li", "notes-tag", tag.label);
+      if (tag.tone) item.dataset.tone = tag.tone;
+      tags.append(item);
+    }
+    strip.append(tags);
+  }
+  if (view.stats?.length) {
+    const stats = element("dl", "notes-stats");
+    for (const stat of view.stats) {
+      const item = element("div", "notes-stat");
+      const value = element("dd", "", stat.value);
+      if (stat.meta) value.append(element("small", "", stat.meta));
+      item.append(element("dt", "", stat.label), value);
+      stats.append(item);
+    }
+    strip.append(stats);
+  }
+  return strip;
+}
+
 export function createNotesDialog({ dialogEl, kickerEl, titleEl, bodyEl, closeEl }) {
+  const state = { tabs: new Map() };
+  let lastView = "";
+
+  function renderBlock(block) {
+    const section = element("section", "notes-block");
+    section.dataset.type = block.type;
+    if (block.tone) section.dataset.tone = block.tone;
+    if (block.heading) section.append(element("h3", "notes-block-heading", block.heading));
+    section.append(BLOCK_RENDERERS[block.type](block, state));
+    return section;
+  }
+
   function open(view) {
     kickerEl.textContent = view.kicker ?? "";
     titleEl.textContent = view.title ?? "";
-    bodyEl.replaceChildren(...(view.blocks ?? []).filter(Boolean).map((block) => {
-      const section = element("section", "notes-block");
-      if (block.heading) section.append(element("h3", "notes-block-heading", block.heading));
-      section.append(BLOCK_RENDERERS[block.type](block));
-      return section;
-    }));
+    const viewKey = `${view.kicker ?? ""}\n${view.title ?? ""}`;
+    if (viewKey !== lastView || !dialogEl.open) state.tabs.clear();
+    lastView = viewKey;
+    const blocks = (view.blocks ?? []).filter(Boolean);
+    const dossier = view.layout === "dossier";
+    dialogEl.classList.toggle("notes-dialog-dossier", dossier);
+    bodyEl.classList.toggle("notes-body-dossier", dossier);
+    dialogEl.querySelector(".notes-strip")?.remove();
+    if (view.tags?.length || view.stats?.length) bodyEl.before(renderHeaderStrip(view));
+
+    if (dossier) {
+      bodyEl.replaceChildren(...DOSSIER_AREAS.map((area) => {
+        const region = element("div", `notes-region notes-region-${area}`);
+        region.append(...blocks.filter((block) => (block.area ?? "main") === area).map(renderBlock));
+        return region;
+      }));
+    } else {
+      bodyEl.replaceChildren(...blocks.map(renderBlock));
+    }
     if (!dialogEl.open) dialogEl.showModal();
   }
 

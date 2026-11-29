@@ -8,6 +8,8 @@ type TraceSubmission = {
   status: string | null;
   trace_count: number;
   note: string | null;
+  sanction?: "WARNING" | "FINE" | "AUDIT_CHAIR" | null;
+  fine_amount?: number | null;
   recorded_by: string;
   agent_name: string | null;
 };
@@ -19,6 +21,14 @@ type TraceBatchPayload = {
 
 const MAX_EMBED_TEXT = 5600;
 const MAX_BATCH_SIZE = 30;
+const eddies = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
+
+function describeSanction(record: TraceSubmission) {
+  if (record.sanction === "WARNING") return "Warning";
+  if (record.sanction === "FINE") return `Fine €$${eddies.format(Number(record.fine_amount) || 0)}`;
+  if (record.sanction === "AUDIT_CHAIR") return "Audit Chair";
+  return "";
+}
 
 function buildEmbeds(records: TraceSubmission[], agentName: string, submittedAt: string) {
   const worldDateTime = getWorldDateTimePresentation(submittedAt);
@@ -41,7 +51,9 @@ function buildEmbeds(records: TraceSubmission[], agentName: string, submittedAt:
   const fields = records.map((record, index) => {
     const hasNote = Boolean(String(record.note ?? "").trim());
     const notePrefix = hasNote ? "\nN: " : "";
-    const fixedValue = "S: \nA: ".length + notePrefix.length + "\n────────────────────────".length;
+    const sanction = describeSanction(record);
+    const sanctionLine = sanction ? `\nX: ${sanction}` : "";
+    const fixedValue = "S: \nA: ".length + notePrefix.length + sanctionLine.length + "\n────────────────────────".length;
     const detailsBudget = Math.max(0, perRecordBudget - fixedValue);
     const statusBudget = Math.min(40, Math.floor(detailsBudget * 0.3));
     const status = escapeDiscordText(record.status, statusBudget, true);
@@ -52,6 +64,7 @@ function buildEmbeds(records: TraceSubmission[], agentName: string, submittedAt:
     const value = [
       `S: ${status}`,
       `A: ${affiliation}`,
+      ...(sanction ? [`X: ${sanction}`] : []),
       ...(hasNote && note ? [`N: ${note}`] : []),
       "────────────────────────"
     ].join("\n").slice(0, Math.min(perRecordBudget, 1024));

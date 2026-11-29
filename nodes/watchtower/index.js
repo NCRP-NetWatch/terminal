@@ -77,6 +77,7 @@ export function createWatchtowerNode({
   return {
     setData(data) {
       database.setData(data);
+      recorder.refreshSanctions();
     },
     show() {
       viewEl.hidden = false;

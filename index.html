@@ -73,7 +73,7 @@
       <h1 id="watchtowerTitle" class="node-title">Node-01-Watchtower (0)</h1>
       <section id="watchtowerRecorderPanel" class="trace-recorder" hidden aria-labelledby="traceRecorderTitle">
         <h2 id="traceRecorderTitle" class="node-title">TRACE RECORDER</h2>
-        <p class="trace-recorder-intro">Enter one trace per completed row. Existing targets are suggested by name; selecting one fills its saved affiliation and status. Blank rows are ignored.</p>
+        <p class="trace-recorder-intro">Enter one trace per completed row. Existing targets are suggested by name; selecting one fills its saved affiliation and status. New targets left without a status are filed as NEUTRAL. Sanctions unlock by trace count (SOP E.2), counting this trace; the Notes column is recorded as the reason. Blank rows are ignored.</p>
         <div class="trace-recorder-layout">
           <form id="traceRecorderForm">
             <datalist id="watchtowerTargetSuggestions"></datalist>
@@ -86,7 +86,8 @@
                     <th scope="col">Name</th>
                     <th scope="col">Affiliation</th>
                     <th scope="col">Status</th>
-                    <th scope="col">Notes</th>
+                    <th scope="col">Sanction</th>
+                    <th scope="col">Notes / reason</th>
                   </tr>
                 </thead>
                 <tbody id="traceRecorderRows"></tbody>

@@ -250,6 +250,8 @@ async function submitTraceBatch(entries) {
     status: entry.status || null,
     trace_count: 1,
     note: entry.note || null,
+    sanction: entry.sanction || null,
+    fine_amount: entry.sanction === "FINE" ? entry.amount : null,
     recorded_by: activeUserId
   }));
 

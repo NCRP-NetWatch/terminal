@@ -3,48 +3,43 @@ import { corsHeaders, jsonResponse } from "../_shared/http.js";
 
 Deno.serve(async (request) => {
   if (request.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
-  if (request.method !== "POST") return jsonResponse({ error: "Method not allowed" }, 405);
+  if (request.method !== "POST") return jsonResponse({ error: "Method not allowed" }, 405, corsHeaders);
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
-  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   const discordWebhookUrl = Deno.env.get("ACCESS_CHANGE_DISCORD_WEBHOOK_URL");
-  if (!supabaseUrl || !anonKey || !serviceKey || !discordWebhookUrl) {
-    return jsonResponse({ error: "Access notification is not configured" }, 500);
+  if (!supabaseUrl || !anonKey || !discordWebhookUrl) {
+    return jsonResponse({ error: "Access notification is not configured" }, 500, corsHeaders);
   }
 
   const authorization = request.headers.get("authorization");
-  if (!authorization?.startsWith("Bearer ")) return jsonResponse({ error: "Unauthorized" }, 401);
+  if (!authorization?.startsWith("Bearer ")) return jsonResponse({ error: "Unauthorized" }, 401, corsHeaders);
 
-  let payload: { target_user_id?: unknown; old_rank?: unknown; new_rank?: unknown };
+  let payload: { log_id?: unknown };
   try {
     payload = await request.json();
   } catch {
-    return jsonResponse({ error: "Invalid JSON payload" }, 400);
+    return jsonResponse({ error: "Invalid JSON payload" }, 400, corsHeaders);
   }
-  const targetId = String(payload?.target_user_id ?? "");
-  if (!/^[0-9a-f-]{36}$/i.test(targetId)) return jsonResponse({ error: "Invalid target" }, 400);
+  const logId = String(payload?.log_id ?? "");
+  if (!/^[0-9a-f-]{36}$/i.test(logId)) return jsonResponse({ error: "Invalid access log entry" }, 400, corsHeaders);
 
-  const userResponse = await fetch(`${supabaseUrl}/auth/v1/user`, {
-    headers: { apikey: anonKey, authorization }
-  });
-  if (!userResponse.ok) return jsonResponse({ error: "Unauthorized" }, 401);
-  const user = await userResponse.json();
-
-  const readProfile = async (userId: string) => {
-    const query = new URLSearchParams({ user_id: `eq.${userId}`, select: "agent_name,rank,flags" });
-    const response = await fetch(`${supabaseUrl}/rest/v1/profiles?${query}`, {
-      headers: { apikey: serviceKey, authorization: `Bearer ${serviceKey}` }
-    });
-    if (!response.ok) throw new Error("Could not verify the profile");
-    return (await response.json())[0];
-  };
-
+  const asCaller = { apikey: anonKey, authorization };
   try {
-    const [actor, target] = await Promise.all([readProfile(user.id), readProfile(targetId)]);
-    if (!actor?.flags?.includes("COMMAND")) return jsonResponse({ error: "COMMAND access required" }, 403);
-    const newRank = String(payload.new_rank ?? "");
-    if (!target || target.rank !== newRank) return jsonResponse({ error: "Rank update could not be confirmed" }, 409);
+    const userResponse = await fetch(`${supabaseUrl}/auth/v1/user`, { headers: asCaller });
+    if (!userResponse.ok) return jsonResponse({ error: "Unauthorized" }, 401, corsHeaders);
+    const user = await userResponse.json();
+
+    const query = new URLSearchParams({
+      id: `eq.${logId}`,
+      select: "change,actor_id,old_value,new_value,actor:profiles!access_log_actor_id_fkey(agent_name),target:profiles!access_log_target_id_fkey(agent_name)"
+    });
+    const logResponse = await fetch(`${supabaseUrl}/rest/v1/access_log?${query}`, { headers: asCaller });
+    if (!logResponse.ok) throw new Error(`Access log lookup failed (${logResponse.status})`);
+    const entry = (await logResponse.json())[0];
+    if (!entry || entry.change !== "RANK" || entry.actor_id !== user.id) {
+      return jsonResponse({ error: "Rank change could not be confirmed" }, 409, corsHeaders);
+    }
 
     const discordResponse = await fetch(discordWebhookUrl, {
       method: "POST",
@@ -52,17 +47,17 @@ Deno.serve(async (request) => {
       body: JSON.stringify({
         embeds: [{
           title: "LIBRARY // RANK CHANGE",
-          description: `**${escapeDiscordText(actor.agent_name || "Unknown agent")}** changed **${escapeDiscordText(target.agent_name || "Unnamed agent")}** from **${escapeDiscordText(payload.old_rank || "Unassigned")}** to **${escapeDiscordText(newRank)}**.`,
+          description: `**${escapeDiscordText(entry.actor?.agent_name || "Unknown agent")}** changed **${escapeDiscordText(entry.target?.agent_name || "Unnamed agent")}** from **${escapeDiscordText(entry.old_value || "Unassigned")}** to **${escapeDiscordText(entry.new_value)}**.`,
           color: 0x00dbe8
         }],
         allowed_mentions: { parse: [] }
       })
     });
-    if (!discordResponse.ok) return jsonResponse({ error: "Discord did not accept the notification" }, 502);
+    if (!discordResponse.ok) return jsonResponse({ error: "Discord did not accept the notification" }, 502, corsHeaders);
   } catch (error) {
     console.error("Access change notification failed", error);
-    return jsonResponse({ error: "Could not send the access notification" }, 502);
+    return jsonResponse({ error: "Could not send the access notification" }, 502, corsHeaders);
   }
 
-  return jsonResponse({ sent: true }, 200);
+  return jsonResponse({ sent: true }, 200, corsHeaders);
 });

@@ -1,14 +1,21 @@
 import { renderNavButtons } from "../navigation.js";
-import { normalizeRank } from "../ranks.js";
-import { getWorldDatePresentation, getWorldFiscalYear } from "../dates.js";
+import { getWorldFiscalYear } from "../dates.js";
 import { aggregateBudgetRows, filterBudgetSummary, getAuditTrail, getOpenCommitments, isInitialDeposit, validateLedgerBatch } from "./budget-ledger.js";
-import { createAccessManager } from "./access-manager.js";
+import { createPersonnelRoster } from "./personnel-roster.js";
 import { createPurchaseRequests } from "./purchase-requests.js";
 import { createPurchaseForm } from "./purchase-form.js";
 
-export function createCommandNode({ viewEl, subNavEl, contentEl, budgetContentEl, budgetFormContentEl, entryContentEl, notesDialogEl, notesTitleEl, notesListEl, closeNotesEl, activeNodeNames = [], getSupabaseClient, getCurrentProfile, isReadOnly = () => false, hasCommandAccess = () => false, hasFinanceAccess = () => false }) {
+const VIEWS = [
+  { id: "personnel", label: "PERSONNEL", capability: "personnel.view" },
+  { id: "budget-ledger", label: "BUDGET LEDGER", capability: "budget.view" },
+  { id: "budget-form", label: "BUDGET FORM", capability: ["budget.request", "budget.manage"] },
+  { id: "modify-budget", label: "MODIFY BUDGET", capability: "budget.manage" }
+];
+
+export function createCommandNode({ viewEl, subNavEl, contentEl, budgetContentEl, budgetFormContentEl, entryContentEl, notesDialog, activeNodeNames = [], getSupabaseClient, getAccess }) {
   let ledgerRows = [];
-  let activeView = "access-manager";
+  let agentNames = new Map();
+  let activeView = "personnel";
   let budgetSummary = aggregateBudgetRows(ledgerRows);
   let openCommitments = getOpenCommitments(ledgerRows);
   let filteredBudgetCacheKey;
@@ -20,11 +27,11 @@ export function createCommandNode({ viewEl, subNavEl, contentEl, budgetContentEl
   const fundSuggestionsList=entryContentEl.querySelector("#budgetFundSuggestions");
   const amountFormat=new Intl.NumberFormat(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
   const formatAmount=value=>"€$"+amountFormat.format(value);
-  const isFinanceUser=()=>hasFinanceAccess()&&!isReadOnly();
-  const isCommandUser=()=>hasCommandAccess()&&!isReadOnly();
-  const canViewPersonnel=()=>isCommandUser()||normalizeRank(getCurrentProfile()?.rank)==="ncpd command";
-  const canViewBudget=()=>isFinanceUser()||isCommandUser()||normalizeRank(getCurrentProfile()?.rank)==="ncpd command";
-  const canSubmitRequest=()=>Boolean(getCurrentProfile()?.rank)&&!isReadOnly()&&!isFinanceUser();
+  const can=(capability)=>getAccess().can(capability);
+  const isFinanceUser=()=>can("budget.manage");
+  const canSubmitRequest=()=>can("budget.request")&&!isFinanceUser();
+  const getCurrentProfile=()=>{const access=getAccess();return access.userId?{user_id:access.userId,agent_name:access.agentName}:undefined;};
+  const getAgentName=(userId)=>agentNames.get(userId)||(userId===getAccess().userId?getAccess().agentName:undefined);
   const entryTypes=[
     {value:"INITIAL_DEPOSIT",label:"Initial deposit"},
     {value:"ACTUAL",label:"Set cash balance"}
@@ -35,13 +42,13 @@ export function createCommandNode({ viewEl, subNavEl, contentEl, budgetContentEl
   };
   const cell=v=>{const td=document.createElement("td");td.textContent=v;return td;};
 
-  const accessManager = createAccessManager({
-    contentEl,
-    getCurrentProfile,
-    isReadOnly,
-    isCommandUser,
-    getSupabaseClient
-  });
+  const roster = createPersonnelRoster({ contentEl, notesDialog, getSupabaseClient, getAccess });
+
+  async function loadAgentNames() {
+    const { data, error } = await getSupabaseClient().from("profiles").select("user_id, agent_name");
+    if (error) throw error;
+    agentNames = new Map((data ?? []).map((profile) => [profile.user_id, profile.agent_name?.trim()]));
+  }
 
   function replaceLedgerRows(rows) {
     ledgerRows = Array.isArray(rows) ? rows : [];
@@ -134,44 +141,35 @@ export function createCommandNode({ viewEl, subNavEl, contentEl, budgetContentEl
       selection.objectCode ? `OBJCODE ${selection.objectCode}` : "",
       selection.purchaseId ? `PURCHASE ${selection.purchaseId}` : ""
     ].filter(Boolean).join(" / ");
-    notesTitleEl.textContent = `BUDGET AUDIT // ${scope || "ALL ENTRIES"}`;
-    notesListEl.replaceChildren(...trail.map((row) => {
-      const item = document.createElement("li");
-      const title = document.createElement("strong");
-      const memo = document.createElement("span");
-      const meta = document.createElement("time");
-      const date = getWorldDatePresentation(row.created_at);
-      const entryLabel = isInitialDeposit(row)
-        ? "INITIAL DEPOSIT"
-        : row.entry_type === "ACTUAL"
-          ? "CASH BALANCE"
-          : row.entry_type === "CREDIT"
-            ? "WITHDRAW MONEY"
-            : row.entry_type === "LIQUIDATION"
-              ? "HOLD RELEASED"
+    notesDialog.open({
+      kicker: "COMMAND // BUDGET AUDIT",
+      title: scope || "ALL ENTRIES",
+      blocks: [{ type: "notes", notes: trail.map(toAuditNote), emptyText: "No audit entries found." }]
+    });
+  }
+
+  function toAuditNote(row) {
+    const entryLabel = isInitialDeposit(row)
+      ? "INITIAL DEPOSIT"
+      : row.entry_type === "ACTUAL"
+        ? "CASH BALANCE"
+        : row.entry_type === "CREDIT"
+          ? "WITHDRAW MONEY"
+          : row.entry_type === "LIQUIDATION"
+            ? "HOLD RELEASED"
             : row.entry_type;
-      title.textContent = `${entryLabel} — ${formatAmount(Number(row.amount))}`;
-      memo.className = "note-meta";
-      memo.textContent = (row.memo || "").replace(/^\[INITIAL DEPOSIT\]\s*/i, "") || "No reason recorded.";
-      meta.className = "note-meta";
-      meta.dateTime = date?.iso || "";
-      const agentName = accessManager.getAgentName(row.recorded_by);
-      const actor = agentName || (isInitialDeposit(row) && !row.recorded_by ? "SYSTEM" : "Unknown agent");
-      const location = [row.division, row.object_code].filter(Boolean).join(" / ");
-      const reference = row.ref_id
-        ? ` · ${row.entry_type === "CREDIT" ? "WITHDRAWAL ID " : "PURCHASE ID "}${row.ref_id}`
-        : "";
-      meta.textContent = `${date?.label || "Unknown date"} · ${actor} · FY ${row.fiscal_year}`
-        + (location ? ` · ${location}` : "") + reference;
-      item.append(title, memo, meta);
-      return item;
-    }));
-    if (!trail.length) {
-      const empty = document.createElement("li");
-      empty.textContent = "No audit entries found.";
-      notesListEl.append(empty);
-    }
-    if (!notesDialogEl.open) notesDialogEl.showModal();
+    const agentName = getAgentName(row.recorded_by);
+    const location = [row.division, row.object_code].filter(Boolean).join(" / ");
+    const reference = row.ref_id
+      ? `${row.entry_type === "CREDIT" ? "WITHDRAWAL ID " : "PURCHASE ID "}${row.ref_id}`
+      : "";
+    return {
+      title: `${entryLabel} — ${formatAmount(Number(row.amount))}`,
+      text: (row.memo || "").replace(/^\[INITIAL DEPOSIT\]\s*/i, "") || "No reason recorded.",
+      addedAt: row.created_at,
+      author: agentName || (isInitialDeposit(row) && !row.recorded_by ? "SYSTEM" : "Unknown agent"),
+      meta: [`FY ${row.fiscal_year}`, location, reference].filter(Boolean).join(" · ")
+    };
   }
 
   function createEntryRow(values={}) {
@@ -283,7 +281,7 @@ export function createCommandNode({ viewEl, subNavEl, contentEl, budgetContentEl
     messageEl: purchaseMessageEl,
     getSupabaseClient,
     getCurrentProfile,
-    getAgentName: accessManager.getAgentName,
+    getAgentName,
     isFinanceUser,
     formatAmount,
     sendBudgetNotification,
@@ -360,8 +358,6 @@ export function createCommandNode({ viewEl, subNavEl, contentEl, budgetContentEl
     entryContentEl,
     activeNodeNames,
     getSupabaseClient,
-    getCurrentProfile,
-    isReadOnly,
     isFinanceUser,
     canSubmitRequest,
     getLedgerRows: () => ledgerRows,
@@ -398,19 +394,14 @@ export function createCommandNode({ viewEl, subNavEl, contentEl, budgetContentEl
   }
 
   function getAvailableViews() {
-    const views = [];
-    if (canViewPersonnel()) views.push("access-manager");
-    if (canViewBudget()) views.push("budget-ledger");
-    if (canSubmitRequest() || isFinanceUser() || isCommandUser()) views.push("budget-form");
-    if (isFinanceUser()) views.push("modify-budget");
-    return views;
+    return VIEWS.filter((view) => [view.capability].flat().some(can));
   }
 
   function switchView(id) {
-    const available = getAvailableViews();
+    const available = getAvailableViews().map((view) => view.id);
     if (!available.includes(id)) id = available[0];
     activeView = id;
-    contentEl.hidden = id !== "access-manager";
+    contentEl.hidden = id !== "personnel";
     budgetContentEl.hidden = id !== "budget-ledger";
     budgetFormContentEl.hidden = id !== "budget-form";
     entryContentEl.hidden = id !== "modify-budget";
@@ -421,23 +412,26 @@ export function createCommandNode({ viewEl, subNavEl, contentEl, budgetContentEl
   sort.addEventListener("change", renderBudget);
   addRow.addEventListener("click", () => entryRows.append(createEntryRow()));
   entryForm.addEventListener("submit", (event) => void submitBatch(event));
-  closeNotesEl.addEventListener("click", () => notesDialogEl.close());
 
   return {
     async load() {
-      if (canViewPersonnel() || isFinanceUser()) await accessManager.load();
-      if (canViewBudget()) await loadLedger();
-      else purchaseForm.renderSuggestions();
+      if (can("personnel.view")) await roster.load();
+      if (can("budget.view")) {
+        await loadAgentNames();
+        await loadLedger();
+      } else {
+        purchaseForm.renderSuggestions();
+      }
       if (isFinanceUser() && !entryRows.children.length) entryRows.append(createEntryRow());
-      await purchaseRequests.load();
+      if (can("budget.request") || isFinanceUser()) await purchaseRequests.load();
     },
-    setData(data) {
-      const profiles = Array.isArray(data) ? data : [];
-      accessManager.setProfiles(profiles);
-      if (profiles.length) return;
+    reset() {
+      roster.reset();
+      agentNames = new Map();
       replaceLedgerRows([]);
       purchaseRequestsBody.replaceChildren();
-      subNavEl.replaceChildren();
+      entryRows.replaceChildren();
+      activeView = "personnel";
       viewEl.hidden = true;
       contentEl.hidden = true;
       budgetContentEl.hidden = true;
@@ -446,20 +440,13 @@ export function createCommandNode({ viewEl, subNavEl, contentEl, budgetContentEl
     },
     show() {
       viewEl.hidden = false;
-      const labels = {
-        "access-manager": "ACCESS MANAGER",
-        "budget-ledger": "BUDGET LEDGER",
-        "budget-form": "BUDGET FORM",
-        "modify-budget": "MODIFY BUDGET"
-      };
-      const panels = getAvailableViews().map((id) => ({ id, label: labels[id] }));
-      renderNavButtons(subNavEl, panels, { activeId: activeView, onSelect: switchView });
       switchView(activeView);
+      renderNavButtons(subNavEl, getAvailableViews(), { activeId: activeView, onSelect: switchView });
     },
     hide() {
       viewEl.hidden = true;
       subNavEl.replaceChildren();
-      if (notesDialogEl.open) notesDialogEl.close();
+      notesDialog.close();
     }
   };
 }

@@ -4,9 +4,9 @@ import { createSchoolhouseNode } from "./nodes/schoolhouse/index.js";
 import { createBadgeSection } from "./nodes/library/badge-section.js";
 import { createCommandNode } from "./nodes/command/index.js";
 import { loadBadge, loadBadgeEntries, namespaceBadgeSvgIds, renderBadgeSvg } from "./nodes/badges.js";
-import { NODE_CATALOG as NODES, getAllowedNodes } from "./nodes/catalog.js";
-import { formatRank, getBadgeIdForRank, hasProfileFlag, isProbationaryRank, isReadOnlyRank } from "./nodes/ranks.js";
+import { NODES, createAccess, loadAccess } from "./nodes/access.js";
 import { renderNavButtons } from "./nodes/navigation.js";
+import { createNotesDialog } from "./nodes/notes.js";
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "./supabase-config.js";
 
 const authGateEl = document.getElementById("authGate");
@@ -26,6 +26,17 @@ const subNavEl = document.getElementById("subNav");
 const signOutBtn = document.getElementById("signOutBtn");
 const libraryContentEl = document.getElementById("libraryContent");
 
+let access = createAccess(null);
+const can = (capability) => access.can(capability);
+
+const notesDialog = createNotesDialog({
+  dialogEl: document.getElementById("notesDialog"),
+  kickerEl: document.getElementById("notesKicker"),
+  titleEl: document.getElementById("notesTitle"),
+  bodyEl: document.getElementById("notesBody"),
+  closeEl: document.getElementById("closeNotes")
+});
+
 const watchtower = createWatchtowerNode({
   viewEl: document.getElementById("watchtowerView"),
   titleEl: document.getElementById("watchtowerTitle"),
@@ -33,10 +44,7 @@ const watchtower = createWatchtowerNode({
   searchEl: document.getElementById("dbSearch"),
   sortEl: document.getElementById("dbSort"),
   bodyEl: document.getElementById("dbBody"),
-  notesDialogEl: document.getElementById("notesDialog"),
-  notesTitleEl: document.getElementById("notesTitle"),
-  notesListEl: document.getElementById("notesList"),
-  closeNotesEl: document.getElementById("closeNotes"),
+  notesDialog,
   databasePanelEl: document.getElementById("watchtowerDatabasePanel"),
   recorderPanelEl: document.getElementById("watchtowerRecorderPanel"),
   recorderFormEl: document.getElementById("traceRecorderForm"),
@@ -48,9 +56,20 @@ const watchtower = createWatchtowerNode({
   rowCountEl: document.getElementById("traceRowCount"),
   submitBatchBtn: document.getElementById("submitTraceBatch"),
   recorderMessageEl: document.getElementById("traceRecorderMessage"),
-  isReadOnly: () => isReadOnlyRank(currentProfile?.rank),
-  isProbationary: () => isProbationaryRank(currentProfile?.rank),
-  onSubmitTraceBatch: submitTraceBatch
+  can,
+  onSubmitTraceBatch: submitTraceBatch,
+  onAddNote: (row, text, kind = "NOTE", details = null) => runWatchtowerRpc("watchtower_add_note", {
+    p_trace_id: row.id,
+    p_text: text,
+    p_kind: kind,
+    p_details: details
+  }),
+  onUpdateRunner: (row, values) => runWatchtowerRpc("watchtower_update_runner", {
+    p_trace_id: row.id,
+    p_name: values.name,
+    p_affiliation: values.affiliation,
+    p_status: values.status
+  })
 });
 
 const badges = createBadgeSection({
@@ -61,7 +80,7 @@ const badges = createBadgeSection({
   previewEl: document.getElementById("preview"),
   placeholderFieldsEl: document.getElementById("placeholderFields"),
   downloadBtn: document.getElementById("downloadBadge"),
-  isReadOnly: () => isReadOnlyRank(currentProfile?.rank)
+  canExport: () => can("library.badge_export")
 });
 
 const library = createLibraryNode({
@@ -85,36 +104,20 @@ const command = createCommandNode({
   budgetContentEl: document.getElementById("commandBudgetContent"),
   budgetFormContentEl: document.getElementById("commandBudgetFormContent"),
   entryContentEl: document.getElementById("commandBudgetEntryContent"),
-  notesDialogEl: document.getElementById("notesDialog"),
-  notesTitleEl: document.getElementById("notesTitle"),
-  notesListEl: document.getElementById("notesList"),
-  closeNotesEl: document.getElementById("closeNotes"),
+  notesDialog,
   getSupabaseClient: () => supabaseClient,
-  getCurrentProfile: () => currentProfile,
-  isReadOnly: () => isReadOnlyRank(currentProfile?.rank),
-  hasCommandAccess: () => hasProfileFlag(currentProfile, "COMMAND"),
-  hasFinanceAccess: () => hasProfileFlag(currentProfile, "FINANCE")
+  getAccess: () => access
 });
 
 const nodeControllers = { watchtower, library, schoolhouse, command };
 const loadedNodes = new Set();
 let supabaseClient;
-let currentProfile;
 let activeUserId;
 let activeNodeId = "home";
 let sessionRequestId = 0;
 let nodeRenderRequestId = 0;
 let homeBadgeRequestId = 0;
 let sessionGeneration = 0;
-
-function isConfigured() {
-  return (
-    SUPABASE_URL.startsWith("https://") &&
-    !SUPABASE_URL.includes("YOUR_PROJECT_REF") &&
-    SUPABASE_PUBLISHABLE_KEY.length > 20 &&
-    !SUPABASE_PUBLISHABLE_KEY.includes("YOUR_SUPABASE_PUBLISHABLE_KEY")
-  );
-}
 
 function showAuthGate(message, { allowSignIn = false, allowSignOut = false, allowAgentNameForm = false } = {}) {
   terminalAppEl.hidden = true;
@@ -129,35 +132,31 @@ function clearTerminalData() {
   sessionGeneration += 1;
   nodeRenderRequestId += 1;
   homeBadgeRequestId += 1;
-  currentProfile = undefined;
+  access = createAccess(null);
   loadedNodes.clear();
   homeViewEl.hidden = true;
   watchtower.setData([]);
   library.setDocuments([]);
   badges.setData([]);
-  command.setData([]);
+  command.reset();
   nodeNavEl.replaceChildren();
   subNavEl.replaceChildren();
 }
 
-function renderNodeNav(profile, activeId = activeNodeId) {
-  const accessibleNodes = getAllowedNodes(profile);
-  renderNavButtons(nodeNavEl, [{ id: "home", label: "HOME" }, ...accessibleNodes], {
+function renderNodeNav(activeId = activeNodeId) {
+  renderNavButtons(nodeNavEl, [{ id: "home", label: "HOME" }, ...access.nodes], {
     activeId,
     onSelect: (nodeId) => nodeId === "home" ? showHome() : void renderNode(nodeId)
   });
 }
 
 function showHome() {
-  if (!currentProfile) return;
+  if (!access.userId) return;
   nodeRenderRequestId += 1;
   activeNodeId = "home";
-  const rank = formatRank(currentProfile.rank);
-  const name = currentProfile.agent_name?.trim() || "Agent";
-  const accessibleNodes = getAllowedNodes(currentProfile);
-  homeTitleEl.textContent = `${rank} ${name}`;
-  void renderHomeBadge(currentProfile);
-  homeNodeGridEl.replaceChildren(...accessibleNodes.map((node) => {
+  homeTitleEl.textContent = `${access.rank} ${access.agentName}`;
+  void renderHomeBadge(access);
+  homeNodeGridEl.replaceChildren(...access.nodes.map((node) => {
     const card = document.createElement("button");
     card.type = "button";
     card.className = "home-node-card";
@@ -169,7 +168,7 @@ function showHome() {
     title.textContent = node.title;
     const description = document.createElement("span");
     description.className = "home-node-description";
-    description.textContent = `${node.description}${isReadOnlyRank(currentProfile.rank) ? " Read-only access." : ""}`;
+    description.textContent = node.description;
     card.append(label, title, description);
     card.addEventListener("click", () => void renderNode(node.id));
     return card;
@@ -177,23 +176,22 @@ function showHome() {
   for (const controller of Object.values(nodeControllers)) controller.hide();
   homeViewEl.hidden = false;
   subNavEl.replaceChildren();
-  renderNodeNav(currentProfile, "home");
+  renderNodeNav("home");
 }
 
-async function renderHomeBadge(profile) {
+async function renderHomeBadge(sessionAccess) {
   const requestId = ++homeBadgeRequestId;
-  const badgeId = getBadgeIdForRank(profile.rank);
   homeBadgeEl.hidden = true;
   homeBadgeEl.replaceChildren();
-  if (!badgeId) return;
+  if (!sessionAccess.rankKey) return;
 
   try {
-    const badge = await loadBadge(badgeId);
-    if (requestId !== homeBadgeRequestId || currentProfile !== profile || activeNodeId !== "home") return;
+    const badge = await loadBadge(sessionAccess.rankKey);
+    if (!badge || requestId !== homeBadgeRequestId || access !== sessionAccess || activeNodeId !== "home") return;
     homeBadgeEl.innerHTML = namespaceBadgeSvgIds(
-      renderBadgeSvg(badge.svgText, { "[AGENT NAME]": profile.agent_name?.trim() })
+      renderBadgeSvg(badge.svgText, { "[AGENT NAME]": sessionAccess.agentName })
     );
-    homeBadgeEl.setAttribute("aria-label", `${formatRank(profile.rank)} badge for ${profile.agent_name?.trim()}`);
+    homeBadgeEl.setAttribute("aria-label", `${sessionAccess.rank} badge for ${sessionAccess.agentName}`);
     homeBadgeEl.hidden = false;
   } catch (error) {
     console.error("Could not load the home badge", error);
@@ -204,18 +202,17 @@ async function loadNodeData(nodeId, generation = sessionGeneration) {
   if (loadedNodes.has(nodeId)) return;
 
   if (nodeId === "watchtower") {
-    if (isProbationaryRank(currentProfile?.rank)) {
-      watchtower.setData([]);
-      loadedNodes.add(nodeId);
-      return;
+    let rows = [];
+    if (can("watchtower.view")) {
+      const { data, error } = await supabaseClient
+        .from("watchtower_traces")
+        .select("id, name, affiliation, traces, status, notes")
+        .order("name", { ascending: true });
+      if (error) throw error;
+      rows = data ?? [];
     }
-    const { data, error } = await supabaseClient
-      .from("watchtower_traces")
-      .select("name, affiliation, traces, status, notes")
-      .order("name", { ascending: true });
-    if (error) throw error;
     if (generation !== sessionGeneration) return;
-    watchtower.setData(data ?? []);
+    watchtower.setData(rows);
     loadedNodes.add(nodeId);
     return;
   }
@@ -244,7 +241,7 @@ async function loadNodeData(nodeId, generation = sessionGeneration) {
 }
 
 async function submitTraceBatch(entries) {
-  if (isReadOnlyRank(currentProfile?.rank)) throw new Error("This rank has read-only access.");
+  if (!can("watchtower.record")) throw new Error("Your rank cannot record traces.");
   if (!activeUserId) throw new Error("Your sign-in session has expired. Sign in again and retry.");
 
   const rows = entries.map((entry) => ({
@@ -262,13 +259,29 @@ async function submitTraceBatch(entries) {
   if (error) throw error;
 
   const count = entries.length;
-  loadedNodes.delete("watchtower");
   try {
-    await loadNodeData("watchtower");
+    await refreshWatchtower();
     return { count, refreshed: true };
   } catch (refreshError) {
     console.error(refreshError);
     return { count, refreshed: false };
+  }
+}
+
+async function refreshWatchtower() {
+  loadedNodes.delete("watchtower");
+  await loadNodeData("watchtower");
+}
+
+async function runWatchtowerRpc(functionName, args) {
+  if (!activeUserId) throw new Error("Your sign-in session has expired. Sign in again and retry.");
+  const { error } = await supabaseClient.rpc(functionName, args);
+  if (error) throw error;
+  try {
+    await refreshWatchtower();
+  } catch (refreshError) {
+    console.error(refreshError);
+    throw new Error("Saved, but Watchtower could not refresh. Reopen the node to see the change.");
   }
 }
 
@@ -285,7 +298,7 @@ function showNodeError(nodeId, error) {
 }
 
 async function renderNode(nodeId) {
-  if (!currentProfile || !getAllowedNodes(currentProfile).some((node) => node.id === nodeId)) return;
+  if (!access.nodes.some((node) => node.id === nodeId)) return;
 
   const requestId = ++nodeRenderRequestId;
   homeBadgeRequestId += 1;
@@ -332,36 +345,29 @@ async function activateSession(session) {
 
   showAuthGate("Verifying personnel record…", { allowSignOut: true });
 
-  const { data: profile, error } = await supabaseClient
-    .from("profiles")
-    .select("user_id, agent_name, rank, flags")
-    .eq("user_id", session.user.id)
-    .maybeSingle();
-
-  if (requestId !== sessionRequestId) return;
-
-  if (error) {
+  let sessionAccess;
+  try {
+    sessionAccess = await loadAccess(supabaseClient);
+  } catch (error) {
+    if (requestId !== sessionRequestId) return;
     console.error(error);
     showAuthGate("Unable to verify your personnel record. Please try again or contact an administrator.", {
       allowSignOut: true
     });
     return;
   }
+  if (requestId !== sessionRequestId) return;
 
-  if (!profile) {
-    showAuthGate("Your personnel profile was not found. Contact an administrator.", {
-      allowSignOut: true
-    });
+  if (!sessionAccess) {
+    showAuthGate("Your personnel profile was not found. Contact an administrator.", { allowSignOut: true });
     return;
   }
 
-  currentProfile = profile;
+  access = sessionAccess;
 
-  if (!String(profile.agent_name ?? "").trim()) {
-    if (isReadOnlyRank(profile.rank)) {
-      showAuthGate("NCPD terminal profiles are read-only. Ask an administrator to set your agent name.", {
-        allowSignOut: true
-      });
+  if (!access.agentName) {
+    if (!access.can("profile.rename")) {
+      showAuthGate("This profile is read-only. Ask an administrator to set your agent name.", { allowSignOut: true });
       return;
     }
     agentNameInputEl.value = "";
@@ -373,31 +379,27 @@ async function activateSession(session) {
     return;
   }
 
-  if (!String(profile.rank ?? "").trim()) {
-    showAuthGate("Your Discord account is signed in, but a rank has not been assigned yet. Contact an administrator for access.", {
+  if (!access.rank) {
+    showAuthGate("Your agent name is on file. A rank has not been assigned yet; contact a Section Chief for access.", {
       allowSignOut: true
     });
     return;
   }
 
-  const accessibleNodes = getAllowedNodes(profile);
-  if (!accessibleNodes.length) {
-    showAuthGate("Your profile has a rank that is not configured for terminal access. Contact an administrator.", {
-      allowSignOut: true
-    });
+  if (!access.nodes.length) {
+    showAuthGate("Your rank does not grant terminal access. Contact an administrator.", { allowSignOut: true });
     return;
   }
 
   authGateEl.hidden = true;
   terminalAppEl.hidden = false;
-
   showHome();
 }
 
 async function saveAgentName(event) {
   event.preventDefault();
-  if (isReadOnlyRank(currentProfile?.rank)) {
-    authMessageEl.textContent = "NCPD terminal profiles are read-only. Ask an administrator to set your agent name.";
+  if (!can("profile.rename")) {
+    authMessageEl.textContent = "This profile is read-only. Ask an administrator to set your agent name.";
     return;
   }
   const agentName = agentNameInputEl.value.trim();
@@ -422,22 +424,16 @@ async function saveAgentName(event) {
       .maybeSingle();
   } catch (error) {
     console.error(error);
-    saveAgentNameBtn.disabled = false;
     authMessageEl.textContent = "Could not save your agent name. Check your connection and try again.";
     return;
+  } finally {
+    saveAgentNameBtn.disabled = false;
   }
 
-  saveAgentNameBtn.disabled = false;
   if (activeUserId !== userId) return;
-
-  if (result.error) {
+  if (result.error || !result.data) {
     console.error(result.error);
     authMessageEl.textContent = "Could not save your agent name. Please try again or contact an administrator.";
-    return;
-  }
-
-  if (!result.data) {
-    authMessageEl.textContent = "Your name was not saved. Check the profile update policy or contact an administrator.";
     return;
   }
 
@@ -468,11 +464,6 @@ async function signOut() {
 }
 
 async function init() {
-  if (!isConfigured()) {
-    showAuthGate("Add your Supabase project URL and publishable key in supabase-config.js to enable sign-in.");
-    return;
-  }
-
   if (!window.supabase?.createClient) {
     showAuthGate("The Supabase client could not be loaded. Refresh the page and try again.");
     return;

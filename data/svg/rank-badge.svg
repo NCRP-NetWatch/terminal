@@ -22,7 +22,6 @@
     </clipPath>
   </defs>
 
-  <!-- The Gateway supplies the wall, skyline, floor, and perimeter corners. -->
   <g clip-path="url(#gatewayFrameClip)">
     <use href="GATEWAY_BACKGROUND_URL#blackwall-backdrop" />
     <use href="GATEWAY_BACKGROUND_URL#night-city-horizon" />
@@ -42,7 +41,6 @@
     <text x="450" y="301" text-anchor="middle" class="orbit" font-size="16" font-weight="700" fill="#00f2fe" letter-spacing="3">PERSONNEL CREDENTIAL</text>
     <path d="M 284,316 H 616" fill="none" stroke="#00f2fe" stroke-width="1" opacity="0.55" />
 
-    <!-- One shield silhouette carries the translucent NetWatch wireframe globe. -->
     <g fill="none" stroke="#RANK_ACCENT#" stroke-width="1.5" opacity="0.3">
       <circle cx="450" cy="386" r="54" />
       <ellipse cx="450" cy="386" rx="25" ry="54" />

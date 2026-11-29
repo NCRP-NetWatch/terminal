@@ -232,7 +232,6 @@
     <circle id="node-dot" r="2.3" fill="#7bf0ff" opacity="0.92" />
     <circle id="anchor-dot" r="2.4" fill="#7bf0ff" opacity="0.95" />
 
-    <!-- Conduits Anchored Directly to Expanded Tower Floor Edge -->
     <path id="conduit-1" d="M 334,616 L 304,753 L 280,753" />
     <path id="conduit-2" d="M 354,626 L 322,785 L 240,785" />
     <path id="conduit-3" d="M 374,636 L 342,817 L 292,817" />
@@ -359,7 +358,6 @@
       </g>
     </g>
 
-    <!-- Expanded Isometric Floor Deck & Grounding Rim -->
     <g id="tower-expanded-floor">
       <polygon points="314,616 450,684 586,616 450,548" fill="#01070d" fill-opacity="0.78" stroke="#00f2fe" stroke-width="1.4" opacity="0.65" />
       <polygon points="314,606 450,674 586,606 450,538" fill="#03131e" fill-opacity="0.82" stroke="#7bf0ff" stroke-width="1.5" opacity="0.72" />
@@ -370,7 +368,6 @@
       <line x1="518" y1="572" x2="382" y2="640" stroke="#00f2fe" stroke-width="0.9" opacity="0.26" />
     </g>
 
-    <!-- Conduits & Floor Anchor Dots -->
     <g id="conduit-channels">
       <use href="#conduit-1" class="mf-conduit-line" />
       <use href="#anchor-dot" x="334" y="616" />

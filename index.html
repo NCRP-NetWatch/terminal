@@ -50,6 +50,8 @@
     </div>
     <div class="terminal-subsection-row">
       <nav id="subNav" class="sub-nav" aria-label="Node Selections"></nav>
+    </div>
+    <div class="terminal-subsubsection-row">
       <nav id="libraryBadgeNav" class="badge-nav" aria-label="Badges" hidden></nav>
     </div>
   </div>
@@ -190,26 +192,33 @@
 
     <section id="commandView" class="home-view" hidden>
       <h1 class="node-title">NODE-0X-COMMAND</h1>
-      <section id="commandAccessContent" aria-labelledby="accessManagerTitle">
+      <section id="commandAccessContent" aria-labelledby="personnelRosterTitle">
         <div class="home-overview">
           <div class="home-welcome">
-            <p class="home-kicker">COMMAND // PERSONNEL CONTROL</p>
-            <h2 id="accessManagerTitle" class="node-title">ACCESS MANAGER</h2>
+            <p class="home-kicker">COMMAND // PERSONNEL AUTHORITY</p>
+            <h2 id="personnelRosterTitle" class="node-title">PERSONNEL ROSTER</h2>
           </div>
-          <p class="home-intro">Personnel ranks are listed here. Rank changes require authorized Command access and are sent to Discord.</p>
+          <p class="home-intro">Ranks may be assigned only below your own and are announced on Discord. Flags are designations recorded by LIBRARY and are read-only here. Select an agent to see their access history.</p>
         </div>
-        <p class="trace-recorder-message" data-access-status role="status" aria-live="polite"></p>
-        <div class="trace-recorder-table-wrap">
-          <table class="trace-recorder-table" aria-label="Personnel ranks">
-            <thead>
-              <tr>
-                <th scope="col">Agent</th>
-                <th scope="col">Rank</th>
-                <th scope="col">Action</th>
-              </tr>
-            </thead>
-            <tbody data-access-body></tbody>
-          </table>
+        <p class="trace-recorder-message" data-roster-status role="status" aria-live="polite"></p>
+        <div class="trace-recorder-layout">
+          <div class="trace-recorder-table-wrap">
+            <table class="trace-recorder-table" aria-label="Personnel roster">
+              <thead>
+                <tr>
+                  <th scope="col">Agent</th>
+                  <th scope="col">Rank</th>
+                  <th scope="col">Flags</th>
+                  <th scope="col">Action</th>
+                </tr>
+              </thead>
+              <tbody data-roster-body></tbody>
+            </table>
+          </div>
+          <aside class="watchtower-status-key" aria-labelledby="flagLegendTitle">
+            <h3 id="flagLegendTitle">FLAG KEY</h3>
+            <dl data-flag-legend></dl>
+          </aside>
         </div>
       </section>
       <section id="commandBudgetContent" hidden aria-labelledby="budgetLedgerTitle">
@@ -269,13 +278,13 @@
       <div class="notes-panel">
         <div class="notes-heading">
           <div>
-            <p class="notes-kicker">WATCHTOWER // NETRUNNER FILE</p>
+            <p id="notesKicker" class="notes-kicker"></p>
             <h2 id="notesTitle"></h2>
           </div>
           <button id="closeNotes" class="notes-close" type="button" aria-label="Close notes">×</button>
         </div>
         <div class="notes-scanline" aria-hidden="true"></div>
-        <ol id="notesList" class="notes-list"></ol>
+        <div id="notesBody" class="notes-body"></div>
       </div>
     </dialog>
   </main>

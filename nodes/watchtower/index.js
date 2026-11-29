@@ -14,10 +14,7 @@ export function createWatchtowerNode({
   searchEl,
   sortEl,
   bodyEl,
-  notesDialogEl,
-  notesTitleEl,
-  notesListEl,
-  closeNotesEl,
+  notesDialog,
   databasePanelEl,
   recorderPanelEl,
   recorderFormEl,
@@ -30,8 +27,9 @@ export function createWatchtowerNode({
   submitBatchBtn,
   recorderMessageEl,
   onSubmitTraceBatch,
-  isProbationary = () => false,
-  isReadOnly = () => false
+  onAddNote,
+  onUpdateRunner,
+  can = () => false
 }) {
   let activePanel = "recorder";
   const database = createWatchtowerDatabase({
@@ -39,13 +37,15 @@ export function createWatchtowerNode({
     searchEl,
     sortEl,
     bodyEl,
-    notesDialogEl,
-    notesTitleEl,
-    notesListEl,
-    closeNotesEl,
+    notesDialog,
     targetSuggestionsEl,
     affiliationSuggestionsEl,
-    statusSuggestionsEl
+    statusSuggestionsEl,
+    canAddNote: () => can("watchtower.note"),
+    canInvestigate: () => can("watchtower.investigate"),
+    canManageCase: () => can("watchtower.lead"),
+    onAddNote,
+    onUpdateRunner
   });
   const recorder = createTraceRecorder({
     recorderFormEl,
@@ -59,12 +59,15 @@ export function createWatchtowerNode({
     recorderMessageEl,
     getRecords: database.getRecords,
     onSubmitTraceBatch,
-    isReadOnly
+    canRecord: () => can("watchtower.record")
   });
 
+  const PANEL_CAPABILITIES = { recorder: "watchtower.record", database: "watchtower.view" };
+  const availablePanels = () => WATCHTOWER_PANELS.filter((panel) => can(PANEL_CAPABILITIES[panel.id]));
+
   function showPanel(panel) {
-    if (isReadOnly()) panel = "database";
-    if (isProbationary() && panel === "database") panel = "recorder";
+    const available = availablePanels();
+    if (!available.some((item) => item.id === panel)) panel = available[0]?.id;
     activePanel = panel;
     databasePanelEl.hidden = panel !== "database";
     recorderPanelEl.hidden = panel !== "recorder";
@@ -77,20 +80,16 @@ export function createWatchtowerNode({
     },
     show() {
       viewEl.hidden = false;
-      if (isReadOnly()) activePanel = "database";
-      renderNavButtons(subNavEl, WATCHTOWER_PANELS.filter((panel) =>
-        isProbationary()
-          ? panel.id === "recorder"
-          : !isReadOnly() || panel.id === "database"
-      ), {
+      showPanel(activePanel);
+      renderNavButtons(subNavEl, availablePanels(), {
         activeId: activePanel,
         onSelect: showPanel
       });
-      showPanel(activePanel);
       database.render();
     },
     hide() {
       viewEl.hidden = true;
+      notesDialog.close();
     }
   };
 }

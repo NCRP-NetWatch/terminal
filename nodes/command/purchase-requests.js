@@ -1,7 +1,6 @@
 import { getWorldDatePresentation } from "../dates.js";
 import { button, cell, element } from "../dom.js";
 
-const COLUMNS = ["Submitted", "Requester", "Purchase", "Fund / NODE", "OBJCODE", "Amount", "Reason / review", "Status / action"];
 const ACTION_NAMES = { ENCUMBRANCE: "Hold funds", PURCHASE: "Record paid purchase" };
 
 export function createPurchaseRequests({
@@ -17,20 +16,18 @@ export function createPurchaseRequests({
   function renderRequest(request) {
     const row = element("tr");
     row.append(
-      cell(getWorldDatePresentation(request.submitted_at)?.label || "Unknown date", COLUMNS[0]),
-      cell(getAgentName(request.requested_by) || "Unnamed agent", COLUMNS[1]),
-      cell(`${request.purchase_id} · ${ACTION_NAMES[request.entry_type] ?? request.entry_type}`, COLUMNS[2]),
-      cell(`${request.fund_code} / ${request.division || "NODE"}`, COLUMNS[3]),
-      cell(request.object_code, COLUMNS[4]),
-      cell(formatAmount(Number(request.amount)), COLUMNS[5])
+      cell(getWorldDatePresentation(request.submitted_at)?.label || "Unknown date"),
+      cell(getAgentName(request.requested_by) || "Unnamed agent"),
+      cell(`${request.purchase_id} · ${ACTION_NAMES[request.entry_type] ?? request.entry_type}`),
+      cell(`${request.fund_code} / ${request.division || "NODE"}`),
+      cell(request.object_code),
+      cell(formatAmount(Number(request.amount)))
     );
 
-    const reasonCell = cell(request.memo || "", COLUMNS[6]);
-    if (request.review_note) {
-      reasonCell.append(element("br"), document.createTextNode(`Review: ${request.review_note}`));
-    }
+    const reasonCell = cell(request.memo || "");
+    if (request.review_note) reasonCell.append(element("small", "", `Review: ${request.review_note}`));
 
-    const statusCell = cell("", COLUMNS[7]);
+    const statusCell = cell("");
     statusCell.append(element("strong", "", request.status));
     if (isFinanceUser() && request.status === "PENDING") {
       const note = element("input", "field-search");
@@ -41,8 +38,10 @@ export function createPurchaseRequests({
       note.setAttribute("aria-label", `Review note for ${request.purchase_id}`);
       const approve = button("Approve", () => void review(request, "APPROVED", note, approve));
       const reject = button("Reject", () => void review(request, "REJECTED", note, reject));
-      reasonCell.append(element("br"), note);
-      statusCell.append(element("br"), approve, reject);
+      const actions = element("div", "button-row");
+      actions.append(approve, reject);
+      reasonCell.append(note);
+      statusCell.append(actions);
     }
 
     row.append(reasonCell, statusCell);
@@ -55,7 +54,7 @@ export function createPurchaseRequests({
       return;
     }
     const empty = cell("No budget requests.");
-    empty.colSpan = COLUMNS.length;
+    empty.colSpan = bodyEl.closest("table").tHead.rows[0].cells.length;
     const row = element("tr");
     row.append(empty);
     bodyEl.replaceChildren(row);

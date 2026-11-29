@@ -7,7 +7,7 @@ const SECTIONS = [
   { id: "documents", label: "DOCUMENTS" }
 ];
 
-export function createLibraryNode({ viewEl, contentEl, subNavEl, badges }) {
+export function createLibraryNode({ viewEl, documentsEl, contentEl, subNavEl, badges }) {
   let documents = [];
   let activeDownloadUrl;
   let activeSection = "documents";
@@ -21,7 +21,7 @@ export function createLibraryNode({ viewEl, contentEl, subNavEl, badges }) {
   function showSection(sectionId) {
     activeSection = sectionId;
     const showBadges = sectionId === "badges";
-    contentEl.hidden = showBadges;
+    documentsEl.hidden = showBadges;
     if (showBadges) {
       badges.show();
     } else {
@@ -33,7 +33,7 @@ export function createLibraryNode({ viewEl, contentEl, subNavEl, badges }) {
   function showCatalog() {
     clearDownloadUrl();
     if (!documents.length) {
-      contentEl.replaceChildren(element("p", "library-empty", "No documents are available in the Library."));
+      contentEl.replaceChildren(element("p", "panel intro", "No documents are available in the Library."));
       return;
     }
 

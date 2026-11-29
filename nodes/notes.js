@@ -1,5 +1,5 @@
 import { getWorldDatePresentation } from "./dates.js";
-import { element } from "./dom.js";
+import { element, statList } from "./dom.js";
 import { createControl } from "./fields.js";
 
 export const NOTE_KINDS = Object.freeze({
@@ -81,12 +81,12 @@ function renderNote(note) {
 
 function renderField(field) {
   if (field.type === "display") {
-    const wrapper = element("div", "notes-field notes-field-display");
-    wrapper.append(element("span", "notes-field-label", field.label), element("output", "", field.value ?? "—"));
+    const wrapper = element("div", "field field-display");
+    wrapper.append(element("span", "field-label", field.label), element("output", "", field.value ?? "—"));
     return wrapper;
   }
   if (field.type === "checkboxes") {
-    const group = element("fieldset", "notes-field notes-checkboxes");
+    const group = element("fieldset", "field field-checks");
     group.append(element("legend", "", field.label));
     for (const option of field.options) {
       const label = element("label");
@@ -101,7 +101,7 @@ function renderField(field) {
     return group;
   }
   const wide = field.type === "textarea";
-  const label = element("label", `notes-field${wide ? " notes-field-wide" : ""}`, field.label);
+  const label = element("label", `field${wide ? " field-wide" : ""}`, field.label);
   label.append(createControl({ ...field, required: false, className: wide ? undefined : "field-compact" }));
   return label;
 }
@@ -126,9 +126,9 @@ function renderForm(block) {
   message.setAttribute("aria-live", "polite");
   const submit = element("button", "button-primary", block.submitLabel ?? "Save");
   submit.type = "submit";
-  const fields = element("div", "notes-fields");
+  const fields = element("div", "field-grid");
   fields.append(...block.fields.map(renderField));
-  if (block.note) form.append(element("p", "notes-form-note", block.note));
+  if (block.note) form.append(element("p", "form-note", block.note));
   form.append(fields, submit, message);
 
   form.addEventListener("change", () => block.onChange?.(readFormValues(form, block.fields), form));
@@ -208,7 +208,7 @@ const BLOCK_RENDERERS = {
         event.preventDefault();
         select(block.tabs[(index + step + block.tabs.length) % block.tabs.length].id, true);
       });
-      const panel = element("div", "notes-tabpanel");
+      const panel = element("div", "panel");
       panel.id = `${tabId}-panel`;
       panel.setAttribute("role", "tabpanel");
       panel.setAttribute("aria-labelledby", tabId);
@@ -228,25 +228,15 @@ const DOSSIER_AREAS = ["aside", "main", "ops"];
 function renderHeaderStrip(view) {
   const strip = element("div", "notes-strip");
   if (view.tags?.length) {
-    const tags = element("ul", "notes-tags");
+    const tags = element("ul", "tag-list");
     for (const tag of view.tags) {
-      const item = element("li", "notes-tag", tag.label);
+      const item = element("li", "tag", tag.label);
       if (tag.tone) item.dataset.tone = tag.tone;
       tags.append(item);
     }
     strip.append(tags);
   }
-  if (view.stats?.length) {
-    const stats = element("dl", "notes-stats");
-    for (const stat of view.stats) {
-      const item = element("div", "notes-stat");
-      const value = element("dd", "", stat.value);
-      if (stat.meta) value.append(element("small", "", stat.meta));
-      item.append(element("dt", "", stat.label), value);
-      stats.append(item);
-    }
-    strip.append(stats);
-  }
+  if (view.stats?.length) strip.append(statList(view.stats));
   return strip;
 }
 
@@ -258,7 +248,7 @@ export function createNotesDialog({ dialogEl, kickerEl, titleEl, bodyEl, closeEl
     const section = element("section", "notes-block");
     section.dataset.type = block.type;
     if (block.tone) section.dataset.tone = block.tone;
-    if (block.heading) section.append(element("h3", "notes-block-heading", block.heading));
+    if (block.heading) section.append(element("h3", "block-heading", block.heading));
     section.append(BLOCK_RENDERERS[block.type](block, state));
     return section;
   }

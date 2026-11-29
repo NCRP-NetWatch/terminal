@@ -27,7 +27,6 @@ function buildColumns(suggestionLists, statusOptions) {
     runnerColumn("affiliation"),
     { ...RUNNER_FIELDS.status, options: statusOptions },
     {
-      className: "trace-sanction-cell",
       fields: [
         {
           name: "sanction",
@@ -155,10 +154,10 @@ export function createTraceRecorder({
     maxRows: MAX_TRACE_BATCH,
     initialRows: INITIAL_ROW_COUNT,
     onRowCreate(row) {
-      row.contextEl = element("small", "trace-target-context");
+      row.contextEl = element("small", "data-label");
       row.contextEl.setAttribute("aria-live", "polite");
       row.inputs.name.after(row.contextEl);
-      row.tierEl = element("span", "trace-sanction-tier");
+      row.tierEl = element("small", "data-label");
       row.tierEl.setAttribute("aria-hidden", "true");
       row.inputs.amount.after(row.tierEl);
       attachAutofill(row);
@@ -202,7 +201,7 @@ export function createTraceRecorder({
   }
 
   function showMessage(lines) {
-    recorderMessageEl.replaceChildren(...lines.map((line, index) => index ? [element("br"), line] : [line]).flat());
+    recorderMessageEl.textContent = lines.join("\n");
   }
 
   recorderFormEl.addEventListener("submit", async (event) => {

@@ -29,7 +29,7 @@ export function createBadgeSection({
 
     if (!tokens.length) {
       const emptyMessage = document.createElement("p");
-      emptyMessage.className = "placeholder-empty";
+      emptyMessage.className = "form-note";
       emptyMessage.textContent = "This badge has no bracketed fields to fill in.";
       fragment.append(emptyMessage);
       placeholderFieldsEl.replaceChildren(fragment);
@@ -39,7 +39,7 @@ export function createBadgeSection({
     item.fieldValues ??= {};
     for (const [index, token] of tokens.entries()) {
       const label = document.createElement("label");
-      label.className = "placeholder-field";
+      label.className = "field";
       label.append(document.createTextNode(token.slice(1, -1)));
 
       const input = document.createElement("input");

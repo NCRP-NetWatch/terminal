@@ -11,7 +11,6 @@ import { card } from "./nodes/dom.js";
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "./supabase-config.js";
 
 const READ_ONLY_PROFILE = "This profile is read-only. Ask an administrator to set your agent name.";
-const nodeLabel = (id) => NODES.find((node) => node.id === id).label;
 
 const authGateEl = document.getElementById("authGate");
 const authMessageEl = document.getElementById("authMessage");
@@ -44,8 +43,7 @@ const notesDialog = createNotesDialog({
 
 const watchtower = createWatchtowerNode({
   viewEl: document.getElementById("watchtowerView"),
-  titleEl: document.getElementById("watchtowerTitle"),
-  titleText: nodeLabel("watchtower"),
+  totalsEl: document.getElementById("traceTotals"),
   subNavEl,
   searchEl: document.getElementById("dbSearch"),
   sortEl: document.getElementById("dbSort"),
@@ -82,6 +80,7 @@ const badges = createBadgeSection({
 
 const library = createLibraryNode({
   viewEl: document.getElementById("libraryView"),
+  documentsEl: document.getElementById("libraryDocumentsView"),
   contentEl: document.getElementById("libraryContent"),
   subNavEl,
   badges

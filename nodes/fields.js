@@ -79,7 +79,7 @@ export function createEntryTable({
     const initial = { ...defaults(), ...values };
     const row = { el: element("tr"), inputs: {} };
     for (const column of columns) {
-      const td = element("td", column.fields ? column.className : "");
+      const td = element("td");
       for (const field of columnFields(column)) {
         row.inputs[field.name] = createControl(field, { value: initial[field.name] ?? field.value, label: `Row ${number} ${field.label}` });
         td.append(row.inputs[field.name]);

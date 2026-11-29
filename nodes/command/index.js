@@ -1,6 +1,6 @@
 import { filterByCapability, pickAvailable, renderNavButtons } from "../navigation.js";
 import { getWorldFiscalYear } from "../dates.js";
-import { button, cell, element, linkButton } from "../dom.js";
+import { button, cell, element, linkButton, statList } from "../dom.js";
 import { createEntryTable } from "../fields.js";
 import { formatEddies, normalizeCode, plural, sortByControl } from "../format.js";
 import {
@@ -24,11 +24,11 @@ const VIEWS = [
   { id: "modify-budget", label: "MODIFY BUDGET", capability: "budget.manage" }
 ];
 
-const BUDGET_STATUSES = {
-  "OVER COMMITTED": "hostile",
-  "NEAR LIMIT": "monitored",
-  "FULLY COMMITTED": "monitored",
-  AVAILABLE: "contained",
+const BUDGET_TONES = {
+  "OVER COMMITTED": "danger",
+  "NEAR LIMIT": "warning",
+  "FULLY COMMITTED": "warning",
+  AVAILABLE: "case",
   "NO INITIAL DEPOSIT": "neutral"
 };
 
@@ -124,18 +124,25 @@ export function createCommandNode({
 
   function renderBudget() {
     const result = getBudgetSummary(fundFilter.value);
-    totals.textContent = `Held Funds ${formatAmount(result.totalEncumbered)} · Gross Balance ${formatAmount(result.totalActuals)} · Available ${formatAmount(result.totalAvailable)}`;
+    statList([
+      { label: "Held Funds", value: formatAmount(result.totalEncumbered) },
+      { label: "Gross Balance", value: formatAmount(result.totalActuals) },
+      { label: "Available", value: formatAmount(result.totalAvailable) }
+    ], totals);
     const query = search.value.trim().toLocaleLowerCase();
     const matches = result.rows.filter((row) => [row.fund_code, row.node].join(" ").toLocaleLowerCase().includes(query));
     const shown = sortByControl(matches, sort.value, { numericFields: ["available"] });
 
     budgetBody.replaceChildren(...shown.map((row) => {
-      const status = BUDGET_STATUSES[row.status];
-      const tr = element("tr", `row-status-${status}`);
+      const tone = BUDGET_TONES[row.status];
+      const tr = element("tr");
       const fundCell = element("td");
       fundCell.append(linkButton(row.fund_code, `View budget history for fund ${row.fund_code}`, () => openAudit({ fundCode: row.fund_code })));
-      const statusCell = element("td");
-      statusCell.append(element("span", `status-${status}`, row.status));
+      const statusCell = cell(row.status, tone && "status-tone");
+      if (tone) {
+        tr.dataset.tone = tone;
+        statusCell.dataset.tone = tone;
+      }
       tr.append(
         fundCell,
         cell(row.node || "—"),
@@ -177,7 +184,7 @@ export function createCommandNode({
   }
 
   function attachEntryGuidance({ inputs }) {
-    const guidance = element("small", "ledger-entry-guidance");
+    const guidance = element("small");
     guidance.setAttribute("aria-live", "polite");
     inputs.entry_type.after(guidance);
     const updateEntryGuidance = () => {

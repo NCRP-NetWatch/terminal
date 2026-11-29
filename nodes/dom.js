@@ -5,10 +5,19 @@ export function element(tag, className, text) {
   return node;
 }
 
-export function cell(text, label) {
-  const td = element("td", "", text);
-  if (label) td.dataset.label = label;
-  return td;
+export function cell(text, className) {
+  return element("td", className, text);
+}
+
+export function statList(stats, list = element("dl", "stat-strip")) {
+  list.replaceChildren(...stats.map((stat) => {
+    const item = element("div", "stat");
+    const value = element("dd", "", stat.value);
+    if (stat.meta) value.append(element("small", "", stat.meta));
+    item.append(element("dt", "", stat.label), value);
+    return item;
+  }));
+  return list;
 }
 
 export function button(text, onClick, className = "") {

@@ -27,11 +27,14 @@ export function createPersonnelRoster({ contentEl, notesDialog, getSupabaseClien
       return td;
     }
     const descriptions = new Map(getAccess().flagCatalog.map((item) => [item.flag, item.description]));
+    const tags = element("ul", "tag-list");
     for (const flag of flags) {
-      const chip = element("span", "access-flag", flag);
-      if (descriptions.has(flag)) chip.title = descriptions.get(flag);
-      td.append(chip);
+      const tag = element("li", "tag", flag);
+      tag.dataset.tone = "case";
+      if (descriptions.has(flag)) tag.title = descriptions.get(flag);
+      tags.append(tag);
     }
+    td.append(tags);
     return td;
   }
 

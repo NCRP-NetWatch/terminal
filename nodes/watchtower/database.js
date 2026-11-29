@@ -1,11 +1,10 @@
 import { getVisibleNotes, isLogNote, normalizeNotes } from "../notes.js";
-import { cell, element, fillDatalist, linkButton } from "../dom.js";
+import { cell, element, fillDatalist, linkButton, statList } from "../dom.js";
 import { compareText, sortByControl } from "../format.js";
 import { buildRunnerFileView } from "./case-file.js";
 
 export function createWatchtowerDatabase({
-  titleEl,
-  titleText,
+  totalsEl,
   searchEl,
   sortEl,
   bodyEl,
@@ -57,6 +56,10 @@ export function createWatchtowerDatabase({
       numericFields: ["traces"],
       tiebreak: (a, b) => compareText(a.name, b.name)
     });
+    statList([
+      { label: "Targets", value: String(records.length) },
+      { label: "Shown", value: String(rows.length) }
+    ], totalsEl);
 
     bodyEl.replaceChildren(...rows.map((row) => {
       const tableRow = element("tr");
@@ -74,11 +77,8 @@ export function createWatchtowerDatabase({
       const nameCell = element("td");
       nameCell.append(nameButton);
 
-      const statusCell = cell(row.status ?? "");
-      if (tone) {
-        statusCell.className = "status-tone";
-        statusCell.dataset.tone = tone;
-      }
+      const statusCell = cell(row.status ?? "", tone && "status-tone");
+      if (tone) statusCell.dataset.tone = tone;
       tableRow.append(nameCell, cell(row.affiliation ?? ""), statusCell, cell(row.traces ?? ""));
       return tableRow;
     }));
@@ -115,7 +115,6 @@ export function createWatchtowerDatabase({
           ...getVisibleNotes(getNotes(row)).map((note) => note.text)
         ].map((value) => String(value ?? "").toLowerCase())
       }));
-      titleEl.textContent = `${titleText} (${records.length})`;
       updateSuggestions();
       renderRows();
     },

@@ -12,15 +12,12 @@ const TOPICS = [
 ];
 
 export function createSchoolhouseNode({ viewEl }) {
-  const content = viewEl.querySelector("[data-schoolhouse-content]");
+  const list = viewEl.querySelector("[data-schoolhouse-content]");
 
   return {
     show() {
       viewEl.hidden = false;
-      if (content.childElementCount) return;
-      const list = element("ul");
-      list.append(...TOPICS.map((topic) => element("li", "", topic)));
-      content.append(element("h2", "kicker", "PROBATIONARY AGENT INSTRUCTION"), list);
+      if (!list.childElementCount) list.append(...TOPICS.map((topic) => element("li", "note-title", topic)));
     },
     hide() {
       viewEl.hidden = true;

@@ -22,8 +22,7 @@ function renderStatusKey(listEl, statuses) {
 
 export function createWatchtowerNode({
   viewEl,
-  titleEl,
-  titleText,
+  totalsEl,
   subNavEl,
   searchEl,
   sortEl,
@@ -108,8 +107,7 @@ export function createWatchtowerNode({
   }
 
   const database = createWatchtowerDatabase({
-    titleEl,
-    titleText,
+    totalsEl,
     searchEl,
     sortEl,
     bodyEl,

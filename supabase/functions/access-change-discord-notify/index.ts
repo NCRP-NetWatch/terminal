@@ -1,6 +1,8 @@
 import { escapeDiscordText } from "../_shared/discord.js";
 import { corsHeaders, jsonResponse } from "../_shared/http.js";
 
+// Announces a rank change that the caller just made. The change is read back from
+// public.access_log with the caller's own token, so RLS decides what they may announce.
 Deno.serve(async (request) => {
   if (request.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (request.method !== "POST") return jsonResponse({ error: "Method not allowed" }, 405, corsHeaders);

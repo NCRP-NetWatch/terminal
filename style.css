@@ -437,7 +437,7 @@ h1.node-title { font-size: var(--type-title); }
 .trace-sanction-tier { display: block; margin-top: var(--sp-0); }
 .trace-sanction-tier:empty { display: none; }
 
-.key-stack { display: grid; align-content: start; gap: var(--sp-4); }
+.key-stack { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); align-items: start; gap: var(--sp-4); }
 .key-panel { padding: var(--sp-3); }
 .key-panel h3 { margin-bottom: var(--sp-3); }
 .key-panel dl { margin: 0; }
@@ -508,6 +508,7 @@ h1.node-title { font-size: var(--type-title); }
 #commandBudgetContent .filter-bar { display: grid; grid-template-columns: auto minmax(130px, 1fr) auto auto; }
 #commandBudgetContent .filter-bar > * { min-width: 0; }
 
+.budget-form-layout { grid-template-columns: minmax(0, 1fr) minmax(440px, 600px); }
 .budget-form-layout > form > .filter-bar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .budget-form-layout .filter-bar label { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; justify-items: stretch; gap: var(--sp-1); }
 .budget-form-layout :is(input, select) { width: 100%; }

@@ -1,4 +1,5 @@
 import { getWorldDateSortValue } from "../dates.js";
+import { compareText, normalizeCode } from "../format.js";
 
 const ENTRY_TYPES = new Set(["INITIAL_DEPOSIT", "ACTUAL", "DEPOSIT", "ENCUMBRANCE", "LIQUIDATION", "PURCHASE", "CREDIT"]);
 function cents(amount) {
@@ -16,16 +17,28 @@ function cents(amount) {
 }
 const dollars = (amount) => amount / 100;
 const amountCents = (row) => Number.isFinite(Number(row.amount)) ? cents(row.amount) : 0;
-const textCompare = (a, b) => String(a || "").localeCompare(String(b || ""), undefined, { numeric: true, sensitivity: "base" });
 const INITIAL_DEPOSIT_MARKER = "[INITIAL DEPOSIT]";
 
 export function isInitialDeposit(row) {
-  return row.entry_type === "APPROPRIATION"
-    && String(row.memo ?? "").trim().toUpperCase().startsWith(INITIAL_DEPOSIT_MARKER);
+  return row.entry_type === "APPROPRIATION" && normalizeCode(row.memo).startsWith(INITIAL_DEPOSIT_MARKER);
+}
+
+export function getReferenceLabel(entryType) {
+  return entryType === "CREDIT" ? "Withdrawal ID" : "Purchase ID";
+}
+
+export function getEntryLabel(row) {
+  if (isInitialDeposit(row)) return "INITIAL DEPOSIT";
+  return { ACTUAL: "CASH BALANCE", CREDIT: "WITHDRAW MONEY", LIQUIDATION: "HOLD RELEASED" }[row.entry_type] ?? row.entry_type;
+}
+
+export function findFundOwnerNode(rows, fundCode) {
+  const fund = normalizeCode(fundCode);
+  return rows.find((row) => isInitialDeposit(row) && normalizeCode(row.fund_code) === fund)?.division || "";
 }
 
 const commitmentKey = (row) => [
-  String(row.fund_code ?? "").trim().toUpperCase(),
+  normalizeCode(row.fund_code),
   String(row.division ?? "").trim(),
   String(row.object_code ?? "").trim(),
   String(row.ref_id ?? "").trim()
@@ -74,9 +87,7 @@ export function getOpenCommitments(rows) {
   for (const [pairKey, counts] of legacyPairs) {
     const pairedAmount = Math.min(counts.liquidation, counts.purchase) * counts.amount;
     if (!pairedAmount) continue;
-    const pair = JSON.parse(pairKey);
-    if (!pair) continue;
-    const commitment = commitments.get(pair[0]);
+    const commitment = commitments.get(JSON.parse(pairKey)[0]);
     if (commitment) commitment.amountCents += pairedAmount;
   }
   return [...commitments.values()]
@@ -101,7 +112,7 @@ export function aggregateBudgetRows(rows, { fundCode } = {}) {
   const entries = Array.isArray(rows) ? rows : [];
   const histories = new Map();
   for (const [index, row] of entries.entries()) {
-    const fund = String(row.fund_code ?? "").trim().toUpperCase();
+    const fund = normalizeCode(row.fund_code);
     if (!fund) continue;
     const history = histories.get(fund) ?? [];
     history.push({ row, index, time: rowTime(row, index) });
@@ -109,7 +120,7 @@ export function aggregateBudgetRows(rows, { fundCode } = {}) {
   }
   const selectedFund = fundCode === undefined || fundCode === ""
     ? undefined
-    : String(fundCode).trim().toUpperCase();
+    : normalizeCode(fundCode);
   const summary = [];
 
   for (const [fund, indexedHistory] of histories) {
@@ -139,7 +150,7 @@ export function aggregateBudgetRows(rows, { fundCode } = {}) {
     const ownerNode = String(initialDeposit?.division ?? "").trim();
     const nodes = ownerNode
       ? [ownerNode]
-      : [...new Set(openCommitments.map((item) => String(item.division ?? "").trim()).filter(Boolean))].sort(textCompare);
+      : [...new Set(openCommitments.map((item) => String(item.division ?? "").trim()).filter(Boolean))].sort(compareText);
     const availableCents = hasInitialDeposit ? actualsCents - encumberedCents : undefined;
     const heldRatio = hasInitialDeposit && actualsCents > 0
       ? encumberedCents / actualsCents
@@ -162,12 +173,12 @@ export function aggregateBudgetRows(rows, { fundCode } = {}) {
     });
   }
 
-  summary.sort((a, b) => textCompare(a.fund_code, b.fund_code));
+  summary.sort((a, b) => compareText(a.fund_code, b.fund_code));
   return { rows: summary, ...summarizeFunds(summary) };
 }
 
 export function filterBudgetSummary(summary, fundCode) {
-  const selectedFund = String(fundCode ?? "").trim().toUpperCase();
+  const selectedFund = normalizeCode(fundCode);
   if (!selectedFund) return summary;
 
   const rows = summary.rows.filter((row) => row.fund_code === selectedFund);
@@ -178,7 +189,7 @@ export function getAuditTrail(rows, { fiscalYear, fundCode, division, objectCode
   return (Array.isArray(rows) ? rows : [])
     .filter((row) => {
       if (fiscalYear !== undefined && Number(row.fiscal_year) !== Number(fiscalYear)) return false;
-      if (fundCode !== undefined && String(row.fund_code ?? "").toUpperCase() !== String(fundCode).toUpperCase()) return false;
+      if (fundCode !== undefined && normalizeCode(row.fund_code) !== normalizeCode(fundCode)) return false;
       if (purchaseId !== undefined) return row.ref_id === purchaseId;
       return (division === undefined || row.division === division)
         && (objectCode === undefined || row.object_code === objectCode);
@@ -194,17 +205,17 @@ export function validateLedgerBatch(entries, existingRows = [], activeNodeNames 
   const normalized = (Array.isArray(entries) ? entries : []).map((entry) => ({
     ...entry,
     fiscal_year: Number(entry.fiscal_year),
-    fund_code: String(entry.fund_code || "").trim().toUpperCase(),
+    fund_code: normalizeCode(entry.fund_code),
     division: String(entry.division || "").trim(),
     object_code: String(entry.object_code || "").trim(),
     ref_id: String(entry.ref_id || "").trim() || null,
-    entry_type: String(entry.entry_type || "").trim().toUpperCase(),
+    entry_type: normalizeCode(entry.entry_type),
     amount: Number(entry.amount),
     memo: String(entry.memo || "").trim() || null
   }));
   const existingInitialFunds = new Set((Array.isArray(existingRows) ? existingRows : [])
     .filter(isInitialDeposit)
-    .map((row) => String(row.fund_code ?? "").trim().toUpperCase()));
+    .map((row) => normalizeCode(row.fund_code)));
   const initialFunds = new Set(existingInitialFunds);
   const newInitialFunds = new Set();
   const actualFundsInBatch = new Set();
@@ -230,7 +241,7 @@ export function validateLedgerBatch(entries, existingRows = [], activeNodeNames 
     if (entry.entry_type === "INITIAL_DEPOSIT") {
       if (initialFunds.has(entry.fund_code)) {
         errors.push("Row " + number + ": an initial deposit already exists for fund " + entry.fund_code + ". It cannot be changed or replaced.");
-      } else if ((Array.isArray(existingRows) ? existingRows : []).some((row) => String(row.fund_code ?? "").trim().toUpperCase() === entry.fund_code)) {
+      } else if ((Array.isArray(existingRows) ? existingRows : []).some((row) => normalizeCode(row.fund_code) === entry.fund_code)) {
         errors.push("Row " + number + ": the initial deposit must be the first ledger entry for fund " + entry.fund_code + ".");
       } else {
         initialFunds.add(entry.fund_code);
@@ -238,9 +249,7 @@ export function validateLedgerBatch(entries, existingRows = [], activeNodeNames 
       }
     }
 
-    if (entry.entry_type !== "INITIAL_DEPOSIT" && !existingInitialFunds.has(entry.fund_code)) {
-      errors.push("Row " + number + ": post the fund's initial deposit in a separate batch before recording other activity.");
-    } else if (entry.entry_type !== "INITIAL_DEPOSIT" && newInitialFunds.has(entry.fund_code)) {
+    if (entry.entry_type !== "INITIAL_DEPOSIT" && (!existingInitialFunds.has(entry.fund_code) || newInitialFunds.has(entry.fund_code))) {
       errors.push("Row " + number + ": post the fund's initial deposit in a separate batch before recording other activity.");
     }
 
@@ -254,14 +263,13 @@ export function validateLedgerBatch(entries, existingRows = [], activeNodeNames 
     .filter((row) => row.actuals !== undefined)
     .map((row) => [row.fund_code, { cash: cents(row.actuals), commitments: new Map() }]));
   for (const item of getOpenCommitments(existingRows)) {
-    const fund = String(item.fund_code ?? "").trim().toUpperCase();
+    const fund = normalizeCode(item.fund_code);
     const state = openingFunds.get(fund);
     if (state) state.commitments.set(commitmentMapKey(item), cents(item.open_amount));
   }
 
   const actualFundRows = new Map();
-  normalized.forEach((entry, index) => {
-    const number = index + 1;
+  normalized.forEach((entry) => {
     if (entry.entry_type === "ACTUAL") actualFundRows.set(entry.fund_code, (actualFundRows.get(entry.fund_code) || 0) + 1);
   });
 

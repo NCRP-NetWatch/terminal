@@ -7,7 +7,12 @@ import { loadBadge, loadBadgeEntries, namespaceBadgeSvgIds, renderBadgeSvg } fro
 import { NODES, createAccess, loadAccess } from "./nodes/access.js";
 import { renderNavButtons } from "./nodes/navigation.js";
 import { createNotesDialog } from "./nodes/notes.js";
+import { card } from "./nodes/dom.js";
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "./supabase-config.js";
+
+const SESSION_EXPIRED = "Your sign-in session has expired. Sign in again and retry.";
+const READ_ONLY_PROFILE = "This profile is read-only. Ask an administrator to set your agent name.";
+const nodeLabel = (id) => NODES.find((node) => node.id === id).label;
 
 const authGateEl = document.getElementById("authGate");
 const authMessageEl = document.getElementById("authMessage");
@@ -24,7 +29,8 @@ const homeNodeGridEl = document.getElementById("homeNodeGrid");
 const nodeNavEl = document.getElementById("nodeNav");
 const subNavEl = document.getElementById("subNav");
 const signOutBtn = document.getElementById("signOutBtn");
-const libraryContentEl = document.getElementById("libraryContent");
+
+for (const node of NODES) document.querySelector(`#${node.id}View > .node-title`).textContent = node.label;
 
 let access = createAccess(null);
 const can = (capability) => access.can(capability);
@@ -40,6 +46,7 @@ const notesDialog = createNotesDialog({
 const watchtower = createWatchtowerNode({
   viewEl: document.getElementById("watchtowerView"),
   titleEl: document.getElementById("watchtowerTitle"),
+  titleText: nodeLabel("watchtower"),
   subNavEl,
   searchEl: document.getElementById("dbSearch"),
   sortEl: document.getElementById("dbSort"),
@@ -49,9 +56,11 @@ const watchtower = createWatchtowerNode({
   recorderPanelEl: document.getElementById("watchtowerRecorderPanel"),
   recorderFormEl: document.getElementById("traceRecorderForm"),
   recorderRowsEl: document.getElementById("traceRecorderRows"),
-  targetSuggestionsEl: document.getElementById("watchtowerTargetSuggestions"),
-  affiliationSuggestionsEl: document.getElementById("watchtowerAffiliationSuggestions"),
-  statusSuggestionsEl: document.getElementById("watchtowerStatusSuggestions"),
+  suggestionLists: {
+    name: document.getElementById("watchtowerTargetSuggestions"),
+    affiliation: document.getElementById("watchtowerAffiliationSuggestions"),
+    status: document.getElementById("watchtowerStatusSuggestions")
+  },
   addRowBtn: document.getElementById("addTraceRow"),
   rowCountEl: document.getElementById("traceRowCount"),
   submitBatchBtn: document.getElementById("submitTraceBatch"),
@@ -85,15 +94,13 @@ const badges = createBadgeSection({
 
 const library = createLibraryNode({
   viewEl: document.getElementById("libraryView"),
-  contentEl: libraryContentEl,
+  contentEl: document.getElementById("libraryContent"),
   subNavEl,
-  badgeNavEl: document.getElementById("libraryBadgeNav"),
   badges
 });
 
 const schoolhouse = createSchoolhouseNode({
-  viewEl: document.getElementById("schoolhouseView"),
-  subNavEl
+  viewEl: document.getElementById("schoolhouseView")
 });
 
 const command = createCommandNode({
@@ -150,30 +157,26 @@ function renderNodeNav(activeId = activeNodeId) {
   });
 }
 
+function hideNodes(exceptId) {
+  notesDialog.close();
+  for (const [nodeId, controller] of Object.entries(nodeControllers)) {
+    if (nodeId !== exceptId) controller.hide();
+  }
+}
+
 function showHome() {
   if (!access.userId) return;
   nodeRenderRequestId += 1;
   activeNodeId = "home";
   homeTitleEl.textContent = `${access.rank} ${access.agentName}`;
   void renderHomeBadge(access);
-  homeNodeGridEl.replaceChildren(...access.nodes.map((node) => {
-    const card = document.createElement("button");
-    card.type = "button";
-    card.className = "home-node-card";
-    const label = document.createElement("span");
-    label.className = "home-node-label";
-    label.textContent = node.label;
-    const title = document.createElement("strong");
-    title.className = "home-node-title";
-    title.textContent = node.title;
-    const description = document.createElement("span");
-    description.className = "home-node-description";
-    description.textContent = node.description;
-    card.append(label, title, description);
-    card.addEventListener("click", () => void renderNode(node.id));
-    return card;
-  }));
-  for (const controller of Object.values(nodeControllers)) controller.hide();
+  homeNodeGridEl.replaceChildren(...access.nodes.map((node) => card({
+    label: node.label,
+    title: node.title,
+    description: node.description,
+    onClick: () => void renderNode(node.id)
+  })));
+  hideNodes();
   homeViewEl.hidden = false;
   subNavEl.replaceChildren();
   renderNodeNav("home");
@@ -242,7 +245,7 @@ async function loadNodeData(nodeId, generation = sessionGeneration) {
 
 async function submitTraceBatch(entries) {
   if (!can("watchtower.record")) throw new Error("Your rank cannot record traces.");
-  if (!activeUserId) throw new Error("Your sign-in session has expired. Sign in again and retry.");
+  if (!activeUserId) throw new Error(SESSION_EXPIRED);
 
   const rows = entries.map((entry) => ({
     target_name: entry.name,
@@ -276,7 +279,7 @@ async function refreshWatchtower() {
 }
 
 async function runWatchtowerRpc(functionName, args) {
-  if (!activeUserId) throw new Error("Your sign-in session has expired. Sign in again and retry.");
+  if (!activeUserId) throw new Error(SESSION_EXPIRED);
   const { error } = await supabaseClient.rpc(functionName, args);
   if (error) throw error;
   try {
@@ -290,13 +293,7 @@ async function runWatchtowerRpc(functionName, args) {
 function showNodeError(nodeId, error) {
   const message = `Unable to load this node. ${error.message ?? error}`;
   subNavEl.replaceChildren(document.createTextNode(message));
-
-  if (nodeId === "library") {
-    const errorEl = document.createElement("p");
-    errorEl.className = "library-error";
-    errorEl.textContent = message;
-    libraryContentEl.replaceChildren(errorEl);
-  }
+  nodeControllers[nodeId].showError?.(message);
 }
 
 async function renderNode(nodeId) {
@@ -306,15 +303,8 @@ async function renderNode(nodeId) {
   homeBadgeRequestId += 1;
   activeNodeId = nodeId;
   homeViewEl.hidden = true;
-  for (const btn of nodeNavEl.querySelectorAll("button[data-nav-id]")) {
-    const isCurrent = btn.dataset.navId === nodeId;
-    btn.classList.toggle("active", isCurrent);
-    btn.setAttribute("aria-current", isCurrent ? "page" : "false");
-  }
-
-  for (const [otherId, controller] of Object.entries(nodeControllers)) {
-    if (otherId !== nodeId) controller.hide();
-  }
+  renderNodeNav(nodeId);
+  hideNodes(nodeId);
 
   subNavEl.replaceChildren(document.createTextNode("CONNECTING TO NODE…"));
   nodeControllers[nodeId].show();
@@ -322,6 +312,7 @@ async function renderNode(nodeId) {
   try {
     await loadNodeData(nodeId);
     if (requestId !== nodeRenderRequestId) return;
+    subNavEl.replaceChildren();
     nodeControllers[nodeId].show();
   } catch (error) {
     if (requestId !== nodeRenderRequestId) return;
@@ -369,7 +360,7 @@ async function activateSession(session) {
 
   if (!access.agentName) {
     if (!access.can("profile.rename")) {
-      showAuthGate("This profile is read-only. Ask an administrator to set your agent name.", { allowSignOut: true });
+      showAuthGate(READ_ONLY_PROFILE, { allowSignOut: true });
       return;
     }
     agentNameInputEl.value = "";
@@ -401,7 +392,7 @@ async function activateSession(session) {
 async function saveAgentName(event) {
   event.preventDefault();
   if (!can("profile.rename")) {
-    authMessageEl.textContent = "This profile is read-only. Ask an administrator to set your agent name.";
+    authMessageEl.textContent = READ_ONLY_PROFILE;
     return;
   }
   const agentName = agentNameInputEl.value.trim();

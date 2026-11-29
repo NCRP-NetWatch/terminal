@@ -1,10 +1,10 @@
-import { FINE_RANGE, SANCTIONS, getSanctionTier } from "./case-file.js";
+import { plural } from "../format.js";
+import { FINE_RANGE, MAX_TRACE_BATCH as MAX_ROW_COUNT, SANCTIONS, getSanctionTier, validateSanction } from "./rules.js";
 
 const INITIAL_ROW_COUNT = 10;
-const MAX_ROW_COUNT = 30;
 const nameKey = (value) => String(value ?? "").trim().toLocaleLowerCase();
 
-export function projectTraceCounts(names, records) {
+function projectTraceCounts(names, records) {
   const saved = new Map(records.map((record) => [nameKey(record.name), Math.max(0, Number(record.traces) || 0)]));
   const pending = new Map();
   return names.map((name) => {
@@ -16,27 +16,10 @@ export function projectTraceCounts(names, records) {
   });
 }
 
-export function validateSanction({ sanction, amount }, traceCount) {
-  if (!sanction) return "";
-  if (!SANCTIONS[sanction]) return "Choose a listed sanction.";
-  if (traceCount < SANCTIONS[sanction].minTraces) {
-    return `${SANCTIONS[sanction].label} needs ${SANCTIONS[sanction].minTraces} confirmed traces; this would be trace ${traceCount}.`;
-  }
-  if (sanction === "FINE") {
-    const value = Number(amount);
-    if (!Number.isInteger(value) || value < FINE_RANGE.min || value > FINE_RANGE.max) {
-      return `Fines must be a whole amount from ${FINE_RANGE.min} to ${FINE_RANGE.max.toLocaleString()} eddies.`;
-    }
-  }
-  return "";
-}
-
 export function createTraceRecorder({
   recorderFormEl,
   recorderRowsEl,
-  targetSuggestionsEl,
-  affiliationSuggestionsEl,
-  statusSuggestionsEl,
+  suggestionLists,
   addRowBtn,
   rowCountEl,
   submitBatchBtn,
@@ -51,9 +34,12 @@ export function createTraceRecorder({
     addRowBtn.disabled = count >= MAX_ROW_COUNT;
   }
 
+  const getRows = () => [...recorderRowsEl.querySelectorAll("tr")];
+  const getRowCounts = (rows) => projectTraceCounts(rows.map((row) => row.querySelector('[name="name"]').value), getRecords());
+
   function refreshSanctions() {
-    const rows = [...recorderRowsEl.querySelectorAll("tr")];
-    const counts = projectTraceCounts(rows.map((row) => row.querySelector('[name="name"]').value), getRecords());
+    const rows = getRows();
+    const counts = getRowCounts(rows);
     rows.forEach((row, index) => {
       const select = row.querySelector('[name="sanction"]');
       const fine = row.querySelector('[name="amount"]');
@@ -103,7 +89,7 @@ export function createTraceRecorder({
 
   function addRow() {
     if (recorderRowsEl.childElementCount >= MAX_ROW_COUNT) {
-      recorderMessageEl.textContent = "A batch can contain up to 30 rows.";
+      recorderMessageEl.textContent = `A batch can contain up to ${MAX_ROW_COUNT} rows.`;
       return;
     }
 
@@ -116,12 +102,6 @@ export function createTraceRecorder({
       { name: "sanction" },
       { name: "note", label: `Row ${rowNumber} notes and sanction reason`, maxLength: 1000 }
     ];
-    const suggestionLists = {
-      name: targetSuggestionsEl,
-      affiliation: affiliationSuggestionsEl,
-      status: statusSuggestionsEl
-    };
-
     for (const field of fields) {
       if (field.name === "sanction") {
         row.append(buildSanctionCell(rowNumber));
@@ -147,26 +127,17 @@ export function createTraceRecorder({
     let autoFilledDetails = {};
     const fillSavedTargetDetails = () => {
       const target = getRecords().find((record) => nameKey(record.name) === nameKey(nameInput.value));
-      if (target) {
-        const nextAutoFilledDetails = {};
-        for (const [field, input] of Object.entries(detailsInputs)) {
-          const wasAutoFilled = Object.prototype.hasOwnProperty.call(autoFilledDetails, field)
-            && input.value === autoFilledDetails[field];
-          if (!input.value.trim() || wasAutoFilled) {
-            input.value = target[field] ?? "";
-            nextAutoFilledDetails[field] = input.value;
-          }
+      const nextAutoFilledDetails = {};
+      for (const [field, input] of Object.entries(detailsInputs)) {
+        const wasAutoFilled = Object.hasOwn(autoFilledDetails, field) && input.value === autoFilledDetails[field];
+        if (target && (!input.value.trim() || wasAutoFilled)) {
+          input.value = target[field] ?? "";
+          nextAutoFilledDetails[field] = input.value;
+        } else if (!target && wasAutoFilled) {
+          input.value = "";
         }
-        autoFilledDetails = nextAutoFilledDetails;
-      } else {
-        for (const [field, input] of Object.entries(detailsInputs)) {
-          if (Object.prototype.hasOwnProperty.call(autoFilledDetails, field)
-            && input.value === autoFilledDetails[field]) {
-            input.value = "";
-          }
-        }
-        autoFilledDetails = {};
       }
+      autoFilledDetails = nextAutoFilledDetails;
       refreshSanctions();
     };
     nameInput.addEventListener("input", fillSavedTargetDetails);
@@ -188,8 +159,8 @@ export function createTraceRecorder({
     event.preventDefault();
     if (!canRecord()) return;
     refreshSanctions();
-    const rows = [...recorderRowsEl.querySelectorAll("tr")];
-    const counts = projectTraceCounts(rows.map((row) => row.querySelector('[name="name"]').value), getRecords());
+    const rows = getRows();
+    const counts = getRowCounts(rows);
     const entries = [];
     for (const [index, row] of rows.entries()) {
       const value = (name) => row.querySelector(`[name="${name}"]`).value.trim();
@@ -233,7 +204,7 @@ export function createTraceRecorder({
       const result = await onSubmitTraceBatch(entries);
       resetRows();
       const sanctions = entries.filter((entry) => entry.sanction).length;
-      recorderMessageEl.textContent = `${result.count} trace${result.count === 1 ? "" : "s"}${sanctions ? ` and ${sanctions} sanction${sanctions === 1 ? "" : "s"}` : ""} recorded.${result.refreshed ? " Watchtower is up to date." : " Saved; the database view will refresh next time you open it."}`;
+      recorderMessageEl.textContent = `${plural(result.count, "trace")}${sanctions ? ` and ${plural(sanctions, "sanction")}` : ""} recorded.${result.refreshed ? " Watchtower is up to date." : " Saved; the database view will refresh next time you open it."}`;
     } catch (error) {
       console.error(error);
       recorderMessageEl.textContent = `Trace batch was not submitted. ${error.message ?? "Check your connection and try again."}`;

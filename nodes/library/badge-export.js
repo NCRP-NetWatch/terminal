@@ -1,3 +1,5 @@
+import { GATEWAY_SVG_URL, fetchText, rewriteUrlReferences } from "../badges.js";
+
 const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
 const GATEWAY_RESOURCE_IDS = [
   "blackwall-backdrop",
@@ -11,8 +13,7 @@ function rewriteReferences(root, idMap) {
     if (element.id && idMap.has(element.id)) element.id = idMap.get(element.id);
 
     for (const attribute of [...element.attributes]) {
-      let value = attribute.value.replace(/url\(\s*(['"]?)#([^)'"\s]+)\1\s*\)/g,
-        (match, quote, id) => `url(${quote}#${idMap.get(id) ?? id}${quote})`);
+      let value = rewriteUrlReferences(attribute.value, idMap);
       if ((attribute.name === "href" || attribute.name === "xlink:href") && value.startsWith("#")) {
         value = `#${idMap.get(value.slice(1)) ?? value.slice(1)}`;
       }
@@ -20,8 +21,7 @@ function rewriteReferences(root, idMap) {
     }
 
     if (element.localName === "style") {
-      element.textContent = element.textContent.replace(/url\(\s*(['"]?)#([^)'"\s]+)\1\s*\)/g,
-        (match, quote, id) => `url(${quote}#${idMap.get(id) ?? id}${quote})`);
+      element.textContent = rewriteUrlReferences(element.textContent, idMap);
     }
   }
 }
@@ -33,11 +33,7 @@ export async function makeBadgeExportSvg(svgText) {
     throw new Error("Could not prepare the badge SVG for download");
   }
 
-  const gatewayResponse = await fetch("./data/svg/gateway.svg");
-  if (!gatewayResponse.ok) {
-    throw new Error(`Could not load the badge background (${gatewayResponse.status})`);
-  }
-  const gatewayDocument = parser.parseFromString(await gatewayResponse.text(), "image/svg+xml");
+  const gatewayDocument = parser.parseFromString(await fetchText(GATEWAY_SVG_URL), "image/svg+xml");
   if (gatewayDocument.querySelector("parsererror")) {
     throw new Error("Could not load the badge background");
   }

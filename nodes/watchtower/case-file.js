@@ -1,5 +1,7 @@
 import { CASE_KINDS, NOTE_KINDS, isLogNote } from "../notes.js";
 import { getWorldDatePresentation } from "../dates.js";
+import { formatEddies, plural } from "../format.js";
+import { FINE_RANGE, STATUS_TONES, describeSanction, getRunnerStatus, getSanctionTier } from "./rules.js";
 
 export const CASE_GROUNDS = Object.freeze([
   { value: "ATTACK", label: "Attack on NetWatch personnel or infrastructure" },
@@ -16,13 +18,6 @@ export const CASE_ENTRY_TYPES = Object.freeze([
   { value: NOTE_KINDS.NOTE, label: "General note" }
 ]);
 
-export const SANCTIONS = Object.freeze({
-  WARNING: { label: "Warning", minTraces: 1 },
-  FINE: { label: "Fine", minTraces: 2 },
-  AUDIT_CHAIR: { label: "Audit Chair", minTraces: 3 }
-});
-export const FINE_RANGE = Object.freeze({ min: 200, max: 100000 });
-
 const KIND_LABELS = {
   NOTE: "Note",
   TRACE: "Trace",
@@ -35,21 +30,8 @@ const KIND_LABELS = {
   ASSOCIATE: "Associate",
   SANCTION: "Sanction"
 };
-const STATUS_TONES = { HOSTILE: "danger", DANGEROUS: "danger", MONITORED: "warning", CONTAINED: "case" };
-const eddies = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 });
 const groundLabel = (value) => CASE_GROUNDS.find((ground) => ground.value === value)?.label ?? value;
 const dateLabel = (value) => getWorldDatePresentation(value)?.label ?? value ?? "";
-
-export function getSanctionTier(traces) {
-  const count = Math.max(0, Math.trunc(Number(traces) || 0));
-  return {
-    count,
-    tier: count >= 3 ? "Third or later" : count === 2 ? "Second" : count === 1 ? "First" : "No confirmed traces",
-    allowed: Object.entries(SANCTIONS)
-      .filter(([, sanction]) => count >= sanction.minTraces)
-      .map(([value, sanction]) => ({ value, label: sanction.label }))
-  };
-}
 
 export function getCaseState(notes) {
   let current = null;
@@ -110,14 +92,9 @@ function toTimelineNote(note) {
 
 const caseCode = (number) => `CASE-${String(number).padStart(3, "0")}`;
 
-function describeSanction(note) {
-  const label = SANCTIONS[note.details.sanction]?.label ?? "Sanction";
-  return note.details.sanction === "FINE" ? `${label} · €$${eddies.format(Number(note.details.amount) || 0)}` : label;
-}
-
 export function buildCaseFileView(row, notes, { access, lists, actions }) {
   const status = String(row.status ?? "").trim();
-  const statusTone = STATUS_TONES[status.toUpperCase()];
+  const statusTone = STATUS_TONES[getRunnerStatus(status)];
   const sanctionTier = getSanctionTier(row.traces);
   const { current } = getCaseState(notes);
   const caseOpen = Boolean(current?.open);
@@ -144,7 +121,7 @@ export function buildCaseFileView(row, notes, { access, lists, actions }) {
       area: "aside",
       heading: "Sanction record",
       emptyText: "No sanctions recorded.",
-      notes: sanctionHistory.sanctions.map((note) => ({ ...note, title: describeSanction(note), tone: "warning" })).reverse()
+      notes: sanctionHistory.sanctions.map((note) => ({ ...note, title: describeSanction(note.details.sanction, note.details.amount), tone: "warning" })).reverse()
     },
     {
       type: "notes",
@@ -216,7 +193,7 @@ export function buildCaseFileView(row, notes, { access, lists, actions }) {
         submitLabel: "Record sanction",
         fields: [
           { name: "sanction", label: "Sanction", type: "select", value: sanctionTier.allowed[0].value, options: sanctionTier.allowed },
-          { name: "amount", label: `Fine (€$${eddies.format(FINE_RANGE.min)}–${eddies.format(FINE_RANGE.max)})`, type: "number", min: FINE_RANGE.min, max: FINE_RANGE.max },
+          { name: "amount", label: `Fine (${formatEddies(FINE_RANGE.min)}–${formatEddies(FINE_RANGE.max)})`, type: "number", min: FINE_RANGE.min, max: FINE_RANGE.max },
           { name: "text", label: "Reason", type: "textarea", rows: 2, maxLength: 800 }
         ],
         onChange: (values, form) => {
@@ -310,7 +287,7 @@ export function buildCaseFileView(row, notes, { access, lists, actions }) {
     stats: [
       { label: "Times traced", value: String(sanctionTier.count) },
       { label: "Trace tier", value: sanctionTier.tier },
-      { label: "Fines assessed", value: sanctionHistory.fineCount ? `€$${eddies.format(sanctionHistory.fineTotal)}` : "—", meta: sanctionHistory.fineCount ? `${sanctionHistory.fineCount} fine${sanctionHistory.fineCount === 1 ? "" : "s"}` : "" },
+      { label: "Fines assessed", value: sanctionHistory.fineCount ? formatEddies(sanctionHistory.fineTotal) : "—", meta: sanctionHistory.fineCount ? plural(sanctionHistory.fineCount, "fine") : "" },
       { label: "Associates", value: String(associates.confirmed.length + associates.unverified.length), meta: `${associates.confirmed.length} confirmed` }
     ],
     blocks

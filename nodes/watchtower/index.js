@@ -1,15 +1,16 @@
-import { renderNavButtons } from "../navigation.js";
+import { filterByCapability, pickAvailable, renderNavButtons } from "../navigation.js";
 import { createTraceRecorder } from "./recorder.js";
 import { createWatchtowerDatabase } from "./database.js";
 
-const WATCHTOWER_PANELS = [
-  { id: "recorder", label: "TRACE RECORDER" },
-  { id: "database", label: "TRACE DATABASE" }
+const PANELS = [
+  { id: "recorder", label: "TRACE RECORDER", capability: "watchtower.record" },
+  { id: "database", label: "TRACE DATABASE", capability: "watchtower.view" }
 ];
 
 export function createWatchtowerNode({
   viewEl,
   titleEl,
+  titleText,
   subNavEl,
   searchEl,
   sortEl,
@@ -19,9 +20,7 @@ export function createWatchtowerNode({
   recorderPanelEl,
   recorderFormEl,
   recorderRowsEl,
-  targetSuggestionsEl,
-  affiliationSuggestionsEl,
-  statusSuggestionsEl,
+  suggestionLists,
   addRowBtn,
   rowCountEl,
   submitBatchBtn,
@@ -34,13 +33,12 @@ export function createWatchtowerNode({
   let activePanel = "recorder";
   const database = createWatchtowerDatabase({
     titleEl,
+    titleText,
     searchEl,
     sortEl,
     bodyEl,
     notesDialog,
-    targetSuggestionsEl,
-    affiliationSuggestionsEl,
-    statusSuggestionsEl,
+    suggestionLists,
     canAddNote: () => can("watchtower.note"),
     canInvestigate: () => can("watchtower.investigate"),
     canManageCase: () => can("watchtower.lead"),
@@ -50,9 +48,7 @@ export function createWatchtowerNode({
   const recorder = createTraceRecorder({
     recorderFormEl,
     recorderRowsEl,
-    targetSuggestionsEl,
-    affiliationSuggestionsEl,
-    statusSuggestionsEl,
+    suggestionLists,
     addRowBtn,
     rowCountEl,
     submitBatchBtn,
@@ -62,16 +58,13 @@ export function createWatchtowerNode({
     canRecord: () => can("watchtower.record")
   });
 
-  const PANEL_CAPABILITIES = { recorder: "watchtower.record", database: "watchtower.view" };
-  const availablePanels = () => WATCHTOWER_PANELS.filter((panel) => can(PANEL_CAPABILITIES[panel.id]));
+  const availablePanels = () => filterByCapability(PANELS, can);
 
   function showPanel(panel) {
-    const available = availablePanels();
-    if (!available.some((item) => item.id === panel)) panel = available[0]?.id;
-    activePanel = panel;
-    databasePanelEl.hidden = panel !== "database";
-    recorderPanelEl.hidden = panel !== "recorder";
-    if (panel === "recorder" && recorderRowsEl.childElementCount === 0) recorder.resetRows();
+    activePanel = pickAvailable(availablePanels(), panel);
+    databasePanelEl.hidden = activePanel !== "database";
+    recorderPanelEl.hidden = activePanel !== "recorder";
+    if (activePanel === "recorder" && recorderRowsEl.childElementCount === 0) recorder.resetRows();
   }
 
   return {
@@ -82,15 +75,11 @@ export function createWatchtowerNode({
     show() {
       viewEl.hidden = false;
       showPanel(activePanel);
-      renderNavButtons(subNavEl, availablePanels(), {
-        activeId: activePanel,
-        onSelect: showPanel
-      });
+      renderNavButtons(subNavEl, availablePanels(), { activeId: activePanel, onSelect: showPanel });
       database.render();
     },
     hide() {
       viewEl.hidden = true;
-      notesDialog.close();
     }
   };
 }

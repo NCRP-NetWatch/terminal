@@ -48,9 +48,8 @@ function renderTable(lines, index) {
   }
 
   const wrapper = document.createElement("div");
-  wrapper.className = "library-table-wrap";
+  wrapper.className = "table-wrap";
   const table = document.createElement("table");
-  table.className = "library-table";
   const head = document.createElement("thead");
   const headerRow = document.createElement("tr");
   for (const value of headers) {

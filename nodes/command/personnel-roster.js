@@ -1,3 +1,5 @@
+import { button, element, linkButton } from "../dom.js";
+
 const EMPTY_FLAG = "—";
 
 export function createPersonnelRoster({ contentEl, notesDialog, getSupabaseClient, getAccess }) {
@@ -8,89 +10,58 @@ export function createPersonnelRoster({ contentEl, notesDialog, getSupabaseClien
 
   const setStatus = (message) => { statusEl.textContent = message; };
   const nameOf = (userId) => roster.find((person) => person.user_id === userId)?.agent_name;
-  const flagLabels = () => new Map(getAccess().flagCatalog.map((item) => [item.flag, item]));
+  const displayName = (person) => person.agent_name || "Unnamed agent";
 
   function renderLegend() {
     legendEl.replaceChildren(...getAccess().flagCatalog.map((item) => {
-      const wrapper = document.createElement("div");
-      wrapper.className = "status-key-item";
-      const term = document.createElement("dt");
-      term.textContent = item.flag;
-      const description = document.createElement("dd");
-      description.textContent = item.description;
-      wrapper.append(term, description);
+      const wrapper = element("div", "key-item");
+      wrapper.append(element("dt", "", item.flag), element("dd", "", item.description));
       return wrapper;
     }));
   }
 
   function renderFlags(flags) {
-    const cell = document.createElement("td");
-    const known = flagLabels();
+    const td = element("td");
     if (!flags.length) {
-      cell.textContent = EMPTY_FLAG;
-      return cell;
+      td.textContent = EMPTY_FLAG;
+      return td;
     }
+    const descriptions = new Map(getAccess().flagCatalog.map((item) => [item.flag, item.description]));
     for (const flag of flags) {
-      const chip = document.createElement("span");
-      chip.className = "access-flag";
-      chip.textContent = flag;
-      if (known.has(flag)) chip.title = known.get(flag).description;
-      cell.append(chip);
+      const chip = element("span", "access-flag", flag);
+      if (descriptions.has(flag)) chip.title = descriptions.get(flag);
+      td.append(chip);
     }
-    return cell;
+    return td;
   }
 
   function renderRankCell(person) {
-    const cell = document.createElement("td");
-    const access = getAccess();
+    const td = element("td");
     if (!person.can_change_rank) {
-      cell.textContent = person.rank || "Unassigned";
-      return { cell };
+      td.textContent = person.rank || "Unassigned";
+      return { cell: td };
     }
 
-    const select = document.createElement("select");
-    select.className = "db-sort";
+    const select = element("select", "field-compact");
     select.name = "rank";
     select.autocomplete = "off";
     select.setAttribute("aria-label", `Rank for ${person.agent_name || "unnamed agent"}`);
-    if (!person.rank) {
-      const unassigned = document.createElement("option");
-      unassigned.value = "";
-      unassigned.textContent = "Unassigned";
-      unassigned.selected = true;
-      select.append(unassigned);
-    }
-    for (const rank of access.assignableRanks) {
-      const option = document.createElement("option");
-      option.value = rank;
-      option.textContent = rank;
-      option.selected = rank === person.rank;
-      select.append(option);
-    }
-    cell.append(select);
-    return { cell, select };
+    if (!person.rank) select.append(new Option("Unassigned", "", true, true));
+    for (const rank of getAccess().assignableRanks) select.append(new Option(rank, rank, false, rank === person.rank));
+    td.append(select);
+    return { cell: td, select };
   }
 
   function render() {
     bodyEl.replaceChildren(...roster.map((person) => {
-      const row = document.createElement("tr");
-
-      const agentCell = document.createElement("td");
-      const nameButton = document.createElement("button");
-      nameButton.type = "button";
-      nameButton.className = "person-name";
-      nameButton.textContent = person.agent_name || "Unnamed agent";
-      nameButton.setAttribute("aria-label", `Access history for ${person.agent_name || "unnamed agent"}`);
-      nameButton.addEventListener("click", () => void openHistory(person));
-      agentCell.append(nameButton);
+      const row = element("tr");
+      const agentCell = element("td");
+      agentCell.append(linkButton(displayName(person), `Access history for ${person.agent_name || "unnamed agent"}`, () => void openHistory(person)));
 
       const { cell: rankCell, select } = renderRankCell(person);
-      const actionCell = document.createElement("td");
+      const actionCell = element("td");
       if (select) {
-        const save = document.createElement("button");
-        save.type = "button";
-        save.textContent = "Save rank";
-        save.addEventListener("click", () => void saveRank(person, select, save));
+        const save = button("Save rank", () => void saveRank(person, select, save));
         actionCell.append(save);
       }
 
@@ -122,7 +93,7 @@ export function createPersonnelRoster({ contentEl, notesDialog, getSupabaseClien
     }
     notesDialog.open({
       kicker: "LIBRARY // ACCESS LOG",
-      title: person.agent_name || "Unnamed agent",
+      title: displayName(person),
       blocks: [{
         type: "notes",
         emptyText: "No rank or flag changes have been recorded.",
@@ -136,38 +107,31 @@ export function createPersonnelRoster({ contentEl, notesDialog, getSupabaseClien
     });
   }
 
-  async function saveRank(person, select, button) {
+  async function saveRank(person, select, saveButton) {
     const newRank = select.value;
     if (!newRank || newRank === person.rank) {
       setStatus("No rank change to save.");
       return;
     }
 
-    button.disabled = true;
+    saveButton.disabled = true;
     select.disabled = true;
     setStatus(`Saving rank for ${person.agent_name || "this agent"}…`);
     const client = getSupabaseClient();
     try {
-      const { data, error } = await client.rpc("set_rank", {
-        p_target_user_id: person.user_id,
-        p_rank: newRank
-      });
+      const { data, error } = await client.rpc("set_rank", { p_target_user_id: person.user_id, p_rank: newRank });
       if (error) throw error;
       await load();
 
       const { error: notifyError } = await client.functions.invoke("access-change-discord-notify", {
         body: { log_id: data?.log_id }
       });
-      if (notifyError) {
-        console.error("Rank updated, but the Discord notification failed", notifyError);
-        setStatus("Rank updated, but the Discord notification could not be sent.");
-      } else {
-        setStatus("Rank updated and sent to Discord.");
-      }
+      if (notifyError) console.error("Rank updated, but the Discord notification failed", notifyError);
+      setStatus(notifyError ? "Rank updated, but the Discord notification could not be sent." : "Rank updated and sent to Discord.");
     } catch (error) {
       console.error(error);
       setStatus(`Could not update the rank. ${error.message ?? "Try again."}`);
-      button.disabled = false;
+      saveButton.disabled = false;
       select.disabled = false;
     }
   }
@@ -179,7 +143,6 @@ export function createPersonnelRoster({ contentEl, notesDialog, getSupabaseClien
       bodyEl.replaceChildren();
       legendEl.replaceChildren();
       setStatus("");
-    },
-    getAgentName: nameOf
+    }
   };
 }

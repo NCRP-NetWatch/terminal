@@ -1,25 +1,17 @@
 import { getVisibleNotes, isLogNote, normalizeNotes } from "../notes.js";
+import { cell, element, fillDatalist, linkButton } from "../dom.js";
+import { compareText, sortByControl } from "../format.js";
 import { buildCaseFileView } from "./case-file.js";
-
-const collator = new Intl.Collator(undefined, { sensitivity: "base", numeric: true });
-const STATUS_CLASSES = {
-  HOSTILE: "status-hostile",
-  DANGEROUS: "status-hostile",
-  MONITORED: "status-monitored",
-  NEUTRAL: "status-neutral",
-  CONTAINED: "status-contained"
-};
-const SUGGESTION_FIELDS = ["name", "affiliation", "status"];
+import { getRunnerStatus } from "./rules.js";
 
 export function createWatchtowerDatabase({
   titleEl,
+  titleText,
   searchEl,
   sortEl,
   bodyEl,
   notesDialog,
-  targetSuggestionsEl,
-  affiliationSuggestionsEl,
-  statusSuggestionsEl,
+  suggestionLists,
   canAddNote = () => false,
   canInvestigate = () => false,
   canManageCase = () => false,
@@ -60,7 +52,7 @@ export function createWatchtowerDatabase({
   function openCaseFile(row) {
     notesDialog.open(buildCaseFileView(row, getNotes(row), {
       access: { canManageCase: canManageCase() },
-      lists: { name: targetSuggestionsEl.id, affiliation: affiliationSuggestionsEl.id, status: statusSuggestionsEl.id },
+      lists: Object.fromEntries(Object.entries(suggestionLists).map(([field, listEl]) => [field, listEl.id])),
       actions: {
         onUpdateRunner: (values) => reopenAfter(() => onUpdateRunner(row, values), row, openCaseFile),
         onAddEntry: (kind, text, details) => reopenAfter(() => onAddNote(row, text, kind, details), row, openCaseFile)
@@ -73,86 +65,55 @@ export function createWatchtowerDatabase({
     else openNotes(row);
   }
 
+  function describeOpenAction(row, notes, hasNotes) {
+    if (canInvestigate()) return `Open case file for ${row.name}`;
+    if (hasNotes) return `Open ${notes.length} notes for ${row.name}`;
+    return notes.length ? `Open trace log for ${row.name}` : `Open notes for ${row.name}`;
+  }
+
   function renderRows() {
     const query = searchEl.value.trim().toLowerCase();
-    const [sortField, sortDirection] = sortEl.value.split("-");
-    const direction = sortDirection === "desc" ? -1 : 1;
-    const rows = searchableRecords
+    const matches = searchableRecords
       .filter(({ fields }) => fields.some((value) => value.includes(query)))
-      .map(({ row }) => row)
-      .sort((a, b) => {
-        const comparison = sortField === "traces"
-          ? (Number(a.traces) || 0) - (Number(b.traces) || 0)
-          : collator.compare(a[sortField] ?? "", b[sortField] ?? "");
-        return comparison === 0
-          ? collator.compare(a.name ?? "", b.name ?? "")
-          : comparison * direction;
-      });
+      .map(({ row }) => row);
+    const rows = sortByControl(matches, sortEl.value, {
+      numericFields: ["traces"],
+      tiebreak: (a, b) => compareText(a.name, b.name)
+    });
 
-    const fragment = document.createDocumentFragment();
-    for (const row of rows) {
-      const tableRow = document.createElement("tr");
-      const statusRaw = String(row.status ?? "").trim().toUpperCase();
-      const statusClass = STATUS_CLASSES[statusRaw] ?? "";
-      if (statusClass) tableRow.classList.add(`row-${statusClass}`);
+    bodyEl.replaceChildren(...rows.map((row) => {
+      const tableRow = element("tr");
+      const status = getRunnerStatus(row.status);
+      if (status) tableRow.classList.add(`row-status-${status}`);
 
-      const nameCell = document.createElement("td");
-      const nameButton = document.createElement("button");
       const notes = getVisibleNotes(getNotes(row));
       const hasNotes = notes.some((note) => !isLogNote(note));
-      nameButton.type = "button";
-      nameButton.className = "person-name";
-      nameButton.textContent = row.name ?? "";
-      nameButton.setAttribute("aria-label", canInvestigate()
-        ? `Open case file for ${row.name}`
-        : hasNotes
-          ? `Open ${notes.length} notes for ${row.name}`
-          : notes.length
-            ? `Open trace log for ${row.name}`
-            : `Open notes for ${row.name}`);
+      const nameButton = linkButton(row.name ?? "", describeOpenAction(row, notes, hasNotes), () => openRunner(row));
       if (hasNotes) {
-        const marker = document.createElement("span");
-        marker.className = "notes-marker";
-        marker.textContent = "*";
+        const marker = element("span", "notes-marker", "*");
         marker.setAttribute("aria-hidden", "true");
         nameButton.append(marker);
       }
-      nameButton.addEventListener("click", () => openRunner(row));
+      const nameCell = element("td");
       nameCell.append(nameButton);
 
-      const affiliationCell = document.createElement("td");
-      affiliationCell.textContent = row.affiliation ?? "";
-      const tracesCell = document.createElement("td");
-      tracesCell.textContent = row.traces ?? "";
-      const statusCell = document.createElement("td");
-      statusCell.textContent = row.status ?? "";
-      if (statusClass) statusCell.className = statusClass;
-      tableRow.append(nameCell, affiliationCell, statusCell, tracesCell);
-      fragment.append(tableRow);
-    }
-    bodyEl.replaceChildren(fragment);
+      const statusCell = cell(row.status ?? "");
+      if (status) statusCell.className = `status-${status}`;
+      tableRow.append(nameCell, cell(row.affiliation ?? ""), statusCell, cell(row.traces ?? ""));
+      return tableRow;
+    }));
   }
 
   function updateSuggestions() {
-    const suggestions = Object.fromEntries(SUGGESTION_FIELDS.map((field) => [field, new Map()]));
-    for (const record of records) {
-      for (const field of SUGGESTION_FIELDS) {
-        const values = suggestions[field];
+    for (const [field, listEl] of Object.entries(suggestionLists)) {
+      const values = new Map();
+      for (const record of records) {
         const value = String(record[field] ?? "").trim();
-        const normalized = value.toLocaleLowerCase();
-        if (value && !values.has(normalized)) values.set(normalized, value);
+        const key = value.toLocaleLowerCase();
+        if (value && !values.has(key)) values.set(key, value);
       }
+      fillDatalist(listEl, [...values.values()].sort(compareText));
     }
-    const makeOptions = (field) => [...suggestions[field].values()]
-      .sort(collator.compare)
-      .map((value) => {
-        const option = document.createElement("option");
-        option.value = value;
-        return option;
-      });
-    targetSuggestionsEl.replaceChildren(...makeOptions("name"));
-    affiliationSuggestionsEl.replaceChildren(...makeOptions("affiliation"));
-    statusSuggestionsEl.replaceChildren(...makeOptions("status"));
   }
 
   searchEl.addEventListener("input", renderRows);
@@ -173,7 +134,7 @@ export function createWatchtowerDatabase({
           ...getVisibleNotes(getNotes(row)).map((note) => note.text)
         ].map((value) => String(value ?? "").toLowerCase())
       }));
-      titleEl.textContent = `Node-01-Watchtower (${records.length})`;
+      titleEl.textContent = `${titleText} (${records.length})`;
       updateSuggestions();
       renderRows();
     },

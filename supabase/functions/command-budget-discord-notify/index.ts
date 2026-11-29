@@ -1,6 +1,8 @@
-import { escapeDiscordText } from "../_shared/discord.js";
-import { corsHeaders, jsonResponse } from "../_shared/http.js";
+import { chunkFieldEmbeds, escapeDiscordText, postDiscordEmbeds } from "../_shared/discord.js";
+import { isUuid, startCallerRequest } from "../_shared/http.js";
 import { getWorldDateTimePresentation } from "../../../nodes/dates.js";
+import { formatEddies, plural } from "../../../nodes/format.js";
+import { getReferenceLabel } from "../../../nodes/command/budget-ledger.js";
 
 type LedgerEntry = {
   id: string;
@@ -16,115 +18,82 @@ type LedgerEntry = {
   created_at: string;
 };
 
+const MAX_ENTRIES = 30;
+
 function money(value: unknown) {
-  const amount = Number(value);
-  return Number.isFinite(amount)
-    ? `€$${new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(amount)}`
-    : "amount unavailable";
+  return Number.isFinite(Number(value)) ? formatEddies(value, { cents: true }) : "amount unavailable";
 }
 
 Deno.serve(async (request) => {
-  if (request.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
-  if (request.method !== "POST") return jsonResponse({ error: "Method not allowed" }, 405, corsHeaders);
+  const context = await startCallerRequest(request, "COMMAND_BUDGET_DISCORD_WEBHOOK_URL", "Budget notification is not configured");
+  if (context.response) return context.response;
+  const { payload, webhookUrl, respond, fetchAsCaller, getUser } = context;
 
-  const supabaseUrl = Deno.env.get("SUPABASE_URL");
-  const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
-  const discordWebhookUrl = Deno.env.get("COMMAND_BUDGET_DISCORD_WEBHOOK_URL");
-  if (!supabaseUrl || !anonKey || !discordWebhookUrl) {
-    return jsonResponse({ error: "Budget notification is not configured" }, 500, corsHeaders);
-  }
-
-  const authorization = request.headers.get("authorization");
-  if (!authorization?.startsWith("Bearer ")) return jsonResponse({ error: "Unauthorized" }, 401, corsHeaders);
-
-  let payload: { ledger_ids?: unknown };
-  try {
-    payload = await request.json();
-  } catch {
-    return jsonResponse({ error: "Invalid JSON payload" }, 400, corsHeaders);
-  }
   const ledgerIds = Array.isArray(payload?.ledger_ids)
-    ? [...new Set(payload.ledger_ids.map((id) => String(id)))]
+    ? [...new Set(payload.ledger_ids.map((id: unknown) => String(id)))]
     : [];
-  if (ledgerIds.length < 1 || ledgerIds.length > 30 || ledgerIds.some((id) => !/^[0-9a-f-]{36}$/i.test(id))) {
-    return jsonResponse({ error: "Expected between 1 and 30 valid ledger IDs" }, 400, corsHeaders);
+  if (ledgerIds.length < 1 || ledgerIds.length > MAX_ENTRIES || !ledgerIds.every(isUuid)) {
+    return respond({ error: `Expected between 1 and ${MAX_ENTRIES} valid ledger IDs` }, 400);
   }
 
   try {
-    const userResponse = await fetch(`${supabaseUrl}/auth/v1/user`, {
-      headers: { apikey: anonKey, authorization }
-    });
-    if (!userResponse.ok) return jsonResponse({ error: "Unauthorized" }, 401, corsHeaders);
-    const user = await userResponse.json();
+    const user = await getUser();
+    if (!user) return respond({ error: "Unauthorized" }, 401);
 
-    const accessResponse = await fetch(`${supabaseUrl}/rest/v1/rpc/my_access`, {
+    const accessResponse = await fetchAsCaller("/rest/v1/rpc/my_access", {
       method: "POST",
-      headers: { apikey: anonKey, authorization, "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json" },
       body: "{}"
     });
     if (!accessResponse.ok) throw new Error("Could not verify FINANCE access");
     const actor = await accessResponse.json();
     if (!actor?.capabilities?.includes("budget.manage")) {
-      return jsonResponse({ error: "FINANCE access required" }, 403, corsHeaders);
+      return respond({ error: "FINANCE access required" }, 403);
     }
 
-    const idsFilter = `in.(${ledgerIds.join(",")})`;
     const ledgerQuery = new URLSearchParams({
-      id: idsFilter,
+      id: `in.(${ledgerIds.join(",")})`,
       recorded_by: `eq.${user.id}`,
       select: "id,fiscal_year,fund_code,division,object_code,ref_id,entry_type,amount,memo,recorded_by,created_at",
       order: "created_at.asc"
     });
-    const ledgerResponse = await fetch(`${supabaseUrl}/rest/v1/command_budget_ledger?${ledgerQuery}`, {
-      headers: { apikey: anonKey, authorization }
-    });
+    const ledgerResponse = await fetchAsCaller(`/rest/v1/command_budget_ledger?${ledgerQuery}`);
     if (!ledgerResponse.ok) {
       console.error("Could not verify posted budget entries", ledgerResponse.status);
       throw new Error("Could not verify the posted ledger entries");
     }
     const entries = await ledgerResponse.json() as LedgerEntry[];
     if (entries.length !== ledgerIds.length || entries.some((entry) => entry.recorded_by !== user.id)) {
-      return jsonResponse({ error: "Posted ledger entries could not be confirmed" }, 409, corsHeaders);
+      return respond({ error: "Posted ledger entries could not be confirmed" }, 409);
     }
 
     const worldDateTime = getWorldDateTimePresentation(entries[0].created_at);
-    const dateLabel = worldDateTime ? `${worldDateTime.label} UTC` : "";
+    const dateLabel = worldDateTime ? ` · ${worldDateTime.label} UTC` : "";
     const fields = entries.map((entry) => {
       const title = `${escapeDiscordText(entry.fund_code, 24)} // ${escapeDiscordText(entry.entry_type, 28)} // FY${escapeDiscordText(entry.fiscal_year, 8)}`;
       const details = [
         `Amount: ${money(entry.amount)}`,
         entry.division ? `NODE: ${escapeDiscordText(entry.division, 70)}` : "",
         entry.object_code ? `OBJCODE: ${escapeDiscordText(entry.object_code, 60)}` : "",
-        entry.ref_id ? `${entry.entry_type === "CREDIT" ? "Withdrawal ID" : "Purchase ID"}: ${escapeDiscordText(entry.ref_id, 60)}` : "",
+        entry.ref_id ? `${getReferenceLabel(entry.entry_type)}: ${escapeDiscordText(entry.ref_id, 60)}` : "",
         entry.memo ? `Memo: ${escapeDiscordText(entry.memo, 150)}` : ""
       ].filter(Boolean).join("\n");
       return { name: title.slice(0, 256), value: details.slice(0, 1024), inline: false };
     });
-    const embeds = [];
-    for (let start = 0; start < fields.length; start += 15) {
-      embeds.push({
-        title: start === 0 ? "COMMAND // BUDGET LEDGER" : "COMMAND // BUDGET LEDGER CONTINUED",
-        description: start === 0
-          ? `${escapeDiscordText(actor.agent_name || "Unknown agent", 80)} posted ${entries.length} budget entr${entries.length === 1 ? "y" : "ies"}${dateLabel ? ` · ${dateLabel}` : ""}.`
-          : undefined,
-        color: 0x00dbe8,
-        fields: fields.slice(start, start + 15)
-      });
-    }
-
-    const discordResponse = await fetch(discordWebhookUrl, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ embeds, allowed_mentions: { parse: [] } })
+    const embeds = chunkFieldEmbeds({
+      title: "COMMAND // BUDGET LEDGER",
+      continuedTitle: "COMMAND // BUDGET LEDGER CONTINUED",
+      description: `${escapeDiscordText(actor.agent_name || "Unknown agent", 80)} posted ${plural(entries.length, "budget entry", "budget entries")}${dateLabel}.`,
+      fields
     });
-    if (!discordResponse.ok) {
-      console.error("Discord webhook rejected a budget batch", discordResponse.status);
-      return jsonResponse({ error: "Discord did not accept the notification" }, 502, corsHeaders);
+
+    if (!await postDiscordEmbeds(webhookUrl, embeds)) {
+      return respond({ error: "Discord did not accept the notification" }, 502);
     }
   } catch (error) {
     console.error("Budget Discord notification failed", error);
-    return jsonResponse({ error: "Could not send the budget notification" }, 502, corsHeaders);
+    return respond({ error: "Could not send the budget notification" }, 502);
   }
 
-  return jsonResponse({ sent: true, count: ledgerIds.length }, 200, corsHeaders);
+  return respond({ sent: true, count: ledgerIds.length }, 200);
 });

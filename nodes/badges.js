@@ -8,9 +8,14 @@ const HTML_ESCAPE_ENTITIES = {
   '"': "&quot;",
   "'": "&apos;"
 };
-const BADGE_FILES = new Map();
-let manifestPromise;
+const URL_REFERENCE = /url\(\s*(['"]?)#([^)'"\s]+)\1\s*\)/g;
+export const GATEWAY_SVG_URL = new URL("../data/svg/gateway.svg", import.meta.url).href;
+const fetchCache = new Map();
 let svgInstanceSequence = 0;
+
+export function rewriteUrlReferences(text, idMap) {
+  return text.replace(URL_REFERENCE, (match, quote, id) => `url(${quote}#${idMap.get(id) ?? id}${quote})`);
+}
 
 export function renderBadgeSvg(svgText, values = {}) {
   return svgText.replace(PLACEHOLDER_PATTERN, (token) => {
@@ -27,10 +32,10 @@ export function namespaceBadgeSvgIds(svgText) {
   );
   if (!idMap.size) return svgText;
 
-  return svgText
-    .replace(/\bid=(['"])([^'"]+)\1/g, (match, quote, id) => `id=${quote}${idMap.get(id) ?? id}${quote}`)
-    .replace(/url\(\s*(['"]?)#([^)'"\s]+)\1\s*\)/g, (match, quote, id) =>
-      `url(${quote}#${idMap.get(id) ?? id}${quote})`)
+  return rewriteUrlReferences(
+    svgText.replace(/\bid=(['"])([^'"]+)\1/g, (match, quote, id) => `id=${quote}${idMap.get(id) ?? id}${quote}`),
+    idMap
+  )
     .replace(/((?:xlink:)?href\s*=\s*['"])#([^'"]+)(['"])/g, (match, before, id, after) =>
       `${before}#${idMap.get(id) ?? id}${after}`)
     .replace(/\b(aria-labelledby|aria-describedby)\s*=\s*(['"])([^'"]+)\2/g, (match, attribute, quote, ids) =>
@@ -60,47 +65,35 @@ function renderRankBadgeSvg(svgText, item) {
   const palette = RANK_PALETTES[item.iconId];
   if (!palette) throw new Error(`No color palette is configured for ${item.iconId}`);
   svgText = svgText.replaceAll("#RANK_ACCENT#", palette.accent).replaceAll("#RANK_HIGHLIGHT#", palette.highlight);
-  const gatewayUrl = new URL("../data/svg/gateway.svg", import.meta.url).href;
-  svgText = svgText.replaceAll("GATEWAY_BACKGROUND_URL", gatewayUrl);
+  svgText = svgText.replaceAll("GATEWAY_BACKGROUND_URL", GATEWAY_SVG_URL);
   const namedSvg = renderBadgeSvg(svgText, { "[RANK NAME]": item.label });
   const iconSlot = '<g id="rankIconSlot"></g>';
   if (!namedSvg.includes(iconSlot)) throw new Error("The shared rank badge is missing its icon slot");
   return namedSvg.replace(iconSlot, `<g transform="translate(450, 406)">${getRankIcon(item.iconId, palette.accent)}</g>`);
 }
 
-async function loadManifest() {
-  if (!manifestPromise) {
-    manifestPromise = fetch("./data/badges.json")
+export function fetchText(url) {
+  if (!fetchCache.has(url)) {
+    fetchCache.set(url, fetch(url)
       .then((response) => {
-        if (!response.ok) throw new Error(`Could not load ./data/badges.json (${response.status})`);
-        return response.json();
+        if (!response.ok) throw new Error(`Could not load ${url} (${response.status})`);
+        return response.text();
       })
       .catch((error) => {
-        manifestPromise = undefined;
+        fetchCache.delete(url);
         throw error;
-      });
+      }));
   }
-  return manifestPromise;
+  return fetchCache.get(url);
 }
 
-async function loadBadgeSvg(file) {
-  if (!BADGE_FILES.has(file)) {
-    BADGE_FILES.set(file, fetch(file).then(async (response) => {
-      if (!response.ok) throw new Error(`Could not load ${file} (${response.status})`);
-      return response.text();
-    }).catch((error) => {
-      BADGE_FILES.delete(file);
-      throw error;
-    }));
-  }
-  return BADGE_FILES.get(file);
-}
+const loadManifest = async () => JSON.parse(await fetchText("./data/badges.json"));
 
 export async function loadBadge(id) {
   const item = (await loadManifest()).find((badge) => badge.id === id);
   if (!item) return null;
 
-  const template = await loadBadgeSvg(item.file);
+  const template = await fetchText(item.file);
   return { ...item, svgText: item.iconId ? renderRankBadgeSvg(template, item) : template };
 }
 

@@ -1,4 +1,5 @@
 import { getWorldDatePresentation } from "./dates.js";
+import { element } from "./dom.js";
 
 export const NOTE_KINDS = Object.freeze({
   NOTE: "NOTE",
@@ -57,13 +58,6 @@ export function getVisibleNotes(notes) {
   return content.length ? content : standard;
 }
 
-function element(tag, className, text) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
-
 function renderNote(note) {
   const item = element("li");
   if (note.tone) item.dataset.tone = note.tone;
@@ -108,7 +102,7 @@ function renderField(field) {
   const label = element("label", `notes-field${field.type === "textarea" ? " notes-field-wide" : ""}`, field.label);
   let input;
   if (field.type === "select") {
-    input = element("select", "db-sort");
+    input = element("select", "field-compact");
     for (const option of field.options) {
       const optionEl = element("option", "", option.label);
       optionEl.value = option.value;
@@ -119,7 +113,7 @@ function renderField(field) {
     input = element("textarea");
     input.rows = field.rows ?? 3;
   } else {
-    input = element("input", "db-sort");
+    input = element("input", "field-compact");
     input.type = field.type ?? "text";
     if (field.min !== undefined) input.min = field.min;
     if (field.max !== undefined) input.max = field.max;
@@ -149,10 +143,10 @@ function readFormValues(form, fields) {
 
 function renderForm(block) {
   const form = element("form", "notes-form");
-  const message = element("p", "trace-recorder-message");
+  const message = element("p", "status-line");
   message.setAttribute("role", "status");
   message.setAttribute("aria-live", "polite");
-  const submit = element("button", "trace-submit", block.submitLabel ?? "Save");
+  const submit = element("button", "button-primary", block.submitLabel ?? "Save");
   submit.type = "submit";
   const fields = element("div", "notes-fields");
   fields.append(...block.fields.map(renderField));

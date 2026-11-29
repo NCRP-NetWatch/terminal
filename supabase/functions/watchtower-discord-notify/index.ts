@@ -1,6 +1,8 @@
 import { getWorldDateTimePresentation } from "../../../nodes/dates.js";
-import { escapeDiscordText } from "../_shared/discord.js";
-import { jsonResponse } from "../_shared/http.js";
+import { plural } from "../../../nodes/format.js";
+import { MAX_TRACE_BATCH, describeSanction } from "../../../nodes/watchtower/rules.js";
+import { chunkFieldEmbeds, escapeDiscordText, postDiscordEmbeds } from "../_shared/discord.js";
+import { jsonResponse, readJson } from "../_shared/http.js";
 
 type TraceSubmission = {
   target_name: string;
@@ -20,69 +22,42 @@ type TraceBatchPayload = {
 };
 
 const MAX_EMBED_TEXT = 5600;
-const MAX_BATCH_SIZE = 30;
-const eddies = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
-
-function describeSanction(record: TraceSubmission) {
-  if (record.sanction === "WARNING") return "Warning";
-  if (record.sanction === "FINE") return `Fine €$${eddies.format(Number(record.fine_amount) || 0)}`;
-  if (record.sanction === "AUDIT_CHAIR") return "Audit Chair";
-  return "";
-}
+const TITLE = "WATCHTOWER // TRACE BATCH";
+const CONTINUED_TITLE = "WATCHTOWER // CONTINUED";
+const DIVIDER = "────────────────────────";
 
 function buildEmbeds(records: TraceSubmission[], agentName: string, submittedAt: string) {
   const worldDateTime = getWorldDateTimePresentation(submittedAt);
-  const dateLabel = worldDateTime ? `${worldDateTime.label} UTC` : "";
-  const title = "WATCHTOWER // TRACE BATCH";
-  const submitter = `Submitted by ${escapeDiscordText(agentName, 80, true)}${dateLabel ? ` · ${dateLabel}` : ""}`;
-  const description = `${submitter}\n${records.length} trace${records.length === 1 ? "" : "s"} submitted.`;
+  const dateLabel = worldDateTime ? ` · ${worldDateTime.label} UTC` : "";
+  const description = `Submitted by ${escapeDiscordText(agentName, 80, true)}${dateLabel}\n${plural(records.length, "trace")} submitted.`;
 
-  const fieldNames = records.map((record, index) =>
-    `#${index + 1} ${escapeDiscordText(record.target_name, 220, true)}`
-  );
-  const continuedTitle = "WATCHTOWER // CONTINUED";
-  const baseValueLength = "S: \nA: ".length + "\n────────────────────────".length + 4;
-  const fixedTextSize = title.length + description.length
-    + (records.length > 15 ? continuedTitle.length : 0)
+  const fieldNames = records.map((record, index) => `#${index + 1} ${escapeDiscordText(record.target_name, 220, true)}`);
+  const baseValueLength = "S: \nA: ".length + `\n${DIVIDER}`.length + 4;
+  const fixedTextSize = TITLE.length + description.length
+    + (records.length > 15 ? CONTINUED_TITLE.length : 0)
     + fieldNames.reduce((total, value) => total + value.length, 0)
     + records.length * baseValueLength;
   const perRecordBudget = Math.max(1, Math.floor((MAX_EMBED_TEXT - fixedTextSize) / records.length));
 
   const fields = records.map((record, index) => {
     const hasNote = Boolean(String(record.note ?? "").trim());
-    const notePrefix = hasNote ? "\nN: " : "";
-    const sanction = describeSanction(record);
-    const sanctionLine = sanction ? `\nX: ${sanction}` : "";
-    const fixedValue = "S: \nA: ".length + notePrefix.length + sanctionLine.length + "\n────────────────────────".length;
+    const sanction = record.sanction ? describeSanction(record.sanction, record.fine_amount) : "";
+    const fixedValue = "S: \nA: ".length + (hasNote ? "\nN: ".length : 0) + (sanction ? `\nX: ${sanction}`.length : 0) + `\n${DIVIDER}`.length;
     const detailsBudget = Math.max(0, perRecordBudget - fixedValue);
-    const statusBudget = Math.min(40, Math.floor(detailsBudget * 0.3));
-    const status = escapeDiscordText(record.status, statusBudget, true);
-    const affiliationBudget = Math.min(60, Math.floor((detailsBudget - status.length) * 0.45));
-    const affiliation = escapeDiscordText(record.affiliation, affiliationBudget, true);
-    const noteBudget = hasNote ? Math.max(0, detailsBudget - status.length - affiliation.length) : 0;
-    const note = hasNote ? escapeDiscordText(record.note, noteBudget, true) : "";
+    const status = escapeDiscordText(record.status, Math.min(40, Math.floor(detailsBudget * 0.3)), true);
+    const affiliation = escapeDiscordText(record.affiliation, Math.min(60, Math.floor((detailsBudget - status.length) * 0.45)), true);
+    const note = hasNote ? escapeDiscordText(record.note, Math.max(0, detailsBudget - status.length - affiliation.length), true) : "";
     const value = [
       `S: ${status}`,
       `A: ${affiliation}`,
       ...(sanction ? [`X: ${sanction}`] : []),
-      ...(hasNote && note ? [`N: ${note}`] : []),
-      "────────────────────────"
+      ...(note ? [`N: ${note}`] : []),
+      DIVIDER
     ].join("\n").slice(0, Math.min(perRecordBudget, 1024));
     return { name: fieldNames[index].slice(0, 256), value, inline: false };
   });
 
-  const embeds = [];
-  for (let start = 0; start < fields.length; start += 15) {
-    embeds.push({
-      title: start === 0 ? title : "WATCHTOWER // CONTINUED",
-      description: start === 0
-        ? description
-        : undefined,
-      color: 0x00dbe8,
-      fields: fields.slice(start, start + 15)
-    });
-  }
-  return embeds;
+  return chunkFieldEmbeds({ title: TITLE, continuedTitle: CONTINUED_TITLE, description, fields });
 }
 
 Deno.serve(async (request) => {
@@ -97,15 +72,11 @@ Deno.serve(async (request) => {
   const discordWebhookUrl = Deno.env.get("DISCORD_WEBHOOK_URL");
   if (!discordWebhookUrl) return jsonResponse({ error: "Discord webhook is not configured" }, 500);
 
-  let payload: TraceBatchPayload;
-  try {
-    payload = await request.json();
-  } catch {
-    return jsonResponse({ error: "Invalid JSON payload" }, 400);
-  }
+  const payload: TraceBatchPayload | undefined = await readJson(request);
+  if (payload === undefined) return jsonResponse({ error: "Invalid JSON payload" }, 400);
 
-  if (!payload || !Array.isArray(payload.records) || payload.records.length < 1 || payload.records.length > MAX_BATCH_SIZE) {
-    return jsonResponse({ error: "Expected between 1 and 30 trace records" }, 400);
+  if (!payload || !Array.isArray(payload.records) || payload.records.length < 1 || payload.records.length > MAX_TRACE_BATCH) {
+    return jsonResponse({ error: `Expected between 1 and ${MAX_TRACE_BATCH} trace records` }, 400);
   }
   if (payload.records.some((record) => !record || typeof record !== "object")) {
     return jsonResponse({ error: "Trace records are malformed" }, 400);
@@ -118,21 +89,10 @@ Deno.serve(async (request) => {
 
   const agentNames = [...new Set(payload.records.map((record) => String(record.agent_name ?? "").trim()).filter(Boolean))];
   const agentName = agentNames.length === 1 ? agentNames[0] : "Unknown Agent";
-  const submittedAt = String(payload.submitted_at ?? "");
-  const embeds = buildEmbeds(payload.records, agentName, submittedAt);
+  const embeds = buildEmbeds(payload.records, agentName, String(payload.submitted_at ?? ""));
 
   try {
-    const response = await fetch(discordWebhookUrl, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        embeds,
-        allowed_mentions: { parse: [] }
-      })
-    });
-
-    if (!response.ok) {
-      console.error("Discord webhook rejected a Watchtower batch", response.status);
+    if (!await postDiscordEmbeds(discordWebhookUrl, embeds)) {
       return jsonResponse({ error: "Discord did not accept the notification" }, 502);
     }
   } catch (error) {

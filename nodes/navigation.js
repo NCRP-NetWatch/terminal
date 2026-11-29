@@ -1,3 +1,11 @@
+export function filterByCapability(items, can) {
+  return items.filter((item) => !item.capability || [item.capability].flat().some(can));
+}
+
+export function pickAvailable(items, id) {
+  return items.some((item) => item.id === id) ? id : items[0]?.id;
+}
+
 export function renderNavButtons(navEl, items, { activeId, onSelect }) {
   const fragment = document.createDocumentFragment();
 

@@ -18,6 +18,7 @@ function cents(amount) {
 const dollars = (amount) => amount / 100;
 const amountCents = (row) => Number.isFinite(Number(row.amount)) ? cents(row.amount) : 0;
 const INITIAL_DEPOSIT_MARKER = "[INITIAL DEPOSIT]";
+export const OBJECT_CODES = Object.freeze(["EQUIPMENT", "MEDIA", "SERVICES", "VEHICLES", "WEAPONS", "OTHER"]);
 
 export function isInitialDeposit(row) {
   return row.entry_type === "APPROPRIATION" && normalizeCode(row.memo).startsWith(INITIAL_DEPOSIT_MARKER);

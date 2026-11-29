@@ -286,19 +286,25 @@
             </div>
             <p class="status-line" data-purchase-message role="status" aria-live="polite"></p>
           </form>
-          <aside class="key-panel" aria-labelledby="budgetActionKeyTitle">
-            <h3 id="budgetActionKeyTitle">BUDGET ACTION KEY</h3>
-            <dl>
-              <div class="key-item"><dt>ADD MONEY</dt><dd>Add money to a fund.</dd></div>
-              <div class="key-item"><dt>HOLD FUNDS</dt><dd>Set funds aside for one or more future purchases, including purchases paid upon delivery. Non-FINANCE requests take effect after approval.</dd></div>
-              <div class="key-item"><dt>RECORD PAID PURCHASE</dt><dd>Record a purchase already paid from the fund. Non-FINANCE submissions require Finance approval.</dd></div>
-              <div class="key-item"><dt>PAY HELD FUNDS</dt><dd>Pay an open held purchase and record the payment.</dd></div>
-              <div class="key-item"><dt>CANCEL HELD FUNDS</dt><dd>Release an open hold without recording a purchase.</dd></div>
-              <div class="key-item"><dt>WITHDRAW MONEY</dt><dd>Take money directly out of a fund and reduce its available balance.</dd></div>
-            </dl>
-          </aside>
+          <div class="key-stack">
+            <aside class="key-panel" aria-labelledby="budgetActionKeyTitle">
+              <h3 id="budgetActionKeyTitle">BUDGET ACTION KEY</h3>
+              <dl>
+                <div class="key-item"><dt>ADD MONEY</dt><dd>Add money to a fund.</dd></div>
+                <div class="key-item"><dt>HOLD FUNDS</dt><dd>Set funds aside for one or more future purchases, including purchases paid upon delivery. Non-FINANCE requests take effect after approval.</dd></div>
+                <div class="key-item"><dt>RECORD PAID PURCHASE</dt><dd>Record a purchase already paid from the fund. Non-FINANCE submissions require Finance approval.</dd></div>
+                <div class="key-item"><dt>PAY HELD FUNDS</dt><dd>Pay an open held purchase and record the payment.</dd></div>
+                <div class="key-item"><dt>CANCEL HELD FUNDS</dt><dd>Release an open hold without recording a purchase.</dd></div>
+                <div class="key-item"><dt>WITHDRAW MONEY</dt><dd>Take money directly out of a fund and reduce its available balance.</dd></div>
+              </dl>
+            </aside>
+            <aside class="key-panel" aria-labelledby="objectCodeKeyTitle">
+              <h3 id="objectCodeKeyTitle">OBJCODE KEY</h3>
+              <dl data-object-code-key></dl>
+            </aside>
+          </div>
         </div>
-        <section class="budget-purchase-log" aria-labelledby="budgetRequestsTitle">
+        <section class="budget-purchase-log" data-purchase-request-log hidden aria-labelledby="budgetRequestsTitle">
           <h3 id="budgetRequestsTitle" class="node-title">BUDGET REQUESTS</h3>
           <div class="table-wrap">
             <table class="entry-table budget-purchase-requests-table" aria-label="Budget requests">

@@ -78,6 +78,7 @@ export function createCommandNode({
   const fundSuggestionsList = entryContentEl.querySelector("#budgetFundSuggestions");
   const purchaseRequestsBody = budgetFormContentEl.querySelector("[data-purchase-requests]");
   const purchaseMessageEl = budgetFormContentEl.querySelector("[data-purchase-message]");
+  const requestLogEl = budgetFormContentEl.querySelector("[data-purchase-request-log]");
   const sections = {
     personnel: contentEl,
     "budget-ledger": budgetContentEl,
@@ -88,6 +89,7 @@ export function createCommandNode({
   const can = (capability) => getAccess().can(capability);
   const isFinanceUser = () => can("budget.manage");
   const canSubmitRequest = () => can("budget.request") && !isFinanceUser();
+  const canSeeRequestLog = () => can("budget.view");
   const getCurrentUserId = () => getAccess().userId;
   const getAgentName = (userId) => agentNames.get(userId) || (userId === getAccess().userId ? getAccess().agentName : undefined);
 
@@ -275,6 +277,11 @@ export function createCommandNode({
     reloadLedger: loadLedger
   });
 
+  async function loadRequestLog() {
+    requestLogEl.hidden = !canSeeRequestLog();
+    if (!requestLogEl.hidden) await purchaseRequests.load();
+  }
+
   async function postLedgerEntries(entries, messageElement, submitButton, successText, afterPost) {
     if (!isFinanceUser()) {
       messageElement.textContent = "FINANCE access is required to modify the budget.";
@@ -330,7 +337,7 @@ export function createCommandNode({
     postLedgerEntries,
     notifyBudget,
     reloadLedger: loadLedger,
-    reloadPurchaseRequests: purchaseRequests.load,
+    reloadPurchaseRequests: loadRequestLog,
     formatAmount
   });
 
@@ -377,7 +384,7 @@ export function createCommandNode({
         purchaseForm.renderSuggestions();
       }
       if (isFinanceUser() && !entryRows.children.length) entryRows.append(createEntryRow());
-      if (can("budget.request") || isFinanceUser()) await purchaseRequests.load();
+      await loadRequestLog();
     },
     reset() {
       roster.reset();

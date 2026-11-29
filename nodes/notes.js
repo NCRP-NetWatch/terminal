@@ -163,7 +163,7 @@ function renderForm(block) {
       return;
     }
     submit.disabled = true;
-    message.textContent = block.pendingText ?? "Saving…";
+    message.textContent = "Saving…";
     try {
       await block.onSubmit(values);
     } catch (error) {

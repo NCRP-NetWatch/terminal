@@ -1,7 +1,7 @@
 import { getWorldFiscalYear } from "../dates.js";
-import { fillDatalist } from "../dom.js";
+import { element, fillDatalist } from "../dom.js";
 import { compareText, normalizeCode } from "../format.js";
-import { findFundOwnerNode, getReferenceLabel } from "./budget-ledger.js";
+import { OBJECT_CODES, findFundOwnerNode, getReferenceLabel } from "./budget-ledger.js";
 
 const REQUEST_ACTIONS = ["commit", "payNow"];
 const OPEN_PURCHASE_ACTIONS = ["pay", "cancel"];
@@ -42,9 +42,15 @@ export function createPurchaseForm({
   const submitButton = form.querySelector("[data-purchase-submit]");
   const fundSuggestions = form.querySelector("#purchaseFundSuggestions");
   const lists = {
-    fund_code: entryContentEl.querySelector("#budgetFundSuggestions"),
-    object_code: form.querySelector("#budgetObjectSuggestions")
+    fund_code: { listEl: entryContentEl.querySelector("#budgetFundSuggestions"), defaults: [] },
+    object_code: { listEl: form.querySelector("#budgetObjectSuggestions"), defaults: OBJECT_CODES }
   };
+
+  budgetFormContentEl.querySelector("[data-object-code-key]").replaceChildren(...OBJECT_CODES.map((code) => {
+    const item = element("div", "key-item");
+    item.append(element("dt", "", code));
+    return item;
+  }));
 
   const getOpenPurchase = (rowId) => getOpenCommitments().find((purchase) => purchase.id === rowId);
   const getPurchaseNodeForFund = (fundCode) => findFundOwnerNode(getLedgerRows(), fundCode);
@@ -105,8 +111,9 @@ export function createPurchaseForm({
   }
 
   function renderSuggestions() {
-    for (const [field, listEl] of Object.entries(lists)) {
-      fillDatalist(listEl, [...new Set(getLedgerRows().map((row) => row[field]).filter(Boolean))].sort(compareText));
+    for (const [field, { listEl, defaults }] of Object.entries(lists)) {
+      const used = getLedgerRows().map((row) => row[field]).filter((value) => value && !defaults.includes(value)).sort(compareText);
+      fillDatalist(listEl, [...new Set([...defaults, ...used])]);
     }
 
     const previousFund = fundInput.value;

@@ -92,97 +92,25 @@ function toTimelineNote(note) {
 
 const caseCode = (number) => `CASE-${String(number).padStart(3, "0")}`;
 
-export function buildCaseFileView(row, notes, { access, lists, actions }) {
-  const status = String(row.status ?? "").trim();
-  const statusTone = STATUS_TONES[getRunnerStatus(status)];
-  const sanctionTier = getSanctionTier(row.traces);
-  const { current } = getCaseState(notes);
-  const caseOpen = Boolean(current?.open);
-  const associates = getAssociates(notes);
-  const sanctionHistory = getSanctionHistory(notes);
-  const traceHistory = getTraceHistory(notes);
-  const caseLabel = !current ? "No investigation" : `${caseCode(current.number)} ${caseOpen ? "open" : "closed"}`;
-
-  const blocks = [
-    {
-      type: "facts",
-      area: "aside",
-      heading: "Subject profile",
-      items: [
-        { label: "Status", value: status || "—", tone: statusTone },
-        { label: "Affiliation", value: row.affiliation || "—" },
-        { label: "First trace", value: traceHistory.firstAt ? dateLabel(traceHistory.firstAt) : "—" },
-        { label: "Last trace", value: traceHistory.lastAt ? dateLabel(traceHistory.lastAt) : "—" },
-        { label: "Authorized sanctions", value: sanctionTier.allowed.map((sanction) => sanction.label).join(" · ") || "None" }
-      ]
-    },
-    {
-      type: "notes",
-      area: "aside",
-      heading: "Sanction record",
-      emptyText: "No sanctions recorded.",
-      notes: sanctionHistory.sanctions.map((note) => ({ ...note, title: describeSanction(note.details.sanction, note.details.amount), tone: "warning" })).reverse()
-    },
-    {
-      type: "notes",
-      area: "aside",
-      heading: "Known associates",
-      emptyText: "No associates recorded.",
-      notes: [
-        ...associates.confirmed.map((note) => ({ ...note, title: `${note.details.name} · CONFIRMED`, tone: "danger" })),
-        ...associates.unverified.map((note) => ({ ...note, title: `${note.details.name} · UNVERIFIED LEAD`, tone: "log" }))
-      ]
-    },
-    current
-      ? {
-        type: "facts",
-        area: "main",
-        heading: `${caseCode(current.number)} // ${caseOpen ? "Open investigation" : "Last investigation"}`,
-        tone: caseOpen ? "case" : undefined,
-        items: [
-          { label: "Case lead", value: current.lead || "Unknown" },
-          { label: "Opened", value: dateLabel(current.openedAt) },
-          { label: "Grounds", value: current.grounds.map(groundLabel).join("\n") || "—", wide: true },
-          { label: "Opening summary", value: current.summary, wide: true },
-          ...(caseOpen ? [] : [{ label: "Final disposition", value: `${current.disposition}\n— ${current.closedBy}, ${dateLabel(current.closedAt)}`, wide: true }])
-        ]
-      }
-      : {
-        type: "facts",
-        area: "main",
-        heading: "Investigation",
-        items: [{ label: "No investigation opened", value: "Traces and notes are logged below. A Senior Agent or higher may open an investigation under SOP D.2.", wide: true }]
-      },
-    {
-      type: "notes",
-      area: "main",
-      heading: "Case log",
-      emptyText: "No case entries recorded.",
-      notes: notes.map(toTimelineNote).reverse()
-    }
-  ];
-
-  const tabs = [];
-  tabs.push({
+function buildLogEntryTab(caseOpen, investigate, actions) {
+  const kinds = investigate && caseOpen ? CASE_ENTRY_TYPES : CASE_ENTRY_TYPES.filter((type) => type.value === NOTE_KINDS.NOTE);
+  return {
     id: "entry",
-    label: "Log entry",
+    label: investigate ? "Log entry" : "Add note",
     block: {
       type: "form",
-      submitLabel: "Add entry",
+      submitLabel: investigate ? "Add entry" : "Add note",
       fields: [
-        {
-          name: "kind",
-          label: "Entry type",
-          type: "select",
-          value: caseOpen ? NOTE_KINDS.FINDING : NOTE_KINDS.NOTE,
-          options: caseOpen ? CASE_ENTRY_TYPES : CASE_ENTRY_TYPES.filter((type) => type.value === NOTE_KINDS.NOTE)
-        },
-        { name: "text", label: "Entry", type: "textarea", maxLength: 1000, required: true }
+        ...(investigate ? [{ name: "kind", label: "Entry type", type: "select", value: kinds[0].value, options: kinds }] : []),
+        { name: "text", label: investigate ? "Entry" : "Note", type: "textarea", maxLength: 1000, required: true }
       ],
-      onSubmit: ({ kind, text }) => actions.onAddEntry(kind, text)
+      onSubmit: ({ kind, text }) => actions.onAddEntry(kind ?? NOTE_KINDS.NOTE, text)
     }
-  });
+  };
+}
 
+function buildInvestigationTabs(row, { caseOpen, sanctionTier, canManageCase, lists, actions }) {
+  const tabs = [];
   if (sanctionTier.allowed.length) {
     tabs.push({
       id: "sanction",
@@ -216,46 +144,46 @@ export function buildCaseFileView(row, notes, { access, lists, actions }) {
         type: "form",
         submitLabel: "Record associate",
         fields: [
-        { name: "name", label: "Associate name", maxLength: 100, list: lists.name, required: true },
-        {
-          name: "confirmed",
-          label: "Involvement",
-          type: "select",
-          value: "false",
-          options: [{ value: "false", label: "Unverified lead" }, { value: "true", label: "Confirmed involvement" }]
-        },
-        { name: "text", label: "Context", type: "textarea", rows: 2, maxLength: 800 }
-      ],
-      onSubmit: ({ name, confirmed, text }) => actions.onAddEntry(NOTE_KINDS.ASSOCIATE, text, { name, confirmed: confirmed === "true" })
+          { name: "name", label: "Associate name", maxLength: 100, list: lists.name, required: true },
+          {
+            name: "confirmed",
+            label: "Involvement",
+            type: "select",
+            value: "false",
+            options: [{ value: "false", label: "Unverified lead" }, { value: "true", label: "Confirmed involvement" }]
+          },
+          { name: "text", label: "Context", type: "textarea", rows: 2, maxLength: 800 }
+        ],
+        onSubmit: ({ name, confirmed, text }) => actions.onAddEntry(NOTE_KINDS.ASSOCIATE, text, { name, confirmed: confirmed === "true" })
       }
     });
   }
 
-  if (access.canManageCase && caseOpen) {
-    tabs.push({
-      id: "case",
-      label: "Close case",
-      block: {
-        type: "form",
-        submitLabel: "Close case",
-        fields: [{ name: "text", label: "Final disposition", type: "textarea", maxLength: 1000, required: true }],
-        onSubmit: ({ text }) => actions.onAddEntry(NOTE_KINDS.CASE_CLOSED, text)
+  if (canManageCase) {
+    tabs.push(caseOpen
+      ? {
+        id: "case",
+        label: "Close case",
+        block: {
+          type: "form",
+          submitLabel: "Close case",
+          fields: [{ name: "text", label: "Final disposition", type: "textarea", maxLength: 1000, required: true }],
+          onSubmit: ({ text }) => actions.onAddEntry(NOTE_KINDS.CASE_CLOSED, text)
+        }
       }
-    });
-  } else if (access.canManageCase) {
-    tabs.push({
-      id: "case",
-      label: "Open case",
-      block: {
-        type: "form",
-        submitLabel: "Open case",
-        fields: [
-          { name: "grounds", label: "Grounds (SOP D.2)", type: "checkboxes", options: CASE_GROUNDS, required: true },
-          { name: "text", label: "Originating trace and summary", type: "textarea", maxLength: 1000, required: true }
-        ],
-        onSubmit: ({ grounds, text }) => actions.onAddEntry(NOTE_KINDS.CASE_OPENED, text, { grounds })
-      }
-    });
+      : {
+        id: "case",
+        label: "Open case",
+        block: {
+          type: "form",
+          submitLabel: "Open case",
+          fields: [
+            { name: "grounds", label: "Grounds (SOP D.2)", type: "checkboxes", options: CASE_GROUNDS, required: true },
+            { name: "text", label: "Originating trace and summary", type: "textarea", maxLength: 1000, required: true }
+          ],
+          onSubmit: ({ grounds, text }) => actions.onAddEntry(NOTE_KINDS.CASE_OPENED, text, { grounds })
+        }
+      });
   }
 
   tabs.push({
@@ -273,23 +201,105 @@ export function buildCaseFileView(row, notes, { access, lists, actions }) {
       onSubmit: actions.onUpdateRunner
     }
   });
+  return tabs;
+}
 
-  blocks.push({ type: "tabs", id: "case-file-ops", area: "ops", heading: "Operations", tabs });
-
+function buildCaseBlock(current, caseOpen) {
+  if (!current) {
+    return {
+      type: "facts",
+      area: "main",
+      heading: "Investigation",
+      items: [{ label: "No investigation opened", value: "Traces and notes are logged below. A Senior Agent or higher may open an investigation under SOP D.2.", wide: true }]
+    };
+  }
   return {
-    kicker: "WATCHTOWER // INVESTIGATIONS // CASE FILE",
-    title: row.name ?? "Unknown",
-    layout: "dossier",
-    tags: [
-      { label: status || "No status", tone: statusTone ?? "neutral" },
-      { label: caseLabel, tone: caseOpen ? "case" : "neutral" }
-    ],
-    stats: [
-      { label: "Times traced", value: String(sanctionTier.count) },
+    type: "facts",
+    area: "main",
+    heading: `${caseCode(current.number)} // ${caseOpen ? "Open investigation" : "Last investigation"}`,
+    tone: caseOpen ? "case" : undefined,
+    items: [
+      { label: "Case lead", value: current.lead || "Unknown" },
+      { label: "Opened", value: dateLabel(current.openedAt) },
+      { label: "Grounds", value: current.grounds.map(groundLabel).join("\n") || "—", wide: true },
+      { label: "Opening summary", value: current.summary, wide: true },
+      ...(caseOpen ? [] : [{ label: "Final disposition", value: `${current.disposition}\n— ${current.closedBy}, ${dateLabel(current.closedAt)}`, wide: true }])
+    ]
+  };
+}
+
+export function buildRunnerFileView(row, notes, { investigate, canAddNote, canManageCase, lists, actions }) {
+  const status = String(row.status ?? "").trim();
+  const statusTone = STATUS_TONES[getRunnerStatus(status)];
+  const sanctionTier = getSanctionTier(row.traces);
+  const { current } = getCaseState(notes);
+  const caseOpen = Boolean(current?.open);
+  const traceHistory = getTraceHistory(notes);
+  const logNotes = investigate ? notes : notes.filter((note) => !CASE_KINDS.has(note.kind));
+
+  const profile = [
+    { label: "Status", value: status || "—", tone: statusTone },
+    { label: "Affiliation", value: row.affiliation || "—" },
+    { label: "First trace", value: traceHistory.firstAt ? dateLabel(traceHistory.firstAt) : "—" },
+    { label: "Last trace", value: traceHistory.lastAt ? dateLabel(traceHistory.lastAt) : "—" }
+  ];
+  const tags = [{ label: status || "No status", tone: statusTone ?? "neutral" }];
+  const stats = [
+    { label: "Times traced", value: String(sanctionTier.count) },
+    { label: "Notes", value: String(logNotes.filter((note) => note.kind === NOTE_KINDS.NOTE).length) }
+  ];
+  const blocks = [{ type: "facts", area: "aside", heading: "Subject profile", items: profile }];
+  const tabs = [];
+  if (investigate || canAddNote) tabs.push(buildLogEntryTab(caseOpen, investigate, actions));
+
+  if (investigate) {
+    const associates = getAssociates(notes);
+    const sanctionHistory = getSanctionHistory(notes);
+    profile.push({ label: "Authorized sanctions", value: sanctionTier.allowed.map((sanction) => sanction.label).join(" · ") || "None" });
+    tags.push({ label: !current ? "No investigation" : `${caseCode(current.number)} ${caseOpen ? "open" : "closed"}`, tone: caseOpen ? "case" : "neutral" });
+    stats.splice(1, 1,
       { label: "Trace tier", value: sanctionTier.tier },
       { label: "Fines assessed", value: sanctionHistory.fineCount ? formatEddies(sanctionHistory.fineTotal) : "—", meta: sanctionHistory.fineCount ? plural(sanctionHistory.fineCount, "fine") : "" },
       { label: "Associates", value: String(associates.confirmed.length + associates.unverified.length), meta: `${associates.confirmed.length} confirmed` }
-    ],
+    );
+    blocks.push(
+      {
+        type: "notes",
+        area: "aside",
+        heading: "Sanction record",
+        emptyText: "No sanctions recorded.",
+        notes: sanctionHistory.sanctions.map((note) => ({ ...note, title: describeSanction(note.details.sanction, note.details.amount), tone: "warning" })).reverse()
+      },
+      {
+        type: "notes",
+        area: "aside",
+        heading: "Known associates",
+        emptyText: "No associates recorded.",
+        notes: [
+          ...associates.confirmed.map((note) => ({ ...note, title: `${note.details.name} · CONFIRMED`, tone: "danger" })),
+          ...associates.unverified.map((note) => ({ ...note, title: `${note.details.name} · UNVERIFIED LEAD`, tone: "log" }))
+        ]
+      },
+      buildCaseBlock(current, caseOpen)
+    );
+    tabs.push(...buildInvestigationTabs(row, { caseOpen, sanctionTier, canManageCase, lists, actions }));
+  }
+
+  blocks.push({
+    type: "notes",
+    area: "main",
+    heading: investigate ? "Case log" : "Trace log",
+    emptyText: investigate ? "No case entries recorded." : "No traces or notes recorded.",
+    notes: logNotes.map(toTimelineNote).reverse()
+  });
+  if (tabs.length) blocks.push({ type: "tabs", id: "runner-file-ops", area: "ops", heading: "Operations", tabs });
+
+  return {
+    kicker: investigate ? "WATCHTOWER // INVESTIGATIONS // CASE FILE" : "WATCHTOWER // NETRUNNER FILE",
+    title: row.name ?? "Unknown",
+    layout: "dossier",
+    tags,
+    stats,
     blocks
   };
 }

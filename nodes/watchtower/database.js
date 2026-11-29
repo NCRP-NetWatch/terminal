@@ -1,7 +1,7 @@
 import { getVisibleNotes, isLogNote, normalizeNotes } from "../notes.js";
 import { cell, element, fillDatalist, linkButton } from "../dom.js";
 import { compareText, sortByControl } from "../format.js";
-import { buildCaseFileView } from "./case-file.js";
+import { buildRunnerFileView } from "./case-file.js";
 import { getRunnerStatus } from "./rules.js";
 
 export function createWatchtowerDatabase({
@@ -32,43 +32,19 @@ export function createWatchtowerDatabase({
     else notesDialog.close();
   }
 
-  function openNotes(row) {
-    notesDialog.open({
-      kicker: "WATCHTOWER // NETRUNNER FILE",
-      title: row.name ?? "Unknown",
-      blocks: [
-        { type: "notes", notes: getVisibleNotes(getNotes(row)) },
-        canAddNote() && onAddNote && {
-          type: "form",
-          submitLabel: "Add note",
-          pendingText: "Adding note…",
-          fields: [{ name: "text", label: "Add note", type: "textarea", maxLength: 1000, required: true }],
-          onSubmit: ({ text }) => reopenAfter(() => onAddNote(row, text), row, openNotes)
-        }
-      ]
-    });
-  }
-
-  function openCaseFile(row) {
-    notesDialog.open(buildCaseFileView(row, getNotes(row), {
-      access: { canManageCase: canManageCase() },
-      lists: Object.fromEntries(Object.entries(suggestionLists).map(([field, listEl]) => [field, listEl.id])),
-      actions: {
-        onUpdateRunner: (values) => reopenAfter(() => onUpdateRunner(row, values), row, openCaseFile),
-        onAddEntry: (kind, text, details) => reopenAfter(() => onAddNote(row, text, kind, details), row, openCaseFile)
-      }
-    }));
-  }
+  const investigates = () => canInvestigate() && Boolean(onUpdateRunner);
 
   function openRunner(row) {
-    if (canInvestigate() && onUpdateRunner) openCaseFile(row);
-    else openNotes(row);
-  }
-
-  function describeOpenAction(row, notes, hasNotes) {
-    if (canInvestigate()) return `Open case file for ${row.name}`;
-    if (hasNotes) return `Open ${notes.length} notes for ${row.name}`;
-    return notes.length ? `Open trace log for ${row.name}` : `Open notes for ${row.name}`;
+    notesDialog.open(buildRunnerFileView(row, getNotes(row), {
+      investigate: investigates(),
+      canAddNote: canAddNote() && Boolean(onAddNote),
+      canManageCase: canManageCase(),
+      lists: Object.fromEntries(Object.entries(suggestionLists).map(([field, listEl]) => [field, listEl.id])),
+      actions: {
+        onUpdateRunner: (values) => reopenAfter(() => onUpdateRunner(row, values), row, openRunner),
+        onAddEntry: (kind, text, details) => reopenAfter(() => onAddNote(row, text, kind, details), row, openRunner)
+      }
+    }));
   }
 
   function renderRows() {
@@ -88,7 +64,7 @@ export function createWatchtowerDatabase({
 
       const notes = getVisibleNotes(getNotes(row));
       const hasNotes = notes.some((note) => !isLogNote(note));
-      const nameButton = linkButton(row.name ?? "", describeOpenAction(row, notes, hasNotes), () => openRunner(row));
+      const nameButton = linkButton(row.name ?? "", `Open ${investigates() ? "case file" : "file"} for ${row.name}`, () => openRunner(row));
       if (hasNotes) {
         const marker = element("span", "notes-marker", "*");
         marker.setAttribute("aria-hidden", "true");

@@ -1,0 +1,43 @@
+import { button, showOnly } from "./dom.js";
+
+const mark = (node, active) => {
+  node.classList.toggle("active", active);
+  node.setAttribute("aria-current", active ? "page" : "false");
+};
+
+export function renderNavButtons(navEl, items, { activeId, onSelect }) {
+  navEl.replaceChildren(...items.map((item) => {
+    const node = button(item.label, () => {
+      for (const sibling of navEl.children) mark(sibling, sibling === node);
+      onSelect(item.id);
+    });
+    mark(node, item.id === activeId);
+    return node;
+  }));
+}
+
+export function createSectionSwitcher({ sections, items, initial, can = () => true, onShow }) {
+  let active = initial;
+  const available = () => items.filter((item) => !item.capability || [item.capability].flat().some(can));
+
+  function select(id) {
+    const options = available();
+    active = options.some((item) => item.id === id) ? id : options[0]?.id;
+    showOnly(sections, active);
+    onShow?.(active);
+  }
+
+  return {
+    get active() {
+      return active;
+    },
+    show(navEl) {
+      select(active);
+      renderNavButtons(navEl, available(), { activeId: active, onSelect: select });
+    },
+    reset() {
+      active = initial;
+      showOnly(sections);
+    }
+  };
+}

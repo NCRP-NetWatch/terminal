@@ -1,8 +1,8 @@
 import { chunkFieldEmbeds, escapeDiscordText, postDiscordEmbeds } from "../_shared/discord.js";
 import { isUuid, startCallerRequest } from "../_shared/http.js";
-import { getWorldDateTimePresentation } from "../../../nodes/dates.js";
-import { formatEddies, plural } from "../../../nodes/format.js";
-import { getReferenceLabel } from "../../../nodes/command/budget-ledger.js";
+import { getWorldDateTimePresentation } from "../../../src/rules/dates.js";
+import { formatEddies, plural } from "../../../src/rules/format.js";
+import { getReferenceLabel } from "../../../src/rules/budget.js";
 
 type LedgerEntry = {
   id: string;

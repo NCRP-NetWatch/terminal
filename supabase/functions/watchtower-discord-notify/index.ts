@@ -1,6 +1,6 @@
-import { getWorldDateTimePresentation } from "../../../nodes/dates.js";
-import { plural } from "../../../nodes/format.js";
-import { MAX_TRACE_BATCH, describeSanction } from "../../../nodes/watchtower/rules.js";
+import { getWorldDateTimePresentation } from "../../../src/rules/dates.js";
+import { plural } from "../../../src/rules/format.js";
+import { MAX_TRACE_BATCH, describeSanction } from "../../../src/rules/watchtower.js";
 import { chunkFieldEmbeds, escapeDiscordText, postDiscordEmbeds } from "../_shared/discord.js";
 import { jsonResponse, readJson } from "../_shared/http.js";
 

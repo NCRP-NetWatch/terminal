@@ -3,19 +3,19 @@
 <head>
   <meta charset="UTF-8" />
   <title>NCRP | NetWatch Terminal</title>
-  <link rel="icon" type="image/png" href="./assets/netwatch-logo.png" />
+  <link rel="icon" type="image/png" href="./assets/brand/netwatch-logo.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
-    href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;600;700;800;900&family=Rajdhani:wght@400;500;600;700&display=swap"
+    href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;800&family=Rajdhani:wght@400;600;700&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="./style.css" />
+  <link rel="stylesheet" href="./styles/style.css" />
 </head>
 <body>
   <main id="authGate" class="auth-gate">
     <section class="auth-panel" aria-labelledby="authTitle">
-      <img class="auth-logo" src="./assets/netwatch-logo.png" alt="NetWatch" />
+      <img class="auth-logo" src="./assets/brand/netwatch-logo.png" alt="NetWatch" />
       <p class="kicker">NCRP // SECURE ACCESS</p>
       <h1 id="authTitle">NETWATCH TERMINAL</h1>
       <p id="authMessage" class="auth-message" role="status">Authenticate with Discord to access the NetWatch Terminal.</p>
@@ -33,7 +33,7 @@
   <main id="terminalApp" hidden>
     <header class="terminal-header">
       <div class="terminal-brand">
-        <img class="terminal-logo" src="./assets/netwatch-logo.png" alt="NetWatch" />
+        <img class="terminal-logo" src="./assets/brand/netwatch-logo.png" alt="NetWatch" />
       </div>
       <div class="terminal-navigation">
         <div class="terminal-primary-row">
@@ -44,7 +44,7 @@
           <nav id="subNav" class="sub-nav" aria-label="Node Selections"></nav>
         </div>
         <div class="terminal-subsubsection-row">
-          <nav id="libraryBadgeNav" class="badge-nav" aria-label="Badges" hidden></nav>
+          <nav id="badgeNav" class="badge-nav" aria-label="Badges" hidden></nav>
         </div>
       </div>
     </header>
@@ -63,18 +63,18 @@
 
     <section id="watchtowerView" hidden>
       <h1 class="node-title">NODE-01-WATCHTOWER</h1>
-      <section id="watchtowerRecorderPanel" hidden aria-labelledby="traceRecorderTitle">
+      <section data-section="recorder" hidden aria-labelledby="traceRecorderTitle">
         <div class="section-head">
           <div class="section-head-title">
             <p class="kicker">WATCHTOWER // FIELD INTAKE</p>
             <h2 id="traceRecorderTitle" class="node-title">TRACE RECORDER</h2>
           </div>
-          <p class="intro">One trace per row; blank rows are ignored. Known targets fill in their file and show its status under the name. Leave Status as — to keep it; new targets are filed as <span id="watchtowerDefaultStatus">the default status</span>. Sanctions unlock by trace count (SOP E.2), and Notes is the reason.</p>
+          <p class="intro">One trace per row; blank rows are ignored. Known targets fill in their file and show its status under the name. Leave Status as — to keep it; new targets are filed as <span data-part="default-status">the default status</span>. Sanctions unlock by trace count (SOP E.2), and Notes is the reason.</p>
         </div>
         <div class="split-layout">
-          <form id="traceRecorderForm" class="panel">
-            <datalist id="watchtowerTargetSuggestions"></datalist>
-            <datalist id="watchtowerAffiliationSuggestions"></datalist>
+          <form class="panel" data-part="recorder-form">
+            <datalist id="watchtowerTargetSuggestions" data-part="name-suggestions"></datalist>
+            <datalist id="watchtowerAffiliationSuggestions" data-part="affiliation-suggestions"></datalist>
             <div class="table-wrap">
               <table>
                 <thead>
@@ -86,27 +86,27 @@
                     <th scope="col">Notes / reason</th>
                   </tr>
                 </thead>
-                <tbody id="traceRecorderRows"></tbody>
+                <tbody data-part="recorder-rows"></tbody>
               </table>
             </div>
             <div class="form-actions">
-              <span id="traceRowCount" class="data-label" aria-live="polite"></span>
+              <span class="data-label" data-part="row-count" aria-live="polite"></span>
               <div class="button-row">
-                <button id="addTraceRow" type="button">Add row</button>
-                <button id="submitTraceBatch" class="button-primary" type="submit">Submit trace batch</button>
+                <button type="button" data-part="add-row">Add row</button>
+                <button class="button-primary" type="submit" data-part="submit">Submit trace batch</button>
               </div>
             </div>
-            <p id="traceRecorderMessage" class="status-line" role="status" aria-live="polite"></p>
+            <p class="status-line" data-part="recorder-message" role="status" aria-live="polite"></p>
           </form>
 
           <aside class="panel" aria-labelledby="watchtowerStatusKeyTitle">
             <h3 id="watchtowerStatusKeyTitle" class="block-heading">STATUS KEY</h3>
-            <dl id="watchtowerStatusKey"></dl>
+            <dl data-part="status-key"></dl>
           </aside>
         </div>
       </section>
 
-      <section id="watchtowerDatabasePanel" hidden aria-labelledby="traceDatabaseTitle">
+      <section data-section="database" hidden aria-labelledby="traceDatabaseTitle">
         <div class="section-head">
           <div class="section-head-title">
             <p class="kicker">WATCHTOWER // RECORDS</p>
@@ -116,15 +116,15 @@
         </div>
         <div class="filter-bar">
           <input
-            id="dbSearch"
             class="field-search"
+            data-part="search"
             type="search"
             autocomplete="off"
             aria-label="Search Watchtower Database"
             placeholder="Search name, affiliation, traces, or status..."
           />
           <label for="dbSort">Sort by</label>
-          <select id="dbSort" class="field-compact" autocomplete="off" aria-label="Sort by Watchtower entries">
+          <select id="dbSort" class="field-compact" data-part="sort" autocomplete="off" aria-label="Sort by Watchtower entries">
             <option value="name-asc">Name (A–Z)</option>
             <option value="name-desc">Name (Z–A)</option>
             <option value="affiliation-asc">Affiliation (A–Z)</option>
@@ -135,7 +135,7 @@
             <option value="traces-asc">Traces (fewest first)</option>
           </select>
         </div>
-        <dl id="traceTotals" class="stat-strip" aria-live="polite"></dl>
+        <dl class="stat-strip" data-part="totals" aria-live="polite"></dl>
         <div class="table-wrap">
           <table aria-label="Watchtower trace database">
             <thead>
@@ -146,7 +146,7 @@
                 <th scope="col">Times Traced</th>
               </tr>
             </thead>
-            <tbody id="dbBody"></tbody>
+            <tbody data-part="body"></tbody>
           </table>
         </div>
       </section>
@@ -154,32 +154,32 @@
 
     <section id="libraryView" hidden>
       <h1 class="node-title">NODE-02-LIBRARY</h1>
-      <section id="libraryBadgesView" hidden aria-labelledby="badgeCustomizerTitle">
+      <section data-section="badges" hidden aria-labelledby="badgeCustomizerTitle">
         <div class="section-head">
           <div class="section-head-title">
             <p class="kicker">LIBRARY // INSIGNIA</p>
             <h2 id="badgeCustomizerTitle" class="node-title">BADGE CUSTOMIZER</h2>
           </div>
-          <p id="badgePrompt" class="intro">Choose a badge to preview and personalize it.</p>
+          <p class="intro" data-part="badge-prompt">Choose a badge to preview and personalize it.</p>
         </div>
-        <div id="badgeWorkspace" class="split-layout badge-layout" hidden>
-          <div id="preview" class="panel preview"></div>
+        <div class="split-layout badge-layout" data-part="badge-workspace" hidden>
+          <div class="panel preview" data-part="preview"></div>
           <section class="panel stack" aria-labelledby="placeholderTitle">
             <h3 id="placeholderTitle" class="block-heading">PERSONALIZE BADGE</h3>
             <p class="form-note">Fill in the bracketed fields to update the preview.</p>
-            <div id="placeholderFields" class="field-grid"></div>
-            <button id="downloadBadge" class="button-primary button-block" type="button">Download badge</button>
+            <div class="field-grid" data-part="badge-fields"></div>
+            <button class="button-primary button-block" type="button" data-part="download">Download badge</button>
           </section>
         </div>
       </section>
-      <section id="libraryDocumentsView" hidden aria-labelledby="libraryDocumentsTitle">
+      <section data-section="documents" hidden aria-labelledby="libraryDocumentsTitle">
         <div class="section-head">
           <div class="section-head-title">
             <p class="kicker">LIBRARY // ARCHIVE</p>
             <h2 id="libraryDocumentsTitle" class="node-title">DOCUMENTS</h2>
           </div>
         </div>
-        <div id="libraryContent" class="library-content" aria-live="polite"></div>
+        <div class="library-content" data-part="documents" aria-live="polite"></div>
       </section>
     </section>
 
@@ -192,13 +192,13 @@
         </div>
         <p class="intro">Training takes place in an isolated environment. Live trace data and active investigation files are prohibited here. Probationary Agents are recommended to complete the instruction below before assisting assigned personnel under supervision.</p>
       </div>
-      <ol class="notes-list" data-schoolhouse-content></ol>
+      <ol class="notes-list" data-part="topics"></ol>
     </section>
 
     <section id="commandView" hidden>
       <h1 class="node-title">NODE-0X-COMMAND</h1>
 
-      <section id="commandAccessContent" aria-labelledby="personnelRosterTitle">
+      <section data-section="personnel" hidden aria-labelledby="personnelRosterTitle">
         <div class="section-head">
           <div class="section-head-title">
             <p class="kicker">COMMAND // PERSONNEL AUTHORITY</p>
@@ -206,7 +206,7 @@
           </div>
           <p class="intro">Ranks may be assigned only below your own and are announced on Discord. Flags are designations recorded by LIBRARY and are read-only here. Select an agent to see their access history.</p>
         </div>
-        <p class="status-line" data-roster-status role="status" aria-live="polite"></p>
+        <p class="status-line" data-part="roster-status" role="status" aria-live="polite"></p>
         <div class="split-layout">
           <div class="table-wrap">
             <table aria-label="Personnel roster">
@@ -218,17 +218,17 @@
                   <th scope="col">Action</th>
                 </tr>
               </thead>
-              <tbody data-roster-body></tbody>
+              <tbody data-part="roster-body"></tbody>
             </table>
           </div>
           <aside class="panel" aria-labelledby="flagLegendTitle">
             <h3 id="flagLegendTitle" class="block-heading">FLAG KEY</h3>
-            <dl data-flag-legend></dl>
+            <dl data-part="flag-legend"></dl>
           </aside>
         </div>
       </section>
 
-      <section id="commandBudgetContent" hidden aria-labelledby="budgetLedgerTitle">
+      <section data-section="budget-ledger" hidden aria-labelledby="budgetLedgerTitle">
         <div class="section-head">
           <div class="section-head-title">
             <p class="kicker">COMMAND // FINANCE CONTROL</p>
@@ -236,17 +236,16 @@
           </div>
         </div>
         <div class="filter-bar">
-          <label>Fund <input id="budgetFundFilter" class="field-compact" data-budget-fund list="budgetFundFilterSuggestions" autocomplete="off" placeholder="All funds"></label>
-          <datalist id="budgetFundFilterSuggestions"></datalist>
-          <input id="budgetSearch" class="field-search" data-budget-search type="search" autocomplete="off" aria-label="Search budget funds" placeholder="Search fund or NODE">
+          <label>Fund <input class="field-compact" data-part="budget-fund" list="budgetFundSuggestions" autocomplete="off" placeholder="All funds"></label>
+          <input class="field-search" data-part="budget-search" type="search" autocomplete="off" aria-label="Search budget funds" placeholder="Search fund or NODE">
           <label for="budgetSort">Sort by</label>
-          <select id="budgetSort" class="field-compact" data-budget-sort autocomplete="off" aria-label="Sort budget funds">
+          <select id="budgetSort" class="field-compact" data-part="budget-sort" autocomplete="off" aria-label="Sort budget funds">
             <option value="fund_code-asc">Fund (A–Z)</option>
             <option value="available-asc">Available Funds (low first)</option>
           </select>
         </div>
-        <dl class="stat-strip" data-budget-totals aria-live="polite"></dl>
-        <p class="status-line" data-budget-status role="status" aria-live="polite"></p>
+        <dl class="stat-strip" data-part="budget-totals" aria-live="polite"></dl>
+        <p class="status-line" data-part="budget-status" role="status" aria-live="polite"></p>
         <div class="table-wrap">
           <table aria-label="Fund budget rollup">
             <thead>
@@ -259,12 +258,12 @@
                 <th scope="col">Status</th>
               </tr>
             </thead>
-            <tbody data-budget-body></tbody>
+            <tbody data-part="budget-body"></tbody>
           </table>
         </div>
       </section>
 
-      <section id="commandBudgetFormContent" hidden aria-labelledby="budgetFormTitle">
+      <section data-section="budget-form" hidden aria-labelledby="budgetFormTitle">
         <div class="section-head">
           <div class="section-head-title">
             <p class="kicker">COMMAND // BUDGET</p>
@@ -272,12 +271,12 @@
           </div>
         </div>
         <div class="split-layout budget-form-layout">
-          <form class="panel" data-budget-form>
-            <datalist id="budgetObjectSuggestions"></datalist>
-            <datalist id="purchaseFundSuggestions"></datalist>
+          <form class="panel" data-part="budget-form">
+            <datalist id="budgetObjectSuggestions" data-part="object-suggestions"></datalist>
+            <datalist id="purchaseFundSuggestions" data-part="purchase-fund-suggestions"></datalist>
             <div class="field-grid">
               <label class="field">Action
-                <select id="purchaseAction" class="field-compact" data-purchase-action autocomplete="off">
+                <select class="field-compact" data-part="purchase-action" autocomplete="off">
                   <option value="addMoney">Add money</option>
                   <option value="commit">Hold funds</option>
                   <option value="payNow">Record paid purchase</option>
@@ -286,22 +285,22 @@
                   <option value="credit">Withdraw money</option>
                 </select>
               </label>
-              <div class="field-grid field-wide" data-new-purchase-fields>
-                <label class="field">Fund <input id="purchaseFund" class="field-compact" data-purchase-fund list="purchaseFundSuggestions" autocomplete="off" maxlength="40" required></label>
-                <label class="field">NODE <select id="purchaseNode" class="field-compact" data-purchase-node autocomplete="off" required></select></label>
-                <label class="field">OBJCODE <input id="purchaseObject" class="field-compact" data-purchase-object list="budgetObjectSuggestions" autocomplete="off" required></label>
+              <div class="field-grid field-wide" data-part="new-purchase-fields">
+                <label class="field">Fund <input class="field-compact" data-part="purchase-fund" list="purchaseFundSuggestions" autocomplete="off" maxlength="40" required></label>
+                <label class="field">NODE <select class="field-compact" data-part="purchase-node" autocomplete="off" required></select></label>
+                <label class="field">OBJCODE <input class="field-compact" data-part="purchase-object" list="budgetObjectSuggestions" autocomplete="off" required></label>
               </div>
-              <label class="field field-wide" data-existing-purchase-field hidden>Open Purchase <select id="purchaseOpen" class="field-compact" data-purchase-open autocomplete="off"></select></label>
-              <label class="field">Amount (€$) <input id="purchaseAmount" class="field-compact" data-purchase-amount type="number" autocomplete="off" min="0.01" step="0.01" required></label>
-              <label class="field">Reason <input id="purchaseReason" class="field-compact" data-purchase-reason autocomplete="off" maxlength="500" required></label>
+              <label class="field field-wide" data-part="existing-purchase-field" hidden>Open Purchase <select class="field-compact" data-part="purchase-open" autocomplete="off"></select></label>
+              <label class="field">Amount (€$) <input class="field-compact" data-part="purchase-amount" type="number" autocomplete="off" min="0.01" step="0.01" required></label>
+              <label class="field">Reason <input class="field-compact" data-part="purchase-reason" autocomplete="off" maxlength="500" required></label>
             </div>
-            <p class="status-line" data-purchase-summary role="status" aria-live="polite"></p>
+            <p class="status-line" data-part="purchase-summary" role="status" aria-live="polite"></p>
             <div class="form-actions">
               <div class="button-row">
-                <button class="button-primary" data-purchase-submit type="submit">Hold funds</button>
+                <button class="button-primary" data-part="purchase-submit" type="submit">Hold funds</button>
               </div>
             </div>
-            <p class="status-line" data-purchase-message role="status" aria-live="polite"></p>
+            <p class="status-line" data-part="purchase-message" role="status" aria-live="polite"></p>
           </form>
           <div class="key-stack">
             <aside class="panel" aria-labelledby="budgetActionKeyTitle">
@@ -317,11 +316,11 @@
             </aside>
             <aside class="panel" aria-labelledby="objectCodeKeyTitle">
               <h3 id="objectCodeKeyTitle" class="block-heading">OBJCODE KEY</h3>
-              <dl data-object-code-key></dl>
+              <dl data-part="object-code-key"></dl>
             </aside>
           </div>
         </div>
-        <section class="budget-purchase-log" data-purchase-request-log hidden aria-labelledby="budgetRequestsTitle">
+        <section class="budget-purchase-log" data-part="purchase-request-log" hidden aria-labelledby="budgetRequestsTitle">
           <h3 id="budgetRequestsTitle" class="block-heading">BUDGET REQUESTS</h3>
           <div class="table-wrap">
             <table aria-label="Budget requests">
@@ -337,21 +336,21 @@
                   <th scope="col">Status / action</th>
                 </tr>
               </thead>
-              <tbody data-purchase-requests></tbody>
+              <tbody data-part="purchase-requests"></tbody>
             </table>
           </div>
         </section>
       </section>
 
-      <section id="commandBudgetEntryContent" hidden aria-labelledby="modifyBudgetTitle">
+      <section data-section="modify-budget" hidden aria-labelledby="modifyBudgetTitle">
         <div class="section-head">
           <div class="section-head-title">
             <p class="kicker">COMMAND // BUDGET ADJUSTMENTS</p>
             <h2 id="modifyBudgetTitle" class="node-title">MODIFY BUDGET</h2>
           </div>
         </div>
-        <form data-ledger-entry-form>
-          <datalist id="budgetFundSuggestions"></datalist>
+        <form data-part="ledger-entry-form">
+          <datalist id="budgetFundSuggestions" data-part="fund-suggestions"></datalist>
           <div class="table-wrap">
             <table aria-label="Modify budget">
               <thead>
@@ -364,36 +363,36 @@
                   <th scope="col">Action</th>
                 </tr>
               </thead>
-              <tbody data-ledger-entry-rows></tbody>
+              <tbody data-part="ledger-entry-rows"></tbody>
             </table>
           </div>
           <div class="form-actions">
             <div class="button-row">
-              <button data-add-ledger-row type="button">Add row</button>
-              <button class="button-primary" type="submit">Save changes</button>
+              <button data-part="add-ledger-row" type="button">Add row</button>
+              <button class="button-primary" type="submit" data-part="ledger-submit">Save changes</button>
             </div>
           </div>
-          <p class="status-line" data-ledger-entry-message role="status" aria-live="polite"></p>
+          <p class="status-line" data-part="ledger-entry-message" role="status" aria-live="polite"></p>
         </form>
       </section>
     </section>
 
-    <dialog id="notesDialog" class="notes-dialog" aria-labelledby="notesTitle">
+    <dialog id="dialog" class="notes-dialog" aria-labelledby="dialogTitle">
       <div class="notes-panel">
         <div class="notes-heading">
           <div>
-            <p id="notesKicker" class="kicker"></p>
-            <h2 id="notesTitle"></h2>
+            <p class="kicker" data-part="kicker"></p>
+            <h2 id="dialogTitle" data-part="title"></h2>
           </div>
-          <button id="closeNotes" class="notes-close" type="button" aria-label="Close notes">×</button>
+          <button class="notes-close" type="button" data-part="close" aria-label="Close">×</button>
         </div>
         <div class="notes-scanline" aria-hidden="true"></div>
-        <div id="notesBody" class="notes-body"></div>
+        <div class="notes-body" data-part="body"></div>
       </div>
     </dialog>
   </main>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2"></script>
-  <script type="module" src="./app.js"></script>
+  <script type="module" src="./src/app.js"></script>
 </body>
 </html>

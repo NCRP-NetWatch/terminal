@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
-const excludedDirectories = new Set([".git", "node_modules", "tests", "scripts"]);
+const excludedDirectories = new Set([".git", "node_modules", "scripts"]);
 const files = [];
 
 async function collectJavaScript(directory) {

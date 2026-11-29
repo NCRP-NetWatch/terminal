@@ -1,0 +1,129 @@
+import { createSectionSwitcher } from "../../ui/navigation.js";
+import { keyList, part, sectionsOf } from "../../ui/dom.js";
+import { unwrap } from "../../db.js";
+import { createStatusRegistry } from "../../rules/watchtower.js";
+import { createTraceRecorder } from "./recorder.js";
+import { createWatchtowerDatabase } from "./database.js";
+
+const PANELS = [
+  { id: "recorder", label: "TRACE RECORDER", capability: "watchtower.record" },
+  { id: "database", label: "TRACE DATABASE", capability: "watchtower.view" }
+];
+const SESSION_EXPIRED = "Your sign-in session has expired. Sign in again and retry.";
+
+export function createWatchtowerNode({ viewEl, subNavEl, dialog, getSupabaseClient, getAccess, can }) {
+  const sections = sectionsOf(viewEl);
+  const statusKeyEl = part(viewEl, "status-key");
+  const defaultStatusEl = part(viewEl, "default-status");
+  const suggestionLists = {
+    name: part(viewEl, "name-suggestions"),
+    affiliation: part(viewEl, "affiliation-suggestions")
+  };
+  let loadId = 0;
+  let statuses = createStatusRegistry();
+
+  const select = async (enabled, query) => enabled ? await unwrap(query()) ?? [] : [];
+
+  function setStatuses(rows) {
+    statuses = createStatusRegistry(rows);
+    keyList(statusKeyEl, statuses.list.map((status) => ({ term: status.code, description: status.description, tone: status.tone })));
+  }
+
+  function rpc(functionName, args) {
+    if (!getAccess().userId) throw new Error(SESSION_EXPIRED);
+    return unwrap(getSupabaseClient().rpc(functionName, args));
+  }
+
+  async function load() {
+    const id = ++loadId;
+    const [statusRows, rows] = await Promise.all([
+      select(can("watchtower.view") || can("watchtower.record"), () => getSupabaseClient()
+        .from("watchtower_statuses")
+        .select("code, tone, description, notice, sort_order, is_default")),
+      select(can("watchtower.view"), () => getSupabaseClient()
+        .from("watchtower_traces")
+        .select("id, name, affiliation, traces, status, notes")
+        .order("name", { ascending: true }))
+    ]);
+    if (id !== loadId) return;
+    setStatuses(statusRows);
+    defaultStatusEl.textContent = statuses.defaultCode || "the default status";
+    database.setData(rows);
+    recorder.refresh();
+  }
+
+  async function refreshAfterSave() {
+    try {
+      await load();
+      return true;
+    } catch (refreshError) {
+      console.error(refreshError);
+      return false;
+    }
+  }
+
+  async function runRpc(functionName, args) {
+    await rpc(functionName, args);
+    if (!await refreshAfterSave()) throw new Error("Saved, but Watchtower could not refresh. Reopen the node to see the change.");
+  }
+
+  async function submitTraceBatch(entries) {
+    if (!can("watchtower.record")) throw new Error("Your rank cannot record traces.");
+    const data = await rpc("watchtower_record_traces", { p_entries: entries });
+    return { results: Array.isArray(data) ? data : [], refreshed: await refreshAfterSave() };
+  }
+
+  const database = createWatchtowerDatabase({
+    rootEl: sections.database,
+    dialog,
+    suggestionLists,
+    getStatuses: () => statuses,
+    canAddNote: () => can("watchtower.note"),
+    canInvestigate: () => can("watchtower.investigate"),
+    canManageCase: () => can("watchtower.lead"),
+    onAddNote: (row, text, kind = "NOTE", details = null) => runRpc("watchtower_add_note", {
+      p_trace_id: row.id,
+      p_text: text,
+      p_kind: kind,
+      p_details: details
+    }),
+    onUpdateRunner: (row, values) => runRpc("watchtower_update_runner", {
+      p_trace_id: row.id,
+      p_name: values.name,
+      p_affiliation: values.affiliation,
+      p_status: values.status
+    })
+  });
+  const recorder = createTraceRecorder({
+    rootEl: sections.recorder,
+    suggestionLists,
+    getRecords: database.getRecords,
+    getNotes: database.getNotes,
+    getStatuses: () => statuses,
+    canSeeCases: () => can("watchtower.investigate"),
+    onSubmitTraceBatch: submitTraceBatch,
+    canRecord: () => can("watchtower.record")
+  });
+  const switcher = createSectionSwitcher({
+    sections,
+    items: PANELS,
+    initial: "recorder",
+    can,
+    onShow: (id) => id === "recorder" && recorder.ensureRows()
+  });
+
+  return {
+    load,
+    reset() {
+      loadId += 1;
+      setStatuses();
+      database.setData([]);
+      recorder.clear();
+      switcher.reset();
+    },
+    show() {
+      switcher.show(subNavEl);
+      database.render();
+    }
+  };
+}

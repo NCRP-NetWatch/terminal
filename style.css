@@ -298,8 +298,9 @@ tbody tr.row-status-neutral { background-color: var(--neutral-tint); }
 
 .terminal-navigation { display: grid; align-content: start; gap: var(--sp-1); min-width: 0; }
 .terminal-primary-row { display: flex; align-items: start; gap: var(--sp-2); min-width: 0; }
-.terminal-subsection-row { display: flex; gap: var(--sp-1); min-width: 0; overflow-x: auto; scrollbar-width: thin; }
-.terminal-subsection-row:not(:has(.sub-nav button, .badge-nav:not([hidden]) button)) { display: none; }
+.terminal-subsection-row, .terminal-subsubsection-row { display: flex; gap: var(--sp-1); min-width: 0; overflow-x: auto; scrollbar-width: thin; }
+.terminal-subsection-row:not(:has(.sub-nav button)),
+.terminal-subsubsection-row:not(:has(.badge-nav:not([hidden]) button)) { display: none; }
 
 .node-nav, .sub-nav, .badge-nav { display: flex; flex-wrap: nowrap; gap: var(--sp-1); min-width: 0; }
 .node-nav { flex: 1 1 auto; overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
@@ -343,6 +344,10 @@ h1.node-title { font-size: var(--type-title); letter-spacing: .08em; }
 
 #homeView .home-overview { justify-items: center; margin-bottom: var(--sp-5); padding-bottom: var(--sp-4); text-align: center; }
 .home-welcome { display: grid; justify-items: center; gap: var(--sp-2); width: min(100%, 900px); }
+#homeView .home-welcome { grid-template-columns: auto minmax(0, 1fr); align-items: center; }
+#homeView .home-welcome > :is(.home-kicker, .home-intro) { grid-column: 1 / -1; }
+#homeView .home-welcome > .node-title { grid-column: 2; grid-row: 2; min-width: 0; justify-self: start; overflow-wrap: anywhere; text-align: left; }
+#homeView .home-welcome > .home-badge { grid-column: 1; grid-row: 2; width: clamp(72px, 9vw, 120px); margin: 0; }
 #homeView .node-title { margin: 0; padding: 0; border: 0; font-size: var(--type-hero); letter-spacing: .035em; }
 #homeView .node-title::before { display: none; }
 
@@ -540,7 +545,7 @@ h1.node-title { font-size: var(--type-title); letter-spacing: .08em; }
   #signOutBtn { min-width: 76px; min-height: 36px; padding: 5px 7px; }
   #terminalApp > section { padding: 14px 11px; }
   #homeView .node-title { font-size: var(--type-title); }
-  .home-badge { width: min(48vw, 180px); }
+  #homeView .home-welcome > .home-badge { width: min(24vw, 88px); }
   .home-node-grid, .library-catalog { grid-template-columns: minmax(0, 1fr); }
   .home-node-card { min-height: 110px; }
   h1.node-title { font-size: var(--type-heading); }

@@ -10,7 +10,6 @@ import { createNotesDialog } from "./nodes/notes.js";
 import { card } from "./nodes/dom.js";
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "./supabase-config.js";
 
-const SESSION_EXPIRED = "Your sign-in session has expired. Sign in again and retry.";
 const READ_ONLY_PROFILE = "This profile is read-only. Ask an administrator to set your agent name.";
 const nodeLabel = (id) => NODES.find((node) => node.id === id).label;
 
@@ -58,27 +57,16 @@ const watchtower = createWatchtowerNode({
   recorderRowsEl: document.getElementById("traceRecorderRows"),
   suggestionLists: {
     name: document.getElementById("watchtowerTargetSuggestions"),
-    affiliation: document.getElementById("watchtowerAffiliationSuggestions"),
-    status: document.getElementById("watchtowerStatusSuggestions")
+    affiliation: document.getElementById("watchtowerAffiliationSuggestions")
   },
   addRowBtn: document.getElementById("addTraceRow"),
   rowCountEl: document.getElementById("traceRowCount"),
   submitBatchBtn: document.getElementById("submitTraceBatch"),
   recorderMessageEl: document.getElementById("traceRecorderMessage"),
-  can,
-  onSubmitTraceBatch: submitTraceBatch,
-  onAddNote: (row, text, kind = "NOTE", details = null) => runWatchtowerRpc("watchtower_add_note", {
-    p_trace_id: row.id,
-    p_text: text,
-    p_kind: kind,
-    p_details: details
-  }),
-  onUpdateRunner: (row, values) => runWatchtowerRpc("watchtower_update_runner", {
-    p_trace_id: row.id,
-    p_name: values.name,
-    p_affiliation: values.affiliation,
-    p_status: values.status
-  })
+  statusKeyEl: document.getElementById("watchtowerStatusKey"),
+  defaultStatusEl: document.getElementById("watchtowerDefaultStatus"),
+  getSupabaseClient: () => supabaseClient,
+  getAccess: () => access
 });
 
 const badges = createBadgeSection({
@@ -142,7 +130,7 @@ function clearTerminalData() {
   access = createAccess(null);
   loadedNodes.clear();
   homeViewEl.hidden = true;
-  watchtower.setData([]);
+  watchtower.reset();
   library.setDocuments([]);
   badges.setData([]);
   command.reset();
@@ -204,22 +192,6 @@ async function renderHomeBadge(sessionAccess) {
 async function loadNodeData(nodeId, generation = sessionGeneration) {
   if (loadedNodes.has(nodeId)) return;
 
-  if (nodeId === "watchtower") {
-    let rows = [];
-    if (can("watchtower.view")) {
-      const { data, error } = await supabaseClient
-        .from("watchtower_traces")
-        .select("id, name, affiliation, traces, status, notes")
-        .order("name", { ascending: true });
-      if (error) throw error;
-      rows = data ?? [];
-    }
-    if (generation !== sessionGeneration) return;
-    watchtower.setData(rows);
-    loadedNodes.add(nodeId);
-    return;
-  }
-
   if (nodeId === "library") {
     const [{ data, error }, badgeEntries] = await Promise.all([
       supabaseClient
@@ -236,57 +208,11 @@ async function loadNodeData(nodeId, generation = sessionGeneration) {
     return;
   }
 
-  if (nodeId === "command") {
-    await command.load();
+  const controller = nodeControllers[nodeId];
+  if (controller.load) {
+    await controller.load();
     if (generation !== sessionGeneration) return;
     loadedNodes.add(nodeId);
-  }
-}
-
-async function submitTraceBatch(entries) {
-  if (!can("watchtower.record")) throw new Error("Your rank cannot record traces.");
-  if (!activeUserId) throw new Error(SESSION_EXPIRED);
-
-  const rows = entries.map((entry) => ({
-    target_name: entry.name,
-    affiliation: entry.affiliation || null,
-    status: entry.status || null,
-    trace_count: 1,
-    note: entry.note || null,
-    sanction: entry.sanction || null,
-    fine_amount: entry.sanction === "FINE" ? entry.amount : null,
-    recorded_by: activeUserId
-  }));
-
-  const { error } = await supabaseClient
-    .from("watchtower_trace_submissions")
-    .insert(rows);
-  if (error) throw error;
-
-  const count = entries.length;
-  try {
-    await refreshWatchtower();
-    return { count, refreshed: true };
-  } catch (refreshError) {
-    console.error(refreshError);
-    return { count, refreshed: false };
-  }
-}
-
-async function refreshWatchtower() {
-  loadedNodes.delete("watchtower");
-  await loadNodeData("watchtower");
-}
-
-async function runWatchtowerRpc(functionName, args) {
-  if (!activeUserId) throw new Error(SESSION_EXPIRED);
-  const { error } = await supabaseClient.rpc(functionName, args);
-  if (error) throw error;
-  try {
-    await refreshWatchtower();
-  } catch (refreshError) {
-    console.error(refreshError);
-    throw new Error("Saved, but Watchtower could not refresh. Reopen the node to see the change.");
   }
 }
 

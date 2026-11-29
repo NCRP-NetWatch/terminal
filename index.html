@@ -66,12 +66,11 @@
       <h1 id="watchtowerTitle" class="node-title">NODE-01-WATCHTOWER</h1>
       <section id="watchtowerRecorderPanel" class="form-panel" hidden aria-labelledby="traceRecorderTitle">
         <h2 id="traceRecorderTitle" class="node-title">TRACE RECORDER</h2>
-        <p class="helper-text">Enter one trace per completed row. Existing targets are suggested by name; selecting one fills its saved affiliation and status. New targets left without a status are filed as NEUTRAL. Sanctions unlock by trace count (SOP E.2), counting this trace; the Notes column is recorded as the reason. Blank rows are ignored.</p>
+        <p class="helper-text">One trace per row; blank rows are ignored. Known targets fill in their file and show its status under the name. Leave Status as — to keep it; new targets are filed as <span id="watchtowerDefaultStatus">the default status</span>. Sanctions unlock by trace count (SOP E.2), and Notes is the reason.</p>
         <div class="split-layout">
           <form id="traceRecorderForm">
             <datalist id="watchtowerTargetSuggestions"></datalist>
             <datalist id="watchtowerAffiliationSuggestions"></datalist>
-            <datalist id="watchtowerStatusSuggestions"></datalist>
             <div class="table-wrap">
               <table class="entry-table">
                 <thead>
@@ -98,28 +97,7 @@
 
           <aside class="key-panel" aria-labelledby="watchtowerStatusKeyTitle">
             <h3 id="watchtowerStatusKeyTitle">WATCHTOWER STATUS KEY</h3>
-            <dl>
-              <div class="key-item">
-                <dt class="status-neutral">NEUTRAL</dt>
-                <dd>No current hostile or high-priority indicators.</dd>
-              </div>
-              <div class="key-item">
-                <dt class="status-monitored">MONITORED</dt>
-                <dd>Signals required attention and follow-up; it does not by itself establish hostility. Indicators include lying to an Agent, evasive or suspicious behavior when confronted, fleeing a trace, non-lethally resisting capture, or possessing or using an unapproved pre-DataKrash OS or NetRunner NetDriver OS.</dd>
-              </div>
-              <div class="key-item">
-                <dt class="status-hostile">HOSTILE</dt>
-                <dd>Lethally resisted capture but complied when subdued; lethally resisted capture, resulting in an Agent being downed; or travels in large groups.</dd>
-              </div>
-              <div class="key-item">
-                <dt class="status-hostile">DANGEROUS</dt>
-                <dd>Actively hunts, stalks, or predates upon NetWatch Agents; remains non-compliant after being downed; or is extremely hostile to NetWatch or its Agents. NetWatch is authorized to shoot DANGEROUS Runners on sight.</dd>
-              </div>
-              <div class="key-item">
-                <dt class="status-contained">CONTAINED</dt>
-                <dd>Under a protective agreement authorized by a Supervisor or higher. If traced, disconnect and redirect to a separate call.</dd>
-              </div>
-            </dl>
+            <dl id="watchtowerStatusKey"></dl>
           </aside>
         </div>
       </section>

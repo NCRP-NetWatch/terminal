@@ -1,22 +1,16 @@
-import { formatEddies } from "../format.js";
+import { formatEddies, normalizeCode } from "../format.js";
 
-export const RUNNER_STATUSES = Object.freeze({
-  HOSTILE: "hostile",
-  DANGEROUS: "hostile",
-  MONITORED: "monitored",
-  NEUTRAL: "neutral",
-  CONTAINED: "contained"
-});
-
-export const STATUS_TONES = Object.freeze({
-  hostile: "danger",
-  monitored: "warning",
-  contained: "case",
-  neutral: "neutral"
-});
-
-export function getRunnerStatus(status) {
-  return RUNNER_STATUSES[String(status ?? "").trim().toUpperCase()] ?? "";
+export function createStatusRegistry(rows = []) {
+  const list = [...rows].sort((a, b) => a.sort_order - b.sort_order);
+  const byCode = new Map(list.map((status) => [status.code, status]));
+  const get = (code) => byCode.get(normalizeCode(code));
+  return {
+    list,
+    get,
+    toneOf: (code) => get(code)?.tone ?? "",
+    defaultCode: list.find((status) => status.is_default)?.code ?? "",
+    options: () => list.map((status) => ({ value: status.code, label: status.code }))
+  };
 }
 
 export const SANCTIONS = Object.freeze({
@@ -26,6 +20,13 @@ export const SANCTIONS = Object.freeze({
 });
 export const FINE_RANGE = Object.freeze({ min: 200, max: 100000 });
 export const MAX_TRACE_BATCH = 30;
+export const NOTE_MAX_LENGTH = 1000;
+
+export const RUNNER_FIELDS = Object.freeze({
+  name: Object.freeze({ name: "name", label: "Name", maxLength: 100 }),
+  affiliation: Object.freeze({ name: "affiliation", label: "Affiliation", maxLength: 120 }),
+  status: Object.freeze({ name: "status", label: "Status", type: "select" })
+});
 
 export function describeSanction(sanction, amount) {
   const label = SANCTIONS[sanction]?.label ?? "Sanction";

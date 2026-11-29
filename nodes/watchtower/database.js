@@ -2,7 +2,6 @@ import { getVisibleNotes, isLogNote, normalizeNotes } from "../notes.js";
 import { cell, element, fillDatalist, linkButton } from "../dom.js";
 import { compareText, sortByControl } from "../format.js";
 import { buildRunnerFileView } from "./case-file.js";
-import { getRunnerStatus } from "./rules.js";
 
 export function createWatchtowerDatabase({
   titleEl,
@@ -12,6 +11,7 @@ export function createWatchtowerDatabase({
   bodyEl,
   notesDialog,
   suggestionLists,
+  getStatuses,
   canAddNote = () => false,
   canInvestigate = () => false,
   canManageCase = () => false,
@@ -39,6 +39,7 @@ export function createWatchtowerDatabase({
       investigate: investigates(),
       canAddNote: canAddNote() && Boolean(onAddNote),
       canManageCase: canManageCase(),
+      statuses: getStatuses(),
       lists: Object.fromEntries(Object.entries(suggestionLists).map(([field, listEl]) => [field, listEl.id])),
       actions: {
         onUpdateRunner: (values) => reopenAfter(() => onUpdateRunner(row, values), row, openRunner),
@@ -59,8 +60,8 @@ export function createWatchtowerDatabase({
 
     bodyEl.replaceChildren(...rows.map((row) => {
       const tableRow = element("tr");
-      const status = getRunnerStatus(row.status);
-      if (status) tableRow.classList.add(`row-status-${status}`);
+      const tone = getStatuses().toneOf(row.status);
+      if (tone) tableRow.dataset.tone = tone;
 
       const notes = getVisibleNotes(getNotes(row));
       const hasNotes = notes.some((note) => !isLogNote(note));
@@ -74,7 +75,10 @@ export function createWatchtowerDatabase({
       nameCell.append(nameButton);
 
       const statusCell = cell(row.status ?? "");
-      if (status) statusCell.className = `status-${status}`;
+      if (tone) {
+        statusCell.className = "status-tone";
+        statusCell.dataset.tone = tone;
+      }
       tableRow.append(nameCell, cell(row.affiliation ?? ""), statusCell, cell(row.traces ?? ""));
       return tableRow;
     }));
@@ -97,6 +101,7 @@ export function createWatchtowerDatabase({
 
   return {
     getRecords: () => records,
+    getNotes,
     setData(data) {
       records = Array.isArray(data) ? data : [];
       for (const row of records) notesByRow.set(row, normalizeNotes(row.notes));

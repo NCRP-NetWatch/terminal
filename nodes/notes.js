@@ -1,5 +1,6 @@
 import { getWorldDatePresentation } from "./dates.js";
 import { element } from "./dom.js";
+import { createControl } from "./fields.js";
 
 export const NOTE_KINDS = Object.freeze({
   NOTE: "NOTE",
@@ -99,32 +100,9 @@ function renderField(field) {
     }
     return group;
   }
-  const label = element("label", `notes-field${field.type === "textarea" ? " notes-field-wide" : ""}`, field.label);
-  let input;
-  if (field.type === "select") {
-    input = element("select", "field-compact");
-    for (const option of field.options) {
-      const optionEl = element("option", "", option.label);
-      optionEl.value = option.value;
-      optionEl.selected = option.value === field.value;
-      input.append(optionEl);
-    }
-  } else if (field.type === "textarea") {
-    input = element("textarea");
-    input.rows = field.rows ?? 3;
-  } else {
-    input = element("input", "field-compact");
-    input.type = field.type ?? "text";
-    if (field.min !== undefined) input.min = field.min;
-    if (field.max !== undefined) input.max = field.max;
-    if (field.list) input.setAttribute("list", field.list);
-  }
-  input.name = field.name;
-  input.autocomplete = "off";
-  if (field.type !== "select") input.value = field.value ?? "";
-  if (field.maxLength) input.maxLength = field.maxLength;
-  if (field.placeholder) input.placeholder = field.placeholder;
-  label.append(input);
+  const wide = field.type === "textarea";
+  const label = element("label", `notes-field${wide ? " notes-field-wide" : ""}`, field.label);
+  label.append(createControl({ ...field, required: false, className: wide ? undefined : "field-compact" }));
   return label;
 }
 

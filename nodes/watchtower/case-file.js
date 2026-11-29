@@ -1,11 +1,11 @@
 import { CASE_KINDS, NOTE_KINDS, isLogNote } from "../notes.js";
 import { getWorldDatePresentation } from "../dates.js";
 import { formatEddies, plural } from "../format.js";
-import { FINE_RANGE, STATUS_TONES, describeSanction, getRunnerStatus, getSanctionTier } from "./rules.js";
+import { FINE_RANGE, NOTE_MAX_LENGTH, RUNNER_FIELDS, createStatusRegistry, describeSanction, getSanctionTier } from "./rules.js";
 
 export const CASE_GROUNDS = Object.freeze([
   { value: "ATTACK", label: "Attack on NetWatch personnel or infrastructure" },
-  { value: "HOSTILE", label: "HOSTILE or high-profile trace" },
+  { value: "HOSTILE", label: "High-threat status or high-profile trace" },
   { value: "AI_THREAT", label: "Confirmed or suspected Blackwall / rogue AI threat" },
   { value: "RESTRICTED_TECH", label: "Unauthorized restricted network technology" },
   { value: "CONTINUING_THREAT", label: "Continuing threat beyond a routine trace" }
@@ -102,14 +102,14 @@ function buildLogEntryTab(caseOpen, investigate, actions) {
       submitLabel: investigate ? "Add entry" : "Add note",
       fields: [
         ...(investigate ? [{ name: "kind", label: "Entry type", type: "select", value: kinds[0].value, options: kinds }] : []),
-        { name: "text", label: investigate ? "Entry" : "Note", type: "textarea", maxLength: 1000, required: true }
+        { name: "text", label: investigate ? "Entry" : "Note", type: "textarea", maxLength: NOTE_MAX_LENGTH, required: true }
       ],
       onSubmit: ({ kind, text }) => actions.onAddEntry(kind ?? NOTE_KINDS.NOTE, text)
     }
   };
 }
 
-function buildInvestigationTabs(row, { caseOpen, sanctionTier, canManageCase, lists, actions }) {
+function buildInvestigationTabs(row, { caseOpen, sanctionTier, canManageCase, statuses, lists, actions }) {
   const tabs = [];
   if (sanctionTier.allowed.length) {
     tabs.push({
@@ -144,7 +144,7 @@ function buildInvestigationTabs(row, { caseOpen, sanctionTier, canManageCase, li
         type: "form",
         submitLabel: "Record associate",
         fields: [
-          { name: "name", label: "Associate name", maxLength: 100, list: lists.name, required: true },
+          { ...RUNNER_FIELDS.name, label: "Associate name", list: lists.name, required: true },
           {
             name: "confirmed",
             label: "Involvement",
@@ -167,7 +167,7 @@ function buildInvestigationTabs(row, { caseOpen, sanctionTier, canManageCase, li
         block: {
           type: "form",
           submitLabel: "Close case",
-          fields: [{ name: "text", label: "Final disposition", type: "textarea", maxLength: 1000, required: true }],
+          fields: [{ name: "text", label: "Final disposition", type: "textarea", maxLength: NOTE_MAX_LENGTH, required: true }],
           onSubmit: ({ text }) => actions.onAddEntry(NOTE_KINDS.CASE_CLOSED, text)
         }
       }
@@ -179,7 +179,7 @@ function buildInvestigationTabs(row, { caseOpen, sanctionTier, canManageCase, li
           submitLabel: "Open case",
           fields: [
             { name: "grounds", label: "Grounds (SOP D.2)", type: "checkboxes", options: CASE_GROUNDS, required: true },
-            { name: "text", label: "Originating trace and summary", type: "textarea", maxLength: 1000, required: true }
+            { name: "text", label: "Originating trace and summary", type: "textarea", maxLength: NOTE_MAX_LENGTH, required: true }
           ],
           onSubmit: ({ grounds, text }) => actions.onAddEntry(NOTE_KINDS.CASE_OPENED, text, { grounds })
         }
@@ -194,9 +194,9 @@ function buildInvestigationTabs(row, { caseOpen, sanctionTier, canManageCase, li
       note: "Times traced is set only by the Trace Recorder.",
       submitLabel: "Save record",
       fields: [
-        { name: "name", label: "Name", value: row.name, maxLength: 100, list: lists.name, required: true },
-        { name: "affiliation", label: "Affiliation", value: row.affiliation, maxLength: 120, list: lists.affiliation },
-        { name: "status", label: "Status", value: row.status, maxLength: 40, list: lists.status, required: true }
+        { ...RUNNER_FIELDS.name, value: row.name, list: lists.name, required: true },
+        { ...RUNNER_FIELDS.affiliation, value: row.affiliation, list: lists.affiliation },
+        { ...RUNNER_FIELDS.status, value: row.status, options: statuses.options(), required: true }
       ],
       onSubmit: actions.onUpdateRunner
     }
@@ -228,9 +228,9 @@ function buildCaseBlock(current, caseOpen) {
   };
 }
 
-export function buildRunnerFileView(row, notes, { investigate, canAddNote, canManageCase, lists, actions }) {
+export function buildRunnerFileView(row, notes, { investigate, canAddNote, canManageCase, statuses = createStatusRegistry(), lists, actions }) {
   const status = String(row.status ?? "").trim();
-  const statusTone = STATUS_TONES[getRunnerStatus(status)];
+  const statusTone = statuses.toneOf(status) || undefined;
   const sanctionTier = getSanctionTier(row.traces);
   const { current } = getCaseState(notes);
   const caseOpen = Boolean(current?.open);
@@ -282,7 +282,7 @@ export function buildRunnerFileView(row, notes, { investigate, canAddNote, canMa
       },
       buildCaseBlock(current, caseOpen)
     );
-    tabs.push(...buildInvestigationTabs(row, { caseOpen, sanctionTier, canManageCase, lists, actions }));
+    tabs.push(...buildInvestigationTabs(row, { caseOpen, sanctionTier, canManageCase, statuses, lists, actions }));
   }
 
   blocks.push({

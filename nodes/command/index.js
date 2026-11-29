@@ -1,6 +1,7 @@
 import { filterByCapability, pickAvailable, renderNavButtons } from "../navigation.js";
 import { getWorldFiscalYear } from "../dates.js";
 import { button, cell, element, linkButton } from "../dom.js";
+import { createEntryTable } from "../fields.js";
 import { formatEddies, normalizeCode, plural, sortByControl } from "../format.js";
 import {
   aggregateBudgetRows,
@@ -36,12 +37,18 @@ const ENTRY_TYPES = [
   { value: "ACTUAL", label: "Set cash balance", guidance: "Set the current cash balance before open commitments are deducted." }
 ];
 
-const ENTRY_FIELDS = [
-  { name: "fiscal_year", type: "number", label: "Fiscal year" },
-  { name: "fund_code", type: "text", label: "Fund" },
-  { name: "entry_type", type: "select", label: "Budget action" },
-  { name: "amount", type: "number", label: "Amount" },
-  { name: "memo", type: "text", label: "Reason" }
+const entryColumns = (fundListId) => [
+  { name: "fiscal_year", type: "number", label: "Fiscal year", step: 1 },
+  { name: "fund_code", type: "text", label: "Fund", list: fundListId },
+  {
+    name: "entry_type",
+    type: "select",
+    label: "Budget action",
+    className: "field-compact",
+    options: [{ value: "", label: "Choose budget action" }, ...ENTRY_TYPES]
+  },
+  { name: "amount", type: "number", label: "Amount", step: "0.01", min: "0", inputMode: "decimal" },
+  { name: "memo", type: "text", label: "Reason", required: true, maxLength: 500, placeholder: "Reason for entry" }
 ];
 
 const formatAmount = (value) => formatEddies(value, { cents: true });
@@ -169,43 +176,7 @@ export function createCommandNode({
     };
   }
 
-  function createEntryInput({ name, type, label }, values) {
-    let input;
-    if (type === "select") {
-      input = element("select", "field-compact");
-      input.append(new Option("Choose budget action", ""), ...ENTRY_TYPES.map((item) => new Option(item.label, item.value)));
-    } else {
-      input = element("input");
-      input.type = type;
-      if (type === "number") input.step = name === "amount" ? "0.01" : "1";
-      if (name === "amount") {
-        input.inputMode = "decimal";
-        input.min = "0";
-      }
-      if (name === "fund_code") input.setAttribute("list", fundSuggestionsList.id);
-      if (name === "memo") {
-        input.required = true;
-        input.maxLength = 500;
-        input.placeholder = "Reason for entry";
-      }
-    }
-    input.name = name;
-    input.autocomplete = "off";
-    input.setAttribute("aria-label", label);
-    input.value = values[name] || (name === "fiscal_year" ? String(getWorldFiscalYear()) : "");
-    return input;
-  }
-
-  function createEntryRow(values = {}) {
-    const row = element("tr");
-    const inputs = {};
-    for (const field of ENTRY_FIELDS) {
-      const td = element("td");
-      inputs[field.name] = createEntryInput(field, values);
-      td.append(inputs[field.name]);
-      row.append(td);
-    }
-
+  function attachEntryGuidance({ inputs }) {
     const guidance = element("small", "ledger-entry-guidance");
     guidance.setAttribute("aria-live", "polite");
     inputs.entry_type.after(guidance);
@@ -219,14 +190,16 @@ export function createCommandNode({
     };
     inputs.entry_type.addEventListener("change", updateEntryGuidance);
     updateEntryGuidance();
-
-    const actionCell = element("td");
-    actionCell.append(button("Remove", () => {
-      if (entryRows.children.length > 1) row.remove();
-    }));
-    row.append(actionCell);
-    return row;
   }
+
+  const entryTable = createEntryTable({
+    bodyEl: entryRows,
+    columns: entryColumns(fundSuggestionsList.id),
+    addButton: addRow,
+    removable: true,
+    defaults: () => ({ fiscal_year: String(getWorldFiscalYear()) }),
+    onRowCreate: attachEntryGuidance
+  });
 
   async function loadLedger() {
     const { data, error } = await getSupabaseClient()
@@ -344,8 +317,8 @@ export function createCommandNode({
   async function submitBatch(event) {
     event.preventDefault();
     if (!isFinanceUser()) return;
-    const entries = [...entryRows.querySelectorAll("tr")]
-      .map((row) => Object.fromEntries([...row.querySelectorAll("[name]")].map((input) => [input.name, input.value])))
+    const entries = entryTable.rows()
+      .map((row) => row.values)
       .filter((entry) => ["fund_code", "entry_type", "amount"].some((key) => String(entry[key] || "").trim()));
     if (!entries.length) {
       entryMessage.textContent = "Add at least one entry.";
@@ -356,7 +329,7 @@ export function createCommandNode({
       entryMessage,
       entryForm.querySelector("[type=submit]"),
       `${plural(entries.length, "entry", "entries")} posted.`,
-      () => entryRows.replaceChildren(createEntryRow())
+      () => entryTable.reset()
     );
   }
 
@@ -371,7 +344,6 @@ export function createCommandNode({
   fundFilter.addEventListener("input", renderBudget);
   search.addEventListener("input", renderBudget);
   sort.addEventListener("change", renderBudget);
-  addRow.addEventListener("click", () => entryRows.append(createEntryRow()));
   entryForm.addEventListener("submit", (event) => void submitBatch(event));
 
   return {
@@ -383,7 +355,7 @@ export function createCommandNode({
       } else {
         purchaseForm.renderSuggestions();
       }
-      if (isFinanceUser() && !entryRows.children.length) entryRows.append(createEntryRow());
+      if (isFinanceUser() && !entryTable.count()) entryTable.reset();
       await loadRequestLog();
     },
     reset() {
@@ -391,7 +363,7 @@ export function createCommandNode({
       agentNames = new Map();
       replaceLedgerRows([]);
       purchaseRequestsBody.replaceChildren();
-      entryRows.replaceChildren();
+      entryTable.clear();
       activeView = "personnel";
       viewEl.hidden = true;
       for (const sectionEl of Object.values(sections)) sectionEl.hidden = true;

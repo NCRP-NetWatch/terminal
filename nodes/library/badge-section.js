@@ -10,7 +10,7 @@ export function createBadgeSection({
   previewEl,
   placeholderFieldsEl,
   downloadBtn,
-  isReadOnly = () => false
+  canExport = () => false
 }) {
   let entries = [];
   let activeIndex = -1;
@@ -48,7 +48,7 @@ export function createBadgeSection({
       input.name = token.slice(1, -1).toLowerCase().replace(/[^a-z0-9]+/g, "_");
       input.autocomplete = "off";
       input.maxLength = 80;
-      input.disabled = isReadOnly();
+      input.disabled = !canExport();
       input.value = item.fieldValues[token] ?? "";
       input.placeholder = `Enter ${token.slice(1, -1).toLowerCase()}`;
       input.addEventListener("input", () => {
@@ -68,7 +68,7 @@ export function createBadgeSection({
     if (!item) return;
 
     activeIndex = index;
-    downloadBtn.hidden = isReadOnly();
+    downloadBtn.hidden = !canExport();
     badgePromptEl.hidden = true;
     badgeWorkspaceEl.hidden = false;
     renderFields(item);
@@ -88,7 +88,7 @@ export function createBadgeSection({
   }
 
   downloadBtn.addEventListener("click", async () => {
-    if (isReadOnly()) return;
+    if (!canExport()) return;
     const item = entries[activeIndex];
     if (!item) return;
 
@@ -118,7 +118,7 @@ export function createBadgeSection({
     },
     show() {
       viewEl.hidden = false;
-      downloadBtn.hidden = isReadOnly();
+      downloadBtn.hidden = !canExport();
       badgeNavEl.hidden = false;
       badgePromptEl.hidden = activeIndex >= 0;
       badgeWorkspaceEl.hidden = activeIndex < 0;

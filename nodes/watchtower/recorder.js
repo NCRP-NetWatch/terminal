@@ -13,7 +13,7 @@ export function createTraceRecorder({
   recorderMessageEl,
   getRecords,
   onSubmitTraceBatch,
-  isReadOnly
+  canRecord
 }) {
   function updateRowCount() {
     const count = recorderRowsEl.childElementCount;
@@ -102,7 +102,7 @@ export function createTraceRecorder({
   addRowBtn.addEventListener("click", addRow);
   recorderFormEl.addEventListener("submit", async (event) => {
     event.preventDefault();
-    if (isReadOnly()) return;
+    if (!canRecord()) return;
     const entries = [];
     let incompleteRow;
     for (const row of recorderRowsEl.querySelectorAll("tr")) {

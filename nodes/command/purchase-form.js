@@ -6,8 +6,6 @@ export function createPurchaseForm({
   entryContentEl,
   activeNodeNames,
   getSupabaseClient,
-  getCurrentProfile,
-  isReadOnly,
   isFinanceUser,
   canSubmitRequest,
   getLedgerRows,
@@ -156,7 +154,6 @@ export function createPurchaseForm({
 
   async function submit(event) {
     event.preventDefault();
-    if (isReadOnly()) return;
 
     const action = actionInput.value;
     const amount = Number(amountInput.value);

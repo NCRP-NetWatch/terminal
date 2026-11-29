@@ -1,4 +1,5 @@
-import { getWorldDatePresentation } from "../dates.js";
+import { getVisibleNotes, isLogNote, normalizeNotes } from "../notes.js";
+import { buildCaseFileView } from "./case-file.js";
 
 const collator = new Intl.Collator(undefined, { sensitivity: "base", numeric: true });
 const STATUS_CLASSES = {
@@ -8,7 +9,6 @@ const STATUS_CLASSES = {
   NEUTRAL: "status-neutral",
   CONTAINED: "status-contained"
 };
-const TRACE_LOG_NOTE = /^Trace Recorded \(\+1\)$/i;
 const SUGGESTION_FIELDS = ["name", "affiliation", "status"];
 
 export function createWatchtowerDatabase({
@@ -16,60 +16,62 @@ export function createWatchtowerDatabase({
   searchEl,
   sortEl,
   bodyEl,
-  notesDialogEl,
-  notesTitleEl,
-  notesListEl,
-  closeNotesEl,
+  notesDialog,
   targetSuggestionsEl,
   affiliationSuggestionsEl,
-  statusSuggestionsEl
+  statusSuggestionsEl,
+  canAddNote = () => false,
+  canInvestigate = () => false,
+  canManageCase = () => false,
+  onAddNote,
+  onUpdateRunner
 }) {
   let records = [];
   let searchableRecords = [];
+  const notesByRow = new WeakMap();
 
-  function getRawNotes(row) {
-    if (Array.isArray(row.notes)) return row.notes;
-    return row.notes ? [row.notes] : [];
-  }
+  const getNotes = (row) => notesByRow.get(row) ?? normalizeNotes(row.notes);
+  const findRecord = (id) => records.find((record) => record.id === id);
 
-  function getNoteText(note) {
-    return String(typeof note === "string" ? note : note?.text ?? "").trim();
-  }
-
-  function isTraceLogNote(note) {
-    return TRACE_LOG_NOTE.test(getNoteText(note));
-  }
-
-  function getNotes(row) {
-    const notes = getRawNotes(row);
-    const contentNotes = notes.filter((note) => getNoteText(note) && !isTraceLogNote(note));
-    return contentNotes.length ? contentNotes : notes.filter(isTraceLogNote);
+  // After a write the data is reloaded; reopen whichever view was showing on the fresh row.
+  async function reopenAfter(write, row, openView) {
+    await write();
+    const fresh = findRecord(row.id);
+    if (fresh) openView(fresh);
+    else notesDialog.close();
   }
 
   function openNotes(row) {
-    notesTitleEl.textContent = row.name ?? "Unknown";
-    const fragment = document.createDocumentFragment();
-    for (const note of getNotes(row)) {
-      const item = document.createElement("li");
-      item.append(document.createTextNode(getNoteText(note)));
-      if (typeof note === "object" && note?.author) {
-        const author = document.createElement("span");
-        author.className = "note-meta";
-        author.textContent = `Added by ${note.author}`;
-        item.append(author);
+    notesDialog.open({
+      kicker: "WATCHTOWER // NETRUNNER FILE",
+      title: row.name ?? "Unknown",
+      blocks: [
+        { type: "notes", notes: getVisibleNotes(getNotes(row)) },
+        canAddNote() && onAddNote && {
+          type: "form",
+          submitLabel: "Add note",
+          pendingText: "Adding note…",
+          fields: [{ name: "text", label: "Add note", type: "textarea", maxLength: 1000, required: true }],
+          onSubmit: ({ text }) => reopenAfter(() => onAddNote(row, text), row, openNotes)
+        }
+      ]
+    });
+  }
+
+  function openCaseFile(row) {
+    notesDialog.open(buildCaseFileView(row, getNotes(row), {
+      access: { canManageCase: canManageCase() },
+      lists: { name: targetSuggestionsEl.id, affiliation: affiliationSuggestionsEl.id, status: statusSuggestionsEl.id },
+      actions: {
+        onUpdateRunner: (values) => reopenAfter(() => onUpdateRunner(row, values), row, openCaseFile),
+        onAddEntry: (kind, text, details) => reopenAfter(() => onAddNote(row, text, kind, details), row, openCaseFile)
       }
-      if (typeof note === "object" && note?.addedAt) {
-        const time = document.createElement("time");
-        time.className = "note-meta";
-        const date = getWorldDatePresentation(note.addedAt);
-        time.dateTime = date?.iso ?? note.addedAt;
-        time.textContent = date?.label ?? note.addedAt;
-        item.append(time);
-      }
-      fragment.append(item);
-    }
-    notesListEl.replaceChildren(fragment);
-    notesDialogEl.showModal();
+    }));
+  }
+
+  function openRunner(row) {
+    if (canInvestigate() && onUpdateRunner) openCaseFile(row);
+    else openNotes(row);
   }
 
   function renderRows() {
@@ -97,16 +99,18 @@ export function createWatchtowerDatabase({
 
       const nameCell = document.createElement("td");
       const nameButton = document.createElement("button");
-      const notes = getNotes(row);
-      const hasNotes = notes.some((note) => !isTraceLogNote(note));
+      const notes = getVisibleNotes(getNotes(row));
+      const hasNotes = notes.some((note) => !isLogNote(note));
       nameButton.type = "button";
       nameButton.className = "person-name";
       nameButton.textContent = row.name ?? "";
-      nameButton.setAttribute("aria-label", hasNotes
-        ? `Open ${notes.length} notes for ${row.name}`
-        : notes.length
-          ? `Open trace log for ${row.name}`
-          : `Open notes for ${row.name}`);
+      nameButton.setAttribute("aria-label", canInvestigate()
+        ? `Open case file for ${row.name}`
+        : hasNotes
+          ? `Open ${notes.length} notes for ${row.name}`
+          : notes.length
+            ? `Open trace log for ${row.name}`
+            : `Open notes for ${row.name}`);
       if (hasNotes) {
         const marker = document.createElement("span");
         marker.className = "notes-marker";
@@ -114,7 +118,7 @@ export function createWatchtowerDatabase({
         marker.setAttribute("aria-hidden", "true");
         nameButton.append(marker);
       }
-      nameButton.addEventListener("click", () => openNotes(row));
+      nameButton.addEventListener("click", () => openRunner(row));
       nameCell.append(nameButton);
 
       const affiliationCell = document.createElement("td");
@@ -152,10 +156,6 @@ export function createWatchtowerDatabase({
     statusSuggestionsEl.replaceChildren(...makeOptions("status"));
   }
 
-  closeNotesEl.addEventListener("click", () => notesDialogEl.close());
-  notesDialogEl.addEventListener("click", (event) => {
-    if (event.target === notesDialogEl) notesDialogEl.close();
-  });
   searchEl.addEventListener("input", renderRows);
   sortEl.addEventListener("change", renderRows);
 
@@ -163,6 +163,7 @@ export function createWatchtowerDatabase({
     getRecords: () => records,
     setData(data) {
       records = Array.isArray(data) ? data : [];
+      for (const row of records) notesByRow.set(row, normalizeNotes(row.notes));
       searchableRecords = records.map((row) => ({
         row,
         fields: [
@@ -170,7 +171,7 @@ export function createWatchtowerDatabase({
           row.affiliation,
           row.traces,
           row.status,
-          ...getNotes(row).map((note) => typeof note === "string" ? note : note?.text)
+          ...getVisibleNotes(getNotes(row)).map((note) => note.text)
         ].map((value) => String(value ?? "").toLowerCase())
       }));
       titleEl.textContent = `Node-01-Watchtower (${records.length})`;

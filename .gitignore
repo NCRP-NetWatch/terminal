@@ -1,0 +1,5 @@
+# Database schema and access rules live in the Supabase project, not the public repo.
+supabase/migrations/
+supabase/.temp/
+supabase/.branches/
+node_modules/

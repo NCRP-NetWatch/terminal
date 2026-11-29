@@ -25,48 +25,48 @@ function money(value: unknown) {
 
 Deno.serve(async (request) => {
   if (request.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
-  if (request.method !== "POST") return jsonResponse({ error: "Method not allowed" }, 405);
+  if (request.method !== "POST") return jsonResponse({ error: "Method not allowed" }, 405, corsHeaders);
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
-  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   const discordWebhookUrl = Deno.env.get("COMMAND_BUDGET_DISCORD_WEBHOOK_URL");
-  if (!supabaseUrl || !anonKey || !serviceKey || !discordWebhookUrl) {
-    return jsonResponse({ error: "Budget notification is not configured" }, 500);
+  if (!supabaseUrl || !anonKey || !discordWebhookUrl) {
+    return jsonResponse({ error: "Budget notification is not configured" }, 500, corsHeaders);
   }
 
   const authorization = request.headers.get("authorization");
-  if (!authorization?.startsWith("Bearer ")) return jsonResponse({ error: "Unauthorized" }, 401);
+  if (!authorization?.startsWith("Bearer ")) return jsonResponse({ error: "Unauthorized" }, 401, corsHeaders);
 
   let payload: { ledger_ids?: unknown };
   try {
     payload = await request.json();
   } catch {
-    return jsonResponse({ error: "Invalid JSON payload" }, 400);
+    return jsonResponse({ error: "Invalid JSON payload" }, 400, corsHeaders);
   }
   const ledgerIds = Array.isArray(payload?.ledger_ids)
     ? [...new Set(payload.ledger_ids.map((id) => String(id)))]
     : [];
   if (ledgerIds.length < 1 || ledgerIds.length > 30 || ledgerIds.some((id) => !/^[0-9a-f-]{36}$/i.test(id))) {
-    return jsonResponse({ error: "Expected between 1 and 30 valid ledger IDs" }, 400);
+    return jsonResponse({ error: "Expected between 1 and 30 valid ledger IDs" }, 400, corsHeaders);
   }
 
   try {
     const userResponse = await fetch(`${supabaseUrl}/auth/v1/user`, {
       headers: { apikey: anonKey, authorization }
     });
-    if (!userResponse.ok) return jsonResponse({ error: "Unauthorized" }, 401);
+    if (!userResponse.ok) return jsonResponse({ error: "Unauthorized" }, 401, corsHeaders);
     const user = await userResponse.json();
 
-    const profileQuery = new URLSearchParams({ user_id: `eq.${user.id}`, select: "agent_name,flags,rank" });
-    const profileResponse = await fetch(`${supabaseUrl}/rest/v1/profiles?${profileQuery}`, {
-      headers: { apikey: serviceKey, authorization: `Bearer ${serviceKey}` }
+    // Access is decided by the database (public.my_access), not re-derived here.
+    const accessResponse = await fetch(`${supabaseUrl}/rest/v1/rpc/my_access`, {
+      method: "POST",
+      headers: { apikey: anonKey, authorization, "Content-Type": "application/json" },
+      body: "{}"
     });
-    if (!profileResponse.ok) throw new Error("Could not verify FINANCE access");
-    const actor = (await profileResponse.json())[0];
-    const normalizedRank = String(actor?.rank ?? "").trim().toLowerCase().replace(/[_\s]+/g, " ");
-    if (!actor?.rank || !actor?.flags?.includes("FINANCE") || ["ncpd command", "ncpd detective"].includes(normalizedRank)) {
-      return jsonResponse({ error: "FINANCE access required" }, 403);
+    if (!accessResponse.ok) throw new Error("Could not verify FINANCE access");
+    const actor = await accessResponse.json();
+    if (!actor?.capabilities?.includes("budget.manage")) {
+      return jsonResponse({ error: "FINANCE access required" }, 403, corsHeaders);
     }
 
     const idsFilter = `in.(${ledgerIds.join(",")})`;
@@ -85,7 +85,7 @@ Deno.serve(async (request) => {
     }
     const entries = await ledgerResponse.json() as LedgerEntry[];
     if (entries.length !== ledgerIds.length || entries.some((entry) => entry.recorded_by !== user.id)) {
-      return jsonResponse({ error: "Posted ledger entries could not be confirmed" }, 409);
+      return jsonResponse({ error: "Posted ledger entries could not be confirmed" }, 409, corsHeaders);
     }
 
     const worldDateTime = getWorldDateTimePresentation(entries[0].created_at);
@@ -120,12 +120,12 @@ Deno.serve(async (request) => {
     });
     if (!discordResponse.ok) {
       console.error("Discord webhook rejected a budget batch", discordResponse.status);
-      return jsonResponse({ error: "Discord did not accept the notification" }, 502);
+      return jsonResponse({ error: "Discord did not accept the notification" }, 502, corsHeaders);
     }
   } catch (error) {
     console.error("Budget Discord notification failed", error);
-    return jsonResponse({ error: "Could not send the budget notification" }, 502);
+    return jsonResponse({ error: "Could not send the budget notification" }, 502, corsHeaders);
   }
 
-  return jsonResponse({ sent: true, count: ledgerIds.length }, 200);
+  return jsonResponse({ sent: true, count: ledgerIds.length }, 200, corsHeaders);
 });

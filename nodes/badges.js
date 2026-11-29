@@ -98,7 +98,7 @@ async function loadBadgeSvg(file) {
 
 export async function loadBadge(id) {
   const item = (await loadManifest()).find((badge) => badge.id === id);
-  if (!item) throw new Error(`No badge is configured for ${id}`);
+  if (!item) return null;
 
   const template = await loadBadgeSvg(item.file);
   return { ...item, svgText: item.iconId ? renderRankBadgeSvg(template, item) : template };

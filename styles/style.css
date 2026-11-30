@@ -124,21 +124,21 @@ a { color: var(--blue-hi); }
   border: 0;
   background: var(--panel-fill);
   clip-path: polygon(var(--chamfer));
-}
-:is(.terminal-header, #terminalApp > section, .auth-panel, .notes-dialog)::before {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-  content: "";
-  background: linear-gradient(var(--blue), var(--blue)) var(--cut) 0 / var(--accent-len) 2px no-repeat, var(--line);
-  clip-path: polygon(
-    var(--chamfer),
-    var(--cut) 2px, var(--cut) 1px, 1px var(--cut), 1px calc(100% - var(--cut)), var(--cut) calc(100% - 1px),
-    calc(100% - var(--cut)) calc(100% - 1px), calc(100% - 1px) calc(100% - var(--cut)),
-    calc(100% - 1px) var(--cut), calc(100% - var(--cut)) 1px, calc(var(--cut) + var(--accent-len)) 1px,
-    calc(var(--cut) + var(--accent-len)) 2px, var(--cut) 2px
-  );
+  &::before {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    content: "";
+    background: linear-gradient(var(--blue), var(--blue)) var(--cut) 0 / var(--accent-len) 2px no-repeat, var(--line);
+    clip-path: polygon(
+      var(--chamfer),
+      var(--cut) 2px, var(--cut) 1px, 1px var(--cut), 1px calc(100% - var(--cut)), var(--cut) calc(100% - 1px),
+      calc(100% - var(--cut)) calc(100% - 1px), calc(100% - 1px) calc(100% - var(--cut)),
+      calc(100% - 1px) var(--cut), calc(100% - var(--cut)) 1px, calc(var(--cut) + var(--accent-len)) 1px,
+      calc(var(--cut) + var(--accent-len)) 2px, var(--cut) 2px
+    );
+  }
 }
 
 .panel, .filter-bar, .node-card, .item-card, .library-document, .notes-region-main > .notes-block[data-type="facts"] { --edge: var(--line); --notch: var(--notch-lg); border: 1px solid var(--edge); border-top: 2px solid var(--blue-dim); background: var(--inset-fill); }
@@ -146,10 +146,8 @@ a { color: var(--blue-hi); }
 :is(.panel, .filter-bar, .library-document, .notes-region-main > .notes-block[data-type="facts"])::before { position: absolute; top: -2px; left: -1px; width: var(--sp-3); height: var(--sp-3); border-top: 2px solid var(--blue); border-left: 2px solid var(--blue); pointer-events: none; content: ""; }
 
 :is(#terminalApp > section, .auth-panel, .notes-dialog)::after { position: absolute; top: var(--sp-1); left: calc(var(--cut) + var(--accent-len) + var(--sp-2)); z-index: 1; padding-right: 28px; color: var(--blue); font: var(--micro-code); letter-spacing: .2em; opacity: .45; pointer-events: none; content: "NETWATCH-REG-02 // NCFO // 1C BD 55 E9 7A FF"; background: var(--barcode) right center / 22px 7px no-repeat; }
-.auth-panel::after { content: "VOS VIDEMUS // MCMXCI // NC-NET"; }
 
-:is(.panel, .filter-bar, .node-card, .item-card, .library-document, .stat-strip, .notes-region-main > .notes-block[data-type="facts"], .library-download, button:not(.link-button, .notes-tab, :is(.node-nav, .sub-nav, .badge-nav) > button)) { position: relative; clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--notch)), calc(100% - var(--notch)) 100%, 0 100%); }
-:is(.panel, .filter-bar, .node-card, .item-card, .library-document, .stat-strip, .notes-region-main > .notes-block[data-type="facts"], .library-download, button:not(.link-button, .notes-tab, :is(.node-nav, .sub-nav, .badge-nav) > button))::after { position: absolute; right: -1px; bottom: -1px; width: var(--notch); height: var(--notch); pointer-events: none; content: ""; background: linear-gradient(to bottom right, transparent calc(50% - 1.2px), var(--edge) 0 50%, transparent 0); }
+:is(.panel, .filter-bar, .node-card, .item-card, .library-document, .stat-strip, .notes-region-main > .notes-block[data-type="facts"], .library-download, button:not(.link-button, .notes-tab, :is(.node-nav, .sub-nav, .badge-nav) > button)) { position: relative; clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--notch)), calc(100% - var(--notch)) 100%, 0 100%); &::after { position: absolute; right: -1px; bottom: -1px; width: var(--notch); height: var(--notch); pointer-events: none; content: ""; background: linear-gradient(to bottom right, transparent calc(50% - 1.2px), var(--edge) 0 50%, transparent 0); } }
 
 .kicker, .node-card-label, .node-card-action, .block-heading { margin: 0; color: var(--blue); font-size: var(--type-meta); font-weight: 700; letter-spacing: var(--track); line-height: var(--lh-body); text-transform: uppercase; }
 .kicker { font-family: var(--font-deco); font-size: var(--type-micro); letter-spacing: var(--track-wide); }
@@ -460,8 +458,7 @@ h1.node-title::before { bottom: var(--sp-2); }
 @media (forced-colors: active) {
   :root { --notch-lg: 0px; --notch-sm: 0px; }
   [data-icon]::before { forced-color-adjust: none; }
-  .terminal-header, #terminalApp > section, .auth-panel, .notes-dialog { border: 1px solid CanvasText; clip-path: none; }
-  :is(.terminal-header, #terminalApp > section, .auth-panel, .notes-dialog)::before { display: none; }
+  .terminal-header, #terminalApp > section, .auth-panel, .notes-dialog { border: 1px solid CanvasText; clip-path: none; &::before { display: none; } }
   .library-document :is(h2, h3, h4, h5, h6) { color: LinkText; }
 }
 

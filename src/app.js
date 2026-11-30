@@ -16,7 +16,7 @@ const NODE_FACTORIES = {
   schoolhouse: createSchoolhouseNode
 };
 
-const READ_ONLY_PROFILE = "This profile is read-only. Ask an administrator to set your agent name.";
+const READ_ONLY_RECORD = "Your personnel record is read-only. Ask an administrator to set your agent name.";
 
 const $ = (id) => document.getElementById(id);
 const authGateEl = $("authGate");
@@ -158,7 +158,7 @@ async function renderNode(nodeId) {
   } catch (error) {
     if (requestId !== nodeRenderRequestId) return;
     console.error(error);
-    const message = `Unable to load this node. ${error.message ?? error}`;
+    const message = `Could not load this node. ${error.message ?? error}`;
     subNavEl.replaceChildren(message);
     controller.showError?.(message);
   }
@@ -170,7 +170,7 @@ async function activateSession(session) {
   if (!session?.user) {
     clearTerminalData();
     activeUserId = undefined;
-    return showAuthGate("Authenticate with Discord to access your assigned node.", { signIn: true });
+    return showAuthGate("Authenticate with Discord to access the NetWatch Terminal.", { signIn: true });
   }
 
   if (activeUserId !== session.user.id) {
@@ -186,16 +186,16 @@ async function activateSession(session) {
   } catch (error) {
     if (requestId !== sessionRequestId) return;
     console.error(error);
-    return showAuthGate("Unable to verify your personnel record. Please try again or contact an administrator.");
+    return showAuthGate("Could not verify your personnel record. Try again or contact an administrator.");
   }
   if (requestId !== sessionRequestId) return;
 
-  if (!sessionAccess) return showAuthGate("Your personnel profile was not found. Contact an administrator.");
+  if (!sessionAccess) return showAuthGate("Your personnel record was not found. Contact an administrator.");
 
   access = sessionAccess;
 
   if (!access.agentName) {
-    if (!access.can("profile.rename")) return showAuthGate(READ_ONLY_PROFILE);
+    if (!access.can("profile.rename")) return showAuthGate(READ_ONLY_RECORD);
     agentNameInputEl.value = "";
     showAuthGate("Set your in-character agent name to request terminal access.", { agentNameForm: true });
     agentNameInputEl.focus();
@@ -212,7 +212,7 @@ async function activateSession(session) {
 
 async function saveAgentName(event) {
   event.preventDefault();
-  if (!access.can("profile.rename")) return say(READ_ONLY_PROFILE);
+  if (!access.can("profile.rename")) return say(READ_ONLY_RECORD);
   const agentName = agentNameInputEl.value.trim();
   const userId = activeUserId;
   if (!userId) return;
@@ -242,7 +242,7 @@ async function saveAgentName(event) {
   if (activeUserId !== userId) return;
   if (result.error || !result.data) {
     console.error(result.error);
-    return say("Could not save your agent name. Please try again or contact an administrator.");
+    return say("Could not save your agent name. Try again or contact an administrator.");
   }
 
   await activateSession({ user: { id: userId } });
@@ -254,7 +254,7 @@ async function signInWithDiscord() {
   const redirectTo = `${window.location.origin}${window.location.pathname}`;
   const { error } = await supabaseClient.auth.signInWithOAuth({ provider: "discord", options: { redirectTo } });
   if (error) {
-    say(`Discord sign-in failed. ${error.message}`);
+    say(`Could not sign in with Discord. ${error.message}`);
     signInBtn.disabled = false;
   }
 }
@@ -262,7 +262,7 @@ async function signInWithDiscord() {
 async function signOut() {
   if (!supabaseClient) return;
   const { error } = await supabaseClient.auth.signOut();
-  if (error) say(`Could not sign out. ${error.message}`);
+  if (error) say(`Could not disconnect. ${error.message}`);
 }
 
 async function init() {
@@ -279,7 +279,7 @@ async function init() {
   });
 
   const { data, error } = await supabaseClient.auth.getSession();
-  if (error) return showAuthGate(`Unable to read the sign-in session. ${error.message}`, { signIn: true });
+  if (error) return showAuthGate(`Could not read the sign-in session. ${error.message}`, { signIn: true });
   await activateSession(data.session);
 }
 

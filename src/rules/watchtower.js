@@ -48,6 +48,7 @@ export const SANCTIONS = Object.freeze({
   AUDIT_CHAIR: { label: "Audit Chair", minTraces: 3 }
 });
 export const FINE_RANGE = Object.freeze({ min: 200, max: 100000 });
+export const FINE_LABEL = `Fine (${formatEddies(FINE_RANGE.min)}–${formatEddies(FINE_RANGE.max)})`;
 export const MAX_TRACE_BATCH = 30;
 export const NOTE_MAX_LENGTH = 1000;
 

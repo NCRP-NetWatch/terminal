@@ -31,7 +31,7 @@ Deno.serve(async (request) => {
     }]);
     if (!sent) return respond({ error: "Discord did not accept the notification" }, 502);
   } catch (error) {
-    console.error("Access change notification failed", error);
+    console.error("Access Discord notification failed", error);
     return respond({ error: "Could not send the access notification" }, 502);
   }
 

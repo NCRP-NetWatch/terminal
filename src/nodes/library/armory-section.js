@@ -65,7 +65,7 @@ export function createArmorySection({ rootEl, dialog, getSupabaseClient, getAcce
       setStatus(done);
     } catch (error) {
       console.error(error);
-      setStatus(`Saved, but the armory could not refresh. ${error.message ?? ""}`);
+      setStatus("Saved, but the armory could not reload. Refresh the page to see the change.");
     }
   }
 
@@ -172,12 +172,12 @@ export function createArmorySection({ rootEl, dialog, getSupabaseClient, getAcce
   function renderLog() {
     const shown = filterArmoryLog(log, logSearchEl.value);
     if (shown.length) return logBodyEl.replaceChildren(...shown.map(logRow));
-    emptyRow(logBodyEl, log.length ? "No log entries match this search." : "No armory changes have been recorded.");
+    emptyRow(logBodyEl, log.length ? "No log entries match this search." : "No armory changes recorded.");
   }
 
   function renderItems() {
     const shown = filterArmory(items, { category, view: holderViewEl.value, query: searchEl.value, userId: getAccess().userId });
-    gridEl.replaceChildren(...(shown.length ? shown.map(itemCard) : [element("p", "intro", items.length ? "No armory items match this view." : "The armory has no items on record.")]));
+    gridEl.replaceChildren(...(shown.length ? shown.map(itemCard) : [element("p", "intro", items.length ? "No armory items match this view." : "No armory items recorded.")]));
   }
 
   function selectCategory(id) {

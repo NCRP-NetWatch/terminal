@@ -23,7 +23,7 @@
         <button id="saveAgentName" class="button-primary button-block" type="submit">Save Agent Name</button>
       </form>
       <button id="discordSignIn" class="button-primary button-block" type="button">Continue with Discord</button>
-      <button id="authSignOut" class="link-button auth-signout" type="button" hidden>Sign out</button>
+      <button id="authSignOut" class="link-button auth-signout" type="button" hidden>Disconnect</button>
     </section>
   </main>
 
@@ -38,7 +38,7 @@
           <button id="signOutBtn" type="button" data-icon="disconnect">Disconnect</button>
         </div>
         <div class="terminal-subsection-row">
-          <nav id="subNav" class="sub-nav" aria-label="Node Selections"></nav>
+          <nav id="subNav" class="sub-nav" aria-label="Node sections"></nav>
         </div>
         <div class="terminal-subsubsection-row">
           <nav id="badgeNav" class="badge-nav" aria-label="Badges" hidden></nav>
@@ -74,7 +74,7 @@
             <datalist id="watchtowerAffiliationSuggestions" data-part="affiliation-suggestions"></datalist>
             <div class="table-wrap">
               <table>
-                <thead><tr><th scope="col">Name</th><th scope="col">Affiliation</th><th scope="col">Status</th><th scope="col">Sanction</th><th scope="col">Notes / reason</th></tr></thead>
+                <thead><tr><th scope="col">Name</th><th scope="col">Affiliation</th><th scope="col">Status</th><th scope="col">Sanction</th><th scope="col">Notes / Reason</th></tr></thead>
                 <tbody data-part="recorder-rows"></tbody>
               </table>
             </div>
@@ -101,12 +101,12 @@
             <p class="kicker">WATCHTOWER // RECORDS</p>
             <h2 id="traceDatabaseTitle" class="node-title">TRACE DATABASE</h2>
           </div>
-          <p class="intro">Select a name to open its file. Targets marked * have notes on record.</p>
+          <p class="intro">Choose a name to open its file. Targets marked * have notes on record.</p>
         </div>
         <div class="filter-bar">
-          <input class="field-search" data-part="search" name="trace_search" type="search" autocomplete="off" aria-label="Search Watchtower Database" placeholder="Search name, affiliation, traces, or status..." />
+          <input class="field-search" data-part="search" name="trace_search" type="search" autocomplete="off" aria-label="Search trace database" placeholder="Search name, affiliation, traces, or status…" />
           <label for="dbSort">Sort by</label>
-          <select id="dbSort" class="field-compact" data-part="sort" autocomplete="off" aria-label="Sort by Watchtower entries">
+          <select id="dbSort" class="field-compact" data-part="sort" autocomplete="off" aria-label="Sort trace database">
             <option value="name-asc">Name (A–Z)</option>
             <option value="name-desc">Name (Z–A)</option>
             <option value="affiliation-asc">Affiliation (A–Z)</option>
@@ -119,7 +119,7 @@
         </div>
         <dl class="stat-strip" data-part="totals" aria-live="polite"></dl>
         <div class="table-wrap">
-          <table aria-label="Watchtower trace database">
+          <table aria-label="Trace database">
             <thead><tr><th scope="col">Name</th><th scope="col">Affiliation</th><th scope="col">Status</th><th scope="col">Times Traced</th></tr></thead>
             <tbody data-part="body"></tbody>
           </table>
@@ -179,23 +179,23 @@
           </aside>
           <div class="stack">
             <div class="filter-bar" data-part="armory-items-filter">
-              <input class="field-search" data-part="armory-search" name="armory_search" type="search" autocomplete="off" aria-label="Search armory" placeholder="Search item, serial, notes, or issued-to agent..." />
+              <input class="field-search" data-part="armory-search" name="armory_search" type="search" autocomplete="off" aria-label="Search armory" placeholder="Search item, serial, notes, or issued-to agent…" />
               <label for="armoryView">Show</label>
               <select id="armoryView" class="field-compact" data-part="armory-view" autocomplete="off">
                 <option value="all">All items</option>
                 <option value="available">In armory</option>
                 <option value="issued">Issued</option>
-                <option value="mine">Issued to me</option>
+                <option value="mine">Issued to you</option>
               </select>
             </div>
             <div class="filter-bar" data-part="armory-log-filter" hidden>
-              <input class="field-search" data-part="armory-log-search" name="armory_log_search" type="search" autocomplete="off" aria-label="Search armory log" placeholder="Search item, serial, agent, action, or reason..." />
+              <input class="field-search" data-part="armory-log-search" name="armory_log_search" type="search" autocomplete="off" aria-label="Search armory log" placeholder="Search item, serial, agent, action, or reason…" />
             </div>
             <p class="status-line" data-part="armory-status" role="status" aria-live="polite"></p>
             <div class="card-grid" data-part="armory-items" aria-live="polite"></div>
             <div class="table-wrap" data-part="armory-log" hidden>
               <table aria-label="Armory log">
-                <thead><tr><th scope="col">Date</th><th scope="col">Action</th><th scope="col">Item</th><th scope="col">Issued To</th><th scope="col">Recorded by</th><th scope="col">Reason</th></tr></thead>
+                <thead><tr><th scope="col">Date</th><th scope="col">Action</th><th scope="col">Item</th><th scope="col">Issued To</th><th scope="col">Recorded By</th><th scope="col">Reason</th></tr></thead>
                 <tbody data-part="armory-log-body"></tbody>
               </table>
             </div>
@@ -225,7 +225,7 @@
             <p class="kicker">COMMAND // PERSONNEL AUTHORITY</p>
             <h2 id="personnelRosterTitle" class="node-title">PERSONNEL ROSTER</h2>
           </div>
-          <p class="intro">Ranks may be assigned only below your own and are announced on Discord. Flags are designations recorded by LIBRARY and are read-only here. Select an agent to see their access history.</p>
+          <p class="intro">Ranks may be assigned only below your own and are announced on Discord. Flags are designations recorded by LIBRARY and are read-only here. Choose an agent to see their access history.</p>
         </div>
         <p class="status-line" data-part="roster-status" role="status" aria-live="polite"></p>
         <div class="split-layout">
@@ -251,18 +251,18 @@
         </div>
         <div class="filter-bar">
           <label>Fund <input class="field-compact" data-part="budget-fund" name="fund_filter" list="budgetFundSuggestions" autocomplete="off" placeholder="All funds"></label>
-          <input class="field-search" data-part="budget-search" name="fund_search" type="search" autocomplete="off" aria-label="Search budget funds" placeholder="Search fund or NODE">
+          <input class="field-search" data-part="budget-search" name="fund_search" type="search" autocomplete="off" aria-label="Search budget funds" placeholder="Search fund or NODE…">
           <label for="budgetSort">Sort by</label>
           <select id="budgetSort" class="field-compact" data-part="budget-sort" autocomplete="off" aria-label="Sort budget funds">
             <option value="fund_code-asc">Fund (A–Z)</option>
-            <option value="available-asc">Available Funds (low first)</option>
+            <option value="available-asc">Available Funds (lowest first)</option>
           </select>
         </div>
         <dl class="stat-strip" data-part="budget-totals" aria-live="polite"></dl>
         <p class="status-line" data-part="budget-status" role="status" aria-live="polite"></p>
         <div class="table-wrap">
-          <table aria-label="Fund budget rollup">
-            <thead><tr><th scope="col">Fund</th><th scope="col">NODE</th><th scope="col">Gross Balance</th><th scope="col">Held Funds</th><th scope="col">Current Funds</th><th scope="col">Status</th></tr></thead>
+          <table aria-label="Budget ledger">
+            <thead><tr><th scope="col">Fund</th><th scope="col">NODE</th><th scope="col">Cash Balance</th><th scope="col">Held Funds</th><th scope="col">Available Funds</th><th scope="col">Status</th></tr></thead>
             <tbody data-part="budget-body"></tbody>
           </table>
         </div>
@@ -285,8 +285,8 @@
                   <option value="addMoney">Add money</option>
                   <option value="commit">Hold funds</option>
                   <option value="payNow">Record paid purchase</option>
-                  <option value="pay">Pay Held Funds</option>
-                  <option value="cancel">Cancel Held Funds</option>
+                  <option value="pay">Pay held funds</option>
+                  <option value="cancel">Cancel held funds</option>
                   <option value="credit">Withdraw money</option>
                 </select>
               </label>
@@ -295,7 +295,7 @@
                 <label class="field">NODE <select class="field-compact" name="division" autocomplete="off" required></select></label>
                 <label class="field">OBJCODE <input class="field-compact" name="object_code" list="budgetObjectSuggestions" autocomplete="off" required></label>
               </div>
-              <label class="field field-wide" data-part="existing-purchase-field" hidden>Open Purchase <select class="field-compact" name="open_purchase" autocomplete="off"></select></label>
+              <label class="field field-wide" data-part="existing-purchase-field" hidden>Open Hold <select class="field-compact" name="open_purchase" autocomplete="off"></select></label>
               <label class="field">Amount (€$) <input class="field-compact" name="amount" type="number" autocomplete="off" min="0.01" step="0.01" required></label>
               <label class="field">Reason <input class="field-compact" name="reason" autocomplete="off" maxlength="500" required></label>
             </div>
@@ -313,8 +313,8 @@
               <dl>
                 <div class="key-item"><dt>ADD MONEY</dt><dd>Add money to a fund. FINANCE only.</dd></div>
                 <div class="key-item"><dt>HOLD FUNDS</dt><dd>Set funds aside for one or more future purchases, including purchases paid upon delivery. Non-FINANCE requests take effect after approval.</dd></div>
-                <div class="key-item"><dt>RECORD PAID PURCHASE</dt><dd>Record a purchase already paid from the fund. Non-FINANCE submissions require Finance approval.</dd></div>
-                <div class="key-item"><dt>PAY HELD FUNDS</dt><dd>Pay an open held purchase and record the payment. FINANCE only.</dd></div>
+                <div class="key-item"><dt>RECORD PAID PURCHASE</dt><dd>Record a purchase already paid from the fund. Non-FINANCE requests take effect after approval.</dd></div>
+                <div class="key-item"><dt>PAY HELD FUNDS</dt><dd>Pay an open hold and record the payment. FINANCE only.</dd></div>
                 <div class="key-item"><dt>CANCEL HELD FUNDS</dt><dd>Release an open hold without recording a purchase. FINANCE only.</dd></div>
                 <div class="key-item"><dt>WITHDRAW MONEY</dt><dd>Take money directly out of a fund and reduce its available balance. FINANCE only.</dd></div>
               </dl>
@@ -329,7 +329,7 @@
           <h3 id="budgetRequestsTitle" class="block-heading">BUDGET REQUESTS</h3>
           <div class="table-wrap">
             <table aria-label="Budget requests">
-              <thead><tr><th scope="col">Submitted</th><th scope="col">Requester</th><th scope="col">Purchase</th><th scope="col">Fund / NODE</th><th scope="col">OBJCODE</th><th scope="col">Amount</th><th scope="col">Reason / review</th><th scope="col">Status / action</th></tr></thead>
+              <thead><tr><th scope="col">Submitted</th><th scope="col">Requester</th><th scope="col">Purchase</th><th scope="col">Fund / NODE</th><th scope="col">OBJCODE</th><th scope="col">Amount</th><th scope="col">Reason / Review</th><th scope="col">Status / Action</th></tr></thead>
               <tbody data-part="purchase-requests"></tbody>
             </table>
           </div>

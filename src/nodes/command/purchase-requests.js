@@ -40,7 +40,7 @@ export function createPurchaseRequests({ bodyEl, messageEl, getSupabaseClient, g
 
   function render(requests) {
     if (requests.length) return bodyEl.replaceChildren(...requests.map(renderRequest));
-    emptyRow(bodyEl, "No budget requests.");
+    emptyRow(bodyEl, "No budget requests recorded.");
   }
 
   async function load() {
@@ -63,9 +63,9 @@ export function createPurchaseRequests({ bodyEl, messageEl, getSupabaseClient, g
       })));
       const notice = approved ? await notifyPosted(result?.posted_ledger_entry_id) : "";
       await load();
-      messageEl.textContent = approved ? `Budget request ${request.purchase_id} approved and added to the budget ledger.${notice}` : `Budget request ${request.purchase_id} rejected.`;
+      messageEl.textContent = approved ? `Budget request ${request.purchase_id} approved and posted.${notice}` : `Budget request ${request.purchase_id} rejected.`;
     } catch (error) {
-      messageEl.textContent = `Could not ${decision.toLowerCase()} the request. ${error.message || "Try again."}`;
+      messageEl.textContent = `Could not ${approved ? "approve" : "reject"} the budget request. ${error.message || "Try again."}`;
       decisionButton.disabled = false;
     }
   }

@@ -34,16 +34,16 @@ export function createBudgetView({ rootEl, dialog, getLedgerRows, getBudgetSumma
     dialog.open({
       kicker: "COMMAND // BUDGET AUDIT",
       title: `FUND ${fundCode}`,
-      blocks: [{ type: "notes", notes: getAuditTrail(getLedgerRows(), fundCode).map(toAuditNote), emptyText: "No audit entries found." }]
+      blocks: [{ type: "notes", notes: getAuditTrail(getLedgerRows(), fundCode).map(toAuditNote), emptyText: "No ledger entries recorded." }]
     });
   }
 
   function render() {
     const result = filterBudgetSummary(getBudgetSummary(), fundFilter.value);
     statList([
+      { label: "Cash Balance", value: formatCents(result.totalActuals) },
       { label: "Held Funds", value: formatCents(result.totalEncumbered) },
-      { label: "Gross Balance", value: formatCents(result.totalActuals) },
-      { label: "Available", value: formatCents(result.totalAvailable) }
+      { label: "Available Funds", value: formatCents(result.totalAvailable) }
     ], totals);
     const matches = textMatcher(search.value);
     const shown = sortByControl(result.rows.filter((row) => matches([`${row.fund_code} ${row.node}`])), sort.value, { numericFields: ["available"] });

@@ -60,7 +60,7 @@ export function createWatchtowerDatabase({
 
     bodyEl.replaceChildren(...rows.map((row) => {
       const tone = getStatuses().toneOf(row.status);
-      const nameButton = linkButton(row.name ?? "", `Open ${canInvestigate() ? "case file" : "file"} for ${row.name}`, () => openRunner(row));
+      const nameButton = linkButton(row.name ?? "", `Open ${canInvestigate() ? "case file" : "target file"} for ${row.name}`, () => openRunner(row));
       if (annotated.has(row)) {
         const marker = element("span", "notes-marker", "*");
         marker.setAttribute("aria-hidden", "true");

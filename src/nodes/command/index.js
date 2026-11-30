@@ -1,6 +1,7 @@
 import { createSectionSwitcher } from "../../ui/navigation.js";
 import { button, part, sectionsOf } from "../../ui/dom.js";
 import { unwrap } from "../../db.js";
+import { SESSION_EXPIRED } from "../../access.js";
 import { normalizeCode } from "../../rules/format.js";
 import { aggregateBudgetRows, getOpenCommitments, toLedgerEntry, validateLedgerBatch } from "../../rules/budget.js";
 import { createBudgetView } from "./budget-view.js";
@@ -9,8 +10,8 @@ import { createPersonnelRoster } from "./personnel-roster.js";
 import { createPurchaseForm } from "./purchase-form.js";
 import { createPurchaseRequests } from "./purchase-requests.js";
 
-const VIEWS = [
-  { id: "personnel", icon: "personnel", label: "PERSONNEL", capability: "personnel.view" },
+const SECTIONS = [
+  { id: "personnel", icon: "personnel", label: "PERSONNEL ROSTER", capability: "personnel.view" },
   { id: "budget-ledger", icon: "budget-ledger", label: "BUDGET LEDGER", capability: "budget.view" },
   { id: "budget-form", icon: "budget-form", label: "BUDGET FORM", capability: ["budget.request", "budget.manage"] },
   { id: "modify-budget", icon: "modify-budget", label: "MODIFY BUDGET", capability: "budget.manage" }
@@ -30,7 +31,7 @@ export function createCommandNode({ viewEl, subNavEl, dialog, activeNodeNames, g
   const getAgentName = (userId) => agentNames.get(userId) || (userId === getAccess().userId ? getAccess().agentName : undefined);
   const switcher = createSectionSwitcher({
     sections,
-    items: VIEWS,
+    items: SECTIONS,
     can,
     onShow: (id) => id === "budget-ledger" && budgetView.render()
   });
@@ -89,7 +90,7 @@ export function createCommandNode({ viewEl, subNavEl, dialog, activeNodeNames, g
     const validation = validateLedgerBatch(entries, ledgerRows, activeNodeNames);
     if (!validation.valid) return fail(validation.errors.join(" "));
     const userId = getAccess().userId;
-    if (!userId) return fail("Your authenticated profile could not be identified.");
+    if (!userId) return fail(SESSION_EXPIRED);
 
     const batch = validation.entries.map((entry) => ({ id: crypto.randomUUID(), ...toLedgerEntry(entry), recorded_by: userId }));
     submitButton.disabled = true;
@@ -102,7 +103,7 @@ export function createCommandNode({ viewEl, subNavEl, dialog, activeNodeNames, g
       reportNotification(messageElement, ledgerIds, successText, await notifyBudget(ledgerIds));
       return true;
     } catch (error) {
-      return fail(`Could not post. ${error.message || "Try again."}`);
+      return fail(`Could not post to the budget ledger. ${error.message || "Try again."}`);
     } finally {
       submitButton.disabled = false;
     }

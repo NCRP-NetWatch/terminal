@@ -4,10 +4,10 @@ const TOPICS = [
   "Command structure",
   "Monitoring alerts",
   "Bloodhound execution",
-  "WATCHTOWER logging",
+  "Watchtower logging",
   "Trace-history sanctions",
   "Force classifications",
-  "NODE security",
+  "Node security",
   "Blackwall and AI directives"
 ];
 

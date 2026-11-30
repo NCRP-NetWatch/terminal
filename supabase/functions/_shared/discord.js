@@ -12,11 +12,13 @@ export function escapeDiscordText(value, maxLength = 120, useEllipsis = false) {
   return `${clean.slice(0, Math.max(0, maxLength - 1)).trimEnd()}…`;
 }
 
-export function chunkFieldEmbeds({ title, continuedTitle, description, fields }) {
+export const continuedTitle = (title) => `${title} // CONTINUED`;
+
+export function chunkFieldEmbeds({ title, description, fields }) {
   const embeds = [];
   for (let start = 0; start < fields.length; start += FIELDS_PER_EMBED) {
     embeds.push({
-      title: start === 0 ? title : continuedTitle,
+      title: start === 0 ? title : continuedTitle(title),
       description: start === 0 ? description : undefined,
       color: DISCORD_EMBED_COLOR,
       fields: fields.slice(start, start + FIELDS_PER_EMBED)

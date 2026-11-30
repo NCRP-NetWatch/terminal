@@ -7,7 +7,7 @@ import { createArmorySection } from "./armory-section.js";
 import { renderMarkdown } from "./markdown.js";
 
 const SECTIONS = [
-  { id: "badges", icon: "badges", label: "BADGES" },
+  { id: "badges", icon: "badges", label: "BADGE CUSTOMIZER" },
   { id: "documents", icon: "documents", label: "DOCUMENTS" },
   { id: "armory", icon: "armory", label: "ARMORY", capability: "armory.view" }
 ];

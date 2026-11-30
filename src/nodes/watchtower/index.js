@@ -1,15 +1,16 @@
 import { createSectionSwitcher } from "../../ui/navigation.js";
 import { keyList, part, sectionsOf } from "../../ui/dom.js";
 import { unwrap } from "../../db.js";
+import { SESSION_EXPIRED } from "../../access.js";
 import { createStatusRegistry } from "../../rules/watchtower.js";
 import { createTraceRecorder } from "./recorder.js";
 import { createWatchtowerDatabase } from "./database.js";
 
-const PANELS = [
+const SECTIONS = [
   { id: "recorder", icon: "recorder", label: "TRACE RECORDER", capability: "watchtower.record" },
   { id: "database", icon: "database", label: "TRACE DATABASE", capability: "watchtower.view" }
 ];
-const SESSION_EXPIRED = "Your sign-in session has expired. Sign in again and retry.";
+const RELOAD_FAILED = "Saved, but Watchtower could not reload. Refresh the page to see the change.";
 
 export function createWatchtowerNode({ viewEl, subNavEl, dialog, getSupabaseClient, getAccess, can }) {
   const sections = sectionsOf(viewEl);
@@ -64,13 +65,13 @@ export function createWatchtowerNode({ viewEl, subNavEl, dialog, getSupabaseClie
 
   async function runRpc(functionName, args) {
     await rpc(functionName, args);
-    if (!await refreshAfterSave()) throw new Error("Saved, but Watchtower could not refresh. Reopen the node to see the change.");
+    if (!await refreshAfterSave()) throw new Error(RELOAD_FAILED);
   }
 
   async function submitTraceBatch(entries) {
     if (!can("watchtower.record")) throw new Error("Your rank cannot record traces.");
     const data = await rpc("watchtower_record_traces", { p_entries: entries });
-    return { results: Array.isArray(data) ? data : [], refreshed: await refreshAfterSave() };
+    return { results: Array.isArray(data) ? data : [], notice: await refreshAfterSave() ? "Watchtower is up to date." : RELOAD_FAILED };
   }
 
   const database = createWatchtowerDatabase({
@@ -106,7 +107,7 @@ export function createWatchtowerNode({ viewEl, subNavEl, dialog, getSupabaseClie
   });
   const switcher = createSectionSwitcher({
     sections,
-    items: PANELS,
+    items: SECTIONS,
     can,
     onShow: (id) => id === "recorder" && recorder.ensureRows()
   });

@@ -1,6 +1,6 @@
 import { getWorldDateLabel as dateLabel } from "../../rules/dates.js";
 import { foldText, formatEddies, plural } from "../../rules/format.js";
-import { CASE_KINDS, FINE_RANGE, NOTE_KINDS, NOTE_MAX_LENGTH, RUNNER_FIELDS, describeSanction, getSanctionTier, isLogNote } from "../../rules/watchtower.js";
+import { CASE_KINDS, FINE_LABEL, FINE_RANGE, NOTE_KINDS, NOTE_MAX_LENGTH, RUNNER_FIELDS, describeSanction, getSanctionTier, isLogNote } from "../../rules/watchtower.js";
 
 const CASE_GROUNDS = Object.freeze([
   { value: "ATTACK", label: "Attack on NetWatch personnel or infrastructure" },
@@ -98,7 +98,7 @@ function buildInvestigationTabs(row, { caseOpen, sanctionTier, canManageCase, st
       note: `${sanctionTier.tier} trace tier (SOP E.2). Sanctions given during a trace are recorded from the Trace Recorder.`,
       fields: [
         { name: "sanction", label: "Sanction", type: "select", value: sanctionTier.allowed[0].value, options: sanctionTier.allowed },
-        { name: "amount", label: `Fine (${formatEddies(FINE_RANGE.min)}–${formatEddies(FINE_RANGE.max)})`, type: "number", min: FINE_RANGE.min, max: FINE_RANGE.max },
+        { name: "amount", label: FINE_LABEL, type: "number", min: FINE_RANGE.min, max: FINE_RANGE.max },
         { name: "text", label: "Reason", type: "textarea", rows: 2, maxLength: 800 }
       ],
       onChange: (values, form) => {
@@ -161,14 +161,14 @@ function buildCaseBlock(current, caseOpen) {
     return {
       type: "facts",
       area: "main",
-      heading: "Investigation",
-      items: [{ label: "No investigation opened", value: "Traces and notes are logged below. A Senior Agent or higher may open an investigation under SOP D.2.", wide: true }]
+      heading: "Case",
+      items: [{ label: "No case opened", value: "Traces and notes are logged below. A Senior Agent or higher may open a case under SOP D.2.", wide: true }]
     };
   }
   return {
     type: "facts",
     area: "main",
-    heading: `${caseCode(current.number)} // ${caseOpen ? "Open investigation" : "Last investigation"}`,
+    heading: `${caseCode(current.number)} // ${caseOpen ? "Open" : "Closed"}`,
     tone: caseOpen ? "case" : undefined,
     items: [
       { label: "Case lead", value: current.lead || "Unknown" },
@@ -200,7 +200,7 @@ export function buildRunnerFileView(row, notes, { investigate, canAddNote, canMa
     { label: "Times traced", value: String(sanctionTier.count) },
     { label: "Notes", value: String(logNotes.filter((note) => note.kind === NOTE_KINDS.NOTE).length) }
   ];
-  const blocks = [{ type: "facts", area: "aside", heading: "Subject profile", items: profile }];
+  const blocks = [{ type: "facts", area: "aside", heading: "Target profile", items: profile }];
   const tabs = [];
   if (investigate || canAddNote) tabs.push(buildLogEntryTab(caseOpen, investigate, actions));
 
@@ -208,7 +208,7 @@ export function buildRunnerFileView(row, notes, { investigate, canAddNote, canMa
     const associates = getAssociates(notes);
     const sanctionHistory = getSanctionHistory(notes);
     profile.push({ label: "Authorized sanctions", value: sanctionTier.allowed.map((sanction) => sanction.label).join(" · ") || "None" });
-    tags.push({ label: !current ? "No investigation" : `${caseCode(current.number)} ${caseOpen ? "open" : "closed"}`, tone: caseOpen ? "case" : "neutral" });
+    tags.push({ label: !current ? "No case" : `${caseCode(current.number)} ${caseOpen ? "open" : "closed"}`, tone: caseOpen ? "case" : "neutral" });
     stats.splice(1, 1,
       { label: "Trace tier", value: sanctionTier.tier },
       { label: "Fines assessed", value: sanctionHistory.fineCount ? formatEddies(sanctionHistory.fineTotal) : "—", meta: sanctionHistory.fineCount ? plural(sanctionHistory.fineCount, "fine") : "" },
@@ -247,7 +247,7 @@ export function buildRunnerFileView(row, notes, { investigate, canAddNote, canMa
   if (tabs.length) blocks.push({ type: "tabs", id: "runner-file-ops", area: "ops", heading: "Operations", tabs });
 
   return {
-    kicker: investigate ? "WATCHTOWER // INVESTIGATIONS // CASE FILE" : "WATCHTOWER // NETRUNNER FILE",
+    kicker: investigate ? "WATCHTOWER // INVESTIGATIONS // CASE FILE" : "WATCHTOWER // TARGET FILE",
     title: row.name ?? "Unknown",
     layout: "dossier",
     tags,

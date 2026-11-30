@@ -4,17 +4,17 @@ import { getWorldFiscalYear } from "../../rules/dates.js";
 import { plural } from "../../rules/format.js";
 
 const ENTRY_TYPES = [
-  { value: "INITIAL_DEPOSIT", label: "Initial deposit", guidance: "Starts this Fund's budget and cash balance." },
-  { value: "ACTUAL", label: "Set cash balance", guidance: "Set the current cash balance before open commitments are deducted." }
+  { value: "INITIAL_DEPOSIT", label: "Initial deposit", guidance: "Starts this fund's budget and cash balance." },
+  { value: "ACTUAL", label: "Set cash balance", guidance: "Set the current cash balance before held funds are deducted." }
 ];
 
 const entryColumns = (fundListId) => [
-  { name: "fiscal_year", type: "number", label: "Fiscal year", step: 1 },
+  { name: "fiscal_year", type: "number", label: "Fiscal Year", step: 1 },
   { name: "fund_code", type: "text", label: "Fund", list: fundListId },
   {
     name: "entry_type",
     type: "select",
-    label: "Budget action",
+    label: "Budget Action",
     className: "field-compact",
     options: [{ value: "", label: "Choose budget action" }, ...ENTRY_TYPES]
   },
@@ -28,8 +28,8 @@ function attachEntryGuidance({ inputs }) {
   inputs.entry_type.after(guidance);
   const updateEntryGuidance = () => {
     const type = inputs.entry_type.value;
-    const amountLabel = type === "ACTUAL" ? "Raw cash balance (€$)" : type === "INITIAL_DEPOSIT" ? "Initial deposit (€$)" : "Amount (€$)";
-    inputs.amount.setAttribute("aria-label", type === "ACTUAL" ? "Raw actual cash balance (€$)" : amountLabel);
+    const amountLabel = type === "ACTUAL" ? "Cash balance (€$)" : type === "INITIAL_DEPOSIT" ? "Initial deposit (€$)" : "Amount (€$)";
+    inputs.amount.setAttribute("aria-label", amountLabel);
     inputs.amount.placeholder = amountLabel;
     inputs.memo.maxLength = type === "INITIAL_DEPOSIT" ? 480 : 500;
     guidance.textContent = ENTRY_TYPES.find((item) => item.value === type)?.guidance ?? "Choose a budget action.";

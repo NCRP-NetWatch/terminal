@@ -1,7 +1,7 @@
 import { getWorldDateTimePresentation } from "../../../src/rules/dates.js";
 import { plural } from "../../../src/rules/format.js";
 import { MAX_TRACE_BATCH, describeSanction } from "../../../src/rules/watchtower.js";
-import { FIELDS_PER_EMBED, chunkFieldEmbeds, escapeDiscordText, postDiscordEmbeds } from "../_shared/discord.js";
+import { FIELDS_PER_EMBED, chunkFieldEmbeds, continuedTitle, escapeDiscordText, postDiscordEmbeds } from "../_shared/discord.js";
 import { jsonResponse, readJson } from "../_shared/http.js";
 
 type TraceSubmission = {
@@ -23,14 +23,14 @@ type TraceBatchPayload = {
 
 const MAX_EMBED_TEXT = 5600;
 const TITLE = "WATCHTOWER // TRACE BATCH";
-const CONTINUED_TITLE = "WATCHTOWER // CONTINUED";
+const CONTINUED_TITLE = continuedTitle(TITLE);
 const DIVIDER = "────────────────────────";
 const FIXED_VALUE_LENGTH = "S: \nA: ".length + `\n${DIVIDER}`.length;
 
 function buildEmbeds(records: TraceSubmission[], agentName: string, submittedAt: string) {
   const worldDateTime = getWorldDateTimePresentation(submittedAt);
   const dateLabel = worldDateTime ? ` · ${worldDateTime.label} UTC` : "";
-  const description = `Submitted by ${escapeDiscordText(agentName, 80, true)}${dateLabel}\n${plural(records.length, "trace")} submitted.`;
+  const description = `${escapeDiscordText(agentName, 80, true)} submitted ${plural(records.length, "trace")}${dateLabel}.`;
 
   const fieldNames = records.map((record, index) => `#${index + 1} ${escapeDiscordText(record.target_name, 220, true)}`);
   const fixedTextSize = TITLE.length + description.length
@@ -57,7 +57,7 @@ function buildEmbeds(records: TraceSubmission[], agentName: string, submittedAt:
     return { name: fieldNames[index].slice(0, 256), value, inline: false };
   });
 
-  return chunkFieldEmbeds({ title: TITLE, continuedTitle: CONTINUED_TITLE, description, fields });
+  return chunkFieldEmbeds({ title: TITLE, description, fields });
 }
 
 Deno.serve(async (request) => {
@@ -70,7 +70,7 @@ Deno.serve(async (request) => {
   }
 
   const discordWebhookUrl = Deno.env.get("DISCORD_WEBHOOK_URL");
-  if (!discordWebhookUrl) return jsonResponse({ error: "Discord webhook is not configured" }, 500);
+  if (!discordWebhookUrl) return jsonResponse({ error: "Trace notification is not configured" }, 500);
 
   const payload: TraceBatchPayload | undefined = await readJson(request);
   if (payload === undefined) return jsonResponse({ error: "Invalid JSON payload" }, 400);
@@ -88,7 +88,7 @@ Deno.serve(async (request) => {
   }
 
   const agentNames = [...new Set(payload.records.map((record) => String(record.agent_name ?? "").trim()).filter(Boolean))];
-  const agentName = agentNames.length === 1 ? agentNames[0] : "Unknown Agent";
+  const agentName = agentNames.length === 1 ? agentNames[0] : "Unknown agent";
   const embeds = buildEmbeds(payload.records, agentName, String(payload.submitted_at ?? ""));
 
   try {
@@ -96,8 +96,8 @@ Deno.serve(async (request) => {
       return jsonResponse({ error: "Discord did not accept the notification" }, 502);
     }
   } catch (error) {
-    console.error("Discord notification request failed", error);
-    return jsonResponse({ error: "Could not contact Discord" }, 502);
+    console.error("Trace Discord notification failed", error);
+    return jsonResponse({ error: "Could not send the trace notification" }, 502);
   }
 
   return jsonResponse({ sent: true, count: payload.records.length }, 200);

@@ -67,7 +67,7 @@ export function createPersonnelRoster({ rootEl, dialog, getSupabaseClient, getAc
       title: displayName(person),
       blocks: [{
         type: "notes",
-        emptyText: "No rank or flag changes have been recorded.",
+        emptyText: "No rank or flag changes recorded.",
         notes: (data ?? []).map((entry) => ({
           title: entry.change === "RANK" ? "RANK CHANGE" : "FLAG CHANGE",
           text: `${entry.old_value || EMPTY_FLAG} → ${entry.new_value || EMPTY_FLAG}`,
@@ -93,8 +93,8 @@ export function createPersonnelRoster({ rootEl, dialog, getSupabaseClient, getAc
       const { error: notifyError } = await client.functions.invoke("access-change-discord-notify", {
         body: { log_id: data?.log_id }
       });
-      if (notifyError) console.error("Rank updated, but the Discord notification failed", notifyError);
-      setStatus(notifyError ? "Rank updated, but the Discord notification could not be sent." : "Rank updated and sent to Discord.");
+      if (notifyError) console.error("Access Discord notification failed", notifyError);
+      setStatus(`Rank updated. Discord notification ${notifyError ? "could not be sent." : "sent."}`);
     } catch (error) {
       console.error(error);
       setStatus(`Could not update the rank. ${error.message ?? "Try again."}`);

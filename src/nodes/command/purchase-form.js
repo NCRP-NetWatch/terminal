@@ -8,8 +8,10 @@ const REQUEST_ACTIONS = ["commit", "payNow"];
 const OPEN_PURCHASE_ACTIONS = ["pay", "cancel"];
 const DETAIL_ACTIONS = ["commit", "payNow", "credit"];
 const ACTION_ENTRY_TYPES = { commit: "ENCUMBRANCE", payNow: "PURCHASE", pay: "PURCHASE", cancel: "LIQUIDATION", credit: "CREDIT", addMoney: "DEPOSIT" };
-const NO_DEPOSIT_MESSAGE = "Choose a Fund with an initial deposit.";
-const OVER_AVAILABLE_MESSAGE = "Amount exceeds the Fund's available balance.";
+const NO_DEPOSIT_MESSAGE = "Choose a fund with an initial deposit.";
+const NO_HOLD_MESSAGE = "Choose an open hold.";
+const NO_REQUEST_MESSAGE = "Your rank cannot submit budget requests.";
+const OVER_AVAILABLE_MESSAGE = "Amount exceeds the fund's available balance.";
 
 export function createPurchaseForm({
   rootEl,
@@ -48,19 +50,19 @@ export function createPurchaseForm({
 
   function summaryText() {
     if (!isFinanceUser()) {
-      return canSubmitRequest() ? "This budget request will be sent to a FINANCE reviewer for approval." : "This rank cannot submit budget requests.";
+      return canSubmitRequest() ? "This budget request will be sent to a FINANCE reviewer for approval." : NO_REQUEST_MESSAGE;
     }
     const action = actionInput.value;
     const amount = Number(amountInput.value);
     if (OPEN_PURCHASE_ACTIONS.includes(action)) {
       const purchase = getOpenPurchase(openPurchaseInput.value);
-      if (!purchase) return "Select an open purchase.";
+      if (!purchase) return NO_HOLD_MESSAGE;
       const cash = getFundSummary(purchase.fund_code)?.actuals || 0;
       const exceeds = Number.isFinite(amount) && (amount > purchase.open_amount || (action === "pay" && amount > cash));
       return `Purchase ID ${purchase.ref_id} · Open ${formatCents(purchase.open_amount)} · Cash ${formatCents(cash)}${exceedsNote(exceeds)}`;
     }
     const fund = getFundSummary(fundInput.value);
-    if (!fund) return "Select a Fund with an initial deposit.";
+    if (!fund) return NO_DEPOSIT_MESSAGE;
     const addsCash = action === "addMoney";
     const exceeds = DETAIL_ACTIONS.includes(action) && Number.isFinite(amount) && amount > fund.available;
     return `${addsCash ? "Cash" : "Available"} ${formatCents(addsCash ? fund.actuals : fund.available)}${exceedsNote(exceeds)}`;
@@ -109,7 +111,7 @@ export function createPurchaseForm({
 
     const selectedPurchaseId = openPurchaseInput.value;
     const openPurchases = getOpenCommitments();
-    openPurchaseInput.replaceChildren(new Option("Choose Purchase ID", ""), ...openPurchases.map((purchase) => new Option(
+    openPurchaseInput.replaceChildren(new Option("Choose open hold", ""), ...openPurchases.map((purchase) => new Option(
       `${purchase.ref_id} · ${purchase.fund_code} · ${purchase.division || "NODE"} / ${purchase.object_code || "OBJCODE"} · Open ${formatCents(purchase.open_amount)}`,
       purchase.id
     )));
@@ -127,11 +129,11 @@ export function createPurchaseForm({
   }
 
   async function submitRequest(action, amount, reason) {
-    if (!isFinanceUser() && !canSubmitRequest()) return "This rank cannot submit budget requests.";
+    if (!isFinanceUser() && !canSubmitRequest()) return NO_REQUEST_MESSAGE;
     const fundCode = normalizeCode(fundInput.value);
     const node = nodeInput.value;
     const objectCode = objectInput.value.trim();
-    if (!fundCode) return "Enter a Fund.";
+    if (!fundCode) return "Enter a fund.";
     if (!activeNodeNames.includes(node)) return "Choose an active NODE.";
     if (!objectCode) return "Enter an OBJCODE.";
     if (isFinanceUser()) {
@@ -142,7 +144,7 @@ export function createPurchaseForm({
 
     const purchaseId = createPurchaseId("P");
     submitButton.disabled = true;
-    say("Submitting purchase…");
+    say("Submitting budget request…");
     try {
       const result = firstRow(await unwrap(getSupabaseClient().rpc("submit_command_purchase_request", {
         p_purchase_id: purchaseId,
@@ -160,9 +162,9 @@ export function createPurchaseForm({
       resetForm();
       actionInput.value = "commit";
       updateFields();
-      return approved ? `Purchase ${purchaseId} approved and posted automatically.${notice}` : `Purchase ${purchaseId} submitted for FINANCE approval.`;
+      return approved ? `Budget request ${purchaseId} approved and posted automatically.${notice}` : `Budget request ${purchaseId} submitted for FINANCE approval.`;
     } catch (error) {
-      return `Could not submit the purchase. ${error.message || "Try again."}`;
+      return `Could not submit the budget request. ${error.message || "Try again."}`;
     } finally {
       submitButton.disabled = false;
     }
@@ -174,12 +176,12 @@ export function createPurchaseForm({
     if (OPEN_PURCHASE_ACTIONS.includes(action)) {
       const purchase = getOpenPurchase(openPurchaseInput.value);
       const fund = purchase && getFundSummary(purchase.fund_code);
-      if (!purchase || !fund) return { error: "Choose an open Purchase ID." };
-      if (amount > purchase.open_amount) return { error: "Amount exceeds the open purchase balance." };
-      if (action === "pay" && amount > fund.actuals) return { error: "Amount exceeds the Fund's cash balance." };
+      if (!purchase || !fund) return { error: NO_HOLD_MESSAGE };
+      if (amount > purchase.open_amount) return { error: "Amount exceeds the open hold." };
+      if (action === "pay" && amount > fund.actuals) return { error: "Amount exceeds the fund's cash balance." };
       return {
         entry: { ...base, fund_code: purchase.fund_code, division: purchase.division, object_code: purchase.object_code, ref_id: purchase.ref_id },
-        successText: `${action === "pay" ? "Payment recorded" : "Commitment released"} for Purchase ID ${purchase.ref_id}.`
+        successText: `${action === "pay" ? "Payment recorded" : "Hold released"} for Purchase ID ${purchase.ref_id}.`
       };
     }
 
@@ -195,7 +197,7 @@ export function createPurchaseForm({
 
     const objectCode = objectInput.value.trim();
     if (!nodeInput.value || !objectCode) return { error: "Choose a NODE and OBJCODE." };
-    if (amount > fund.available) return { error: "Withdrawal exceeds the Fund's available balance." };
+    if (amount > fund.available) return { error: "Withdrawal exceeds the fund's available balance." };
     const withdrawalId = createPurchaseId("R");
     return {
       entry: { ...base, fund_code: fund.fund_code, division: nodeInput.value, object_code: objectCode, ref_id: withdrawalId },

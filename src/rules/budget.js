@@ -35,7 +35,7 @@ export function getReferenceLabel(entryType) {
 
 export function getEntryLabel(row) {
   if (isInitialDeposit(row)) return "INITIAL DEPOSIT";
-  return { ACTUAL: "CASH BALANCE", CREDIT: "WITHDRAW MONEY", LIQUIDATION: "HOLD RELEASED" }[row.entry_type] ?? row.entry_type;
+  return { ACTUAL: "CASH BALANCE", CREDIT: "WITHDRAWAL", ENCUMBRANCE: "HOLD", LIQUIDATION: "HOLD RELEASED" }[row.entry_type] ?? row.entry_type;
 }
 
 export function findFundOwnerNode(rows, fundCode) {
@@ -199,7 +199,7 @@ export function validateLedgerBatch(entries, existingRows = [], activeNodeNames 
     const fail = (message) => errors.push(`Row ${index + 1}: ${message}`);
     const { fund_code: fund, entry_type: type, amount } = entry;
     if (!Number.isInteger(entry.fiscal_year) || entry.fiscal_year < 1900 || entry.fiscal_year > 9999) fail("enter a valid fiscal year.");
-    if (!fund) fail("fund is required.");
+    if (!fund) fail("enter a fund.");
     if (!ENTRY_TYPES.has(type)) fail("choose a valid budget action.");
     if (!Number.isFinite(amount) || amount < 0 || (amount === 0 && !["ACTUAL", "INITIAL_DEPOSIT"].includes(type))) fail("enter a valid non-negative amount.");
     if (Number.isFinite(amount) && Math.abs(amount * 100 - Math.round(amount * 100)) > 0.000001) fail("amounts must use no more than two decimal places.");
@@ -226,7 +226,7 @@ export function validateLedgerBatch(entries, existingRows = [], activeNodeNames 
     }
 
     if (type === "ACTUAL") {
-      if (actualFundsInBatch.has(fund)) fail("set the actual balance once per fund in each batch.");
+      if (actualFundsInBatch.has(fund)) fail("set the cash balance once per fund in each batch.");
       actualFundsInBatch.add(fund);
     }
   });
@@ -261,7 +261,7 @@ export function validateLedgerBatch(entries, existingRows = [], activeNodeNames 
     if (type === "ENCUMBRANCE") {
       state.commitments.set(key, openAmount + amount);
     } else if (type === "LIQUIDATION") {
-      if (amount > openAmount) fail(`release exceeds the open amount for Purchase ID ${entry.ref_id}.`);
+      if (amount > openAmount) fail(`release exceeds the open hold for Purchase ID ${entry.ref_id}.`);
       else state.commitments.set(key, openAmount - amount);
     } else if (type === "PURCHASE") {
       state.commitments.set(key, openAmount - heldAmountApplied);

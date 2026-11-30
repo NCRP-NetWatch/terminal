@@ -2,7 +2,7 @@ import { chunkFieldEmbeds, escapeDiscordText, postDiscordEmbeds } from "../_shar
 import { isUuid, startCallerRequest } from "../_shared/http.js";
 import { getWorldDateTimePresentation } from "../../../src/rules/dates.js";
 import { formatCents, plural } from "../../../src/rules/format.js";
-import { getReferenceLabel } from "../../../src/rules/budget.js";
+import { getEntryLabel, getReferenceLabel, ledgerMemo } from "../../../src/rules/budget.js";
 
 type LedgerEntry = {
   id: string;
@@ -57,7 +57,7 @@ Deno.serve(async (request) => {
     });
     const ledgerResponse = await fetchAsCaller(`/rest/v1/command_budget_ledger?${ledgerQuery}`);
     if (!ledgerResponse.ok) {
-      console.error("Could not verify posted budget entries", ledgerResponse.status);
+      console.error("Could not verify posted ledger entries", ledgerResponse.status);
       throw new Error("Could not verify the posted ledger entries");
     }
     const entries = await ledgerResponse.json() as LedgerEntry[];
@@ -68,20 +68,20 @@ Deno.serve(async (request) => {
     const worldDateTime = getWorldDateTimePresentation(entries[0].created_at);
     const dateLabel = worldDateTime ? ` · ${worldDateTime.label} UTC` : "";
     const fields = entries.map((entry) => {
-      const title = `${escapeDiscordText(entry.fund_code, 24)} // ${escapeDiscordText(entry.entry_type, 28)} // FY${escapeDiscordText(entry.fiscal_year, 8)}`;
+      const memo = ledgerMemo(entry);
+      const title = `${escapeDiscordText(entry.fund_code, 24)} // ${escapeDiscordText(getEntryLabel(entry), 28)} // FY ${escapeDiscordText(entry.fiscal_year, 8)}`;
       const details = [
         `Amount: ${money(entry.amount)}`,
         entry.division ? `NODE: ${escapeDiscordText(entry.division, 70)}` : "",
         entry.object_code ? `OBJCODE: ${escapeDiscordText(entry.object_code, 60)}` : "",
         entry.ref_id ? `${getReferenceLabel(entry.entry_type)}: ${escapeDiscordText(entry.ref_id, 60)}` : "",
-        entry.memo ? `Memo: ${escapeDiscordText(entry.memo, 150)}` : ""
+        memo ? `Reason: ${escapeDiscordText(memo, 150)}` : ""
       ].filter(Boolean).join("\n");
       return { name: title.slice(0, 256), value: details.slice(0, 1024), inline: false };
     });
     const embeds = chunkFieldEmbeds({
       title: "COMMAND // BUDGET LEDGER",
-      continuedTitle: "COMMAND // BUDGET LEDGER CONTINUED",
-      description: `${escapeDiscordText(actor.agent_name || "Unknown agent", 80)} posted ${plural(entries.length, "budget entry", "budget entries")}${dateLabel}.`,
+      description: `${escapeDiscordText(actor.agent_name || "Unknown agent", 80)} posted ${plural(entries.length, "ledger entry", "ledger entries")}${dateLabel}.`,
       fields
     });
 

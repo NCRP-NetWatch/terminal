@@ -1,7 +1,7 @@
 import { element, part } from "../../ui/dom.js";
 import { createEntryTable, setOptions } from "../../ui/fields.js";
 import { foldText, plural } from "../../rules/format.js";
-import { FINE_RANGE, MAX_TRACE_BATCH, NOTE_MAX_LENGTH, RUNNER_FIELDS, SANCTIONS, getSanctionTier, validateSanction } from "../../rules/watchtower.js";
+import { FINE_LABEL, FINE_RANGE, MAX_TRACE_BATCH, NOTE_MAX_LENGTH, RUNNER_FIELDS, SANCTIONS, getSanctionTier, validateSanction } from "../../rules/watchtower.js";
 import { getCaseState } from "./case-file.js";
 
 const INITIAL_ROW_COUNT = 10;
@@ -35,7 +35,7 @@ function buildColumns(suggestionLists, statusOptions) {
         },
         {
           name: "amount",
-          label: `Fine in eddies (${FINE_RANGE.min}–${FINE_RANGE.max})`,
+          label: FINE_LABEL,
           type: "number",
           inputMode: "numeric",
           min: FINE_RANGE.min,
@@ -206,12 +206,12 @@ export function createTraceRecorder({
     submitBatchBtn.disabled = true;
     say("Submitting trace batch…");
     try {
-      const { results, refreshed } = await onSubmitTraceBatch(entries);
+      const { results, notice } = await onSubmitTraceBatch(entries);
       table.reset();
-      say([...describeResults(results), refreshed ? "Watchtower is up to date." : "Saved; the database view will refresh next time you open it."].join("\n"));
+      say([...describeResults(results), notice].join("\n"));
     } catch (submitError) {
       console.error(submitError);
-      say(`Trace batch was not submitted. ${submitError.message ?? "Check your connection and try again."}`);
+      say(`Could not submit the trace batch. ${submitError.message ?? "Check your connection and try again."}`);
     } finally {
       submitBatchBtn.disabled = false;
       table.setDisabled(false);

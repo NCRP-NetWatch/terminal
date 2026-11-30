@@ -7,6 +7,7 @@ export const NODES = [
   { id: "schoolhouse", icon: "schoolhouse", label: "NODE-03-SCHOOLHOUSE", title: "Schoolhouse", description: "Isolated training simulations and compliance exercises." }
 ];
 
+export const SESSION_EXPIRED = "Your sign-in session has expired. Sign in again.";
 const NO_ACCESS = createAccess({});
 
 export function createAccess(record) {

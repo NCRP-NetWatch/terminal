@@ -8,6 +8,7 @@ export const ARMORY_CATEGORIES = [
 ];
 
 const ARMORY_IMAGES = {
+  "archer quartz nomad ii": "./assets/armory/archer-quartz-nomad-ii.webp",
   "kang tao g-58 dian": "./assets/armory/kang-tao-g-58-dian.webp",
   "mahir supron kurtz": "./assets/armory/mahir-supron-kurtz.webp",
   "militech hercules 3ax": "./assets/armory/militech-hercules-3ax.webp",

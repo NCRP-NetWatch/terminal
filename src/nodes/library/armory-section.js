@@ -93,7 +93,7 @@ export function createArmorySection({ rootEl, dialog, getSupabaseClient, getAcce
     openChange(item, {
       submitLabel: item.assigned_to ? "Reassign item" : "Issue item",
       note: item.assigned_to ? `Currently issued to ${holderOf(item)}.` : "Currently in the armory.",
-      fields: [{ name: "holder", label: item.assigned_to ? "New holder" : "Issue to", type: "select", options, value: options[0].value, required: true }],
+      fields: [{ name: "holder", label: item.assigned_to ? "Reassign to" : "Issue to", type: "select", options, value: options[0].value, required: true }],
       run: ({ holder, reason }) => rpc("armory_assign", { p_item_id: item.id, p_user_id: holder, p_reason: reason }),
       done: ({ holder }) => `${item.name} ${item.assigned_to ? "reassigned" : "issued"} to ${options.find((option) => option.value === holder)?.label}.`
     });
@@ -145,7 +145,7 @@ export function createArmorySection({ rootEl, dialog, getSupabaseClient, getAcce
     const head = element("div", "item-card-head", icon);
     head.append(element("span", "data-label", item.serial ? `SN ${item.serial}` : "NO SERIAL"));
     const stats = element("dl", "item-card-stats");
-    stats.append(stat("Status", item.assigned_to ? "Issued" : "In armory"), stat("Holder", item.assignee_name ?? "—"), stat("Since", getWorldDateLabel(item.holder_since, "—")));
+    stats.append(stat("Status", item.assigned_to ? "Issued" : "In armory"), stat("Issued To", item.assignee_name ?? "—"), stat("Since", getWorldDateLabel(item.holder_since, "—")));
     node.append(name, head, stats);
     if (item.notes) node.append(element("p", "item-card-notes", item.notes));
     if (canManage()) {

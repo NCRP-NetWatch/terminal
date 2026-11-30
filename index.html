@@ -179,7 +179,7 @@
           </aside>
           <div class="stack">
             <div class="filter-bar" data-part="armory-items-filter">
-              <input class="field-search" data-part="armory-search" name="armory_search" type="search" autocomplete="off" aria-label="Search armory" placeholder="Search item, serial, notes, or holder..." />
+              <input class="field-search" data-part="armory-search" name="armory_search" type="search" autocomplete="off" aria-label="Search armory" placeholder="Search item, serial, notes, or issued-to agent..." />
               <label for="armoryView">Show</label>
               <select id="armoryView" class="field-compact" data-part="armory-view" autocomplete="off">
                 <option value="all">All items</option>
@@ -195,7 +195,7 @@
             <div class="card-grid" data-part="armory-items" aria-live="polite"></div>
             <div class="table-wrap" data-part="armory-log" hidden>
               <table aria-label="Armory log">
-                <thead><tr><th scope="col">Date</th><th scope="col">Action</th><th scope="col">Item</th><th scope="col">Holder</th><th scope="col">Recorded by</th><th scope="col">Reason</th></tr></thead>
+                <thead><tr><th scope="col">Date</th><th scope="col">Action</th><th scope="col">Item</th><th scope="col">Issued To</th><th scope="col">Recorded by</th><th scope="col">Reason</th></tr></thead>
                 <tbody data-part="armory-log-body"></tbody>
               </table>
             </div>

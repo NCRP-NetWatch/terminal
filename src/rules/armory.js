@@ -10,6 +10,7 @@ const ARMORY_IMAGES = {
   "kang tao g-58 dian": "./assets/armory/kang-tao-g-58-dian.webp",
   "militech hercules 3ax": "./assets/armory/militech-hercules-3ax.webp",
   "militech m-76e omaha": "./assets/armory/militech-m-76e-omaha.webp",
+  "militech m221 saratoga": "./assets/armory/militech-m221-saratoga.webp",
   "raiju": "./assets/armory/raiju.webp",
   "tsunami kappa": "./assets/armory/tsunami-kappa.webp"
 };

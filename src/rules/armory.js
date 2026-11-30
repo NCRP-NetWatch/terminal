@@ -4,6 +4,13 @@ export const ARMORY_CATEGORIES = [
   { id: "WEAPON", icon: "weapon", label: "WEAPONS" }
 ];
 
+const ARMORY_IMAGES = {
+  "militech m-76e omaha": "./assets/armory/militech-m-76e-omaha.webp",
+  "militech hercules 3ax": "./assets/armory/militech-hercules-3ax.webp"
+};
+
+export const armoryImageOf = (name) => ARMORY_IMAGES[String(name ?? "").trim().toLowerCase()];
+
 const HOLDER_VIEWS = {
   all: () => true,
   available: (item) => !item.assigned_to,

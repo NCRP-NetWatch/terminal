@@ -3,9 +3,15 @@ import { button, cell, element, emptyRow, keyList, part, toned } from "../../ui/
 import { setOptions } from "../../ui/fields.js";
 import { unwrap } from "../../db.js";
 import { getWorldDateLabel, getWorldDateTimePresentation } from "../../rules/dates.js";
-import { ARMORY_CATEGORIES, describeArmoryHolder, filterArmory, filterArmoryLog } from "../../rules/armory.js";
+import { ARMORY_CATEGORIES, armoryImageOf, describeArmoryHolder, filterArmory, filterArmoryLog } from "../../rules/armory.js";
 
 const ALL = { id: "", icon: "armory", label: "ALL ITEMS" };
+const LOG = { id: "LOG", icon: "armory-log", label: "ARMORY LOG" };
+const INTROS = {
+  manage: "One entry per physical item. Issuing, returning, reassigning, and removing need a reason; every change is recorded in the armory log.",
+  view: "Armor, equipment, and weapons on record and who holds them. ARMORY flag holders add, issue, and return items.",
+  log: "Every armory change, newest first (latest 500). Search by item, serial, agent, action, or reason to trace an item's history."
+};
 const REASON_FIELD = { name: "reason", label: "Reason", type: "textarea", maxLength: 500, required: true };
 const ACTION_TONES = { ADDED: "case", EDITED: "neutral", ISSUED: "case", RETURNED: "neutral", REASSIGNED: "warning", REMOVED: "danger" };
 const CATEGORY_OPTIONS = ARMORY_CATEGORIES.map((entry) => ({ value: entry.id, label: entry.label }));
@@ -19,7 +25,7 @@ function stat(label, value) {
   return item;
 }
 
-export function createArmorySection({ rootEl, logRootEl, dialog, getSupabaseClient, getAccess, canManage }) {
+export function createArmorySection({ rootEl, dialog, getSupabaseClient, getAccess, canManage }) {
   const introEl = part(rootEl, "armory-intro");
   const readoutEl = part(rootEl, "armory-readout");
   const categoriesEl = part(rootEl, "armory-categories");
@@ -28,8 +34,10 @@ export function createArmorySection({ rootEl, logRootEl, dialog, getSupabaseClie
   const statusEl = part(rootEl, "armory-status");
   const gridEl = part(rootEl, "armory-items");
   const formEl = part(rootEl, "armory-add-form");
-  const logSearchEl = part(logRootEl, "armory-log-search");
-  const logBodyEl = part(logRootEl, "armory-log-body");
+  const logSearchEl = part(rootEl, "armory-log-search");
+  const logBodyEl = part(rootEl, "armory-log-body");
+  const itemViewEls = [part(rootEl, "armory-items-filter"), gridEl];
+  const logViewEls = [part(rootEl, "armory-log-filter"), part(rootEl, "armory-log")];
   let items = [];
   let assignees = [];
   let log = [];
@@ -127,14 +135,18 @@ export function createArmorySection({ rootEl, logRootEl, dialog, getSupabaseClie
 
   function itemCard(item) {
     const node = toned(element("article", "item-card"), item.assigned_to ? "case" : undefined);
-    const icon = element("span", "item-card-icon");
-    icon.dataset.icon = categoryOf(item.category).icon;
+    const name = element("header", "item-card-name", element("strong", "", item.name));
+    name.append(element("span", "", item.category));
+    const image = armoryImageOf(item.name);
+    const icon = element(image ? "img" : "span", image ? "item-card-image" : "item-card-icon");
+    if (image) Object.assign(icon, { src: image, alt: "" });
+    else icon.dataset.icon = categoryOf(item.category).icon;
     icon.setAttribute("aria-hidden", "true");
-    const head = element("header", "item-card-head", icon);
+    const head = element("div", "item-card-head", icon);
     head.append(element("span", "data-label", item.serial ? `SN ${item.serial}` : "NO SERIAL"));
     const stats = element("dl", "item-card-stats");
     stats.append(stat("Status", item.assigned_to ? "Issued" : "In armory"), stat("Holder", item.assignee_name ?? "—"), stat("Since", getWorldDateLabel(item.holder_since, "—")));
-    node.append(head, stats);
+    node.append(name, head, stats);
     if (item.notes) node.append(element("p", "item-card-notes", item.notes));
     if (canManage()) {
       const actions = item.assigned_to ? [["Return", openReturn], ["Reassign", openIssue], ["Edit", openEdit], ["Remove", openRemove]] : [["Issue", openIssue], ["Edit", openEdit], ["Remove", openRemove]];
@@ -142,9 +154,6 @@ export function createArmorySection({ rootEl, logRootEl, dialog, getSupabaseClie
       row.append(...actions.map(([label, open]) => button(label, () => open(item))));
       node.append(row);
     }
-    const name = element("footer", "item-card-name", element("strong", "", item.name));
-    name.append(element("span", "", item.category));
-    node.append(name);
     node.setAttribute("aria-label", `${item.name}, ${item.category.toLowerCase()}`);
     return node;
   }
@@ -173,6 +182,11 @@ export function createArmorySection({ rootEl, logRootEl, dialog, getSupabaseClie
 
   function selectCategory(id) {
     category = id;
+    const showLog = id === LOG.id;
+    itemViewEls.forEach((el) => { el.hidden = showLog; });
+    logViewEls.forEach((el) => { el.hidden = !showLog; });
+    introEl.textContent = showLog ? INTROS.log : canManage() ? INTROS.manage : INTROS.view;
+    if (showLog) return renderLog();
     if (id) formEl.elements.category.value = id;
     renderItems();
   }
@@ -180,9 +194,7 @@ export function createArmorySection({ rootEl, logRootEl, dialog, getSupabaseClie
   function render() {
     const manage = canManage();
     const issued = items.filter((item) => item.assigned_to);
-    introEl.textContent = manage
-      ? "One entry per physical item. Issuing, returning, reassigning, and removing need a reason; every change is recorded in the armory log."
-      : "Armor, equipment, and weapons on record and who holds them. ARMORY flag holders add, issue, and return items.";
+    if (category === LOG.id && !manage) category = ALL.id;
     formEl.hidden = !manage;
     keyList(readoutEl, [
       { term: "Items", description: String(items.length) },
@@ -191,9 +203,10 @@ export function createArmorySection({ rootEl, logRootEl, dialog, getSupabaseClie
       { term: "Issued to you", description: String(issued.filter((item) => item.assigned_to === getAccess().userId).length) }
     ]);
     const count = (id) => items.filter((item) => !id || item.category === id).length;
-    renderNavButtons(categoriesEl, [ALL, ...ARMORY_CATEGORIES].map((entry) => ({ ...entry, label: `${entry.label} (${count(entry.id)})` })), { activeId: category, onSelect: selectCategory });
-    renderItems();
+    const entries = [ALL, ...ARMORY_CATEGORIES].map((entry) => ({ ...entry, label: `${entry.label} (${count(entry.id)})` }));
+    renderNavButtons(categoriesEl, manage ? [LOG, ...entries] : entries, { activeId: category, onSelect: selectCategory });
     renderLog();
+    selectCategory(category);
   }
 
   setOptions(formEl.elements.category, CATEGORY_OPTIONS);
@@ -215,7 +228,7 @@ export function createArmorySection({ rootEl, logRootEl, dialog, getSupabaseClie
       setStatus(`Not saved. ${error.message ?? "Try again."}`);
     } finally {
       controls.forEach((control) => { control.disabled = false; });
-      formEl.elements.category.value = category || values.category;
+      formEl.elements.category.value = category && category !== LOG.id ? category : values.category;
     }
   });
 

@@ -178,7 +178,7 @@
             </form>
           </aside>
           <div class="stack">
-            <div class="filter-bar">
+            <div class="filter-bar" data-part="armory-items-filter">
               <input class="field-search" data-part="armory-search" type="search" autocomplete="off" aria-label="Search armory" placeholder="Search item, serial, notes, or holder..." />
               <label for="armoryView">Show</label>
               <select id="armoryView" class="field-compact" data-part="armory-view" autocomplete="off">
@@ -188,27 +188,18 @@
                 <option value="mine">Issued to me</option>
               </select>
             </div>
+            <div class="filter-bar" data-part="armory-log-filter" hidden>
+              <input class="field-search" data-part="armory-log-search" type="search" autocomplete="off" aria-label="Search armory log" placeholder="Search item, serial, agent, action, or reason..." />
+            </div>
             <p class="status-line" data-part="armory-status" role="status" aria-live="polite"></p>
             <div class="card-grid" data-part="armory-items" aria-live="polite"></div>
+            <div class="table-wrap" data-part="armory-log" hidden>
+              <table aria-label="Armory log">
+                <thead><tr><th scope="col">Date</th><th scope="col">Action</th><th scope="col">Item</th><th scope="col">Holder</th><th scope="col">Recorded by</th><th scope="col">Reason</th></tr></thead>
+                <tbody data-part="armory-log-body"></tbody>
+              </table>
+            </div>
           </div>
-        </div>
-      </section>
-      <section data-section="armory-log" hidden aria-labelledby="armoryLogTitle">
-        <div class="section-head">
-          <div class="section-head-title">
-            <p class="kicker">LIBRARY // ARMORY</p>
-            <h2 id="armoryLogTitle" class="node-title">ARMORY LOG</h2>
-          </div>
-          <p class="intro">Every armory change, newest first (latest 500). Search by item, serial, agent, action, or reason to trace an item's history.</p>
-        </div>
-        <div class="filter-bar">
-          <input class="field-search" data-part="armory-log-search" type="search" autocomplete="off" aria-label="Search armory log" placeholder="Search item, serial, agent, action, or reason..." />
-        </div>
-        <div class="table-wrap">
-          <table aria-label="Armory log">
-            <thead><tr><th scope="col">Date</th><th scope="col">Action</th><th scope="col">Item</th><th scope="col">Holder</th><th scope="col">Recorded by</th><th scope="col">Reason</th></tr></thead>
-            <tbody data-part="armory-log-body"></tbody>
-          </table>
         </div>
       </section>
     </section>

@@ -208,6 +208,7 @@ button[data-icon] { justify-content: center; }
 [data-icon="armory-log"] { --icon: url("../assets/icons/armory-log.svg"); }
 [data-icon="armor"] { --icon: url("../assets/icons/armor.svg"); }
 [data-icon="equipment"] { --icon: url("../assets/icons/equipment.svg"); }
+[data-icon="vehicle"] { --icon: url("../assets/icons/vehicle.svg"); }
 [data-icon="weapon"] { --icon: url("../assets/icons/weapon.svg"); }
 
 .button-primary { --edge: var(--blue); background: var(--blue); color: var(--black); }

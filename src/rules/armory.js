@@ -3,17 +3,22 @@ import { textMatcher } from "./format.js";
 export const ARMORY_CATEGORIES = [
   { id: "ARMOR", icon: "armor", label: "ARMOR" },
   { id: "EQUIPMENT", icon: "equipment", label: "EQUIPMENT" },
+  { id: "VEHICLE", icon: "vehicle", label: "VEHICLES" },
   { id: "WEAPON", icon: "weapon", label: "WEAPONS" }
 ];
 
 const ARMORY_IMAGES = {
   "kang tao g-58 dian": "./assets/armory/kang-tao-g-58-dian.webp",
+  "mahir supron kurtz": "./assets/armory/mahir-supron-kurtz.webp",
   "militech hercules 3ax": "./assets/armory/militech-hercules-3ax.webp",
   "militech m-76e omaha": "./assets/armory/militech-m-76e-omaha.webp",
   "militech m221 saratoga": "./assets/armory/militech-m221-saratoga.webp",
+  "ndi osprey prototype": "./assets/armory/ndi-osprey-prototype.webp",
+  "quadra type-66 \"javelina\"": "./assets/armory/quadra-type-66-javelina.webp",
   "raiju": "./assets/armory/raiju.webp",
   "salvaged pre-krash os": "./assets/armory/salvaged-pre-krash-os.webp",
-  "tsunami kappa": "./assets/armory/tsunami-kappa.webp"
+  "tsunami kappa": "./assets/armory/tsunami-kappa.webp",
+  "tsunami rasetsu": "./assets/armory/tsunami-rasetsu.webp"
 };
 
 export const armoryImageOf = (name) => ARMORY_IMAGES[String(name ?? "").trim().toLowerCase()];

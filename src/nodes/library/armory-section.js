@@ -9,7 +9,7 @@ const ALL = { id: "", icon: "armory", label: "ALL ITEMS" };
 const LOG = { id: "LOG", icon: "armory-log", label: "ARMORY LOG" };
 const INTROS = {
   manage: "One entry per physical item. Issuing, returning, reassigning, and removing need a reason; every change is recorded in the armory log.",
-  view: "Armor, equipment, and weapons on record and who holds them. ARMORY flag holders add, issue, and return items.",
+  view: "Armor, equipment, vehicles, and weapons on record and who holds them. ARMORY flag holders add, issue, and return items.",
   log: "Every armory change, newest first (latest 500). Search by item, serial, agent, action, or reason to trace an item's history."
 };
 const REASON_FIELD = { name: "reason", label: "Reason", type: "textarea", maxLength: 500, required: true };

@@ -5,8 +5,11 @@ export const ARMORY_CATEGORIES = [
 ];
 
 const ARMORY_IMAGES = {
+  "kang tao g-58 dian": "./assets/armory/kang-tao-g-58-dian.webp",
+  "militech hercules 3ax": "./assets/armory/militech-hercules-3ax.webp",
   "militech m-76e omaha": "./assets/armory/militech-m-76e-omaha.webp",
-  "militech hercules 3ax": "./assets/armory/militech-hercules-3ax.webp"
+  "raiju": "./assets/armory/raiju.webp",
+  "tsunami kappa": "./assets/armory/tsunami-kappa.webp"
 };
 
 export const armoryImageOf = (name) => ARMORY_IMAGES[String(name ?? "").trim().toLowerCase()];

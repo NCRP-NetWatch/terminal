@@ -80,6 +80,7 @@
   --ticks: repeating-linear-gradient(90deg, var(--line) 0 1px, transparent 0 4px);
   --micro-code: 700 9px/1 var(--font-deco);
   --logo-size: clamp(50px, 4vw, 58px);
+  --item-visual: 72px;
   --header-h: 110px;
   --dialog-gutter: 12px;
   --dialog-max-h: min(82vh, 820px);
@@ -347,9 +348,9 @@ h1.node-title::before { bottom: var(--sp-2); }
 .item-card[data-tone] { border-top-color: var(--tone); }
 .item-card:is(:hover, :focus-within) { --edge: var(--blue); border-top-color: var(--blue-hi); background-color: var(--fill-hover); }
 .item-card-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); padding: var(--sp-3) var(--sp-3) 0; }
-.item-card-icon { --icon-size: 48px; color: var(--blue-dim); transition: color 120ms ease; }
+.item-card-icon { --icon-size: var(--item-visual); color: var(--blue-dim); transition: color 120ms ease; }
 .item-card:is(:hover, :focus-within) .item-card-icon { color: var(--blue); }
-.item-card-image { display: block; width: auto; max-width: 70%; height: 96px; object-fit: contain; filter: drop-shadow(0 0 8px var(--glow)); }
+.item-card-image { display: block; width: auto; max-width: 70%; height: var(--item-visual); object-fit: contain; filter: drop-shadow(0 0 8px var(--glow)); }
 .item-card-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-2); padding: var(--sp-3); }
 .item-card-stats dd { margin-top: var(--sp-0); color: var(--blue-hi); font-weight: 700; line-height: var(--lh-tight); overflow-wrap: anywhere; }
 .item-card-notes { margin: 0; padding: 0 var(--sp-3) var(--sp-3); color: var(--muted); font-size: var(--type-meta); line-height: var(--lh-snug); white-space: pre-wrap; }

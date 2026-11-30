@@ -80,14 +80,8 @@ export function fillDatalist(listEl, values) {
   listEl.replaceChildren(...values.map((value) => new Option("", value)));
 }
 
-export function card({ label, title, description, action, icon, onClick }) {
+export function card({ label, title, description, action, onClick }) {
   const node = button("", onClick, "node-card");
-  if (icon) {
-    const glyph = element("span", "node-card-icon");
-    glyph.dataset.icon = icon;
-    glyph.setAttribute("aria-hidden", "true");
-    node.append(glyph);
-  }
   if (label) node.append(element("span", "node-card-label", label));
   node.append(element("strong", "node-card-title", title));
   if (description) node.append(element("span", "node-card-description", description));

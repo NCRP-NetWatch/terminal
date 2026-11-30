@@ -190,16 +190,25 @@
             </div>
             <p class="status-line" data-part="armory-status" role="status" aria-live="polite"></p>
             <div class="card-grid" data-part="armory-items" aria-live="polite"></div>
-            <section class="log-block" data-part="armory-log" hidden aria-labelledby="armoryLogTitle">
-              <h3 id="armoryLogTitle" class="block-heading">ARMORY LOG</h3>
-              <div class="table-wrap">
-                <table aria-label="Armory log">
-                  <thead><tr><th scope="col">When</th><th scope="col">Who</th><th scope="col">What</th><th scope="col">Item</th><th scope="col">Where</th><th scope="col">Why</th></tr></thead>
-                  <tbody data-part="armory-log-body"></tbody>
-                </table>
-              </div>
-            </section>
           </div>
+        </div>
+      </section>
+      <section data-section="armory-log" hidden aria-labelledby="armoryLogTitle">
+        <div class="section-head">
+          <div class="section-head-title">
+            <p class="kicker">LIBRARY // ARMORY</p>
+            <h2 id="armoryLogTitle" class="node-title">ARMORY LOG</h2>
+          </div>
+          <p class="intro">Every armory change, newest first (latest 500). Search by item, serial, agent, action, or reason to trace an item's history.</p>
+        </div>
+        <div class="filter-bar">
+          <input class="field-search" data-part="armory-log-search" type="search" autocomplete="off" aria-label="Search armory log" placeholder="Search item, serial, agent, action, or reason..." />
+        </div>
+        <div class="table-wrap">
+          <table aria-label="Armory log">
+            <thead><tr><th scope="col">Date</th><th scope="col">Action</th><th scope="col">Item</th><th scope="col">Holder</th><th scope="col">Recorded by</th><th scope="col">Reason</th></tr></thead>
+            <tbody data-part="armory-log-body"></tbody>
+          </table>
         </div>
       </section>
     </section>

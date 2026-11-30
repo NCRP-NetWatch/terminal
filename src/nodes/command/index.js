@@ -33,7 +33,6 @@ export function createCommandNode({ viewEl, subNavEl, dialog, activeNodeNames, g
   const switcher = createSectionSwitcher({
     sections,
     items: VIEWS,
-    initial: "personnel",
     can,
     onShow: (id) => id === "budget-ledger" && budgetView.render()
   });

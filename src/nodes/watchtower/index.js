@@ -107,7 +107,6 @@ export function createWatchtowerNode({ viewEl, subNavEl, dialog, getSupabaseClie
   const switcher = createSectionSwitcher({
     sections,
     items: PANELS,
-    initial: "recorder",
     can,
     onShow: (id) => id === "recorder" && recorder.ensureRows()
   });

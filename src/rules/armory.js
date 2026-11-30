@@ -11,20 +11,21 @@ const HOLDER_VIEWS = {
   mine: (item, userId) => item.assigned_to === userId
 };
 
+const matches = (needle, values) => !needle || values.some((value) => String(value ?? "").toLowerCase().includes(needle));
+const needleOf = (query) => String(query ?? "").trim().toLowerCase();
+
 export function filterArmory(items, { category, view, query, userId }) {
-  const needle = String(query ?? "").trim().toLowerCase();
+  const needle = needleOf(query);
   const matchesHolder = HOLDER_VIEWS[view] ?? HOLDER_VIEWS.all;
-  return items.filter((item) => (!category || item.category === category)
-    && matchesHolder(item, userId)
-    && (!needle || [item.name, item.serial, item.notes, item.assignee_name].some((value) => String(value ?? "").toLowerCase().includes(needle))));
+  return items.filter((item) => (!category || item.category === category) && matchesHolder(item, userId) && matches(needle, [item.name, item.serial, item.notes, item.assignee_name]));
 }
 
-export function latestArmoryChange(items, log = []) {
-  return [...items.flatMap((item) => [item.created_at, item.assigned_at]), ...log.map((entry) => entry.created_at)].filter(Boolean).sort().at(-1);
+export function filterArmoryLog(entries, query) {
+  const needle = needleOf(query);
+  return entries.filter((entry) => matches(needle, [entry.action, entry.item_name, entry.item_serial, entry.item_category, entry.actor_name, entry.from_name, entry.to_name, entry.reason, entry.changes]));
 }
 
-export function describeArmoryMove({ action, from_name, to_name }) {
-  const from = from_name ?? (action === "ADDED" ? "Intake" : "Armory");
-  const to = to_name ?? (action === "REMOVED" ? "Off record" : "Armory");
-  return `${from} → ${to}`;
+export function describeArmoryHolder({ action, from_name, to_name }) {
+  if (action === "REASSIGNED") return `${from_name ?? "Unknown agent"} → ${to_name ?? "Unknown agent"}`;
+  return (action === "ISSUED" ? to_name : from_name) ?? "—";
 }

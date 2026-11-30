@@ -80,7 +80,6 @@
   --ticks: repeating-linear-gradient(90deg, var(--line) 0 1px, transparent 0 4px);
   --micro-code: 700 9px/1 var(--font-deco);
   --logo-size: clamp(50px, 4vw, 58px);
-  --card-icon: 64px;
   --header-h: 110px;
   --dialog-gutter: 12px;
   --dialog-max-h: min(82vh, 820px);
@@ -195,7 +194,6 @@ button, .library-download { --notch: var(--notch-sm); background: var(--fill-idl
 [data-icon] { display: inline-flex; align-items: center; gap: var(--sp-2); }
 button[data-icon] { justify-content: center; }
 [data-icon]::before { flex: 0 0 auto; width: var(--icon-size, 1.4em); aspect-ratio: 1; background: currentColor; mask: var(--icon) center / contain no-repeat; content: ""; }
-[data-icon="home"] { --icon: url("../assets/icons/home.svg"); }
 [data-icon="watchtower"] { --icon: url("../assets/icons/watchtower.svg"); }
 [data-icon="library"] { --icon: url("../assets/icons/library.svg"); }
 [data-icon="schoolhouse"] { --icon: url("../assets/icons/schoolhouse.svg"); }
@@ -211,6 +209,7 @@ button[data-icon] { justify-content: center; }
 [data-icon="disconnect"] { --icon: url("../assets/icons/disconnect.svg"); }
 [data-icon="download"] { --icon: url("../assets/icons/download.svg"); }
 [data-icon="armory"] { --icon: url("../assets/icons/armory.svg"); }
+[data-icon="armory-log"] { --icon: url("../assets/icons/armory-log.svg"); }
 [data-icon="armor"] { --icon: url("../assets/icons/armor.svg"); }
 [data-icon="equipment"] { --icon: url("../assets/icons/equipment.svg"); }
 [data-icon="weapon"] { --icon: url("../assets/icons/weapon.svg"); }
@@ -321,9 +320,6 @@ h1.node-title::before { bottom: var(--sp-2); }
 .node-card::before { position: absolute; top: var(--sp-2); bottom: var(--sp-2); left: var(--sp-1); width: 2px; background: var(--edge); content: ""; }
 .node-card:has(.node-card-action) { grid-template-rows: auto 1fr auto; }
 .node-card:is(:hover, :focus-visible) { --edge: var(--blue); border-top-color: var(--blue); background-color: var(--fill-hover); }
-.node-card:has(.node-card-icon) { padding-right: calc(var(--card-icon) + var(--sp-5)); }
-.node-card-icon { --icon-size: var(--card-icon); position: absolute; top: var(--sp-3); right: var(--sp-3); color: var(--blue-dim); transition: color 120ms ease; }
-.node-card:is(:hover, :focus-visible) .node-card-icon { color: var(--blue); }
 .node-card-title { color: var(--text); font-size: var(--type-heading); font-weight: 600; letter-spacing: var(--track-tight); line-height: var(--lh-tight); text-transform: uppercase; }
 .node-card-description { line-height: var(--lh-snug); }
 .node-card-action { display: flex; align-items: center; gap: var(--sp-3); margin-top: var(--sp-1); }

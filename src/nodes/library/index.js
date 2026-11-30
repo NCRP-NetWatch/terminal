@@ -9,23 +9,23 @@ import { renderMarkdown } from "./markdown.js";
 const SECTIONS = [
   { id: "badges", icon: "badges", label: "BADGES" },
   { id: "documents", icon: "documents", label: "DOCUMENTS" },
-  { id: "armory", icon: "armory", label: "ARMORY", capability: "armory.view" }
+  { id: "armory", icon: "armory", label: "ARMORY", capability: "armory.view" },
+  { id: "armory-log", icon: "armory-log", label: "ARMORY LOG", capability: "armory.manage" }
 ];
 
 export function createLibraryNode({ viewEl, subNavEl, badgeNavEl, dialog, getSupabaseClient, getAccess, can }) {
   const sections = sectionsOf(viewEl);
   const contentEl = part(viewEl, "documents");
   const badges = createBadgeSection({ viewEl: sections.badges, badgeNavEl, canExport: () => can("library.badge_export") });
-  const armory = createArmorySection({ rootEl: sections.armory, dialog, getSupabaseClient, getAccess, canManage: () => can("armory.manage") });
+  const armory = createArmorySection({ rootEl: sections.armory, logRootEl: sections["armory-log"], dialog, getSupabaseClient, getAccess, canManage: () => can("armory.manage") });
   const switcher = createSectionSwitcher({
     sections,
     items: SECTIONS,
-    initial: "documents",
     can,
     onShow: (id) => {
       if (id === "badges") return badges.show();
       badges.hide();
-      if (id === "armory") return armory.show();
+      if (id.startsWith("armory")) return armory.show();
       showCatalog();
     }
   });

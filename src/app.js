@@ -91,7 +91,7 @@ function clearTerminalData() {
 }
 
 function renderNodeNav(activeId) {
-  renderNavButtons(nodeNavEl, [{ id: "home", icon: "home", label: "HOME" }, ...access.nodes], {
+  renderNavButtons(nodeNavEl, [{ id: "home", label: "HOME" }, ...access.nodes], {
     activeId,
     onSelect: (nodeId) => nodeId === "home" ? showHome() : void renderNode(nodeId)
   });

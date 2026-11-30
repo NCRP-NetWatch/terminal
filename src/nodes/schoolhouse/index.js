@@ -5,7 +5,7 @@ const TOPICS = [
   "Monitoring alerts",
   "Bloodhound execution",
   "Watchtower logging",
-  "Trace-history sanctions",
+  "Sanctions",
   "Force classifications",
   "Node security",
   "Blackwall and AI directives"

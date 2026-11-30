@@ -42,11 +42,8 @@ export function createStatusRegistry(rows = []) {
   };
 }
 
-export const SANCTIONS = Object.freeze({
-  WARNING: { label: "Warning", minTraces: 1 },
-  FINE: { label: "Fine", minTraces: 2 },
-  AUDIT_CHAIR: { label: "Audit Chair", minTraces: 3 }
-});
+export const SANCTIONS = Object.freeze({ WARNING: "Warning", FINE: "Fine", AUDIT_CHAIR: "Audit Chair" });
+export const SANCTION_OPTIONS = Object.entries(SANCTIONS).map(([value, label]) => ({ value, label }));
 export const FINE_RANGE = Object.freeze({ min: 200, max: 100000 });
 export const FINE_LABEL = `Fine (${formatEddies(FINE_RANGE.min)}–${formatEddies(FINE_RANGE.max)})`;
 export const MAX_TRACE_BATCH = 30;
@@ -59,26 +56,13 @@ export const RUNNER_FIELDS = Object.freeze({
 });
 
 export function describeSanction(sanction, amount) {
-  const label = SANCTIONS[sanction]?.label ?? "Sanction";
+  const label = SANCTIONS[sanction] ?? "Sanction";
   return sanction === "FINE" ? `${label} · ${formatEddies(amount)}` : label;
 }
 
-export function getSanctionTier(traces) {
-  const count = Math.max(0, Math.trunc(Number(traces) || 0));
-  return {
-    count,
-    tier: ["No confirmed traces", "First", "Second"][count] ?? "Third or later",
-    allowed: Object.entries(SANCTIONS)
-      .filter(([, sanction]) => count >= sanction.minTraces)
-      .map(([value, sanction]) => ({ value, label: sanction.label }))
-  };
-}
-
-export function validateSanction({ sanction, amount }, traceCount) {
+export function validateSanction({ sanction, amount }) {
   if (!sanction) return "";
-  const rule = SANCTIONS[sanction];
-  if (!rule) return "Choose a listed sanction.";
-  if (traceCount < rule.minTraces) return `${rule.label} needs ${rule.minTraces} confirmed traces; this would be trace ${traceCount}.`;
+  if (!SANCTIONS[sanction]) return "Choose a listed sanction.";
   const fine = Number(amount);
   if (sanction === "FINE" && !(Number.isInteger(fine) && fine >= FINE_RANGE.min && fine <= FINE_RANGE.max)) {
     return `Fines must be a whole amount from ${formatEddies(FINE_RANGE.min)} to ${formatEddies(FINE_RANGE.max)}.`;

@@ -1,6 +1,6 @@
 import { getWorldDateLabel as dateLabel } from "../../rules/dates.js";
 import { foldText, formatEddies, plural } from "../../rules/format.js";
-import { CASE_KINDS, FINE_LABEL, FINE_RANGE, NOTE_KINDS, NOTE_MAX_LENGTH, RUNNER_FIELDS, describeSanction, getSanctionTier, isLogNote } from "../../rules/watchtower.js";
+import { CASE_KINDS, FINE_LABEL, FINE_RANGE, NOTE_KINDS, NOTE_MAX_LENGTH, RUNNER_FIELDS, SANCTION_OPTIONS, describeSanction, isLogNote } from "../../rules/watchtower.js";
 
 const CASE_GROUNDS = Object.freeze([
   { value: "ATTACK", label: "Attack on NetWatch personnel or infrastructure" },
@@ -91,26 +91,23 @@ function buildLogEntryTab(caseOpen, investigate, actions) {
   });
 }
 
-function buildInvestigationTabs(row, { caseOpen, sanctionTier, canManageCase, statuses, lists, actions }) {
-  const tabs = [];
-  if (sanctionTier.allowed.length) {
-    tabs.push(formTab("sanction", "Sanction", "Record sanction", {
-      note: `${sanctionTier.tier} trace tier (SOP E.2). Sanctions given during a trace are recorded from the Trace Recorder.`,
-      fields: [
-        { name: "sanction", label: "Sanction", type: "select", value: sanctionTier.allowed[0].value, options: sanctionTier.allowed },
-        { name: "amount", label: FINE_LABEL, type: "number", min: FINE_RANGE.min, max: FINE_RANGE.max },
-        { name: "text", label: "Reason", type: "textarea", rows: 2, maxLength: 800 }
-      ],
-      onChange: (values, form) => {
-        form.elements.amount.closest("label").hidden = values.sanction !== "FINE";
-      },
-      onSubmit: ({ sanction, amount, text }) => actions.onAddEntry(
-        NOTE_KINDS.SANCTION,
-        text,
-        sanction === "FINE" ? { sanction, amount: Number(amount) } : { sanction }
-      )
-    }));
-  }
+function buildInvestigationTabs(row, { caseOpen, canManageCase, statuses, lists, actions }) {
+  const tabs = [formTab("sanction", "Sanction", "Record sanction", {
+    note: "Sanctions given during a trace are recorded from the Trace Recorder.",
+    fields: [
+      { name: "sanction", label: "Sanction", type: "select", options: SANCTION_OPTIONS },
+      { name: "amount", label: FINE_LABEL, type: "number", min: FINE_RANGE.min, max: FINE_RANGE.max },
+      { name: "text", label: "Reason", type: "textarea", rows: 2, maxLength: 800 }
+    ],
+    onChange: (values, form) => {
+      form.elements.amount.closest("label").hidden = values.sanction !== "FINE";
+    },
+    onSubmit: ({ sanction, amount, text }) => actions.onAddEntry(
+      NOTE_KINDS.SANCTION,
+      text,
+      sanction === "FINE" ? { sanction, amount: Number(amount) } : { sanction }
+    )
+  })];
 
   if (caseOpen) {
     tabs.push(formTab("associate", "Associate", "Record associate", {
@@ -183,7 +180,6 @@ function buildCaseBlock(current, caseOpen) {
 export function buildRunnerFileView(row, notes, { investigate, canAddNote, canManageCase, statuses, lists, actions }) {
   const status = String(row.status ?? "").trim();
   const statusTone = statuses.toneOf(status) || undefined;
-  const sanctionTier = getSanctionTier(row.traces);
   const { current } = getCaseState(notes);
   const caseOpen = Boolean(current?.open);
   const traceHistory = getTraceHistory(notes);
@@ -197,7 +193,7 @@ export function buildRunnerFileView(row, notes, { investigate, canAddNote, canMa
   ];
   const tags = [{ label: status || "No status", tone: statusTone ?? "neutral" }];
   const stats = [
-    { label: "Times traced", value: String(sanctionTier.count) },
+    { label: "Times traced", value: String(row.traces ?? 0) },
     { label: "Notes", value: String(logNotes.filter((note) => note.kind === NOTE_KINDS.NOTE).length) }
   ];
   const blocks = [{ type: "facts", area: "aside", heading: "Target profile", items: profile }];
@@ -207,10 +203,8 @@ export function buildRunnerFileView(row, notes, { investigate, canAddNote, canMa
   if (investigate) {
     const associates = getAssociates(notes);
     const sanctionHistory = getSanctionHistory(notes);
-    profile.push({ label: "Authorized sanctions", value: sanctionTier.allowed.map((sanction) => sanction.label).join(" · ") || "None" });
     tags.push({ label: !current ? "No case" : `${caseCode(current.number)} ${caseOpen ? "open" : "closed"}`, tone: caseOpen ? "case" : "neutral" });
     stats.splice(1, 1,
-      { label: "Trace tier", value: sanctionTier.tier },
       { label: "Fines assessed", value: sanctionHistory.fineCount ? formatEddies(sanctionHistory.fineTotal) : "—", meta: sanctionHistory.fineCount ? plural(sanctionHistory.fineCount, "fine") : "" },
       { label: "Associates", value: String(associates.confirmed.length + associates.unverified.length), meta: `${associates.confirmed.length} confirmed` }
     );
@@ -234,7 +228,7 @@ export function buildRunnerFileView(row, notes, { investigate, canAddNote, canMa
       },
       buildCaseBlock(current, caseOpen)
     );
-    tabs.push(...buildInvestigationTabs(row, { caseOpen, sanctionTier, canManageCase, statuses, lists, actions }));
+    tabs.push(...buildInvestigationTabs(row, { caseOpen, canManageCase, statuses, lists, actions }));
   }
 
   blocks.push({

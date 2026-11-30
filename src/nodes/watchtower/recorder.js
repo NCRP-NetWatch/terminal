@@ -1,23 +1,11 @@
 import { element, part } from "../../ui/dom.js";
 import { createEntryTable, setOptions } from "../../ui/fields.js";
 import { foldText, plural } from "../../rules/format.js";
-import { FINE_LABEL, FINE_RANGE, MAX_TRACE_BATCH, NOTE_MAX_LENGTH, RUNNER_FIELDS, SANCTIONS, getSanctionTier, validateSanction } from "../../rules/watchtower.js";
+import { FINE_LABEL, FINE_RANGE, MAX_TRACE_BATCH, NOTE_MAX_LENGTH, RUNNER_FIELDS, SANCTION_OPTIONS, validateSanction } from "../../rules/watchtower.js";
 import { getCaseState } from "./case-file.js";
 
 const INITIAL_ROW_COUNT = 10;
 const DETAIL_FIELDS = ["affiliation", "status"];
-
-function projectTraceCounts(names, records) {
-  const saved = new Map(records.map((record) => [foldText(record.name), Math.max(0, Number(record.traces) || 0)]));
-  const pending = new Map();
-  return names.map((name) => {
-    const key = foldText(name);
-    if (!key) return 0;
-    const count = (saved.get(key) ?? 0) + (pending.get(key) ?? 0) + 1;
-    pending.set(key, (pending.get(key) ?? 0) + 1);
-    return count;
-  });
-}
 
 function buildColumns(suggestionLists, statusOptions) {
   const runnerColumn = (field) => ({ ...RUNNER_FIELDS[field], list: suggestionLists[field]?.id });
@@ -31,7 +19,7 @@ function buildColumns(suggestionLists, statusOptions) {
           name: "sanction",
           label: "Sanction",
           type: "select",
-          options: [{ value: "", label: "None" }, ...Object.entries(SANCTIONS).map(([value, sanction]) => ({ value, label: sanction.label }))]
+          options: [{ value: "", label: "None" }, ...SANCTION_OPTIONS]
         },
         {
           name: "amount",
@@ -78,7 +66,6 @@ export function createTraceRecorder({
   const say = (text) => { recorderMessageEl.textContent = text; };
   const statusOptions = () => [{ value: "", label: "—" }, ...getStatuses().options()];
   const findRecord = (name) => getRecords().find((record) => foldText(record.name) === foldText(name));
-  const getRowCounts = (rows) => projectTraceCounts(rows.map((row) => row.values.name), getRecords());
 
   function describeTarget(name, chosenStatus) {
     if (!name) return { text: "" };
@@ -102,19 +89,10 @@ export function createTraceRecorder({
   }
 
   function refreshRows(rows = table.rows()) {
-    const counts = getRowCounts(rows);
-    rows.forEach(({ inputs, values, tierEl, contextEl }, index) => {
-      const count = counts[index];
-      const allowed = new Set(getSanctionTier(count).allowed.map((option) => option.value));
-      for (const option of inputs.sanction.options) {
-        if (option.value) option.disabled = !allowed.has(option.value);
-      }
-      if (inputs.sanction.value && !allowed.has(inputs.sanction.value)) inputs.sanction.value = "";
-      inputs.sanction.disabled = count === 0;
+    rows.forEach(({ inputs, values, contextEl }) => {
       const fine = inputs.sanction.value === "FINE";
       inputs.amount.hidden = !fine;
       inputs.amount.required = fine;
-      tierEl.textContent = count ? `Trace ${count}` : "";
 
       const context = describeTarget(values.name, values.status);
       contextEl.textContent = context.text;
@@ -155,9 +133,6 @@ export function createTraceRecorder({
       row.contextEl = element("small", "data-label");
       row.contextEl.setAttribute("aria-live", "polite");
       row.inputs.name.after(row.contextEl);
-      row.tierEl = element("small", "data-label");
-      row.tierEl.setAttribute("aria-hidden", "true");
-      row.inputs.amount.after(row.tierEl);
       attachAutofill(row);
       say("");
     },
@@ -167,8 +142,6 @@ export function createTraceRecorder({
 
   function collectEntries() {
     const rows = table.rows();
-    refreshRows(rows);
-    const counts = getRowCounts(rows);
     const entries = [];
     for (const [index, { inputs, values }] of rows.entries()) {
       const row = index + 1;
@@ -177,7 +150,7 @@ export function createTraceRecorder({
         return { error: `Row ${row}: add a name to every row that has other information, or clear that row.` };
       }
       if (!values.name) continue;
-      const sanctionError = validateSanction(values, counts[index]);
+      const sanctionError = validateSanction(values);
       if (sanctionError) {
         (values.sanction === "FINE" ? inputs.amount : inputs.sanction).focus();
         return { error: `Row ${row} (${values.name}): ${sanctionError}` };

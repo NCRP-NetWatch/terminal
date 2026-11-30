@@ -6,10 +6,7 @@
   <link rel="icon" type="image/png" href="./assets/brand/netwatch-logo.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link
-    href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;800&family=Rajdhani:wght@400;600;700&display=swap"
-    rel="stylesheet"
-  />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;800&family=Rajdhani:wght@400;600;700&display=swap" />
   <link rel="stylesheet" href="./styles/style.css" />
 </head>
 <body>
@@ -77,15 +74,7 @@
             <datalist id="watchtowerAffiliationSuggestions" data-part="affiliation-suggestions"></datalist>
             <div class="table-wrap">
               <table>
-                <thead>
-                  <tr>
-                    <th scope="col">Name</th>
-                    <th scope="col">Affiliation</th>
-                    <th scope="col">Status</th>
-                    <th scope="col">Sanction</th>
-                    <th scope="col">Notes / reason</th>
-                  </tr>
-                </thead>
+                <thead><tr><th scope="col">Name</th><th scope="col">Affiliation</th><th scope="col">Status</th><th scope="col">Sanction</th><th scope="col">Notes / reason</th></tr></thead>
                 <tbody data-part="recorder-rows"></tbody>
               </table>
             </div>
@@ -115,14 +104,7 @@
           <p class="intro">Select a name to open its file. Targets marked * have notes on record.</p>
         </div>
         <div class="filter-bar">
-          <input
-            class="field-search"
-            data-part="search"
-            type="search"
-            autocomplete="off"
-            aria-label="Search Watchtower Database"
-            placeholder="Search name, affiliation, traces, or status..."
-          />
+          <input class="field-search" data-part="search" type="search" autocomplete="off" aria-label="Search Watchtower Database" placeholder="Search name, affiliation, traces, or status..." />
           <label for="dbSort">Sort by</label>
           <select id="dbSort" class="field-compact" data-part="sort" autocomplete="off" aria-label="Sort by Watchtower entries">
             <option value="name-asc">Name (A–Z)</option>
@@ -138,14 +120,7 @@
         <dl class="stat-strip" data-part="totals" aria-live="polite"></dl>
         <div class="table-wrap">
           <table aria-label="Watchtower trace database">
-            <thead>
-              <tr>
-                <th scope="col">Name</th>
-                <th scope="col">Affiliation</th>
-                <th scope="col">Status</th>
-                <th scope="col">Times Traced</th>
-              </tr>
-            </thead>
+            <thead><tr><th scope="col">Name</th><th scope="col">Affiliation</th><th scope="col">Status</th><th scope="col">Times Traced</th></tr></thead>
             <tbody data-part="body"></tbody>
           </table>
         </div>
@@ -181,6 +156,52 @@
         </div>
         <div class="library-content" data-part="documents" aria-live="polite"></div>
       </section>
+      <section data-section="armory" hidden aria-labelledby="libraryArmoryTitle">
+        <div class="section-head">
+          <div class="section-head-title">
+            <p class="kicker">LIBRARY // ARMORY</p>
+            <h2 id="libraryArmoryTitle" class="node-title">ARMORY</h2>
+          </div>
+          <p class="intro" data-part="armory-intro"></p>
+        </div>
+        <div class="split-layout rail-layout">
+          <aside class="rail">
+            <dl class="panel rail-readout" data-part="armory-readout"></dl>
+            <nav class="rail-nav" data-part="armory-categories" aria-label="Armory categories"></nav>
+            <form class="panel stack" data-part="armory-add-form" hidden aria-labelledby="armoryAddTitle">
+              <h3 id="armoryAddTitle" class="block-heading">ADD TO ARMORY</h3>
+              <label class="field">Category <select name="category" autocomplete="off" required></select></label>
+              <label class="field">Item <input name="name" maxlength="80" autocomplete="off" required></label>
+              <label class="field">Serial <input name="serial" maxlength="40" autocomplete="off"></label>
+              <label class="field">Notes <textarea name="notes" maxlength="500" rows="2" autocomplete="off"></textarea></label>
+              <button class="button-primary button-block" type="submit">Add item</button>
+            </form>
+          </aside>
+          <div class="stack">
+            <div class="filter-bar">
+              <input class="field-search" data-part="armory-search" type="search" autocomplete="off" aria-label="Search armory" placeholder="Search item, serial, notes, or holder..." />
+              <label for="armoryView">Show</label>
+              <select id="armoryView" class="field-compact" data-part="armory-view" autocomplete="off">
+                <option value="all">All items</option>
+                <option value="available">In armory</option>
+                <option value="issued">Issued</option>
+                <option value="mine">Issued to me</option>
+              </select>
+            </div>
+            <p class="status-line" data-part="armory-status" role="status" aria-live="polite"></p>
+            <div class="card-grid" data-part="armory-items" aria-live="polite"></div>
+            <section class="log-block" data-part="armory-log" hidden aria-labelledby="armoryLogTitle">
+              <h3 id="armoryLogTitle" class="block-heading">ARMORY LOG</h3>
+              <div class="table-wrap">
+                <table aria-label="Armory log">
+                  <thead><tr><th scope="col">When</th><th scope="col">Who</th><th scope="col">What</th><th scope="col">Item</th><th scope="col">Where</th><th scope="col">Why</th></tr></thead>
+                  <tbody data-part="armory-log-body"></tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+        </div>
+      </section>
     </section>
 
     <section id="schoolhouseView" hidden aria-labelledby="schoolhouseTitle">
@@ -210,14 +231,7 @@
         <div class="split-layout">
           <div class="table-wrap">
             <table aria-label="Personnel roster">
-              <thead>
-                <tr>
-                  <th scope="col">Agent</th>
-                  <th scope="col">Rank</th>
-                  <th scope="col">Flags</th>
-                  <th scope="col">Action</th>
-                </tr>
-              </thead>
+              <thead><tr><th scope="col">Agent</th><th scope="col">Rank</th><th scope="col">Flags</th><th scope="col">Action</th></tr></thead>
               <tbody data-part="roster-body"></tbody>
             </table>
           </div>
@@ -248,16 +262,7 @@
         <p class="status-line" data-part="budget-status" role="status" aria-live="polite"></p>
         <div class="table-wrap">
           <table aria-label="Fund budget rollup">
-            <thead>
-              <tr>
-                <th scope="col">Fund</th>
-                <th scope="col">NODE</th>
-                <th scope="col">Gross Balance</th>
-                <th scope="col">Held Funds</th>
-                <th scope="col">Current Funds</th>
-                <th scope="col">Status</th>
-              </tr>
-            </thead>
+            <thead><tr><th scope="col">Fund</th><th scope="col">NODE</th><th scope="col">Gross Balance</th><th scope="col">Held Funds</th><th scope="col">Current Funds</th><th scope="col">Status</th></tr></thead>
             <tbody data-part="budget-body"></tbody>
           </table>
         </div>
@@ -320,22 +325,11 @@
             </aside>
           </div>
         </div>
-        <section class="budget-purchase-log" data-part="purchase-request-log" hidden aria-labelledby="budgetRequestsTitle">
+        <section class="log-block" data-part="purchase-request-log" hidden aria-labelledby="budgetRequestsTitle">
           <h3 id="budgetRequestsTitle" class="block-heading">BUDGET REQUESTS</h3>
           <div class="table-wrap">
             <table aria-label="Budget requests">
-              <thead>
-                <tr>
-                  <th scope="col">Submitted</th>
-                  <th scope="col">Requester</th>
-                  <th scope="col">Purchase</th>
-                  <th scope="col">Fund / NODE</th>
-                  <th scope="col">OBJCODE</th>
-                  <th scope="col">Amount</th>
-                  <th scope="col">Reason / review</th>
-                  <th scope="col">Status / action</th>
-                </tr>
-              </thead>
+              <thead><tr><th scope="col">Submitted</th><th scope="col">Requester</th><th scope="col">Purchase</th><th scope="col">Fund / NODE</th><th scope="col">OBJCODE</th><th scope="col">Amount</th><th scope="col">Reason / review</th><th scope="col">Status / action</th></tr></thead>
               <tbody data-part="purchase-requests"></tbody>
             </table>
           </div>
@@ -353,16 +347,7 @@
           <datalist id="budgetFundSuggestions" data-part="fund-suggestions"></datalist>
           <div class="table-wrap">
             <table aria-label="Modify budget">
-              <thead>
-                <tr>
-                  <th scope="col">Fiscal Year</th>
-                  <th scope="col">Fund</th>
-                  <th scope="col">Budget Action</th>
-                  <th scope="col">Amount (€$)</th>
-                  <th scope="col">Reason</th>
-                  <th scope="col">Action</th>
-                </tr>
-              </thead>
+              <thead><tr><th scope="col">Fiscal Year</th><th scope="col">Fund</th><th scope="col">Budget Action</th><th scope="col">Amount (€$)</th><th scope="col">Reason</th><th scope="col">Action</th></tr></thead>
               <tbody data-part="ledger-entry-rows"></tbody>
             </table>
           </div>

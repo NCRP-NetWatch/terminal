@@ -18,10 +18,7 @@ export function createBadgeSection({ viewEl, badgeNavEl, canExport }) {
 
   function renderFields(item) {
     const tokens = getBadgeFields(item.svgText);
-    if (!tokens.length) {
-      placeholderFieldsEl.replaceChildren(element("p", "form-note", "This badge has no bracketed fields to fill in."));
-      return;
-    }
+    if (!tokens.length) return placeholderFieldsEl.replaceChildren(element("p", "form-note", "This badge has no bracketed fields to fill in."));
 
     item.fieldValues ??= {};
     placeholderFieldsEl.replaceChildren(...tokens.map((token, index) => {
@@ -64,8 +61,7 @@ export function createBadgeSection({ viewEl, badgeNavEl, canExport }) {
       const url = URL.createObjectURL(await makePng(await makeBadgeExportSvg(getRenderedSvg(item))));
       const link = element("a");
       link.href = url;
-      const svgName = item.downloadName || item.file.split("/").pop() || `${item.id}.svg`;
-      link.download = svgName.replace(/\.svg$/i, "") + ".png";
+      link.download = `${item.id}.png`;
       document.body.append(link);
       link.click();
       link.remove();

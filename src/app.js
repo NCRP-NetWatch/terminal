@@ -81,7 +81,6 @@ function hideNodes(exceptId) {
 function clearTerminalData() {
   sessionGeneration += 1;
   nodeRenderRequestId += 1;
-  homeBadgeRequestId += 1;
   access = createAccess(null);
   loadedNodes.clear();
   homeViewEl.hidden = true;
@@ -104,13 +103,7 @@ function showHome() {
   activeNodeId = "home";
   homeTitleEl.textContent = `${access.rank} ${access.agentName}`;
   void renderHomeBadge(access);
-  homeNodeGridEl.replaceChildren(...access.nodes.map((node) => card({
-    label: node.label,
-    title: node.title,
-    description: node.description,
-    icon: node.icon,
-    onClick: () => void renderNode(node.id)
-  })));
+  homeNodeGridEl.replaceChildren(...access.nodes.map((node) => card({ ...node, onClick: () => void renderNode(node.id) })));
   hideNodes();
   homeViewEl.hidden = false;
   subNavEl.replaceChildren();
@@ -146,7 +139,6 @@ async function renderNode(nodeId) {
 
   const requestId = ++nodeRenderRequestId;
   const { viewEl, controller } = nodes[nodeId];
-  homeBadgeRequestId += 1;
   activeNodeId = nodeId;
   homeViewEl.hidden = true;
   renderNodeNav(nodeId);
@@ -198,33 +190,20 @@ async function activateSession(session) {
   }
   if (requestId !== sessionRequestId) return;
 
-  if (!sessionAccess) {
-    showAuthGate("Your personnel profile was not found. Contact an administrator.");
-    return;
-  }
+  if (!sessionAccess) return showAuthGate("Your personnel profile was not found. Contact an administrator.");
 
   access = sessionAccess;
 
   if (!access.agentName) {
-    if (!access.can("profile.rename")) {
-      showAuthGate(READ_ONLY_PROFILE);
-      return;
-    }
+    if (!access.can("profile.rename")) return showAuthGate(READ_ONLY_PROFILE);
     agentNameInputEl.value = "";
     showAuthGate("Set your in-character agent name to request terminal access.", { agentNameForm: true });
     agentNameInputEl.focus();
     return;
   }
 
-  if (!access.rank) {
-    showAuthGate("Your agent name is on file. A rank has not been assigned yet; contact a Section Chief for access.");
-    return;
-  }
-
-  if (!access.nodes.length) {
-    showAuthGate("Your rank does not grant terminal access. Contact an administrator.");
-    return;
-  }
+  if (!access.rank) return showAuthGate("Your agent name is on file. A rank has not been assigned yet; contact a Section Chief for access.");
+  if (!access.nodes.length) return showAuthGate("Your rank does not grant terminal access. Contact an administrator.");
 
   authGateEl.hidden = true;
   terminalAppEl.hidden = false;
@@ -293,10 +272,7 @@ async function signOut() {
 }
 
 async function init() {
-  if (!window.supabase?.createClient) {
-    showAuthGate("The Supabase client could not be loaded. Refresh the page and try again.", { signOut: false });
-    return;
-  }
+  if (!window.supabase?.createClient) return showAuthGate("The Supabase client could not be loaded. Refresh the page and try again.", { signOut: false });
 
   supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
   signInBtn.addEventListener("click", () => void signInWithDiscord());
@@ -309,10 +285,7 @@ async function init() {
   });
 
   const { data, error } = await supabaseClient.auth.getSession();
-  if (error) {
-    showAuthGate(`Unable to read the sign-in session. ${error.message}`, { signIn: true });
-    return;
-  }
+  if (error) return showAuthGate(`Unable to read the sign-in session. ${error.message}`, { signIn: true });
   await activateSession(data.session);
 }
 

@@ -1,5 +1,5 @@
 import { cell, element, linkButton, part, statList, toned } from "../../ui/dom.js";
-import { normalizeCode, plural, sortByControl } from "../../rules/format.js";
+import { plural, sortByControl } from "../../rules/format.js";
 import { filterBudgetSummary, getAuditTrail, getEntryLabel, getReferenceLabel, isInitialDeposit } from "../../rules/budget.js";
 
 const BUDGET_TONES = {
@@ -17,15 +17,6 @@ export function createBudgetView({ rootEl, dialog, getLedgerRows, getBudgetSumma
   const search = part(rootEl, "budget-search");
   const sort = part(rootEl, "budget-sort");
   const totals = part(rootEl, "budget-totals");
-  let filtered = { base: undefined, key: undefined, summary: undefined };
-
-  function getFilteredSummary() {
-    const base = getBudgetSummary();
-    const key = normalizeCode(fundFilter.value);
-    if (!key) return base;
-    if (filtered.base !== base || filtered.key !== key) filtered = { base, key, summary: filterBudgetSummary(base, key) };
-    return filtered.summary;
-  }
 
   function toAuditNote(row) {
     const location = [row.division, row.object_code].filter(Boolean).join(" / ");
@@ -48,7 +39,7 @@ export function createBudgetView({ rootEl, dialog, getLedgerRows, getBudgetSumma
   }
 
   function render() {
-    const result = getFilteredSummary();
+    const result = filterBudgetSummary(getBudgetSummary(), fundFilter.value);
     statList([
       { label: "Held Funds", value: formatAmount(result.totalEncumbered) },
       { label: "Gross Balance", value: formatAmount(result.totalActuals) },
@@ -61,10 +52,8 @@ export function createBudgetView({ rootEl, dialog, getLedgerRows, getBudgetSumma
     bodyEl.replaceChildren(...shown.map((row) => {
       const tone = BUDGET_TONES[row.status];
       const tr = toned(element("tr"), tone);
-      const fundCell = element("td");
-      fundCell.append(linkButton(row.fund_code, `View budget history for fund ${row.fund_code}`, () => openAudit(row.fund_code)));
       tr.append(
-        fundCell,
+        cell(linkButton(row.fund_code, `View budget history for fund ${row.fund_code}`, () => openAudit(row.fund_code))),
         cell(row.node || "—"),
         cell(row.actuals === undefined ? "—" : formatAmount(row.actuals)),
         cell(formatAmount(row.encumbered)),

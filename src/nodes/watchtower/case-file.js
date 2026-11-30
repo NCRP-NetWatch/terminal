@@ -1,4 +1,4 @@
-import { getWorldDatePresentation } from "../../rules/dates.js";
+import { getWorldDateLabel as dateLabel } from "../../rules/dates.js";
 import { formatEddies, plural } from "../../rules/format.js";
 import { CASE_KINDS, FINE_RANGE, NOTE_KINDS, NOTE_MAX_LENGTH, RUNNER_FIELDS, describeSanction, getSanctionTier, isLogNote } from "../../rules/watchtower.js";
 
@@ -20,7 +20,6 @@ const CASE_ENTRY_TYPES = Object.freeze([
 const kindLabel = (kind) => kind === NOTE_KINDS.EDIT ? "Record edit" : kind[0] + kind.slice(1).toLowerCase().replace("_", " ");
 const formTab = (id, label, submitLabel, block) => ({ id, label, block: { type: "form", submitLabel, ...block } });
 const groundLabel = (value) => CASE_GROUNDS.find((ground) => ground.value === value)?.label ?? value;
-const dateLabel = (value) => getWorldDatePresentation(value)?.label ?? value ?? "";
 
 export function getCaseState(notes) {
   let current = null;

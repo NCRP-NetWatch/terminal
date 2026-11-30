@@ -1,7 +1,7 @@
-import { button, cell, element } from "../../ui/dom.js";
+import { button, cell, element, emptyRow } from "../../ui/dom.js";
 import { createControl } from "../../ui/fields.js";
 import { firstRow, unwrap } from "../../db.js";
-import { getWorldDatePresentation } from "../../rules/dates.js";
+import { getWorldDateLabel } from "../../rules/dates.js";
 
 const ACTION_NAMES = { ENCUMBRANCE: "Hold funds", PURCHASE: "Record paid purchase" };
 const NOTE_FIELD = { name: "review_note", className: "field-search", maxLength: 500, placeholder: "Optional review note" };
@@ -12,8 +12,7 @@ export function createPurchaseRequests({ bodyEl, messageEl, getSupabaseClient, g
     const reasonCell = cell(request.memo || "");
     if (request.review_note) reasonCell.append(element("small", "", `Review: ${request.review_note}`));
 
-    const statusCell = cell("");
-    statusCell.append(element("strong", "", request.status));
+    const statusCell = cell(element("strong", "", request.status));
     if (isFinanceUser() && request.status === "PENDING") {
       const note = createControl(NOTE_FIELD, { label: `Review note for ${request.purchase_id}` });
       const actions = element("div", "button-row");
@@ -26,7 +25,7 @@ export function createPurchaseRequests({ bodyEl, messageEl, getSupabaseClient, g
     }
 
     row.append(
-      cell(getWorldDatePresentation(request.submitted_at)?.label || "Unknown date"),
+      cell(getWorldDateLabel(request.submitted_at, "Unknown date")),
       cell(getAgentName(request.requested_by) || "Unnamed agent"),
       cell(`${request.purchase_id} · ${ACTION_NAMES[request.entry_type] ?? request.entry_type}`),
       cell(`${request.fund_code} / ${request.division || "NODE"}`),
@@ -39,21 +38,14 @@ export function createPurchaseRequests({ bodyEl, messageEl, getSupabaseClient, g
   }
 
   function render(requests) {
-    if (requests.length) {
-      bodyEl.replaceChildren(...requests.map(renderRequest));
-      return;
-    }
-    const empty = cell("No budget requests.");
-    empty.colSpan = bodyEl.closest("table").tHead.rows[0].cells.length;
-    const row = element("tr");
-    row.append(empty);
-    bodyEl.replaceChildren(row);
+    if (requests.length) return bodyEl.replaceChildren(...requests.map(renderRequest));
+    emptyRow(bodyEl, "No budget requests.");
   }
 
   async function load() {
     render(await unwrap(getSupabaseClient()
       .from("command_budget_purchase_requests")
-      .select("id,purchase_id,fiscal_year,fund_code,division,object_code,entry_type,amount,memo,requested_by,status,submitted_at,reviewed_by,reviewed_at,review_note,ledger_entry_id")
+      .select("id,purchase_id,fund_code,division,object_code,entry_type,amount,memo,requested_by,status,submitted_at,review_note")
       .order("submitted_at", { ascending: false })) || []);
   }
 
@@ -79,10 +71,5 @@ export function createPurchaseRequests({ bodyEl, messageEl, getSupabaseClient, g
     }
   }
 
-  return {
-    load,
-    clear() {
-      bodyEl.replaceChildren();
-    }
-  };
+  return { load, clear: () => bodyEl.replaceChildren() };
 }

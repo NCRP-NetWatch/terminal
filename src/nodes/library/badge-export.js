@@ -1,12 +1,13 @@
 import { GATEWAY_SVG_URL, fetchText, rewriteUrlReferences } from "../../badges/badges.js";
 
 const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
-const GATEWAY_RESOURCE_IDS = [
-  "blackwall-backdrop",
-  "night-city-horizon",
-  "cyberspace-floor",
-  "icon-border-corners"
-];
+const GATEWAY_RESOURCE_IDS = ["blackwall-backdrop", "night-city-horizon", "cyberspace-floor", "icon-border-corners"];
+
+function parseSvg(text, failure) {
+  const svgDocument = new DOMParser().parseFromString(text, "image/svg+xml");
+  if (svgDocument.querySelector("parsererror")) throw new Error(failure);
+  return svgDocument;
+}
 
 function rewriteReferences(root, idMap) {
   for (const element of [root, ...root.querySelectorAll("*")]) {
@@ -27,21 +28,9 @@ function rewriteReferences(root, idMap) {
 }
 
 export async function makeBadgeExportSvg(svgText) {
-  const parser = new DOMParser();
-  const badgeDocument = parser.parseFromString(svgText, "image/svg+xml");
-  if (badgeDocument.querySelector("parsererror")) {
-    throw new Error("Could not prepare the badge SVG for download");
-  }
-
-  const gatewayDocument = parser.parseFromString(await fetchText(GATEWAY_SVG_URL), "image/svg+xml");
-  if (gatewayDocument.querySelector("parsererror")) {
-    throw new Error("Could not load the badge background");
-  }
-
-  const idMap = new Map(
-    [...gatewayDocument.querySelectorAll("[id]")]
-      .map((element) => [element.id, `gateway-${element.id}`])
-  );
+  const badgeDocument = parseSvg(svgText, "Could not prepare the badge SVG for download");
+  const gatewayDocument = parseSvg(await fetchText(GATEWAY_SVG_URL), "Could not load the badge background");
+  const idMap = new Map([...gatewayDocument.querySelectorAll("[id]")].map((element) => [element.id, `gateway-${element.id}`]));
   const resources = badgeDocument.createElementNS(SVG_NAMESPACE, "defs");
   const definitions = gatewayDocument.documentElement.querySelector(":scope > defs");
   if (definitions) resources.append(badgeDocument.importNode(definitions, true));

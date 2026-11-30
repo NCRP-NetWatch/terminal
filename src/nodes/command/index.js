@@ -77,11 +77,8 @@ export function createCommandNode({ viewEl, subNavEl, dialog, activeNodeNames, g
   }
 
   function reportNotification(messageElement, ledgerIds, successText, sent) {
-    if (sent) {
-      messageElement.textContent = `${successText} Discord notification sent.`;
-      return;
-    }
-    messageElement.textContent = `${successText} Discord notification could not be sent. `;
+    messageElement.textContent = `${successText} Discord notification ${sent ? "sent." : "could not be sent. "}`;
+    if (sent) return;
     const retry = button("Retry notification", async () => {
       retry.disabled = true;
       reportNotification(messageElement, ledgerIds, successText, await notifyBudget(ledgerIds));
@@ -90,20 +87,12 @@ export function createCommandNode({ viewEl, subNavEl, dialog, activeNodeNames, g
   }
 
   async function postLedgerEntries(entries, messageElement, submitButton, successText, afterPost) {
-    if (!isFinanceUser()) {
-      messageElement.textContent = "FINANCE access is required to modify the budget.";
-      return false;
-    }
+    const fail = (text) => { messageElement.textContent = text; return false; };
+    if (!isFinanceUser()) return fail("FINANCE access is required to modify the budget.");
     const validation = validateLedgerBatch(entries, ledgerRows, activeNodeNames);
-    if (!validation.valid) {
-      messageElement.textContent = validation.errors.join(" ");
-      return false;
-    }
+    if (!validation.valid) return fail(validation.errors.join(" "));
     const userId = getAccess().userId;
-    if (!userId) {
-      messageElement.textContent = "Your authenticated profile could not be identified.";
-      return false;
-    }
+    if (!userId) return fail("Your authenticated profile could not be identified.");
 
     const batch = validation.entries.map((entry) => {
       const initial = entry.entry_type === "INITIAL_DEPOSIT";
@@ -125,8 +114,7 @@ export function createCommandNode({ viewEl, subNavEl, dialog, activeNodeNames, g
       reportNotification(messageElement, ledgerIds, successText, await notifyBudget(ledgerIds));
       return true;
     } catch (error) {
-      messageElement.textContent = `Could not post. ${error.message || "Try again."}`;
-      return false;
+      return fail(`Could not post. ${error.message || "Try again."}`);
     } finally {
       submitButton.disabled = false;
     }

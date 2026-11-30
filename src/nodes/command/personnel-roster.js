@@ -17,9 +17,7 @@ export function createPersonnelRoster({ rootEl, dialog, getSupabaseClient, getAc
   function renderFlags(flags) {
     if (!flags.length) return cell(EMPTY_FLAG);
     const descriptions = new Map(getAccess().flagCatalog.map((item) => [item.flag, item.description]));
-    const td = element("td");
-    td.append(tagList(flags.map((flag) => ({ label: flag, tone: "case", title: descriptions.get(flag) }))));
-    return td;
+    return cell(tagList(flags.map((flag) => ({ label: flag, tone: "case", title: descriptions.get(flag) }))));
   }
 
   function rankSelect(person) {
@@ -32,9 +30,7 @@ export function createPersonnelRoster({ rootEl, dialog, getSupabaseClient, getAc
   function render() {
     bodyEl.replaceChildren(...roster.map((person) => {
       const row = element("tr");
-      const agentCell = element("td");
-      agentCell.append(linkButton(displayName(person), `Access history for ${person.agent_name || "unnamed agent"}`, () => void openHistory(person)));
-
+      const agentCell = cell(linkButton(displayName(person), `Access history for ${person.agent_name || "unnamed agent"}`, () => void openHistory(person)));
       const rankCell = cell(person.can_change_rank ? undefined : person.rank || "Unassigned");
       const actionCell = element("td");
       if (person.can_change_rank) {
@@ -65,10 +61,7 @@ export function createPersonnelRoster({ rootEl, dialog, getSupabaseClient, getAc
       .eq("target_id", person.user_id)
       .order("created_at", { ascending: false })
       .limit(50);
-    if (error) {
-      setStatus(`Could not load access history. ${error.message}`);
-      return;
-    }
+    if (error) return setStatus(`Could not load access history. ${error.message}`);
     dialog.open({
       kicker: "LIBRARY // ACCESS LOG",
       title: displayName(person),
@@ -87,10 +80,7 @@ export function createPersonnelRoster({ rootEl, dialog, getSupabaseClient, getAc
 
   async function saveRank(person, select, saveButton) {
     const newRank = select.value;
-    if (!newRank || newRank === person.rank) {
-      setStatus("No rank change to save.");
-      return;
-    }
+    if (!newRank || newRank === person.rank) return setStatus("No rank change to save.");
 
     saveButton.disabled = true;
     select.disabled = true;

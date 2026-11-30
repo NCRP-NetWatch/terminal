@@ -3,24 +3,29 @@ import { button, card, element, part, sectionsOf } from "../../ui/dom.js";
 import { unwrap } from "../../db.js";
 import { loadBadgeEntries } from "../../badges/badges.js";
 import { createBadgeSection } from "./badge-section.js";
+import { createArmorySection } from "./armory-section.js";
 import { renderMarkdown } from "./markdown.js";
 
 const SECTIONS = [
   { id: "badges", icon: "badges", label: "BADGES" },
-  { id: "documents", icon: "documents", label: "DOCUMENTS" }
+  { id: "documents", icon: "documents", label: "DOCUMENTS" },
+  { id: "armory", icon: "armory", label: "ARMORY", capability: "armory.view" }
 ];
 
-export function createLibraryNode({ viewEl, subNavEl, badgeNavEl, getSupabaseClient, can }) {
+export function createLibraryNode({ viewEl, subNavEl, badgeNavEl, dialog, getSupabaseClient, getAccess, can }) {
   const sections = sectionsOf(viewEl);
   const contentEl = part(viewEl, "documents");
   const badges = createBadgeSection({ viewEl: sections.badges, badgeNavEl, canExport: () => can("library.badge_export") });
+  const armory = createArmorySection({ rootEl: sections.armory, dialog, getSupabaseClient, getAccess, canManage: () => can("armory.manage") });
   const switcher = createSectionSwitcher({
     sections,
     items: SECTIONS,
     initial: "documents",
+    can,
     onShow: (id) => {
       if (id === "badges") return badges.show();
       badges.hide();
+      if (id === "armory") return armory.show();
       showCatalog();
     }
   });
@@ -35,10 +40,7 @@ export function createLibraryNode({ viewEl, subNavEl, badgeNavEl, getSupabaseCli
 
   function showCatalog() {
     clearDownloadUrl();
-    if (!documents.length) {
-      contentEl.replaceChildren(element("p", "panel intro", "No documents are available in the Library."));
-      return;
-    }
+    if (!documents.length) return contentEl.replaceChildren(element("p", "panel intro", "No documents are available in the Library."));
 
     const catalog = element("div", "card-grid");
     catalog.append(...documents.map((doc) => card({
@@ -68,10 +70,7 @@ export function createLibraryNode({ viewEl, subNavEl, badgeNavEl, getSupabaseCli
     article.setAttribute("aria-label", doc.title);
     contentEl.replaceChildren(toolbar, article);
 
-    if (typeof doc.body !== "string") {
-      article.append(element("p", "library-error", "This document has no stored content."));
-      return;
-    }
+    if (typeof doc.body !== "string") return article.append(element("p", "library-error", "This document has no stored content."));
 
     activeDownloadUrl = URL.createObjectURL(new Blob([doc.body], { type: "text/markdown;charset=utf-8" }));
     download.href = activeDownloadUrl;
@@ -82,22 +81,24 @@ export function createLibraryNode({ viewEl, subNavEl, badgeNavEl, getSupabaseCli
   return {
     async load() {
       const id = ++loadId;
-      const [data, badgeEntries] = await Promise.all([
+      const [data, badgeEntries, armoryData] = await Promise.all([
         unwrap(getSupabaseClient().from("library_documents").select("id, title, description, body").order("title", { ascending: true })),
-        loadBadgeEntries()
+        loadBadgeEntries(),
+        can("armory.view") ? armory.fetchData() : null
       ]);
       if (id !== loadId) return;
       documents = data ?? [];
       badges.setData(badgeEntries);
+      armory.setData(armoryData);
     },
     reset() {
       loadId += 1;
       documents = [];
       badges.setData([]);
+      armory.reset();
+      switcher.reset();
     },
-    showError(message) {
-      contentEl.replaceChildren(element("p", "library-error", message));
-    },
+    showError: (message) => contentEl.replaceChildren(element("p", "library-error", message)),
     show: () => switcher.show(subNavEl),
     hide() {
       clearDownloadUrl();

@@ -1,4 +1,5 @@
 import { button, showOnly } from "./dom.js";
+import { compareText } from "../rules/format.js";
 
 const mark = (node, active) => {
   node.classList.toggle("active", active);
@@ -19,7 +20,7 @@ export function renderNavButtons(navEl, items, { activeId, onSelect }) {
 
 export function createSectionSwitcher({ sections, items, initial, can = () => true, onShow }) {
   let active = initial;
-  const available = () => items.filter((item) => !item.capability || [item.capability].flat().some(can));
+  const available = () => items.filter((item) => !item.capability || [item.capability].flat().some(can)).sort((a, b) => compareText(a.label, b.label));
 
   function select(id) {
     const options = available();

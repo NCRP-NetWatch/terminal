@@ -16,14 +16,11 @@ function presentWorldDate(value, formatter, isoLength) {
   return { iso: worldDate.toISOString().slice(0, isoLength), label: formatter.format(worldDate) };
 }
 
-export function getWorldFiscalYear(realDate = new Date()) {
-  const date = realDate instanceof Date ? realDate : new Date(realDate);
-  if (Number.isNaN(date.valueOf())) return null;
-  return date.getFullYear() + WORLD_YEAR_OFFSET;
-}
+export const getWorldFiscalYear = () => new Date().getFullYear() + WORLD_YEAR_OFFSET;
 
 export const getWorldDatePresentation = (value) => presentWorldDate(value, WORLD_DATE_FORMATTER, 10);
 export const getWorldDateTimePresentation = (value) => presentWorldDate(value, WORLD_DATETIME_FORMATTER);
+export const getWorldDateLabel = (value, fallback = value ?? "") => getWorldDatePresentation(value)?.label ?? fallback;
 
 export function getWorldDateSortValue(value) {
   return parseSourceDate(value)?.valueOf() ?? null;

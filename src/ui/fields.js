@@ -1,4 +1,4 @@
-import { button, element } from "./dom.js";
+import { button, cell, element } from "./dom.js";
 
 const INPUT_PROPS = ["min", "max", "step", "inputMode", "maxLength", "placeholder"];
 const resolveOptions = (field) => typeof field.options === "function" ? field.options() : field.options ?? [];
@@ -86,11 +86,7 @@ export function createEntryTable({
       }
       row.el.append(td);
     }
-    if (removable) {
-      const actionCell = element("td");
-      actionCell.append(button("Remove", () => removeRow(row)));
-      row.el.append(actionCell);
-    }
+    if (removable) row.el.append(cell(button("Remove", () => removeRow(row))));
     for (const type of ["input", "change"]) row.el.addEventListener(type, () => onChange?.(api.rows()));
     rows.push(row);
     bodyEl.append(row.el);

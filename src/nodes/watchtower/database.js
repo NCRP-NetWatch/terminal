@@ -69,11 +69,8 @@ export function createWatchtowerDatabase({
         marker.setAttribute("aria-hidden", "true");
         nameButton.append(marker);
       }
-      const nameCell = element("td");
-      nameCell.append(nameButton);
-
       const tableRow = toned(element("tr"), tone);
-      tableRow.append(nameCell, cell(row.affiliation ?? ""), toned(cell(row.status ?? "", tone && "status-tone"), tone), cell(row.traces ?? ""));
+      tableRow.append(cell(nameButton), cell(row.affiliation ?? ""), toned(cell(row.status ?? "", tone && "status-tone"), tone), cell(row.traces ?? ""));
       return tableRow;
     }));
   }

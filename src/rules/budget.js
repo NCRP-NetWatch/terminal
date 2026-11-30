@@ -52,7 +52,6 @@ function summarizeFunds(rows) {
     total.totalEncumbered += row.encumbered;
     if (row.actuals !== undefined) {
       total.totalActuals += row.actuals;
-      total.fundedEncumbered = (total.fundedEncumbered ?? Number.NaN) + row.encumbered;
       total.totalAvailable += row.available;
     }
     return total;
@@ -92,10 +91,6 @@ export function getOpenCommitments(rows) {
     .map(({ amountCents: value, ...item }) => ({ ...item, open_amount: dollars(value) }));
 }
 
-function rowTime(row, index) {
-  return getWorldDateSortValue(row.created_at) ?? Number.MAX_SAFE_INTEGER + index;
-}
-
 function compareLedgerRows(a, b) {
   const timeOrder = a.time - b.time;
   if (timeOrder) return timeOrder;
@@ -104,26 +99,29 @@ function compareLedgerRows(a, b) {
   return leftId < rightId ? -1 : leftId > rightId ? 1 : 0;
 }
 
+const sortLedger = (rows) => rows
+  .map((row, index) => ({ row, index, time: getWorldDateSortValue(row.created_at) ?? Number.MAX_SAFE_INTEGER + index }))
+  .sort(compareLedgerRows)
+  .map(({ row }) => row);
+
 function fundStatus(availableCents, heldRatio) {
   if (availableCents < 0) return "OVER COMMITTED";
   if (availableCents === 0) return "FULLY COMMITTED";
   return heldRatio >= 0.75 ? "NEAR LIMIT" : "AVAILABLE";
 }
 
-export function aggregateBudgetRows(rows, { fundCode } = {}) {
+export function aggregateBudgetRows(rows) {
   const histories = new Map();
-  for (const [index, row] of asRows(rows).entries()) {
+  for (const row of asRows(rows)) {
     const fund = normalizeCode(row.fund_code);
     if (!fund) continue;
     if (!histories.has(fund)) histories.set(fund, []);
-    histories.get(fund).push({ row, index, time: rowTime(row, index) });
+    histories.get(fund).push(row);
   }
-  const selectedFund = normalizeCode(fundCode);
   const summary = [];
 
-  for (const [fund, indexedHistory] of histories) {
-    if (selectedFund && fund !== selectedFund) continue;
-    const history = indexedHistory.sort(compareLedgerRows).map(({ row }) => row);
+  for (const [fund, fundRows] of histories) {
+    const history = sortLedger(fundRows);
     const initialIndex = history.findIndex(isInitialDeposit);
     const initialDeposit = history[initialIndex];
     const hasInitialDeposit = initialIndex >= 0;
@@ -168,10 +166,7 @@ export function filterBudgetSummary(summary, fundCode) {
 
 export function getAuditTrail(rows, fundCode) {
   const fund = normalizeCode(fundCode);
-  const time = (row) => getWorldDateSortValue(row.created_at) ?? Number.MAX_SAFE_INTEGER;
-  return asRows(rows)
-    .filter((row) => normalizeCode(row.fund_code) === fund)
-    .sort((a, b) => time(a) - time(b) || String(a.id || "").localeCompare(String(b.id || "")));
+  return sortLedger(asRows(rows).filter((row) => normalizeCode(row.fund_code) === fund));
 }
 
 export function validateLedgerBatch(entries, existingRows = [], activeNodeNames = []) {

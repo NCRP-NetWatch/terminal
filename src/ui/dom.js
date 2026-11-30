@@ -10,15 +10,22 @@ export function showOnly(sections, activeId) {
   for (const [id, el] of Object.entries(sections)) el.hidden = id !== activeId;
 }
 
-export function element(tag, className, text) {
+export function element(tag, className, content) {
   const node = document.createElement(tag);
   if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
+  if (content instanceof Node) node.append(content);
+  else if (content !== undefined) node.textContent = content;
   return node;
 }
 
-export function cell(text, className) {
-  return element("td", className, text);
+export function cell(content, className) {
+  return element("td", className, content);
+}
+
+export function emptyRow(bodyEl, text) {
+  const empty = cell(text);
+  empty.colSpan = bodyEl.closest("table").tHead.rows[0].cells.length;
+  bodyEl.replaceChildren(element("tr", "", empty));
 }
 
 export function toned(node, tone) {

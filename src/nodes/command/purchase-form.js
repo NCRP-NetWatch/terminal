@@ -48,38 +48,33 @@ export function createPurchaseForm({
 
   keyList(part(rootEl, "object-code-key"), OBJECT_CODES.map((term) => ({ term })));
 
+  const say = (text) => { message.textContent = text; };
   const getOpenPurchase = (rowId) => getOpenCommitments().find((purchase) => purchase.id === rowId);
   const getPurchaseNodeForFund = (fundCode) => findFundOwnerNode(getLedgerRows(), fundCode);
   const exceedsNote = (exceeds) => exceeds ? " · Amount exceeds balance" : "";
 
-  function updateSummary() {
+  function summaryText() {
     if (!isFinanceUser()) {
-      summary.textContent = canSubmitRequest()
-        ? "This budget request will be sent to a FINANCE reviewer for approval."
-        : "This rank cannot submit budget requests.";
-      return;
+      return canSubmitRequest() ? "This budget request will be sent to a FINANCE reviewer for approval." : "This rank cannot submit budget requests.";
     }
-
     const action = actionInput.value;
     const amount = Number(amountInput.value);
     if (OPEN_PURCHASE_ACTIONS.includes(action)) {
       const purchase = getOpenPurchase(openPurchaseInput.value);
-      const cash = (purchase && getFundSummary(purchase.fund_code)?.actuals) || 0;
-      const exceeds = purchase && Number.isFinite(amount) && (amount > purchase.open_amount || (action === "pay" && amount > cash));
-      summary.textContent = purchase
-        ? `Purchase ID ${purchase.ref_id} · Open ${formatAmount(purchase.open_amount)} · Cash ${formatAmount(cash)}${exceedsNote(exceeds)}`
-        : "Select an open purchase.";
-      return;
+      if (!purchase) return "Select an open purchase.";
+      const cash = getFundSummary(purchase.fund_code)?.actuals || 0;
+      const exceeds = Number.isFinite(amount) && (amount > purchase.open_amount || (action === "pay" && amount > cash));
+      return `Purchase ID ${purchase.ref_id} · Open ${formatAmount(purchase.open_amount)} · Cash ${formatAmount(cash)}${exceedsNote(exceeds)}`;
     }
-
     const fund = getFundSummary(fundInput.value);
-    if (!fund) {
-      summary.textContent = "Select a Fund with an initial deposit.";
-      return;
-    }
+    if (!fund) return "Select a Fund with an initial deposit.";
     const addsCash = action === "addMoney";
     const exceeds = DETAIL_ACTIONS.includes(action) && Number.isFinite(amount) && amount > fund.available;
-    summary.textContent = `${addsCash ? "Cash" : "Available"} ${formatAmount((addsCash ? fund.actuals : fund.available) || 0)}${exceedsNote(exceeds)}`;
+    return `${addsCash ? "Cash" : "Available"} ${formatAmount((addsCash ? fund.actuals : fund.available) || 0)}${exceedsNote(exceeds)}`;
+  }
+
+  function updateSummary() {
+    summary.textContent = summaryText();
   }
 
   function updateFields() {
@@ -224,29 +219,12 @@ export function createPurchaseForm({
     const action = actionInput.value;
     const amount = Number(amountInput.value);
     const reason = reasonInput.value.trim();
-    if (!Number.isFinite(amount) || amount <= 0) {
-      message.textContent = "Enter an amount greater than zero.";
-      return;
-    }
-    if (!reason) {
-      message.textContent = "Enter a reason.";
-      return;
-    }
-
-    if (REQUEST_ACTIONS.includes(action)) {
-      message.textContent = await submitRequest(action, amount, reason);
-      return;
-    }
-    if (!isFinanceUser()) {
-      message.textContent = "FINANCE access is required for this budget action.";
-      return;
-    }
-
+    if (!Number.isFinite(amount) || amount <= 0) return say("Enter an amount greater than zero.");
+    if (!reason) return say("Enter a reason.");
+    if (REQUEST_ACTIONS.includes(action)) return say(await submitRequest(action, amount, reason));
+    if (!isFinanceUser()) return say("FINANCE access is required for this budget action.");
     const { entry, successText, error } = buildFinanceEntry(action, amount, reason);
-    if (error) {
-      message.textContent = error;
-      return;
-    }
+    if (error) return say(error);
     await postLedgerEntries([entry], message, submitButton, successText, resetForm);
   }
 
@@ -260,8 +238,6 @@ export function createPurchaseForm({
     if (activeNodeNames.includes(node)) nodeInput.value = node;
     updateSummary();
   });
-  nodeInput.addEventListener("change", updateSummary);
-  objectInput.addEventListener("input", updateSummary);
   amountInput.addEventListener("input", updateSummary);
   openPurchaseInput.addEventListener("change", () => {
     const purchase = getOpenPurchase(openPurchaseInput.value);

@@ -6,8 +6,8 @@ import { createBadgeSection } from "./badge-section.js";
 import { renderMarkdown } from "./markdown.js";
 
 const SECTIONS = [
-  { id: "badges", label: "BADGES" },
-  { id: "documents", label: "DOCUMENTS" }
+  { id: "badges", icon: "badges", label: "BADGES" },
+  { id: "documents", icon: "documents", label: "DOCUMENTS" }
 ];
 
 export function createLibraryNode({ viewEl, subNavEl, badgeNavEl, getSupabaseClient, can }) {
@@ -54,6 +54,7 @@ export function createLibraryNode({ viewEl, subNavEl, badgeNavEl, getSupabaseCli
     clearDownloadUrl();
 
     const download = element("a", "library-download", "DOWNLOAD DOCUMENT");
+    download.dataset.icon = "download";
     const filename = String(doc.title || "")
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-")

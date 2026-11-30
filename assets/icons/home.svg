@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none" stroke="#000" stroke-linejoin="round">
+  <polygon points="24,3 11,3 7,7 7,26 24,45" fill="#000" fill-opacity="0.22" stroke="none" />
+  <polygon points="24,3 37,3 41,7 41,26 24,45" fill="#000" fill-opacity="0.08" stroke="none" />
+  <polygon points="11,3 37,3 41,7 41,26 24,45 7,26 7,7" stroke-width="1.5" />
+  <polygon points="13,6.5 35,6.5 37.5,9 37.5,24.6 24,40 10.5,24.6 10.5,9" stroke-width="0.6" opacity="0.45" />
+  <circle cx="24" cy="20" r="10.5" fill="#000" fill-opacity="0.18" stroke-width="1.2" />
+  <ellipse cx="24" cy="20" rx="5" ry="10.5" stroke-width="0.8" opacity="0.8" />
+  <line x1="24" y1="9.5" x2="24" y2="30.5" stroke-width="0.8" opacity="0.8" />
+  <g stroke-width="0.7" opacity="0.65">
+    <line x1="15" y1="14.6" x2="33" y2="14.6" />
+    <line x1="15" y1="25.4" x2="33" y2="25.4" />
+  </g>
+  <path fill="#000" fill-rule="evenodd" stroke="none" d="M5,17.5 H43 V22.5 H5 Z M9,19 h2.4 v2 h-2.4 Z M12.6,19 h2.4 v2 h-2.4 Z M16.2,19 h2.4 v2 h-2.4 Z M19.8,19 h2.4 v2 h-2.4 Z M25.8,19 h2.4 v2 h-2.4 Z M29.4,19 h2.4 v2 h-2.4 Z M33,19 h2.4 v2 h-2.4 Z M36.6,19 h2.4 v2 h-2.4 Z" />
+  <g stroke-width="0.5" opacity="0.9">
+    <line x1="2" y1="20" x2="5" y2="20" />
+    <line x1="43" y1="20" x2="46" y2="20" />
+  </g>
+  <g stroke-width="0.6" opacity="0.55">
+    <line x1="19" y1="34" x2="29" y2="34" />
+    <line x1="21" y1="36.5" x2="27" y2="36.5" />
+  </g>
+</svg>

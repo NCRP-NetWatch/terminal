@@ -11,6 +11,7 @@ export function renderNavButtons(navEl, items, { activeId, onSelect }) {
       for (const sibling of navEl.children) mark(sibling, sibling === node);
       onSelect(item.id);
     });
+    if (item.icon) node.dataset.icon = item.icon;
     mark(node, item.id === activeId);
     return node;
   }));

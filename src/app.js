@@ -92,7 +92,7 @@ function clearTerminalData() {
 }
 
 function renderNodeNav(activeId) {
-  renderNavButtons(nodeNavEl, [{ id: "home", label: "HOME" }, ...access.nodes], {
+  renderNavButtons(nodeNavEl, [{ id: "home", icon: "home", label: "HOME" }, ...access.nodes], {
     activeId,
     onSelect: (nodeId) => nodeId === "home" ? showHome() : void renderNode(nodeId)
   });
@@ -108,6 +108,7 @@ function showHome() {
     label: node.label,
     title: node.title,
     description: node.description,
+    icon: node.icon,
     onClick: () => void renderNode(node.id)
   })));
   hideNodes();

@@ -6,8 +6,8 @@ import { createTraceRecorder } from "./recorder.js";
 import { createWatchtowerDatabase } from "./database.js";
 
 const PANELS = [
-  { id: "recorder", label: "TRACE RECORDER", capability: "watchtower.record" },
-  { id: "database", label: "TRACE DATABASE", capability: "watchtower.view" }
+  { id: "recorder", icon: "recorder", label: "TRACE RECORDER", capability: "watchtower.record" },
+  { id: "database", icon: "database", label: "TRACE DATABASE", capability: "watchtower.view" }
 ];
 const SESSION_EXPIRED = "Your sign-in session has expired. Sign in again and retry.";
 

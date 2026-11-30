@@ -77,7 +77,11 @@
   --accent-len: 32px;
   --marker: 9px;
   --scanline: linear-gradient(90deg, var(--blue) 0 var(--accent-len), var(--line) var(--accent-len));
+  --barcode: linear-gradient(90deg, currentColor 0 1px, transparent 0 3px, currentColor 0 5px, transparent 0 6px, currentColor 0 7px, transparent 0 10px, currentColor 0 11px, transparent 0 12px, currentColor 0 14px, transparent 0 16px, currentColor 0 17px, transparent 0 19px, currentColor 0 22px);
+  --ticks: repeating-linear-gradient(90deg, var(--line) 0 1px, transparent 0 4px);
+  --micro-code: 700 9px/1 var(--font-deco);
   --logo-size: clamp(50px, 4vw, 58px);
+  --card-icon: 64px;
   --header-h: 110px;
   --dialog-gutter: 12px;
   --dialog-max-h: min(82vh, 820px);
@@ -159,6 +163,33 @@ a { color: var(--blue-hi); }
   background: var(--inset-fill);
 }
 .panel, .notes-region-main > .notes-block[data-type="facts"] { padding: var(--sp-3); }
+:is(.panel, .filter-bar, .library-document, .notes-region-main > .notes-block[data-type="facts"])::before {
+  position: absolute;
+  top: -2px;
+  left: -1px;
+  width: var(--sp-3);
+  height: var(--sp-3);
+  border-top: 2px solid var(--blue);
+  border-left: 2px solid var(--blue);
+  pointer-events: none;
+  content: "";
+}
+
+:is(#terminalApp > section, .auth-panel, .notes-dialog)::after {
+  position: absolute;
+  top: var(--sp-1);
+  left: calc(var(--cut) + var(--accent-len) + var(--sp-2));
+  z-index: 1;
+  padding-right: 28px;
+  color: var(--blue);
+  font: var(--micro-code);
+  letter-spacing: .2em;
+  opacity: .45;
+  pointer-events: none;
+  content: "NETWATCH-REG-02 // NCFO // 1C BD 55 E9 7A FF";
+  background: var(--barcode) right center / 22px 7px no-repeat;
+}
+.auth-panel::after { content: "VOS VIDEMUS // MCMXCI // NC-NET"; }
 
 :is(.panel, .filter-bar, .node-card, .library-document, .stat-strip, .notes-region-main > .notes-block[data-type="facts"], .library-download, button:not(.link-button, .notes-tab, :is(.node-nav, .sub-nav, .badge-nav) > button)) {
   position: relative;
@@ -190,9 +221,15 @@ a { color: var(--blue-hi); }
   text-transform: uppercase;
 }
 .kicker { font-family: var(--font-deco); font-size: var(--type-micro); letter-spacing: var(--track-wide); }
+.kicker::before { display: inline-block; width: 5px; height: 5px; margin-right: var(--sp-2); background: var(--blue-hi); vertical-align: .2em; content: ""; }
 
 .block-heading { display: flex; align-items: center; gap: var(--sp-2); margin-bottom: var(--sp-2); }
-.block-heading::after { flex: 1 1 var(--accent-len); height: 1px; background: var(--rule); content: ""; }
+.block-heading::after {
+  flex: 1 1 var(--accent-len);
+  height: 5px;
+  background: var(--ticks) right center / 25px 5px no-repeat, linear-gradient(var(--rule), var(--rule)) left center / calc(100% - 29px) 1px no-repeat;
+  content: "";
+}
 
 .node-title, #homeView .node-title, .auth-panel h1, .notes-heading h2 {
   margin: 0;
@@ -272,6 +309,32 @@ button, .library-download {
 :is(button:not(:disabled, .link-button, .button-primary), .library-download):active { background-color: var(--fill-flash); color: var(--white); }
 :is(button, input, select, textarea):disabled { cursor: not-allowed; opacity: .55; }
 .library-download { display: inline-flex; align-items: center; text-decoration: none; }
+
+[data-icon] { display: inline-flex; align-items: center; gap: var(--sp-2); }
+button[data-icon] { justify-content: center; }
+[data-icon]::before {
+  flex: 0 0 auto;
+  width: var(--icon-size, 1.4em);
+  aspect-ratio: 1;
+  background: currentColor;
+  mask: var(--icon) center / contain no-repeat;
+  content: "";
+}
+[data-icon="home"] { --icon: url("../assets/icons/home.svg"); }
+[data-icon="watchtower"] { --icon: url("../assets/icons/watchtower.svg"); }
+[data-icon="library"] { --icon: url("../assets/icons/library.svg"); }
+[data-icon="schoolhouse"] { --icon: url("../assets/icons/schoolhouse.svg"); }
+[data-icon="command"] { --icon: url("../assets/icons/command.svg"); }
+[data-icon="recorder"] { --icon: url("../assets/icons/recorder.svg"); }
+[data-icon="database"] { --icon: url("../assets/icons/database.svg"); }
+[data-icon="badges"] { --icon: url("../assets/icons/badges.svg"); }
+[data-icon="documents"] { --icon: url("../assets/icons/documents.svg"); }
+[data-icon="personnel"] { --icon: url("../assets/icons/personnel.svg"); }
+[data-icon="budget-ledger"] { --icon: url("../assets/icons/budget-ledger.svg"); }
+[data-icon="budget-form"] { --icon: url("../assets/icons/budget-form.svg"); }
+[data-icon="modify-budget"] { --icon: url("../assets/icons/modify-budget.svg"); }
+[data-icon="disconnect"] { --icon: url("../assets/icons/disconnect.svg"); }
+[data-icon="download"] { --icon: url("../assets/icons/download.svg"); }
 
 .button-primary {
   --edge: var(--blue);
@@ -442,6 +505,18 @@ td textarea { min-height: calc(var(--control-h) + var(--sp-3)); }
 .node-title::before { position: absolute; top: 1px; bottom: 0; left: 0; width: 3px; background: var(--blue); content: ""; }
 h1.node-title { margin-bottom: var(--sp-4); padding-bottom: var(--sp-2); border-bottom: 1px solid var(--rule); font-size: var(--type-heading); }
 h1.node-title::before { bottom: var(--sp-2); }
+#terminalApp > section > h1.node-title[data-code]::after {
+  position: absolute;
+  right: 0;
+  bottom: var(--sp-2);
+  padding-right: 30px;
+  color: var(--blue);
+  font: var(--micro-code);
+  letter-spacing: .2em;
+  opacity: .5;
+  content: attr(data-code);
+  background: var(--barcode) right center / 22px 8px no-repeat;
+}
 
 .section-head {
   display: grid;
@@ -489,9 +564,19 @@ h1.node-title::before { bottom: var(--sp-2); }
 .node-card::before { position: absolute; top: var(--sp-2); bottom: var(--sp-2); left: var(--sp-1); width: 2px; background: var(--edge); content: ""; }
 .node-card:has(.node-card-action) { grid-template-rows: auto 1fr auto; }
 .node-card:is(:hover, :focus-visible) { --edge: var(--blue); border-top-color: var(--blue); background-color: var(--fill-hover); }
+.node-card:has(.node-card-icon) { padding-right: calc(var(--card-icon) + var(--sp-5)); }
+.node-card-icon { --icon-size: var(--card-icon); position: absolute; top: var(--sp-3); right: var(--sp-3); color: var(--blue-dim); transition: color 120ms ease; }
+.node-card:is(:hover, :focus-visible) .node-card-icon { color: var(--blue); }
 .node-card-title { color: var(--text); font-size: var(--type-heading); font-weight: 600; letter-spacing: var(--track-tight); line-height: var(--lh-tight); text-transform: uppercase; }
 .node-card-description { line-height: var(--lh-snug); }
-.node-card-action { margin-top: var(--sp-1); }
+.node-card-action { display: flex; align-items: center; gap: var(--sp-3); margin-top: var(--sp-1); }
+.node-card-action::after {
+  flex: 1;
+  height: 7px;
+  opacity: .5;
+  background: var(--barcode) right center / 22px 7px no-repeat, linear-gradient(var(--line), var(--line)) left center / calc(100% - 28px) 1px no-repeat;
+  content: "";
+}
 
 .split-layout { display: grid; grid-template-columns: minmax(0, 1fr) var(--aside, minmax(220px, 280px)); align-items: start; gap: var(--sp-4); }
 .budget-form-layout { --aside: minmax(440px, 600px); }
@@ -634,6 +719,7 @@ h1.node-title::before { bottom: var(--sp-2); }
 
 @media (forced-colors: active) {
   :root { --notch-lg: 0px; --notch-sm: 0px; }
+  [data-icon]::before { forced-color-adjust: none; }
   .terminal-header, #terminalApp > section, .auth-panel, .notes-dialog { border: 1px solid CanvasText; clip-path: none; }
   :is(.terminal-header, #terminalApp > section, .auth-panel, .notes-dialog)::before { display: none; }
   .library-document :is(h2, h3, h4, h5, h6) { color: LinkText; }

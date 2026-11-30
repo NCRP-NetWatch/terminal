@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none" stroke="#000" stroke-linejoin="round">
+  <polyline points="3,9 3,3 9,3" stroke-width="1.4" />
+  <polyline points="45,9 45,3 39,3" stroke-width="1.4" />
+  <polyline points="3,39 3,45 9,45" stroke-width="1.4" />
+  <polyline points="45,39 45,45 39,45" stroke-width="1.4" />
+  <g stroke-width="0.7" stroke-dasharray="1.4 1.2" opacity="0.42">
+    <line x1="24" y1="9" x2="24" y2="25" />
+    <line x1="10" y1="32" x2="24" y2="25" />
+    <line x1="38" y1="32" x2="24" y2="25" />
+  </g>
+  <g stroke-width="1.2">
+    <polygon points="10,16 24,23 38,16 24,9" fill="#000" fill-opacity="0.14" />
+    <polyline points="10,16 10,32 24,39 38,32 38,16" />
+    <line x1="24" y1="23" x2="24" y2="39" />
+  </g>
+  <polygon points="19,24 24,26.5 24,32 19,29.5" fill="#000" fill-opacity="0.55" stroke-width="0.9" />
+  <polygon points="24,26.5 29,24 29,29.5 24,32" fill="#000" fill-opacity="0.25" stroke-width="0.9" />
+  <polygon points="19,24 24,26.5 29,24 24,21.5" fill="#000" fill-opacity="0.75" stroke-width="0.9" />
+  <g stroke-width="0.55" opacity="0.3">
+    <line x1="17" y1="12.5" x2="31" y2="19.5" />
+    <line x1="31" y1="12.5" x2="17" y2="19.5" />
+  </g>
+</svg>

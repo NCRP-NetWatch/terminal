@@ -1,10 +1,10 @@
 import { unwrap } from "./db.js";
 
 export const NODES = [
-  { id: "command", label: "NODE-0X-COMMAND", title: "Command", description: "Personnel roster, budget ledger, and budget forms." },
-  { id: "watchtower", label: "NODE-01-WATCHTOWER", title: "Watchtower", description: "Authoritative record of successful traces and high-priority investigations." },
-  { id: "library", label: "NODE-02-LIBRARY", title: "Library", description: "Administrative records, directives, and personnel badges." },
-  { id: "schoolhouse", label: "NODE-03-SCHOOLHOUSE", title: "Schoolhouse", description: "Isolated training simulations and compliance exercises." }
+  { id: "command", icon: "command", label: "NODE-0X-COMMAND", title: "Command", description: "Personnel roster, budget ledger, and budget forms." },
+  { id: "watchtower", icon: "watchtower", label: "NODE-01-WATCHTOWER", title: "Watchtower", description: "Authoritative record of successful traces and high-priority investigations." },
+  { id: "library", icon: "library", label: "NODE-02-LIBRARY", title: "Library", description: "Administrative records, directives, and personnel badges." },
+  { id: "schoolhouse", icon: "schoolhouse", label: "NODE-03-SCHOOLHOUSE", title: "Schoolhouse", description: "Isolated training simulations and compliance exercises." }
 ];
 
 const NO_ACCESS = Object.freeze({

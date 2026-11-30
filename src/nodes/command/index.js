@@ -10,10 +10,10 @@ import { createPurchaseForm } from "./purchase-form.js";
 import { createPurchaseRequests } from "./purchase-requests.js";
 
 const VIEWS = [
-  { id: "personnel", label: "PERSONNEL", capability: "personnel.view" },
-  { id: "budget-ledger", label: "BUDGET LEDGER", capability: "budget.view" },
-  { id: "budget-form", label: "BUDGET FORM", capability: ["budget.request", "budget.manage"] },
-  { id: "modify-budget", label: "MODIFY BUDGET", capability: "budget.manage" }
+  { id: "personnel", icon: "personnel", label: "PERSONNEL", capability: "personnel.view" },
+  { id: "budget-ledger", icon: "budget-ledger", label: "BUDGET LEDGER", capability: "budget.view" },
+  { id: "budget-form", icon: "budget-form", label: "BUDGET FORM", capability: ["budget.request", "budget.manage"] },
+  { id: "modify-budget", icon: "modify-budget", label: "MODIFY BUDGET", capability: "budget.manage" }
 ];
 
 const formatAmount = (value) => formatEddies(value, { cents: true });

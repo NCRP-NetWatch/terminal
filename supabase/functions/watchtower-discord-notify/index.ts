@@ -1,7 +1,7 @@
 import { getWorldDateTimePresentation } from "../../../src/rules/dates.js";
 import { plural } from "../../../src/rules/format.js";
 import { MAX_TRACE_BATCH, describeSanction } from "../../../src/rules/watchtower.js";
-import { chunkFieldEmbeds, escapeDiscordText, postDiscordEmbeds } from "../_shared/discord.js";
+import { FIELDS_PER_EMBED, chunkFieldEmbeds, escapeDiscordText, postDiscordEmbeds } from "../_shared/discord.js";
 import { jsonResponse, readJson } from "../_shared/http.js";
 
 type TraceSubmission = {
@@ -25,6 +25,7 @@ const MAX_EMBED_TEXT = 5600;
 const TITLE = "WATCHTOWER // TRACE BATCH";
 const CONTINUED_TITLE = "WATCHTOWER // CONTINUED";
 const DIVIDER = "────────────────────────";
+const FIXED_VALUE_LENGTH = "S: \nA: ".length + `\n${DIVIDER}`.length;
 
 function buildEmbeds(records: TraceSubmission[], agentName: string, submittedAt: string) {
   const worldDateTime = getWorldDateTimePresentation(submittedAt);
@@ -32,17 +33,16 @@ function buildEmbeds(records: TraceSubmission[], agentName: string, submittedAt:
   const description = `Submitted by ${escapeDiscordText(agentName, 80, true)}${dateLabel}\n${plural(records.length, "trace")} submitted.`;
 
   const fieldNames = records.map((record, index) => `#${index + 1} ${escapeDiscordText(record.target_name, 220, true)}`);
-  const baseValueLength = "S: \nA: ".length + `\n${DIVIDER}`.length + 4;
   const fixedTextSize = TITLE.length + description.length
-    + (records.length > 15 ? CONTINUED_TITLE.length : 0)
+    + (records.length > FIELDS_PER_EMBED ? CONTINUED_TITLE.length : 0)
     + fieldNames.reduce((total, value) => total + value.length, 0)
-    + records.length * baseValueLength;
+    + records.length * (FIXED_VALUE_LENGTH + 4);
   const perRecordBudget = Math.max(1, Math.floor((MAX_EMBED_TEXT - fixedTextSize) / records.length));
 
   const fields = records.map((record, index) => {
     const hasNote = Boolean(String(record.note ?? "").trim());
     const sanction = record.sanction ? describeSanction(record.sanction, record.fine_amount) : "";
-    const fixedValue = "S: \nA: ".length + (hasNote ? "\nN: ".length : 0) + (sanction ? `\nX: ${sanction}`.length : 0) + `\n${DIVIDER}`.length;
+    const fixedValue = FIXED_VALUE_LENGTH + (hasNote ? "\nN: ".length : 0) + (sanction ? `\nX: ${sanction}`.length : 0);
     const detailsBudget = Math.max(0, perRecordBudget - fixedValue);
     const status = escapeDiscordText(record.status, Math.min(40, Math.floor(detailsBudget * 0.3)), true);
     const affiliation = escapeDiscordText(record.affiliation, Math.min(60, Math.floor((detailsBudget - status.length) * 0.45)), true);

@@ -26,6 +26,9 @@ export function isInitialDeposit(row) {
   return row.entry_type === "APPROPRIATION" && normalizeCode(row.memo).startsWith(INITIAL_DEPOSIT_MARKER);
 }
 
+export const ledgerMemo = (row) => String(row.memo ?? "").replace(/^\[INITIAL DEPOSIT\]\s*/i, "");
+export const toLedgerEntry = (entry) => entry.entry_type === "INITIAL_DEPOSIT" ? { ...entry, entry_type: "APPROPRIATION", memo: `${INITIAL_DEPOSIT_MARKER} ${entry.memo}` } : entry;
+
 export function getReferenceLabel(entryType) {
   return entryType === "CREDIT" ? "Withdrawal ID" : "Purchase ID";
 }

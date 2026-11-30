@@ -11,7 +11,7 @@ const chevron = (y, accent) =>
 const bar = ([x, width], accent) =>
   `<rect x="${x}" y="-58" width="${width}" height="76" rx="2" fill="#020b12" stroke="${accent}" stroke-width="3"/>`;
 
-export function getRankIcon(iconId, accent = "#00f2fe") {
+export function getRankIcon(iconId, accent) {
   const icon = RANK_ICONS[iconId];
   if (!icon) throw new Error(`No rank icon is configured for ${iconId}`);
   return [...(icon.chevrons ?? []).map((y) => chevron(y, accent)), ...(icon.bars ?? []).map((spec) => bar(spec, accent))].join("");

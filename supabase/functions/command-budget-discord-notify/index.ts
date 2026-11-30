@@ -1,7 +1,7 @@
 import { chunkFieldEmbeds, escapeDiscordText, postDiscordEmbeds } from "../_shared/discord.js";
 import { isUuid, startCallerRequest } from "../_shared/http.js";
 import { getWorldDateTimePresentation } from "../../../src/rules/dates.js";
-import { formatEddies, plural } from "../../../src/rules/format.js";
+import { formatCents, plural } from "../../../src/rules/format.js";
 import { getReferenceLabel } from "../../../src/rules/budget.js";
 
 type LedgerEntry = {
@@ -20,9 +20,7 @@ type LedgerEntry = {
 
 const MAX_ENTRIES = 30;
 
-function money(value: unknown) {
-  return Number.isFinite(Number(value)) ? formatEddies(value, { cents: true }) : "amount unavailable";
-}
+const money = (value: unknown) => Number.isFinite(Number(value)) ? formatCents(value) : "amount unavailable";
 
 Deno.serve(async (request) => {
   const context = await startCallerRequest(request, "COMMAND_BUDGET_DISCORD_WEBHOOK_URL", "Budget notification is not configured");

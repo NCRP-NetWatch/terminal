@@ -23,9 +23,7 @@ export function createControl(field, { value = field.value, label } = {}) {
     input.type = field.type ?? "text";
     if (field.list) input.setAttribute("list", field.list);
   }
-  for (const prop of INPUT_PROPS) {
-    if (field[prop] !== undefined) input[prop] = field[prop];
-  }
+  for (const prop of INPUT_PROPS) if (field[prop] !== undefined) input[prop] = field[prop];
   input.name = field.name;
   input.autocomplete = "off";
   if (field.type !== "select" || options.some((option) => option.value === value)) input.value = value ?? "";
@@ -70,13 +68,10 @@ export function createEntryTable({
     onChange?.(api.rows());
   }
 
-  function addRow(values = {}) {
-    if (rows.length >= maxRows) {
-      onLimit?.(maxRows);
-      return null;
-    }
+  function addRow() {
+    if (rows.length >= maxRows) return onLimit?.(maxRows);
     const number = rows.length + 1;
-    const initial = { ...defaults(), ...values };
+    const initial = defaults();
     const row = { el: element("tr"), inputs: {} };
     for (const column of columns) {
       const td = element("td");
@@ -93,7 +88,6 @@ export function createEntryTable({
     onRowCreate?.(row);
     updateCount();
     onChange?.(api.rows());
-    return row;
   }
 
   function clear() {
@@ -103,7 +97,6 @@ export function createEntryTable({
   }
 
   const api = {
-    addRow,
     clear,
     reset(count = initialRows) {
       clear();
@@ -112,7 +105,7 @@ export function createEntryTable({
     ensureRows() {
       if (!rows.length) api.reset();
     },
-    rows:() => rows.map((row) => ({ ...row, values: readValues(row) })),
+    rows: () => rows.map((row) => ({ ...row, values: readValues(row) })),
     setDisabled(disabled) {
       if (addButton) addButton.disabled = disabled || rows.length >= maxRows;
     }

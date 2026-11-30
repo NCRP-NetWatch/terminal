@@ -1,5 +1,5 @@
 import { renderNavButtons } from "../../ui/navigation.js";
-import { button, cell, element, emptyRow, keyList, part, toned } from "../../ui/dom.js";
+import { button, cell, element, emptyRow, keyList, part, statusCell, toned } from "../../ui/dom.js";
 import { setOptions } from "../../ui/fields.js";
 import { unwrap } from "../../db.js";
 import { getWorldDateLabel, getWorldDateTimePresentation } from "../../rules/dates.js";
@@ -165,7 +165,7 @@ export function createArmorySection({ rootEl, dialog, getSupabaseClient, getAcce
     const itemCell = cell(entry.item_name);
     itemCell.append(element("small", "", withSerial(entry.item_category, entry.item_serial)));
     if (entry.changes) itemCell.append(element("small", "", entry.changes));
-    row.append(cell(time), cell(toned(element("span", "status-tone", entry.action), ACTION_TONES[entry.action])), itemCell, cell(describeArmoryHolder(entry)), cell(entry.actor_name ?? "Unknown agent"), cell(entry.reason ?? "—"));
+    row.append(cell(time), statusCell(entry.action, ACTION_TONES[entry.action]), itemCell, cell(describeArmoryHolder(entry)), cell(entry.actor_name ?? "Unknown agent"), cell(entry.reason ?? "—"));
     return row;
   }
 
@@ -205,7 +205,6 @@ export function createArmorySection({ rootEl, dialog, getSupabaseClient, getAcce
     const count = (id) => items.filter((item) => !id || item.category === id).length;
     const entries = [ALL, ...ARMORY_CATEGORIES].map((entry) => ({ ...entry, label: `${entry.label} (${count(entry.id)})` }));
     renderNavButtons(categoriesEl, manage ? [LOG, ...entries] : entries, { activeId: category, onSelect: selectCategory });
-    renderLog();
     selectCategory(category);
   }
 

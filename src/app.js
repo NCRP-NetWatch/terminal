@@ -60,10 +60,12 @@ let nodeRenderRequestId = 0;
 let homeBadgeRequestId = 0;
 let sessionGeneration = 0;
 
+const say = (text) => { authMessageEl.textContent = text; };
+
 function showAuthGate(message, { signIn = false, signOut = !signIn, agentNameForm = false } = {}) {
   terminalAppEl.hidden = true;
   authGateEl.hidden = false;
-  authMessageEl.textContent = message;
+  say(message);
   signInBtn.hidden = !signIn;
   authSignOutBtn.hidden = !signOut;
   agentNameFormEl.hidden = !agentNameForm;
@@ -144,7 +146,7 @@ async function renderNode(nodeId) {
   renderNodeNav(nodeId);
   hideNodes(nodeId);
 
-  subNavEl.replaceChildren(document.createTextNode("CONNECTING TO NODE…"));
+  subNavEl.replaceChildren("CONNECTING TO NODE…");
   viewEl.hidden = false;
   controller.show?.();
 
@@ -157,7 +159,7 @@ async function renderNode(nodeId) {
     if (requestId !== nodeRenderRequestId) return;
     console.error(error);
     const message = `Unable to load this node. ${error.message ?? error}`;
-    subNavEl.replaceChildren(document.createTextNode(message));
+    subNavEl.replaceChildren(message);
     controller.showError?.(message);
   }
 }
@@ -168,8 +170,7 @@ async function activateSession(session) {
   if (!session?.user) {
     clearTerminalData();
     activeUserId = undefined;
-    showAuthGate("Authenticate with Discord to access your assigned node.", { signIn: true });
-    return;
+    return showAuthGate("Authenticate with Discord to access your assigned node.", { signIn: true });
   }
 
   if (activeUserId !== session.user.id) {
@@ -185,8 +186,7 @@ async function activateSession(session) {
   } catch (error) {
     if (requestId !== sessionRequestId) return;
     console.error(error);
-    showAuthGate("Unable to verify your personnel record. Please try again or contact an administrator.");
-    return;
+    return showAuthGate("Unable to verify your personnel record. Please try again or contact an administrator.");
   }
   if (requestId !== sessionRequestId) return;
 
@@ -212,21 +212,17 @@ async function activateSession(session) {
 
 async function saveAgentName(event) {
   event.preventDefault();
-  if (!access.can("profile.rename")) {
-    authMessageEl.textContent = READ_ONLY_PROFILE;
-    return;
-  }
+  if (!access.can("profile.rename")) return say(READ_ONLY_PROFILE);
   const agentName = agentNameInputEl.value.trim();
   const userId = activeUserId;
   if (!userId) return;
   if (!agentName) {
-    authMessageEl.textContent = "Enter an agent name before saving.";
-    agentNameInputEl.focus();
-    return;
+    say("Enter an agent name before saving.");
+    return agentNameInputEl.focus();
   }
 
   saveAgentNameBtn.disabled = true;
-  authMessageEl.textContent = "Saving your agent name…";
+  say("Saving your agent name…");
 
   let result;
   try {
@@ -238,8 +234,7 @@ async function saveAgentName(event) {
       .maybeSingle();
   } catch (error) {
     console.error(error);
-    authMessageEl.textContent = "Could not save your agent name. Check your connection and try again.";
-    return;
+    return say("Could not save your agent name. Check your connection and try again.");
   } finally {
     saveAgentNameBtn.disabled = false;
   }
@@ -247,8 +242,7 @@ async function saveAgentName(event) {
   if (activeUserId !== userId) return;
   if (result.error || !result.data) {
     console.error(result.error);
-    authMessageEl.textContent = "Could not save your agent name. Please try again or contact an administrator.";
-    return;
+    return say("Could not save your agent name. Please try again or contact an administrator.");
   }
 
   await activateSession({ user: { id: userId } });
@@ -256,11 +250,11 @@ async function saveAgentName(event) {
 
 async function signInWithDiscord() {
   signInBtn.disabled = true;
-  authMessageEl.textContent = "Redirecting to Discord…";
+  say("Redirecting to Discord…");
   const redirectTo = `${window.location.origin}${window.location.pathname}`;
   const { error } = await supabaseClient.auth.signInWithOAuth({ provider: "discord", options: { redirectTo } });
   if (error) {
-    authMessageEl.textContent = `Discord sign-in failed. ${error.message}`;
+    say(`Discord sign-in failed. ${error.message}`);
     signInBtn.disabled = false;
   }
 }
@@ -268,7 +262,7 @@ async function signInWithDiscord() {
 async function signOut() {
   if (!supabaseClient) return;
   const { error } = await supabaseClient.auth.signOut();
-  if (error) authMessageEl.textContent = `Could not sign out. ${error.message}`;
+  if (error) say(`Could not sign out. ${error.message}`);
 }
 
 async function init() {

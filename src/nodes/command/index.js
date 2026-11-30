@@ -1,8 +1,8 @@
 import { createSectionSwitcher } from "../../ui/navigation.js";
 import { button, part, sectionsOf } from "../../ui/dom.js";
 import { unwrap } from "../../db.js";
-import { formatEddies, normalizeCode } from "../../rules/format.js";
-import { aggregateBudgetRows, getOpenCommitments, validateLedgerBatch } from "../../rules/budget.js";
+import { normalizeCode } from "../../rules/format.js";
+import { aggregateBudgetRows, getOpenCommitments, toLedgerEntry, validateLedgerBatch } from "../../rules/budget.js";
 import { createBudgetView } from "./budget-view.js";
 import { createModifyBudget } from "./modify-budget.js";
 import { createPersonnelRoster } from "./personnel-roster.js";
@@ -15,8 +15,6 @@ const VIEWS = [
   { id: "budget-form", icon: "budget-form", label: "BUDGET FORM", capability: ["budget.request", "budget.manage"] },
   { id: "modify-budget", icon: "modify-budget", label: "MODIFY BUDGET", capability: "budget.manage" }
 ];
-
-const formatAmount = (value) => formatEddies(value, { cents: true });
 
 export function createCommandNode({ viewEl, subNavEl, dialog, activeNodeNames, getSupabaseClient, getAccess, can }) {
   const sections = sectionsOf(viewEl);
@@ -69,10 +67,10 @@ export function createCommandNode({ viewEl, subNavEl, dialog, activeNodeNames, g
   }
 
   async function notifyPosted(ledgerId) {
-    if (!ledgerId) return true;
+    if (!ledgerId) return "";
     const notified = await notifyBudget([ledgerId]);
     await loadLedger();
-    return notified;
+    return notified ? "" : " Discord notification could not be sent.";
   }
 
   function reportNotification(messageElement, ledgerIds, successText, sent) {
@@ -93,16 +91,7 @@ export function createCommandNode({ viewEl, subNavEl, dialog, activeNodeNames, g
     const userId = getAccess().userId;
     if (!userId) return fail("Your authenticated profile could not be identified.");
 
-    const batch = validation.entries.map((entry) => {
-      const initial = entry.entry_type === "INITIAL_DEPOSIT";
-      return {
-        id: crypto.randomUUID(),
-        ...entry,
-        entry_type: initial ? "APPROPRIATION" : entry.entry_type,
-        memo: initial ? `[INITIAL DEPOSIT] ${entry.memo}` : entry.memo,
-        recorded_by: userId
-      };
-    });
+    const batch = validation.entries.map((entry) => ({ id: crypto.randomUUID(), ...toLedgerEntry(entry), recorded_by: userId }));
     submitButton.disabled = true;
     messageElement.textContent = "Posting…";
     try {
@@ -125,8 +114,7 @@ export function createCommandNode({ viewEl, subNavEl, dialog, activeNodeNames, g
     dialog,
     getLedgerRows: () => ledgerRows,
     getBudgetSummary: () => budgetSummary,
-    getAgentName,
-    formatAmount
+    getAgentName
   });
   const modifyBudget = createModifyBudget({ rootEl: sections["modify-budget"], isFinanceUser, postLedgerEntries });
   const purchaseRequests = createPurchaseRequests({
@@ -135,7 +123,6 @@ export function createCommandNode({ viewEl, subNavEl, dialog, activeNodeNames, g
     getSupabaseClient,
     getAgentName,
     isFinanceUser,
-    formatAmount,
     notifyPosted
   });
 
@@ -157,8 +144,7 @@ export function createCommandNode({ viewEl, subNavEl, dialog, activeNodeNames, g
     getFundSummary: (fundCode) => budgetSummary.rows.find((row) => row.fund_code === normalizeCode(fundCode)),
     postLedgerEntries,
     notifyPosted,
-    reloadPurchaseRequests: loadRequestLog,
-    formatAmount
+    reloadPurchaseRequests: loadRequestLog
   });
 
   return {

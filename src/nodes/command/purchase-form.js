@@ -1,7 +1,7 @@
 import { fillDatalist, keyList, part } from "../../ui/dom.js";
 import { firstRow, unwrap } from "../../db.js";
 import { getWorldFiscalYear } from "../../rules/dates.js";
-import { compareText, normalizeCode } from "../../rules/format.js";
+import { compareText, formatCents, normalizeCode } from "../../rules/format.js";
 import { OBJECT_CODES, findFundOwnerNode, getReferenceLabel } from "../../rules/budget.js";
 
 const REQUEST_ACTIONS = ["commit", "payNow"];
@@ -24,8 +24,7 @@ export function createPurchaseForm({
   getFundSummary,
   postLedgerEntries,
   notifyPosted,
-  reloadPurchaseRequests,
-  formatAmount
+  reloadPurchaseRequests
 }) {
   const form = part(rootEl, "budget-form");
   const actionInput = part(form, "purchase-action");
@@ -64,18 +63,16 @@ export function createPurchaseForm({
       if (!purchase) return "Select an open purchase.";
       const cash = getFundSummary(purchase.fund_code)?.actuals || 0;
       const exceeds = Number.isFinite(amount) && (amount > purchase.open_amount || (action === "pay" && amount > cash));
-      return `Purchase ID ${purchase.ref_id} · Open ${formatAmount(purchase.open_amount)} · Cash ${formatAmount(cash)}${exceedsNote(exceeds)}`;
+      return `Purchase ID ${purchase.ref_id} · Open ${formatCents(purchase.open_amount)} · Cash ${formatCents(cash)}${exceedsNote(exceeds)}`;
     }
     const fund = getFundSummary(fundInput.value);
     if (!fund) return "Select a Fund with an initial deposit.";
     const addsCash = action === "addMoney";
     const exceeds = DETAIL_ACTIONS.includes(action) && Number.isFinite(amount) && amount > fund.available;
-    return `${addsCash ? "Cash" : "Available"} ${formatAmount((addsCash ? fund.actuals : fund.available) || 0)}${exceedsNote(exceeds)}`;
+    return `${addsCash ? "Cash" : "Available"} ${formatCents(addsCash ? fund.actuals : fund.available)}${exceedsNote(exceeds)}`;
   }
 
-  function updateSummary() {
-    summary.textContent = summaryText();
-  }
+  const updateSummary = () => { summary.textContent = summaryText(); };
 
   function updateFields() {
     const finance = isFinanceUser();
@@ -119,7 +116,7 @@ export function createPurchaseForm({
     const selectedPurchaseId = openPurchaseInput.value;
     const openPurchases = getOpenCommitments();
     openPurchaseInput.replaceChildren(new Option("Choose Purchase ID", ""), ...openPurchases.map((purchase) => new Option(
-      `${purchase.ref_id} · ${purchase.fund_code} · ${purchase.division || "NODE"} / ${purchase.object_code || "OBJCODE"} · Open ${formatAmount(purchase.open_amount)}`,
+      `${purchase.ref_id} · ${purchase.fund_code} · ${purchase.division || "NODE"} / ${purchase.object_code || "OBJCODE"} · Open ${formatCents(purchase.open_amount)}`,
       purchase.id
     )));
     if (openPurchases.some((purchase) => purchase.id === selectedPurchaseId)) openPurchaseInput.value = selectedPurchaseId;
@@ -151,7 +148,7 @@ export function createPurchaseForm({
 
     const purchaseId = createPurchaseId("P");
     submitButton.disabled = true;
-    message.textContent = "Submitting purchase…";
+    say("Submitting purchase…");
     try {
       const result = firstRow(await unwrap(getSupabaseClient().rpc("submit_command_purchase_request", {
         p_purchase_id: purchaseId,
@@ -164,14 +161,12 @@ export function createPurchaseForm({
         p_memo: reason
       })));
       const approved = result?.final_status === "APPROVED";
-      const notified = !approved || await notifyPosted(result.posted_ledger_entry_id);
+      const notice = approved ? await notifyPosted(result.posted_ledger_entry_id) : "";
       await reloadPurchaseRequests();
       resetForm();
       actionInput.value = "commit";
       updateFields();
-      return approved
-        ? `Purchase ${purchaseId} approved and posted automatically.${notified ? "" : " Discord notification could not be sent."}`
-        : `Purchase ${purchaseId} submitted for FINANCE approval.`;
+      return approved ? `Purchase ${purchaseId} approved and posted automatically.${notice}` : `Purchase ${purchaseId} submitted for FINANCE approval.`;
     } catch (error) {
       return `Could not submit the purchase. ${error.message || "Try again."}`;
     } finally {

@@ -1,6 +1,6 @@
 import { getVisibleNotes, isLogNote, normalizeNotes } from "../../rules/watchtower.js";
-import { cell, element, fillDatalist, linkButton, part, statList, toned } from "../../ui/dom.js";
-import { compareText, sortByControl } from "../../rules/format.js";
+import { cell, element, fillDatalist, linkButton, part, statList, statusCell, toned } from "../../ui/dom.js";
+import { compareText, foldText, sortByControl, textMatcher } from "../../rules/format.js";
 import { buildRunnerFileView } from "./case-file.js";
 
 export function createWatchtowerDatabase({
@@ -48,11 +48,8 @@ export function createWatchtowerDatabase({
   }
 
   function renderRows() {
-    const query = searchEl.value.trim().toLowerCase();
-    const matches = searchableRecords
-      .filter(({ fields }) => fields.some((value) => value.includes(query)))
-      .map(({ row }) => row);
-    const rows = sortByControl(matches, sortEl.value, {
+    const matches = textMatcher(searchEl.value);
+    const rows = sortByControl(searchableRecords.filter(({ fields }) => matches(fields)).map(({ row }) => row), sortEl.value, {
       numericFields: ["traces"],
       tiebreak: (a, b) => compareText(a.name, b.name)
     });
@@ -70,7 +67,7 @@ export function createWatchtowerDatabase({
         nameButton.append(marker);
       }
       const tableRow = toned(element("tr"), tone);
-      tableRow.append(cell(nameButton), cell(row.affiliation ?? ""), toned(cell(row.status ?? "", tone && "status-tone"), tone), cell(row.traces ?? ""));
+      tableRow.append(cell(nameButton), cell(row.affiliation ?? ""), statusCell(row.status ?? "", tone), cell(row.traces ?? ""));
       return tableRow;
     }));
   }
@@ -80,7 +77,7 @@ export function createWatchtowerDatabase({
       const values = new Map();
       for (const record of records) {
         const value = String(record[field] ?? "").trim();
-        const key = value.toLocaleLowerCase();
+        const key = foldText(value);
         if (value && !values.has(key)) values.set(key, value);
       }
       fillDatalist(listEl, [...values.values()].sort(compareText));
@@ -99,11 +96,7 @@ export function createWatchtowerDatabase({
         notesByRow.set(row, normalizeNotes(row.notes));
         const visible = getVisibleNotes(getNotes(row));
         if (visible.some((note) => !isLogNote(note))) annotated.add(row);
-        return {
-          row,
-          fields: [row.name, row.affiliation, row.traces, row.status, ...visible.map((note) => note.text)]
-            .map((value) => String(value ?? "").toLowerCase())
-        };
+        return { row, fields: [row.name, row.affiliation, row.traces, row.status, ...visible.map((note) => note.text)] };
       });
       updateSuggestions();
       renderRows();

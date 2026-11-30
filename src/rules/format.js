@@ -1,9 +1,13 @@
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
-const wholeEddies = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
-const exactEddies = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const eddies = (formatter) => (value) => `€$${formatter.format(Number(value) || 0)}`;
 
-export function formatEddies(value, { cents = false } = {}) {
-  return `€$${(cents ? exactEddies : wholeEddies).format(Number(value) || 0)}`;
+export const formatEddies = eddies(new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }));
+export const formatCents = eddies(new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+export const foldText = (value) => String(value ?? "").trim().toLocaleLowerCase();
+
+export function textMatcher(query) {
+  const needle = foldText(query);
+  return (values) => !needle || values.some((value) => foldText(value).includes(needle));
 }
 
 export function compareText(a, b) {

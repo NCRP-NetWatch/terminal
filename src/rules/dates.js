@@ -21,7 +21,4 @@ export const getWorldFiscalYear = () => new Date().getFullYear() + WORLD_YEAR_OF
 export const getWorldDatePresentation = (value) => presentWorldDate(value, WORLD_DATE_FORMATTER, 10);
 export const getWorldDateTimePresentation = (value) => presentWorldDate(value, WORLD_DATETIME_FORMATTER);
 export const getWorldDateLabel = (value, fallback = value ?? "") => getWorldDatePresentation(value)?.label ?? fallback;
-
-export function getWorldDateSortValue(value) {
-  return parseSourceDate(value)?.valueOf() ?? null;
-}
+export const getWorldDateSortValue = (value) => parseSourceDate(value)?.valueOf() ?? null;

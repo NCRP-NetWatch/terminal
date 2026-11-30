@@ -77,14 +77,10 @@ export function validateSanction({ sanction, amount }, traceCount) {
   if (!sanction) return "";
   const rule = SANCTIONS[sanction];
   if (!rule) return "Choose a listed sanction.";
-  if (traceCount < rule.minTraces) {
-    return `${rule.label} needs ${rule.minTraces} confirmed traces; this would be trace ${traceCount}.`;
-  }
-  if (sanction === "FINE") {
-    const value = Number(amount);
-    if (!Number.isInteger(value) || value < FINE_RANGE.min || value > FINE_RANGE.max) {
-      return `Fines must be a whole amount from ${formatEddies(FINE_RANGE.min)} to ${formatEddies(FINE_RANGE.max)}.`;
-    }
+  if (traceCount < rule.minTraces) return `${rule.label} needs ${rule.minTraces} confirmed traces; this would be trace ${traceCount}.`;
+  const fine = Number(amount);
+  if (sanction === "FINE" && !(Number.isInteger(fine) && fine >= FINE_RANGE.min && fine <= FINE_RANGE.max)) {
+    return `Fines must be a whole amount from ${formatEddies(FINE_RANGE.min)} to ${formatEddies(FINE_RANGE.max)}.`;
   }
   return "";
 }

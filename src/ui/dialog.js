@@ -32,7 +32,7 @@ function renderField(field) {
       input.name = field.name;
       input.value = option.value;
       input.checked = Boolean(field.value?.includes(option.value));
-      label.append(input, document.createTextNode(` ${option.label}`));
+      label.append(input, ` ${option.label}`);
       group.append(label);
     }
     return group;
@@ -60,6 +60,7 @@ function renderForm(block) {
   const message = element("p", "status-line");
   message.setAttribute("role", "status");
   message.setAttribute("aria-live", "polite");
+  const say = (text) => { message.textContent = text; };
   const submit = element("button", "button-primary", block.submitLabel ?? "Save");
   submit.type = "submit";
   const fields = element("div", "field-grid");
@@ -72,16 +73,13 @@ function renderForm(block) {
     event.preventDefault();
     const values = readFormValues(form, block.fields);
     const missing = block.fields.find((field) => field.required && !(Array.isArray(values[field.name]) ? values[field.name].length : values[field.name]));
-    if (missing) {
-      message.textContent = `${missing.label} is required.`;
-      return;
-    }
+    if (missing) return say(`${missing.label} is required.`);
     submit.disabled = true;
-    message.textContent = "Saving…";
+    say("Saving…");
     try {
       await block.onSubmit(values);
     } catch (error) {
-      message.textContent = `Not saved. ${error.message ?? "Try again."}`;
+      say(`Not saved. ${error.message ?? "Try again."}`);
       submit.disabled = false;
     }
   });
@@ -113,12 +111,11 @@ const BLOCK_RENDERERS = {
     tablist.setAttribute("role", "tablist");
     if (block.heading) tablist.setAttribute("aria-label", block.heading);
     const remembered = state.tabs.get(block.id);
-    let active = block.tabs.some((tab) => tab.id === remembered) ? remembered : block.tabs[0]?.id;
+    const active = block.tabs.some((tab) => tab.id === remembered) ? remembered : block.tabs[0]?.id;
     const buttons = [];
     const panels = [];
 
     const select = (id, focus = false) => {
-      active = id;
       if (block.id) state.tabs.set(block.id, id);
       block.tabs.forEach((tab, index) => {
         const selected = tab.id === id;

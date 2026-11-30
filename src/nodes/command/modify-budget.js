@@ -55,7 +55,7 @@ export function createModifyBudget({ rootEl, isFinanceUser, postLedgerEntries })
     if (!isFinanceUser()) return;
     const entries = table.rows()
       .map((row) => row.values)
-      .filter((entry) => ["fund_code", "entry_type", "amount"].some((key) => String(entry[key] || "").trim()));
+      .filter((entry) => ["fund_code", "entry_type", "amount"].some((key) => entry[key]));
     if (!entries.length) {
       message.textContent = "Add at least one entry.";
       return;

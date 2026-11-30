@@ -1,18 +1,17 @@
 import { element, part } from "../../ui/dom.js";
 import { createEntryTable, setOptions } from "../../ui/fields.js";
-import { plural } from "../../rules/format.js";
+import { foldText, plural } from "../../rules/format.js";
 import { FINE_RANGE, MAX_TRACE_BATCH, NOTE_MAX_LENGTH, RUNNER_FIELDS, SANCTIONS, getSanctionTier, validateSanction } from "../../rules/watchtower.js";
 import { getCaseState } from "./case-file.js";
 
 const INITIAL_ROW_COUNT = 10;
 const DETAIL_FIELDS = ["affiliation", "status"];
-const nameKey = (value) => String(value ?? "").trim().toLocaleLowerCase();
 
 function projectTraceCounts(names, records) {
-  const saved = new Map(records.map((record) => [nameKey(record.name), Math.max(0, Number(record.traces) || 0)]));
+  const saved = new Map(records.map((record) => [foldText(record.name), Math.max(0, Number(record.traces) || 0)]));
   const pending = new Map();
   return names.map((name) => {
-    const key = nameKey(name);
+    const key = foldText(name);
     if (!key) return 0;
     const count = (saved.get(key) ?? 0) + (pending.get(key) ?? 0) + 1;
     pending.set(key, (pending.get(key) ?? 0) + 1);
@@ -76,8 +75,9 @@ export function createTraceRecorder({
   const recorderFormEl = part(rootEl, "recorder-form");
   const submitBatchBtn = part(rootEl, "submit");
   const recorderMessageEl = part(rootEl, "recorder-message");
+  const say = (text) => { recorderMessageEl.textContent = text; };
   const statusOptions = () => [{ value: "", label: "—" }, ...getStatuses().options()];
-  const findRecord = (name) => getRecords().find((record) => nameKey(record.name) === nameKey(name));
+  const findRecord = (name) => getRecords().find((record) => foldText(record.name) === foldText(name));
   const getRowCounts = (rows) => projectTraceCounts(rows.map((row) => row.values.name), getRecords());
 
   function describeTarget(name, chosenStatus) {
@@ -159,12 +159,10 @@ export function createTraceRecorder({
       row.tierEl.setAttribute("aria-hidden", "true");
       row.inputs.amount.after(row.tierEl);
       attachAutofill(row);
-      recorderMessageEl.textContent = "";
+      say("");
     },
     onChange: refreshRows,
-    onLimit: (max) => {
-      recorderMessageEl.textContent = `A batch can contain up to ${max} rows.`;
-    }
+    onLimit: (max) => say(`A batch can contain up to ${max} rows.`)
   });
 
   function collectEntries() {
@@ -202,24 +200,18 @@ export function createTraceRecorder({
     event.preventDefault();
     if (!canRecord()) return;
     const { entries, error } = collectEntries();
-    if (error) {
-      recorderMessageEl.textContent = error;
-      return;
-    }
+    if (error) return say(error);
 
     table.setDisabled(true);
     submitBatchBtn.disabled = true;
-    recorderMessageEl.textContent = "Submitting trace batch…";
+    say("Submitting trace batch…");
     try {
       const { results, refreshed } = await onSubmitTraceBatch(entries);
       table.reset();
-      recorderMessageEl.textContent = [
-        ...describeResults(results),
-        refreshed ? "Watchtower is up to date." : "Saved; the database view will refresh next time you open it."
-      ].join("\n");
+      say([...describeResults(results), refreshed ? "Watchtower is up to date." : "Saved; the database view will refresh next time you open it."].join("\n"));
     } catch (submitError) {
       console.error(submitError);
-      recorderMessageEl.textContent = `Trace batch was not submitted. ${submitError.message ?? "Check your connection and try again."}`;
+      say(`Trace batch was not submitted. ${submitError.message ?? "Check your connection and try again."}`);
     } finally {
       submitBatchBtn.disabled = false;
       table.setDisabled(false);
@@ -230,7 +222,7 @@ export function createTraceRecorder({
     ensureRows: table.ensureRows,
     clear() {
       table.clear();
-      recorderMessageEl.textContent = "";
+      say("");
     },
     refresh() {
       const options = statusOptions();

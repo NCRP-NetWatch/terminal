@@ -1,5 +1,5 @@
 export const DISCORD_EMBED_COLOR = 0x00dbe8;
-const FIELDS_PER_EMBED = 15;
+export const FIELDS_PER_EMBED = 15;
 
 export function escapeDiscordText(value, maxLength = 120, useEllipsis = false) {
   const clean = String(value ?? "")

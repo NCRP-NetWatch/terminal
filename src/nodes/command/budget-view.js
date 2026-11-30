@@ -1,6 +1,6 @@
-import { cell, element, linkButton, part, statList, toned } from "../../ui/dom.js";
-import { plural, sortByControl } from "../../rules/format.js";
-import { filterBudgetSummary, getAuditTrail, getEntryLabel, getReferenceLabel, isInitialDeposit } from "../../rules/budget.js";
+import { cell, element, linkButton, part, statList, statusCell, toned } from "../../ui/dom.js";
+import { formatCents, plural, sortByControl, textMatcher } from "../../rules/format.js";
+import { filterBudgetSummary, getAuditTrail, getEntryLabel, getReferenceLabel, isInitialDeposit, ledgerMemo } from "../../rules/budget.js";
 
 const BUDGET_TONES = {
   "OVER COMMITTED": "danger",
@@ -10,7 +10,7 @@ const BUDGET_TONES = {
   "NO INITIAL DEPOSIT": "neutral"
 };
 
-export function createBudgetView({ rootEl, dialog, getLedgerRows, getBudgetSummary, getAgentName, formatAmount }) {
+export function createBudgetView({ rootEl, dialog, getLedgerRows, getBudgetSummary, getAgentName }) {
   const bodyEl = part(rootEl, "budget-body");
   const statusEl = part(rootEl, "budget-status");
   const fundFilter = part(rootEl, "budget-fund");
@@ -22,8 +22,8 @@ export function createBudgetView({ rootEl, dialog, getLedgerRows, getBudgetSumma
     const location = [row.division, row.object_code].filter(Boolean).join(" / ");
     const reference = row.ref_id ? `${getReferenceLabel(row.entry_type).toUpperCase()} ${row.ref_id}` : "";
     return {
-      title: `${getEntryLabel(row)} — ${formatAmount(Number(row.amount))}`,
-      text: (row.memo || "").replace(/^\[INITIAL DEPOSIT\]\s*/i, "") || "No reason recorded.",
+      title: `${getEntryLabel(row)} — ${formatCents(row.amount)}`,
+      text: ledgerMemo(row) || "No reason recorded.",
       addedAt: row.created_at,
       author: getAgentName(row.recorded_by) || (isInitialDeposit(row) && !row.recorded_by ? "SYSTEM" : "Unknown agent"),
       meta: [`FY ${row.fiscal_year}`, location, reference].filter(Boolean).join(" · ")
@@ -41,13 +41,12 @@ export function createBudgetView({ rootEl, dialog, getLedgerRows, getBudgetSumma
   function render() {
     const result = filterBudgetSummary(getBudgetSummary(), fundFilter.value);
     statList([
-      { label: "Held Funds", value: formatAmount(result.totalEncumbered) },
-      { label: "Gross Balance", value: formatAmount(result.totalActuals) },
-      { label: "Available", value: formatAmount(result.totalAvailable) }
+      { label: "Held Funds", value: formatCents(result.totalEncumbered) },
+      { label: "Gross Balance", value: formatCents(result.totalActuals) },
+      { label: "Available", value: formatCents(result.totalAvailable) }
     ], totals);
-    const query = search.value.trim().toLocaleLowerCase();
-    const matches = result.rows.filter((row) => [row.fund_code, row.node].join(" ").toLocaleLowerCase().includes(query));
-    const shown = sortByControl(matches, sort.value, { numericFields: ["available"] });
+    const matches = textMatcher(search.value);
+    const shown = sortByControl(result.rows.filter((row) => matches([`${row.fund_code} ${row.node}`])), sort.value, { numericFields: ["available"] });
 
     bodyEl.replaceChildren(...shown.map((row) => {
       const tone = BUDGET_TONES[row.status];
@@ -55,10 +54,10 @@ export function createBudgetView({ rootEl, dialog, getLedgerRows, getBudgetSumma
       tr.append(
         cell(linkButton(row.fund_code, `View budget history for fund ${row.fund_code}`, () => openAudit(row.fund_code))),
         cell(row.node || "—"),
-        cell(row.actuals === undefined ? "—" : formatAmount(row.actuals)),
-        cell(formatAmount(row.encumbered)),
-        cell(row.available === undefined ? "—" : formatAmount(row.available)),
-        toned(cell(row.status, tone && "status-tone"), tone)
+        cell(row.actuals === undefined ? "—" : formatCents(row.actuals)),
+        cell(formatCents(row.encumbered)),
+        cell(row.available === undefined ? "—" : formatCents(row.available)),
+        statusCell(row.status, tone)
       );
       return tr;
     }));

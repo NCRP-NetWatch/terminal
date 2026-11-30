@@ -1,5 +1,5 @@
 import { getWorldDateLabel as dateLabel } from "../../rules/dates.js";
-import { formatEddies, plural } from "../../rules/format.js";
+import { foldText, formatEddies, plural } from "../../rules/format.js";
 import { CASE_KINDS, FINE_RANGE, NOTE_KINDS, NOTE_MAX_LENGTH, RUNNER_FIELDS, describeSanction, getSanctionTier, isLogNote } from "../../rules/watchtower.js";
 
 const CASE_GROUNDS = Object.freeze([
@@ -46,7 +46,7 @@ function getAssociates(notes) {
   const byName = new Map();
   for (const note of notes) {
     if (note.kind !== NOTE_KINDS.ASSOCIATE || !note.details.name) continue;
-    byName.set(String(note.details.name).trim().toLocaleLowerCase(), note);
+    byName.set(foldText(note.details.name), note);
   }
   const associates = [...byName.values()];
   return {

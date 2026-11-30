@@ -33,6 +33,8 @@ export function toned(node, tone) {
   return node;
 }
 
+export const statusCell = (text, tone) => toned(cell(text, tone && "status-tone"), tone);
+
 export function statList(stats, list = element("dl", "stat-strip")) {
   list.replaceChildren(...stats.map((stat) => {
     const item = element("div", "stat");

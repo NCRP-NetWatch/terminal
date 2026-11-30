@@ -2,11 +2,12 @@ import { button, cell, element, emptyRow } from "../../ui/dom.js";
 import { createControl } from "../../ui/fields.js";
 import { firstRow, unwrap } from "../../db.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
+import { formatCents } from "../../rules/format.js";
 
 const ACTION_NAMES = { ENCUMBRANCE: "Hold funds", PURCHASE: "Record paid purchase" };
 const NOTE_FIELD = { name: "review_note", className: "field-search", maxLength: 500, placeholder: "Optional review note" };
 
-export function createPurchaseRequests({ bodyEl, messageEl, getSupabaseClient, getAgentName, isFinanceUser, formatAmount, notifyPosted }) {
+export function createPurchaseRequests({ bodyEl, messageEl, getSupabaseClient, getAgentName, isFinanceUser, notifyPosted }) {
   function renderRequest(request) {
     const row = element("tr");
     const reasonCell = cell(request.memo || "");
@@ -30,7 +31,7 @@ export function createPurchaseRequests({ bodyEl, messageEl, getSupabaseClient, g
       cell(`${request.purchase_id} · ${ACTION_NAMES[request.entry_type] ?? request.entry_type}`),
       cell(`${request.fund_code} / ${request.division || "NODE"}`),
       cell(request.object_code),
-      cell(formatAmount(Number(request.amount))),
+      cell(formatCents(request.amount)),
       reasonCell,
       statusCell
     );
@@ -60,11 +61,9 @@ export function createPurchaseRequests({ bodyEl, messageEl, getSupabaseClient, g
         p_decision: decision,
         p_note: noteInput.value.trim() || null
       })));
-      const notified = !approved || await notifyPosted(result?.posted_ledger_entry_id);
+      const notice = approved ? await notifyPosted(result?.posted_ledger_entry_id) : "";
       await load();
-      messageEl.textContent = approved
-        ? `Budget request ${request.purchase_id} approved and added to the budget ledger.${notified ? "" : " Discord notification could not be sent."}`
-        : `Budget request ${request.purchase_id} rejected.`;
+      messageEl.textContent = approved ? `Budget request ${request.purchase_id} approved and added to the budget ledger.${notice}` : `Budget request ${request.purchase_id} rejected.`;
     } catch (error) {
       messageEl.textContent = `Could not ${decision.toLowerCase()} the request. ${error.message || "Try again."}`;
       decisionButton.disabled = false;

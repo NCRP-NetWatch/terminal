@@ -104,7 +104,7 @@
           <p class="intro">Select a name to open its file. Targets marked * have notes on record.</p>
         </div>
         <div class="filter-bar">
-          <input class="field-search" data-part="search" type="search" autocomplete="off" aria-label="Search Watchtower Database" placeholder="Search name, affiliation, traces, or status..." />
+          <input class="field-search" data-part="search" name="trace_search" type="search" autocomplete="off" aria-label="Search Watchtower Database" placeholder="Search name, affiliation, traces, or status..." />
           <label for="dbSort">Sort by</label>
           <select id="dbSort" class="field-compact" data-part="sort" autocomplete="off" aria-label="Sort by Watchtower entries">
             <option value="name-asc">Name (A–Z)</option>
@@ -179,7 +179,7 @@
           </aside>
           <div class="stack">
             <div class="filter-bar" data-part="armory-items-filter">
-              <input class="field-search" data-part="armory-search" type="search" autocomplete="off" aria-label="Search armory" placeholder="Search item, serial, notes, or holder..." />
+              <input class="field-search" data-part="armory-search" name="armory_search" type="search" autocomplete="off" aria-label="Search armory" placeholder="Search item, serial, notes, or holder..." />
               <label for="armoryView">Show</label>
               <select id="armoryView" class="field-compact" data-part="armory-view" autocomplete="off">
                 <option value="all">All items</option>
@@ -189,7 +189,7 @@
               </select>
             </div>
             <div class="filter-bar" data-part="armory-log-filter" hidden>
-              <input class="field-search" data-part="armory-log-search" type="search" autocomplete="off" aria-label="Search armory log" placeholder="Search item, serial, agent, action, or reason..." />
+              <input class="field-search" data-part="armory-log-search" name="armory_log_search" type="search" autocomplete="off" aria-label="Search armory log" placeholder="Search item, serial, agent, action, or reason..." />
             </div>
             <p class="status-line" data-part="armory-status" role="status" aria-live="polite"></p>
             <div class="card-grid" data-part="armory-items" aria-live="polite"></div>
@@ -250,8 +250,8 @@
           </div>
         </div>
         <div class="filter-bar">
-          <label>Fund <input class="field-compact" data-part="budget-fund" list="budgetFundSuggestions" autocomplete="off" placeholder="All funds"></label>
-          <input class="field-search" data-part="budget-search" type="search" autocomplete="off" aria-label="Search budget funds" placeholder="Search fund or NODE">
+          <label>Fund <input class="field-compact" data-part="budget-fund" name="fund_filter" list="budgetFundSuggestions" autocomplete="off" placeholder="All funds"></label>
+          <input class="field-search" data-part="budget-search" name="fund_search" type="search" autocomplete="off" aria-label="Search budget funds" placeholder="Search fund or NODE">
           <label for="budgetSort">Sort by</label>
           <select id="budgetSort" class="field-compact" data-part="budget-sort" autocomplete="off" aria-label="Sort budget funds">
             <option value="fund_code-asc">Fund (A–Z)</option>
@@ -281,7 +281,7 @@
             <datalist id="purchaseFundSuggestions" data-part="purchase-fund-suggestions"></datalist>
             <div class="field-grid">
               <label class="field">Action
-                <select class="field-compact" data-part="purchase-action" autocomplete="off">
+                <select class="field-compact" name="budget_action" autocomplete="off">
                   <option value="addMoney">Add money</option>
                   <option value="commit">Hold funds</option>
                   <option value="payNow">Record paid purchase</option>
@@ -291,13 +291,13 @@
                 </select>
               </label>
               <div class="field-grid field-wide" data-part="new-purchase-fields">
-                <label class="field">Fund <input class="field-compact" data-part="purchase-fund" list="purchaseFundSuggestions" autocomplete="off" maxlength="40" required></label>
-                <label class="field">NODE <select class="field-compact" data-part="purchase-node" autocomplete="off" required></select></label>
-                <label class="field">OBJCODE <input class="field-compact" data-part="purchase-object" list="budgetObjectSuggestions" autocomplete="off" required></label>
+                <label class="field">Fund <input class="field-compact" name="fund_code" list="purchaseFundSuggestions" autocomplete="off" maxlength="40" required></label>
+                <label class="field">NODE <select class="field-compact" name="division" autocomplete="off" required></select></label>
+                <label class="field">OBJCODE <input class="field-compact" name="object_code" list="budgetObjectSuggestions" autocomplete="off" required></label>
               </div>
-              <label class="field field-wide" data-part="existing-purchase-field" hidden>Open Purchase <select class="field-compact" data-part="purchase-open" autocomplete="off"></select></label>
-              <label class="field">Amount (€$) <input class="field-compact" data-part="purchase-amount" type="number" autocomplete="off" min="0.01" step="0.01" required></label>
-              <label class="field">Reason <input class="field-compact" data-part="purchase-reason" autocomplete="off" maxlength="500" required></label>
+              <label class="field field-wide" data-part="existing-purchase-field" hidden>Open Purchase <select class="field-compact" name="open_purchase" autocomplete="off"></select></label>
+              <label class="field">Amount (€$) <input class="field-compact" name="amount" type="number" autocomplete="off" min="0.01" step="0.01" required></label>
+              <label class="field">Reason <input class="field-compact" name="reason" autocomplete="off" maxlength="500" required></label>
             </div>
             <p class="status-line" data-part="purchase-summary" role="status" aria-live="polite"></p>
             <div class="form-actions">

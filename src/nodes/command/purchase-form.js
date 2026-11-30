@@ -27,15 +27,9 @@ export function createPurchaseForm({
   reloadPurchaseRequests
 }) {
   const form = part(rootEl, "budget-form");
-  const actionInput = part(form, "purchase-action");
+  const { budget_action: actionInput, fund_code: fundInput, division: nodeInput, object_code: objectInput, open_purchase: openPurchaseInput, amount: amountInput, reason: reasonInput } = form.elements;
   const newPurchaseFields = part(form, "new-purchase-fields");
   const existingPurchaseField = part(form, "existing-purchase-field");
-  const fundInput = part(form, "purchase-fund");
-  const nodeInput = part(form, "purchase-node");
-  const objectInput = part(form, "purchase-object");
-  const openPurchaseInput = part(form, "purchase-open");
-  const amountInput = part(form, "purchase-amount");
-  const reasonInput = part(form, "purchase-reason");
   const summary = part(form, "purchase-summary");
   const message = part(form, "purchase-message");
   const submitButton = part(form, "purchase-submit");

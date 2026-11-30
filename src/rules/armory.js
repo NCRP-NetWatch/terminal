@@ -12,6 +12,7 @@ const ARMORY_IMAGES = {
   "militech m-76e omaha": "./assets/armory/militech-m-76e-omaha.webp",
   "militech m221 saratoga": "./assets/armory/militech-m221-saratoga.webp",
   "raiju": "./assets/armory/raiju.webp",
+  "salvaged pre-krash os": "./assets/armory/salvaged-pre-krash-os.webp",
   "tsunami kappa": "./assets/armory/tsunami-kappa.webp"
 };
 

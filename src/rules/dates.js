@@ -1,5 +1,5 @@
 const WORLD_YEAR_OFFSET = 51;
-const TIME_ZONE = "America/Chicago";
+const TIME_ZONE = "America/Los_Angeles";
 const WORLD_DATE_FORMATTER = new Intl.DateTimeFormat(undefined, { dateStyle: "long", timeZone: TIME_ZONE });
 const WORLD_DATETIME_FORMATTER = new Intl.DateTimeFormat(undefined, { year: "numeric", month: "long", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short", timeZone: TIME_ZONE });
 const ISO_DATE_FORMATTER = new Intl.DateTimeFormat("en-CA", { timeZone: TIME_ZONE });

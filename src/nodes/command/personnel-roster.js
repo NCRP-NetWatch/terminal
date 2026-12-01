@@ -4,6 +4,9 @@ import { unwrap } from "../../db.js";
 import { plural } from "../../rules/format.js";
 
 const EMPTY_FLAG = "—";
+const CHANGES = { RANK: { title: "RANK CHANGE", empty: "Unassigned" }, FLAGS: { title: "FLAG CHANGE", empty: EMPTY_FLAG }, NAME: { title: "NAME CHANGE", empty: EMPTY_FLAG } };
+const sameFlags = (a, b) => [...a].sort().join() === [...b].sort().join();
+const notified = (sent) => `Discord notification ${sent ? "sent." : "could not be sent."}`;
 
 export function createPersonnelRoster({ rootEl, dialog, getSupabaseClient, getAccess }) {
   const bodyEl = part(rootEl, "roster-body");
@@ -14,6 +17,13 @@ export function createPersonnelRoster({ rootEl, dialog, getSupabaseClient, getAc
   const setStatus = (message) => { statusEl.textContent = message; };
   const nameOf = (userId) => roster.find((person) => person.user_id === userId)?.agent_name;
   const displayName = (person) => person.agent_name || "Unnamed agent";
+  const canEdit = (person) => person.can_rename || person.can_set_flags;
+
+  async function notifyAccessChange(logId) {
+    const { error } = await getSupabaseClient().functions.invoke("access-change-discord-notify", { body: { log_id: logId } });
+    if (error) console.error("Access Discord notification failed", error);
+    return !error;
+  }
 
   function renderFlags(flags) {
     if (!flags.length) return cell(EMPTY_FLAG);
@@ -30,7 +40,7 @@ export function createPersonnelRoster({ rootEl, dialog, getSupabaseClient, getAc
   function render() {
     bodyEl.replaceChildren(...roster.map((person) => {
       const row = element("tr");
-      const agentCell = cell(linkButton(displayName(person), `Access history for ${person.agent_name || "unnamed agent"}`, () => void openHistory(person)));
+      const agentCell = cell(linkButton(displayName(person), `${canEdit(person) ? "Personnel record" : "Access history"} for ${person.agent_name || "unnamed agent"}`, () => void openHistory(person)));
       const rankCell = cell(person.can_change_rank ? undefined : person.rank || "Unassigned");
       const actionCell = element("td");
       if (person.can_change_rank) {
@@ -62,20 +72,49 @@ export function createPersonnelRoster({ rootEl, dialog, getSupabaseClient, getAc
       .order("created_at", { ascending: false })
       .limit(50);
     if (error) return setStatus(`Could not load access history. ${error.message}`);
+    const fields = [
+      ...(person.can_rename ? [{ name: "agent_name", label: "Agent name", maxLength: 40, value: person.agent_name ?? "", required: true }] : []),
+      ...(person.can_set_flags ? [{ name: "flags", label: "Flags", type: "checkboxes", value: person.flags ?? [], options: getAccess().flagCatalog.map(({ flag }) => ({ value: flag, label: flag })) }] : [])
+    ];
     dialog.open({
       kicker: "LIBRARY // ACCESS LOG",
       title: displayName(person),
-      blocks: [{
-        type: "notes",
-        emptyText: "No rank or flag changes recorded.",
-        notes: (data ?? []).map((entry) => ({
-          title: entry.change === "RANK" ? "RANK CHANGE" : "FLAG CHANGE",
-          text: [entry.old_value, entry.new_value].map((value) => value || (entry.change === "RANK" ? "Unassigned" : EMPTY_FLAG)).join(" → "),
-          addedAt: entry.created_at,
-          author: entry.actor_id ? (nameOf(entry.actor_id) || "Unknown agent") : "Database (manual edit)"
-        }))
-      }]
+      blocks: [
+        fields.length && { type: "form", heading: "Personnel record", submitLabel: "Save record", fields, onSubmit: (values) => saveRecord(person, values) },
+        {
+          type: "notes",
+          heading: "Access history",
+          emptyText: "No rank, flag, or name changes recorded.",
+          notes: (data ?? []).map((entry) => ({
+            title: CHANGES[entry.change]?.title ?? entry.change,
+            text: [entry.old_value, entry.new_value].map((value) => value || CHANGES[entry.change]?.empty || EMPTY_FLAG).join(" → "),
+            addedAt: entry.created_at,
+            author: entry.actor_id ? (nameOf(entry.actor_id) || "Unknown agent") : "Database (manual edit)"
+          }))
+        }
+      ]
     });
+  }
+
+  async function saveRecord(person, { agent_name: name, flags }) {
+    const changes = [
+      person.can_rename && name !== (person.agent_name ?? "") && ["set_agent_name", { p_target_user_id: person.user_id, p_name: name }, "name changed"],
+      person.can_set_flags && !sameFlags(flags, person.flags ?? []) && ["set_flags", { p_target_user_id: person.user_id, p_flags: flags }, "flags updated"]
+    ].filter(Boolean);
+    if (!changes.length) throw new Error("No changes to save.");
+    const saved = [];
+    let failure;
+    try {
+      for (const [rpc, args, label] of changes) saved.push({ label, logId: (await unwrap(getSupabaseClient().rpc(rpc, args)))?.log_id });
+    } catch (error) {
+      if (!saved.length) throw error;
+      failure = error;
+    }
+    dialog.close();
+    await load();
+    const sent = (await Promise.all(saved.map(({ logId }) => notifyAccessChange(logId)))).every(Boolean);
+    const summary = saved.map(({ label }) => label).join(" and ");
+    setStatus(`${summary[0].toUpperCase()}${summary.slice(1)} for ${displayName({ agent_name: name || person.agent_name })}. ${notified(sent)}${failure ? ` Could not save the rest: ${failure.message}` : ""}`);
   }
 
   async function saveRank(person, select, saveButton) {
@@ -85,18 +124,13 @@ export function createPersonnelRoster({ rootEl, dialog, getSupabaseClient, getAc
     saveButton.disabled = true;
     select.disabled = true;
     setStatus(`Saving rank for ${person.agent_name || "this agent"}…`);
-    const client = getSupabaseClient();
     try {
-      const data = await unwrap(client.rpc("set_rank", { p_target_user_id: person.user_id, p_rank: newRank || null }));
+      const data = await unwrap(getSupabaseClient().rpc("set_rank", { p_target_user_id: person.user_id, p_rank: newRank || null }));
       await load();
-
-      const { error: notifyError } = await client.functions.invoke("access-change-discord-notify", {
-        body: { log_id: data?.log_id }
-      });
-      if (notifyError) console.error("Access Discord notification failed", notifyError);
+      const sent = await notifyAccessChange(data?.log_id);
       const holdings = newRank ? [] : [[data?.armory_items, "armory item"], [data?.pending_requests, "pending budget request"]].filter(([count]) => count > 0).map(([count, label]) => plural(count, label));
       const reminder = holdings.length ? ` ${person.agent_name || "This agent"} still has ${holdings.join(" and ")}.` : "";
-      setStatus(`Rank ${newRank ? "updated" : "cleared"}. Discord notification ${notifyError ? "could not be sent." : "sent."}${reminder}`);
+      setStatus(`Rank ${newRank ? "updated" : "cleared"}. ${notified(sent)}${reminder}`);
     } catch (error) {
       console.error(error);
       setStatus(`Could not update the rank. ${error.message ?? "Try again."}`);

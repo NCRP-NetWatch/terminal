@@ -106,8 +106,7 @@
         </div>
         <div class="filter-bar">
           <input class="field-search" data-part="search" name="trace_search" type="search" autocomplete="off" aria-label="Search trace database" placeholder="Search name, affiliation, traces, or status…" />
-          <label for="dbSort">Sort by</label>
-          <select id="dbSort" class="field-compact" data-part="sort" autocomplete="off" aria-label="Sort trace database">
+          <label>Sort by <select id="dbSort" class="field-compact" data-part="sort" autocomplete="off" aria-label="Sort trace database">
             <option value="name-asc">Name (A–Z)</option>
             <option value="name-desc">Name (Z–A)</option>
             <option value="affiliation-asc">Affiliation (A–Z)</option>
@@ -116,7 +115,7 @@
             <option value="status-desc">Status (key order, reversed)</option>
             <option value="traces-desc">Traces (most first)</option>
             <option value="traces-asc">Traces (fewest first)</option>
-          </select>
+          </select></label>
         </div>
         <dl class="stat-strip" data-part="totals" aria-live="polite"></dl>
         <div class="table-wrap">
@@ -181,13 +180,12 @@
           <div class="stack">
             <div class="filter-bar" data-part="armory-items-filter">
               <input class="field-search" data-part="armory-search" name="armory_search" type="search" autocomplete="off" aria-label="Search armory" placeholder="Search item, serial, notes, or issued-to agent…" />
-              <label for="armoryView">Show</label>
-              <select id="armoryView" class="field-compact" data-part="armory-view" autocomplete="off">
+              <label>Show <select id="armoryView" class="field-compact" data-part="armory-view" autocomplete="off">
                 <option value="all">All items</option>
                 <option value="available">In armory</option>
                 <option value="issued">Issued</option>
                 <option value="mine">Issued to you</option>
-              </select>
+              </select></label>
             </div>
             <div class="filter-bar" data-part="armory-log-filter" hidden>
               <input class="field-search" data-part="armory-log-search" name="armory_log_search" type="search" autocomplete="off" aria-label="Search armory log" placeholder="Search item, serial, agent, action, or reason…" />
@@ -253,12 +251,11 @@
         <div class="filter-bar">
           <label>Fund <input class="field-compact" data-part="budget-fund" name="fund_filter" list="budgetFundSuggestions" autocomplete="off" placeholder="All funds"></label>
           <input class="field-search" data-part="budget-search" name="fund_search" type="search" autocomplete="off" aria-label="Search budget funds" placeholder="Search fund or NODE…">
-          <label for="budgetSort">Sort by</label>
-          <select id="budgetSort" class="field-compact" data-part="budget-sort" autocomplete="off" aria-label="Sort budget funds">
+          <label>Sort by <select id="budgetSort" class="field-compact" data-part="budget-sort" autocomplete="off" aria-label="Sort budget funds">
             <option value="fund_code-asc">Fund (A–Z)</option>
             <option value="available-asc">Available Funds (lowest first)</option>
             <option value="available-desc">Available Funds (highest first)</option>
-          </select>
+          </select></label>
         </div>
         <dl class="stat-strip" data-part="budget-totals" aria-live="polite"></dl>
         <p class="status-line" data-part="budget-status" role="status" aria-live="polite"></p>
@@ -349,7 +346,7 @@
           <datalist id="budgetFundSuggestions" data-part="fund-suggestions"></datalist>
           <div class="table-wrap">
             <table aria-label="Modify budget">
-              <thead><tr><th scope="col">Fiscal Year</th><th scope="col">Fund</th><th scope="col">NODE</th><th scope="col">Budget Action</th><th scope="col">Amount (€$)</th><th scope="col">Reason</th><th scope="col">Action</th></tr></thead>
+              <thead><tr><th scope="col">Fiscal Year</th><th scope="col">Fund</th><th scope="col">Budget Action</th><th scope="col">Amount (€$)</th><th scope="col">Reason</th><th scope="col">Action</th></tr></thead>
               <tbody data-part="ledger-entry-rows"></tbody>
             </table>
           </div>

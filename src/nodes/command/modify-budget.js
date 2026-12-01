@@ -12,13 +12,11 @@ const ENTRY_TYPES = [
 const entryColumns = (fundListId, activeNodeNames) => [
   { name: "fiscal_year", type: "number", label: "Fiscal Year", step: 1 },
   { name: "fund_code", type: "text", label: "Fund", list: fundListId },
-  { name: "division", type: "select", label: "NODE", className: "field-compact", options: [{ value: "", label: "—" }, ...activeNodeNames.map((node) => ({ value: node, label: node }))] },
   {
-    name: "entry_type",
-    type: "select",
-    label: "Budget Action",
-    className: "field-compact",
-    options: [{ value: "", label: "Choose budget action" }, ...ENTRY_TYPES]
+    fields: [
+      { name: "entry_type", type: "select", label: "Budget Action", className: "field-compact", options: [{ value: "", label: "Choose budget action" }, ...ENTRY_TYPES] },
+      { name: "division", type: "select", label: "NODE", className: "field-compact", hidden: true, options: [{ value: "", label: "Choose NODE" }, ...activeNodeNames.map((node) => ({ value: node, label: node }))] }
+    ]
   },
   { name: "amount", type: "number", label: "Amount", step: "0.01", min: "0", inputMode: "decimal" },
   { name: "memo", type: "text", label: "Reason", required: true, maxLength: 500, placeholder: "Reason for entry" }
@@ -27,15 +25,15 @@ const entryColumns = (fundListId, activeNodeNames) => [
 function attachEntryGuidance({ inputs }) {
   const guidance = element("small");
   guidance.setAttribute("aria-live", "polite");
-  inputs.entry_type.after(guidance);
+  inputs.division.after(guidance);
   const updateEntryGuidance = () => {
     const type = inputs.entry_type.value;
     const amountLabel = type === "ACTUAL" ? "Cash balance (€$)" : type === "INITIAL_DEPOSIT" ? "Initial deposit (€$)" : "Amount (€$)";
     inputs.amount.setAttribute("aria-label", amountLabel);
     inputs.amount.placeholder = amountLabel;
     inputs.memo.maxLength = type === "INITIAL_DEPOSIT" ? 480 : 500;
-    inputs.division.disabled = type !== "INITIAL_DEPOSIT";
-    if (inputs.division.disabled) inputs.division.value = "";
+    inputs.division.hidden = type !== "INITIAL_DEPOSIT";
+    if (inputs.division.hidden) inputs.division.value = "";
     guidance.textContent = ENTRY_TYPES.find((item) => item.value === type)?.guidance ?? "Choose a budget action.";
   };
   inputs.entry_type.addEventListener("change", updateEntryGuidance);

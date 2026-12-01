@@ -22,14 +22,15 @@ export function plural(count, singular, pluralForm = `${singular}s`) {
   return `${count} ${count === 1 ? singular : pluralForm}`;
 }
 
-export function sortByControl(rows, controlValue, { numericFields = [], tiebreak } = {}) {
+export function sortByControl(rows, controlValue, { numericFields = [], valueOf = {}, tiebreak } = {}) {
   const [field, order] = String(controlValue).split("-");
   const direction = order === "desc" ? -1 : 1;
   const numeric = numericFields.includes(field);
+  const read = valueOf[field] ?? ((row) => row[field]);
   return [...rows].sort((a, b) => {
     const comparison = numeric
-      ? (Number(a[field]) || 0) - (Number(b[field]) || 0)
-      : compareText(a[field], b[field]);
+      ? (Number(read(a)) || 0) - (Number(read(b)) || 0)
+      : compareText(read(a), read(b));
     return comparison ? comparison * direction : tiebreak?.(a, b) ?? 0;
   });
 }

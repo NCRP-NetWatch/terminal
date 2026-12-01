@@ -2,7 +2,7 @@ import { fillDatalist, keyList, part } from "../../ui/dom.js";
 import { firstRow, unwrap } from "../../db.js";
 import { getWorldFiscalYear } from "../../rules/dates.js";
 import { compareText, formatCents, normalizeCode } from "../../rules/format.js";
-import { OBJECT_CODES, findFundOwnerNode, getReferenceLabel } from "../../rules/budget.js";
+import { OBJECT_CODES, getReferenceLabel } from "../../rules/budget.js";
 
 const REQUEST_ACTIONS = ["commit", "payNow"];
 const OPEN_PURCHASE_ACTIONS = ["pay", "cancel"];
@@ -21,7 +21,7 @@ export function createPurchaseForm({
   isFinanceUser,
   canSubmitRequest,
   getLedgerRows,
-  getBudgetSummary,
+  getFunds,
   getOpenCommitments,
   getFundSummary,
   postLedgerEntries,
@@ -45,7 +45,7 @@ export function createPurchaseForm({
 
   const say = (text) => { message.textContent = text; };
   const getOpenPurchase = (rowId) => getOpenCommitments().find((purchase) => purchase.id === rowId);
-  const getPurchaseNodeForFund = (fundCode) => findFundOwnerNode(getLedgerRows(), fundCode);
+  const fundNode = (fundCode) => getFunds().find((fund) => fund.fund_code === normalizeCode(fundCode))?.node ?? "";
   const exceedsNote = (exceeds) => exceeds ? " · Amount exceeds balance" : "";
 
   function summaryText() {
@@ -101,8 +101,7 @@ export function createPurchaseForm({
     }
 
     const previousFund = fundInput.value;
-    const funds = getBudgetSummary().rows.filter((row) => row.status !== "NO INITIAL DEPOSIT");
-    fundSuggestions.replaceChildren(...funds.map((fund) => new Option(`${fund.fund_code} · ${fund.node || "NODE unassigned"}`, fund.fund_code)));
+    fundSuggestions.replaceChildren(...getFunds().map((fund) => new Option(`${fund.fund_code} · ${fund.node || "NODE unassigned"}`, fund.fund_code)));
     fundInput.value = previousFund;
 
     const selectedNode = nodeInput.value;
@@ -136,11 +135,8 @@ export function createPurchaseForm({
     if (!fundCode) return "Enter a fund.";
     if (!activeNodeNames.includes(node)) return "Choose an active NODE.";
     if (!objectCode) return "Enter an OBJCODE.";
-    if (isFinanceUser()) {
-      const fund = getFundSummary(fundCode);
-      if (!fund) return NO_DEPOSIT_MESSAGE;
-      if (amount > fund.available) return OVER_AVAILABLE_MESSAGE;
-    }
+    if (!getFunds().some((fund) => fund.fund_code === fundCode)) return NO_DEPOSIT_MESSAGE;
+    if (isFinanceUser() && amount > getFundSummary(fundCode).available) return OVER_AVAILABLE_MESSAGE;
 
     const purchaseId = createPurchaseId("P");
     submitButton.disabled = true;
@@ -190,7 +186,7 @@ export function createPurchaseForm({
 
     if (action === "addMoney") {
       return {
-        entry: { ...base, fund_code: fund.fund_code, division: getPurchaseNodeForFund(fund.fund_code), object_code: "", ref_id: null },
+        entry: { ...base, fund_code: fund.fund_code, division: fund.node, object_code: "", ref_id: null },
         successText: `Money added to ${fund.fund_code}.`
       };
     }
@@ -225,7 +221,7 @@ export function createPurchaseForm({
     updateFields();
   });
   fundInput.addEventListener("change", () => {
-    const node = getPurchaseNodeForFund(fundInput.value);
+    const node = fundNode(fundInput.value);
     if (activeNodeNames.includes(node)) nodeInput.value = node;
     updateSummary();
   });

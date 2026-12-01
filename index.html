@@ -19,7 +19,7 @@
       <form id="agentNameForm" class="stack agent-name-form" hidden>
         <label for="agentNameInput">Agent Name</label>
         <input id="agentNameInput" name="agent_name" type="text" maxlength="40" autocomplete="off" required />
-        <small class="form-note">Use the name other personnel should see. Rank and node access are assigned by a Section Chief or higher.</small>
+        <small class="form-note">Use the name other personnel should see; it cannot be changed after you save it. Ranks and node access are assigned by personnel with the COMMAND designation.</small>
         <button id="saveAgentName" class="button-primary button-block" type="submit">Save Agent Name</button>
       </form>
       <button id="discordSignIn" class="button-primary button-block" type="button">Continue with Discord</button>
@@ -66,7 +66,7 @@
             <p class="kicker">WATCHTOWER // FIELD INTAKE</p>
             <h2 id="traceRecorderTitle" class="node-title">TRACE RECORDER</h2>
           </div>
-          <p class="intro">One trace per row; blank rows are ignored. Known targets fill in their file and show its status under the name. Leave Status as — to keep it; new targets are filed as <span data-part="default-status">the default status</span>. Notes is the reason for any sanction.</p>
+          <p class="intro">One trace per row; blank rows are ignored. Known targets fill in their file and show its status under the name. Leave Status as — to keep it; new targets are filed as <span data-part="default-status">the default status</span>. A sanction needs its reason in Notes.</p>
         </div>
         <div class="split-layout">
           <form class="panel" data-part="recorder-form">
@@ -81,6 +81,7 @@
             <div class="form-actions">
               <span class="data-label" data-part="row-count" aria-live="polite"></span>
               <div class="button-row">
+                <button type="button" data-part="clear-rows">Clear rows</button>
                 <button type="button" data-part="add-row">Add row</button>
                 <button class="button-primary" type="submit" data-part="submit">Submit trace batch</button>
               </div>
@@ -111,8 +112,8 @@
             <option value="name-desc">Name (Z–A)</option>
             <option value="affiliation-asc">Affiliation (A–Z)</option>
             <option value="affiliation-desc">Affiliation (Z–A)</option>
-            <option value="status-asc">Status (A–Z)</option>
-            <option value="status-desc">Status (Z–A)</option>
+            <option value="status-asc">Status (key order)</option>
+            <option value="status-desc">Status (key order, reversed)</option>
             <option value="traces-desc">Traces (most first)</option>
             <option value="traces-asc">Traces (fewest first)</option>
           </select>
@@ -195,7 +196,7 @@
             <div class="card-grid" data-part="armory-items" aria-live="polite"></div>
             <div class="table-wrap" data-part="armory-log" hidden>
               <table aria-label="Armory log">
-                <thead><tr><th scope="col">Date</th><th scope="col">Action</th><th scope="col">Item</th><th scope="col">Issued To</th><th scope="col">Recorded By</th><th scope="col">Reason</th></tr></thead>
+                <thead><tr><th scope="col">Date</th><th scope="col">Action</th><th scope="col">Item</th><th scope="col">Holder</th><th scope="col">Recorded By</th><th scope="col">Reason</th></tr></thead>
                 <tbody data-part="armory-log-body"></tbody>
               </table>
             </div>
@@ -225,7 +226,7 @@
             <p class="kicker">COMMAND // PERSONNEL AUTHORITY</p>
             <h2 id="personnelRosterTitle" class="node-title">PERSONNEL ROSTER</h2>
           </div>
-          <p class="intro">Ranks may be assigned only below your own and are announced on Discord. Flags are designations recorded by LIBRARY and are read-only here. Choose an agent to see their access history.</p>
+          <p class="intro">Ranks may be assigned or cleared only below your own, and each change is announced on Discord. Choosing Unassigned clears a rank and removes Terminal access. Flags are designations recorded by LIBRARY and are read-only here. Choose an agent to see their access history.</p>
         </div>
         <p class="status-line" data-part="roster-status" role="status" aria-live="polite"></p>
         <div class="split-layout">
@@ -256,6 +257,7 @@
           <select id="budgetSort" class="field-compact" data-part="budget-sort" autocomplete="off" aria-label="Sort budget funds">
             <option value="fund_code-asc">Fund (A–Z)</option>
             <option value="available-asc">Available Funds (lowest first)</option>
+            <option value="available-desc">Available Funds (highest first)</option>
           </select>
         </div>
         <dl class="stat-strip" data-part="budget-totals" aria-live="polite"></dl>
@@ -347,7 +349,7 @@
           <datalist id="budgetFundSuggestions" data-part="fund-suggestions"></datalist>
           <div class="table-wrap">
             <table aria-label="Modify budget">
-              <thead><tr><th scope="col">Fiscal Year</th><th scope="col">Fund</th><th scope="col">Budget Action</th><th scope="col">Amount (€$)</th><th scope="col">Reason</th><th scope="col">Action</th></tr></thead>
+              <thead><tr><th scope="col">Fiscal Year</th><th scope="col">Fund</th><th scope="col">NODE</th><th scope="col">Budget Action</th><th scope="col">Amount (€$)</th><th scope="col">Reason</th><th scope="col">Action</th></tr></thead>
               <tbody data-part="ledger-entry-rows"></tbody>
             </table>
           </div>

@@ -2,7 +2,7 @@ import { chunkFieldEmbeds, escapeDiscordText, postDiscordEmbeds } from "../_shar
 import { isUuid, startCallerRequest } from "../_shared/http.js";
 import { getWorldDateTimePresentation } from "../../../src/rules/dates.js";
 import { formatCents, plural } from "../../../src/rules/format.js";
-import { getEntryLabel, getReferenceLabel, ledgerMemo } from "../../../src/rules/budget.js";
+import { MAX_LEDGER_BATCH as MAX_ENTRIES, getEntryLabel, getReferenceLabel, ledgerMemo } from "../../../src/rules/budget.js";
 
 type LedgerEntry = {
   id: string;
@@ -17,8 +17,6 @@ type LedgerEntry = {
   recorded_by: string;
   created_at: string;
 };
-
-const MAX_ENTRIES = 30;
 
 const money = (value: unknown) => Number.isFinite(Number(value)) ? formatCents(value) : "amount unavailable";
 

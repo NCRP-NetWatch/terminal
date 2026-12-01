@@ -2,15 +2,17 @@ import { element, part } from "../../ui/dom.js";
 import { createEntryTable } from "../../ui/fields.js";
 import { getWorldFiscalYear } from "../../rules/dates.js";
 import { plural } from "../../rules/format.js";
+import { MAX_LEDGER_BATCH } from "../../rules/budget.js";
 
 const ENTRY_TYPES = [
-  { value: "INITIAL_DEPOSIT", label: "Initial deposit", guidance: "Starts this fund's budget and cash balance." },
+  { value: "INITIAL_DEPOSIT", label: "Initial deposit", guidance: "Starts this fund's budget and cash balance under the chosen NODE." },
   { value: "ACTUAL", label: "Set cash balance", guidance: "Set the current cash balance before held funds are deducted." }
 ];
 
-const entryColumns = (fundListId) => [
+const entryColumns = (fundListId, activeNodeNames) => [
   { name: "fiscal_year", type: "number", label: "Fiscal Year", step: 1 },
   { name: "fund_code", type: "text", label: "Fund", list: fundListId },
+  { name: "division", type: "select", label: "NODE", className: "field-compact", options: [{ value: "", label: "—" }, ...activeNodeNames.map((node) => ({ value: node, label: node }))] },
   {
     name: "entry_type",
     type: "select",
@@ -32,19 +34,23 @@ function attachEntryGuidance({ inputs }) {
     inputs.amount.setAttribute("aria-label", amountLabel);
     inputs.amount.placeholder = amountLabel;
     inputs.memo.maxLength = type === "INITIAL_DEPOSIT" ? 480 : 500;
+    inputs.division.disabled = type !== "INITIAL_DEPOSIT";
+    if (inputs.division.disabled) inputs.division.value = "";
     guidance.textContent = ENTRY_TYPES.find((item) => item.value === type)?.guidance ?? "Choose a budget action.";
   };
   inputs.entry_type.addEventListener("change", updateEntryGuidance);
   updateEntryGuidance();
 }
 
-export function createModifyBudget({ rootEl, isFinanceUser, postLedgerEntries }) {
+export function createModifyBudget({ rootEl, activeNodeNames, isFinanceUser, postLedgerEntries }) {
   const form = part(rootEl, "ledger-entry-form");
   const message = part(rootEl, "ledger-entry-message");
   const table = createEntryTable({
     bodyEl: part(rootEl, "ledger-entry-rows"),
-    columns: entryColumns(part(rootEl, "fund-suggestions").id),
+    columns: entryColumns(part(rootEl, "fund-suggestions").id, activeNodeNames),
     addButton: part(rootEl, "add-ledger-row"),
+    maxRows: MAX_LEDGER_BATCH,
+    onLimit: (max) => { message.textContent = `A batch can contain up to ${max} rows.`; },
     removable: true,
     defaults: () => ({ fiscal_year: String(getWorldFiscalYear()) }),
     onRowCreate: attachEntryGuidance

@@ -1,5 +1,5 @@
 import { getWorldDatePresentation } from "../rules/dates.js";
-import { button, element, part, statList, tagList, toned } from "./dom.js";
+import { button, element, linkButton, part, statList, tagList, toned } from "./dom.js";
 import { createControl } from "./fields.js";
 
 function renderNote(note) {
@@ -7,7 +7,9 @@ function renderNote(note) {
   const date = note.addedAt ? getWorldDatePresentation(note.addedAt) : null;
   if (note.title || note.addedAt) {
     const head = element("div", "note-head");
-    head.append(element("strong", "note-title", note.title ?? ""));
+    const title = note.onOpen ? linkButton(note.title ?? "", note.openLabel ?? note.title, note.onOpen) : element("strong", "", note.title ?? "");
+    title.classList.add("note-title");
+    head.append(title);
     if (note.addedAt) {
       const time = element("time", "note-date", date?.label ?? note.addedAt);
       time.dateTime = date?.iso ?? note.addedAt;

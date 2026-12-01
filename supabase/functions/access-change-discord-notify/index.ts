@@ -26,7 +26,7 @@ Deno.serve(async (request) => {
 
     const sent = await postDiscordEmbeds(webhookUrl, [{
       title: "LIBRARY // RANK CHANGE",
-      description: `**${escapeDiscordText(entry.actor?.agent_name || "Unknown agent")}** changed **${escapeDiscordText(entry.target?.agent_name || "Unnamed agent")}** from **${escapeDiscordText(entry.old_value || "Unassigned")}** to **${escapeDiscordText(entry.new_value)}**.`,
+      description: `**${escapeDiscordText(entry.actor?.agent_name || "Unknown agent")}** changed **${escapeDiscordText(entry.target?.agent_name || "Unnamed agent")}** from **${escapeDiscordText(entry.old_value || "Unassigned")}** to **${escapeDiscordText(entry.new_value || "Unassigned")}**.`,
       color: DISCORD_EMBED_COLOR
     }]);
     if (!sent) return respond({ error: "Discord did not accept the notification" }, 502);

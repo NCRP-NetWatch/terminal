@@ -23,11 +23,13 @@ export function createCommandNode({ viewEl, subNavEl, dialog, activeNodeNames, g
   const requestLogEl = part(budgetFormEl, "purchase-request-log");
   let ledgerRows = [];
   let agentNames = new Map();
+  let fundDirectory = [];
   let budgetSummary = aggregateBudgetRows(ledgerRows);
   let openCommitments = getOpenCommitments(ledgerRows);
 
   const isFinanceUser = () => can("budget.manage");
   const canSubmitRequest = () => can("budget.request") && !isFinanceUser();
+  const getFunds = () => can("budget.view") ? budgetSummary.rows.filter((row) => row.status !== "NO INITIAL DEPOSIT") : fundDirectory;
   const getAgentName = (userId) => agentNames.get(userId) || (userId === getAccess().userId ? getAccess().agentName : undefined);
   const switcher = createSectionSwitcher({
     sections,
@@ -117,18 +119,19 @@ export function createCommandNode({ viewEl, subNavEl, dialog, activeNodeNames, g
     getBudgetSummary: () => budgetSummary,
     getAgentName
   });
-  const modifyBudget = createModifyBudget({ rootEl: sections["modify-budget"], isFinanceUser, postLedgerEntries });
+  const modifyBudget = createModifyBudget({ rootEl: sections["modify-budget"], activeNodeNames, isFinanceUser, postLedgerEntries });
   const purchaseRequests = createPurchaseRequests({
     bodyEl: part(budgetFormEl, "purchase-requests"),
     messageEl: part(budgetFormEl, "purchase-message"),
     getSupabaseClient,
     getAgentName,
+    getUserId: () => getAccess().userId,
     isFinanceUser,
     notifyPosted
   });
 
   async function loadRequestLog() {
-    requestLogEl.hidden = !can("budget.view");
+    requestLogEl.hidden = !can("budget.view") && !can("budget.request");
     if (!requestLogEl.hidden) await purchaseRequests.load();
   }
 
@@ -140,7 +143,7 @@ export function createCommandNode({ viewEl, subNavEl, dialog, activeNodeNames, g
     isFinanceUser,
     canSubmitRequest,
     getLedgerRows: () => ledgerRows,
-    getBudgetSummary: () => budgetSummary,
+    getFunds,
     getOpenCommitments: () => openCommitments,
     getFundSummary: (fundCode) => budgetSummary.rows.find((row) => row.fund_code === normalizeCode(fundCode)),
     postLedgerEntries,
@@ -155,6 +158,7 @@ export function createCommandNode({ viewEl, subNavEl, dialog, activeNodeNames, g
         await loadAgentNames();
         await loadLedger();
       } else {
+        if (canSubmitRequest()) fundDirectory = await unwrap(getSupabaseClient().rpc("budget_funds")) ?? [];
         purchaseForm.renderSuggestions();
       }
       if (isFinanceUser()) modifyBudget.ensureRows();
@@ -163,6 +167,7 @@ export function createCommandNode({ viewEl, subNavEl, dialog, activeNodeNames, g
     reset() {
       roster.reset();
       agentNames = new Map();
+      fundDirectory = [];
       replaceLedgerRows([]);
       purchaseRequests.clear();
       modifyBudget.clear();

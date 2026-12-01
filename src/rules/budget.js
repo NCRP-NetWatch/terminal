@@ -21,6 +21,7 @@ const amountCents = (row) => Number.isFinite(Number(row.amount)) ? cents(row.amo
 const asRows = (rows) => Array.isArray(rows) ? rows : [];
 const INITIAL_DEPOSIT_MARKER = "[INITIAL DEPOSIT]";
 export const OBJECT_CODES = Object.freeze(["EQUIPMENT", "MEDIA", "SERVICES", "VEHICLES", "WEAPONS", "OTHER"]);
+export const MAX_LEDGER_BATCH = 30;
 
 export function isInitialDeposit(row) {
   return row.entry_type === "APPROPRIATION" && normalizeCode(row.memo).startsWith(INITIAL_DEPOSIT_MARKER);
@@ -36,11 +37,6 @@ export function getReferenceLabel(entryType) {
 export function getEntryLabel(row) {
   if (isInitialDeposit(row)) return "INITIAL DEPOSIT";
   return { ACTUAL: "CASH BALANCE", CREDIT: "WITHDRAWAL", ENCUMBRANCE: "HOLD", LIQUIDATION: "HOLD RELEASED" }[row.entry_type] ?? row.entry_type;
-}
-
-export function findFundOwnerNode(rows, fundCode) {
-  const fund = normalizeCode(fundCode);
-  return rows.find((row) => isInitialDeposit(row) && normalizeCode(row.fund_code) === fund)?.division || "";
 }
 
 const commitmentMapKey = (row) => JSON.stringify([
@@ -205,11 +201,13 @@ export function validateLedgerBatch(entries, existingRows = [], activeNodeNames 
     if (Number.isFinite(amount) && Math.abs(amount * 100 - Math.round(amount * 100)) > 0.000001) fail("amounts must use no more than two decimal places.");
     if (!entry.memo) fail("enter a reason for the audit log.");
 
+    if (PURCHASE_ACTIONS.has(type) || type === "INITIAL_DEPOSIT") {
+      if (!entry.division) fail(type === "INITIAL_DEPOSIT" ? "choose the NODE this fund belongs to." : "NODE is required for a purchase action.");
+      else if (activeNodes.size && !activeNodes.has(entry.division.toUpperCase())) fail("choose an active NODE.");
+    }
     if (PURCHASE_ACTIONS.has(type)) {
-      if (!entry.division) fail("NODE is required for a purchase action.");
       if (!entry.object_code) fail("OBJCODE is required for a purchase action.");
       if (!entry.ref_id) fail("a Purchase ID is required for a purchase action.");
-      if (activeNodes.size && !activeNodes.has(entry.division.toUpperCase())) fail("choose an active NODE.");
     }
 
     if (type === "INITIAL_DEPOSIT") {

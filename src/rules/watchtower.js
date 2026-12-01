@@ -29,6 +29,23 @@ export function getVisibleNotes(notes) {
   return content.length ? content : standard;
 }
 
+const caseNumberOf = (note) => Number(note.details.case) || null;
+export const caseCode = (number) => `CASE-${String(number).padStart(3, "0")}`;
+export const caseCodeOf = (note) => caseNumberOf(note) ? caseCode(caseNumberOf(note)) : "";
+
+export function getCases(notes) {
+  const cases = [];
+  for (const note of notes) {
+    if (note.kind === NOTE_KINDS.CASE_OPENED) {
+      cases.push({ number: caseNumberOf(note) ?? cases.length + 1, open: true, openedAt: note.addedAt, lead: note.author, grounds: Array.isArray(note.details.grounds) ? note.details.grounds : [], summary: note.text });
+    } else if (note.kind === NOTE_KINDS.CASE_CLOSED) {
+      const closed = cases.find((item) => item.number === caseNumberOf(note)) ?? cases.at(-1);
+      if (closed) Object.assign(closed, { open: false, closedAt: note.addedAt, closedBy: note.author, disposition: note.text });
+    }
+  }
+  return cases;
+}
+
 export function createStatusRegistry(rows = []) {
   const list = [...rows].sort((a, b) => a.sort_order - b.sort_order);
   const byCode = new Map(list.map((status) => [status.code, status]));
@@ -60,12 +77,12 @@ export function describeSanction(sanction, amount) {
   return sanction === "FINE" ? `${label} · ${formatEddies(amount)}` : label;
 }
 
-export function validateSanction({ sanction, amount }) {
-  if (!sanction) return "";
-  if (!SANCTIONS[sanction]) return "Choose a listed sanction.";
+export function validateSanction({ sanction, amount, reason }) {
+  if (!sanction) return null;
+  if (!SANCTIONS[sanction]) return { field: "sanction", message: "Choose a listed sanction." };
   const fine = Number(amount);
   if (sanction === "FINE" && !(Number.isInteger(fine) && fine >= FINE_RANGE.min && fine <= FINE_RANGE.max)) {
-    return `Fines must be a whole amount from ${formatEddies(FINE_RANGE.min)} to ${formatEddies(FINE_RANGE.max)}.`;
+    return { field: "amount", message: `Fines must be a whole amount from ${formatEddies(FINE_RANGE.min)} to ${formatEddies(FINE_RANGE.max)}.` };
   }
-  return "";
+  return String(reason ?? "").trim() ? null : { field: "reason", message: "Write the reason for the sanction." };
 }

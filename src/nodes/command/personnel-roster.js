@@ -1,6 +1,7 @@
 import { button, cell, element, keyList, linkButton, part, tagList } from "../../ui/dom.js";
 import { createControl } from "../../ui/fields.js";
 import { unwrap } from "../../db.js";
+import { plural } from "../../rules/format.js";
 
 const EMPTY_FLAG = "—";
 
@@ -21,8 +22,7 @@ export function createPersonnelRoster({ rootEl, dialog, getSupabaseClient, getAc
   }
 
   function rankSelect(person) {
-    const options = getAccess().assignableRanks.map((rank) => ({ value: rank, label: rank }));
-    if (!person.rank) options.unshift({ value: "", label: "Unassigned" });
+    const options = [...getAccess().assignableRanks.map((rank) => ({ value: rank, label: rank })), { value: "", label: "Unassigned" }];
     const field = { name: "rank", type: "select", className: "field-compact", options, value: person.rank ?? "" };
     return createControl(field, { label: `Rank for ${person.agent_name || "unnamed agent"}` });
   }
@@ -70,7 +70,7 @@ export function createPersonnelRoster({ rootEl, dialog, getSupabaseClient, getAc
         emptyText: "No rank or flag changes recorded.",
         notes: (data ?? []).map((entry) => ({
           title: entry.change === "RANK" ? "RANK CHANGE" : "FLAG CHANGE",
-          text: `${entry.old_value || EMPTY_FLAG} → ${entry.new_value || EMPTY_FLAG}`,
+          text: [entry.old_value, entry.new_value].map((value) => value || (entry.change === "RANK" ? "Unassigned" : EMPTY_FLAG)).join(" → "),
           addedAt: entry.created_at,
           author: entry.actor_id ? (nameOf(entry.actor_id) || "Unknown agent") : "Database (manual edit)"
         }))
@@ -80,21 +80,23 @@ export function createPersonnelRoster({ rootEl, dialog, getSupabaseClient, getAc
 
   async function saveRank(person, select, saveButton) {
     const newRank = select.value;
-    if (!newRank || newRank === person.rank) return setStatus("No rank change to save.");
+    if (newRank === (person.rank ?? "")) return setStatus("No rank change to save.");
 
     saveButton.disabled = true;
     select.disabled = true;
     setStatus(`Saving rank for ${person.agent_name || "this agent"}…`);
     const client = getSupabaseClient();
     try {
-      const data = await unwrap(client.rpc("set_rank", { p_target_user_id: person.user_id, p_rank: newRank }));
+      const data = await unwrap(client.rpc("set_rank", { p_target_user_id: person.user_id, p_rank: newRank || null }));
       await load();
 
       const { error: notifyError } = await client.functions.invoke("access-change-discord-notify", {
         body: { log_id: data?.log_id }
       });
       if (notifyError) console.error("Access Discord notification failed", notifyError);
-      setStatus(`Rank updated. Discord notification ${notifyError ? "could not be sent." : "sent."}`);
+      const holdings = newRank ? [] : [[data?.armory_items, "armory item"], [data?.pending_requests, "pending budget request"]].filter(([count]) => count > 0).map(([count, label]) => plural(count, label));
+      const reminder = holdings.length ? ` ${person.agent_name || "This agent"} still has ${holdings.join(" and ")}.` : "";
+      setStatus(`Rank ${newRank ? "updated" : "cleared"}. Discord notification ${notifyError ? "could not be sent." : "sent."}${reminder}`);
     } catch (error) {
       console.error(error);
       setStatus(`Could not update the rank. ${error.message ?? "Try again."}`);

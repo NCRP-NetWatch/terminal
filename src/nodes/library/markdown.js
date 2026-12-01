@@ -20,10 +20,12 @@ function appendInline(parent, value) {
 }
 
 const tableCells = (line) => line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((value) => value.trim());
-const listItem = (line, ordered) => {
+const listItem = (line) => {
   const match = line.match(LIST_ITEM);
-  return match?.[2] && (ordered === undefined || /^\d/.test(match[1]) === ordered) ? match : null;
+  return match?.[2] ? match : null;
 };
+const indentOf = (line) => line.match(/^\s*/)[0].replace(/\t/g, "    ").length;
+const isOrdered = (item) => /^\d/.test(item[1]);
 
 function renderTable(lines, index) {
   const headers = tableCells(lines[index]);
@@ -46,10 +48,18 @@ function renderTable(lines, index) {
   return { element: wrapper, nextIndex: index };
 }
 
-function renderList(lines, index, ordered) {
+function renderList(lines, index, ordered, indent = indentOf(lines[index])) {
   const list = element(ordered ? "ol" : "ul");
-  for (let item; index < lines.length && (item = listItem(lines[index], ordered)); index += 1) {
+  for (let item; index < lines.length && (item = listItem(lines[index])) && indentOf(lines[index]) >= indent;) {
+    if (indentOf(lines[index]) > indent) {
+      const nested = renderList(lines, index, isOrdered(item));
+      (list.lastElementChild ?? list.appendChild(element("li"))).append(nested.element);
+      index = nested.nextIndex;
+      continue;
+    }
+    if (isOrdered(item) !== ordered) break;
     list.append(appendInline(element("li"), item[2]));
+    index += 1;
   }
   return { element: list, nextIndex: index };
 }
@@ -62,7 +72,7 @@ function blockAt(lines, index) {
   if (RULE.test(trimmed)) return () => ({ element: element("hr"), nextIndex: index + 1 });
   if (trimmed.startsWith("|") && TABLE_DIVIDER.test(lines[index + 1]?.trim() ?? "")) return () => renderTable(lines, index);
   const item = listItem(line);
-  return item ? () => renderList(lines, index, /^\d/.test(item[1])) : null;
+  return item ? () => renderList(lines, index, isOrdered(item)) : null;
 }
 
 export function renderMarkdown(markdown) {

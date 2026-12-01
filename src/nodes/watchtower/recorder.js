@@ -1,8 +1,7 @@
 import { element, part } from "../../ui/dom.js";
 import { createEntryTable, setOptions } from "../../ui/fields.js";
 import { foldText, plural } from "../../rules/format.js";
-import { FINE_LABEL, FINE_RANGE, MAX_TRACE_BATCH, NOTE_MAX_LENGTH, RUNNER_FIELDS, SANCTION_OPTIONS, validateSanction } from "../../rules/watchtower.js";
-import { getCaseState } from "./case-file.js";
+import { FINE_LABEL, FINE_RANGE, MAX_TRACE_BATCH, NOTE_MAX_LENGTH, RUNNER_FIELDS, SANCTION_OPTIONS, getCases, validateSanction } from "../../rules/watchtower.js";
 
 const INITIAL_ROW_COUNT = 10;
 const DETAIL_FIELDS = ["affiliation", "status"];
@@ -44,8 +43,9 @@ function describeResults(results) {
   const lines = [
     `${plural(results.length, "trace")}${sanctions ? ` and ${plural(sanctions, "sanction")}` : ""} recorded${created ? ` · ${plural(created, "new target")} filed` : ""}.`
   ];
-  for (const result of results.filter((item) => item.statusResult === "kept")) {
-    lines.push(`Row ${result.row} (${result.name}): status stays ${result.status}; ${result.requestedStatus} needs the rank that set it or higher.`);
+  for (const result of results) {
+    if (result.statusResult === "kept") lines.push(`Row ${result.row} (${result.name}): status stays ${result.status}; ${result.requestedStatus} needs the rank that set it or higher.`);
+    if (result.affiliationResult === "kept") lines.push(`Row ${result.row} (${result.name}): affiliation stays ${result.affiliation}; an INVESTIGATIONS holder can change it from the target file.`);
   }
   return lines;
 }
@@ -56,6 +56,7 @@ export function createTraceRecorder({
   getRecords,
   getNotes,
   getStatuses,
+  canLookup,
   canSeeCases,
   onSubmitTraceBatch,
   canRecord
@@ -68,7 +69,7 @@ export function createTraceRecorder({
   const findRecord = (name) => getRecords().find((record) => foldText(record.name) === foldText(name));
 
   function describeTarget(name, chosenStatus) {
-    if (!name) return { text: "" };
+    if (!name || !canLookup()) return { text: "" };
     const statuses = getStatuses();
     const record = findRecord(name);
     if (!record) {
@@ -76,12 +77,12 @@ export function createTraceRecorder({
       return { text: `New target · filed as ${status?.code ?? "default status"}`, tone: status?.tone };
     }
     const status = statuses.get(record.status);
-    const caseOpen = canSeeCases() && Boolean(getCaseState(getNotes(record)).current?.open);
+    const openCases = canSeeCases() ? getCases(getNotes(record)).filter((item) => item.open).length : 0;
     return {
       text: [
         record.status || "No status",
         plural(Number(record.traces) || 0, "prior trace"),
-        caseOpen ? "CASE OPEN" : "",
+        openCases ? `${plural(openCases, "CASE", "CASES")} OPEN` : "",
         status?.notice ?? ""
       ].filter(Boolean).join(" · "),
       tone: status?.tone
@@ -89,13 +90,17 @@ export function createTraceRecorder({
   }
 
   function refreshRows(rows = table.rows()) {
-    rows.forEach(({ inputs, values, contextEl }) => {
+    const firstRows = new Map();
+    rows.forEach(({ inputs, values, contextEl }, index) => {
       const fine = inputs.sanction.value === "FINE";
       inputs.amount.hidden = !fine;
       inputs.amount.required = fine;
 
+      const key = foldText(values.name);
+      const repeat = key && firstRows.has(key) ? `Same target as row ${firstRows.get(key)}` : "";
+      if (key && !firstRows.has(key)) firstRows.set(key, index + 1);
       const context = describeTarget(values.name, values.status);
-      contextEl.textContent = context.text;
+      contextEl.textContent = [repeat, context.text].filter(Boolean).join(" · ");
       if (context.tone) contextEl.dataset.tone = context.tone;
       else delete contextEl.dataset.tone;
     });
@@ -150,10 +155,10 @@ export function createTraceRecorder({
         return { error: `Row ${row}: add a name to every row that has other information, or clear that row.` };
       }
       if (!values.name) continue;
-      const sanctionError = validateSanction(values);
-      if (sanctionError) {
-        (values.sanction === "FINE" ? inputs.amount : inputs.sanction).focus();
-        return { error: `Row ${row} (${values.name}): ${sanctionError}` };
+      const problem = validateSanction({ ...values, reason: values.note });
+      if (problem) {
+        inputs[problem.field === "reason" ? "note" : problem.field].focus();
+        return { error: `Row ${row} (${values.name}): ${problem.message}` };
       }
       entries.push({
         row,
@@ -168,6 +173,11 @@ export function createTraceRecorder({
     }
     return { entries };
   }
+
+  part(rootEl, "clear-rows").addEventListener("click", () => {
+    table.reset();
+    say("");
+  });
 
   recorderFormEl.addEventListener("submit", async (event) => {
     event.preventDefault();

@@ -41,10 +41,7 @@ export function createWatchtowerNode({ viewEl, subNavEl, dialog, getSupabaseClie
       select(can("watchtower.view") || can("watchtower.record"), () => getSupabaseClient()
         .from("watchtower_statuses")
         .select("code, tone, description, notice, sort_order, is_default")),
-      select(can("watchtower.view"), () => getSupabaseClient()
-        .from("watchtower_traces")
-        .select("id, name, affiliation, traces, status, notes")
-        .order("name", { ascending: true }))
+      select(can("watchtower.view"), () => getSupabaseClient().rpc("watchtower_targets"))
     ]);
     if (id !== loadId) return;
     setStatuses(statusRows);
@@ -93,7 +90,8 @@ export function createWatchtowerNode({ viewEl, subNavEl, dialog, getSupabaseClie
       p_name: values.name,
       p_affiliation: values.affiliation,
       p_status: values.status
-    })
+    }),
+    onMergeTargets: (row, duplicate) => runRpc("watchtower_merge_targets", { p_keep_id: row.id, p_merge_id: duplicate.id })
   });
   const recorder = createTraceRecorder({
     rootEl: sections.recorder,
@@ -101,6 +99,7 @@ export function createWatchtowerNode({ viewEl, subNavEl, dialog, getSupabaseClie
     getRecords: database.getRecords,
     getNotes: database.getNotes,
     getStatuses: () => statuses,
+    canLookup: () => can("watchtower.view"),
     canSeeCases: () => can("watchtower.investigate"),
     onSubmitTraceBatch: submitTraceBatch,
     canRecord: () => can("watchtower.record")

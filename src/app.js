@@ -202,7 +202,7 @@ async function activateSession(session) {
     return;
   }
 
-  if (!access.rank) return showAuthGate("Your agent name is on file. A rank has not been assigned yet; contact a Section Chief for access.");
+  if (!access.rank) return showAuthGate("Your agent name is on file. A rank has not been assigned yet; ranks are assigned by personnel with the COMMAND designation.");
   if (!access.nodes.length) return showAuthGate("Your rank does not grant terminal access. Contact an administrator.");
 
   authGateEl.hidden = true;
@@ -240,6 +240,7 @@ async function saveAgentName(event) {
   }
 
   if (activeUserId !== userId) return;
+  if (result.error?.code === "23505") return say("Another agent already uses that name. Choose a different agent name.");
   if (result.error || !result.data) {
     console.error(result.error);
     return say("Could not save your agent name. Try again or contact an administrator.");

@@ -1,6 +1,7 @@
 import { createSectionSwitcher } from "../../ui/navigation.js";
 import { button, card, element, part, sectionsOf } from "../../ui/dom.js";
 import { unwrap } from "../../db.js";
+import { getWorldDateLabel } from "../../rules/dates.js";
 import { loadBadgeEntries } from "../../badges/badges.js";
 import { createBadgeSection } from "./badge-section.js";
 import { createArmorySection } from "./armory-section.js";
@@ -32,6 +33,8 @@ export function createLibraryNode({ viewEl, subNavEl, badgeNavEl, dialog, getSup
   let activeDownloadUrl;
   let loadId = 0;
 
+  const updatedLabel = (doc) => doc.updated_at ? `Updated ${getWorldDateLabel(doc.updated_at)}` : "";
+
   function clearDownloadUrl() {
     if (activeDownloadUrl) URL.revokeObjectURL(activeDownloadUrl);
     activeDownloadUrl = undefined;
@@ -43,6 +46,7 @@ export function createLibraryNode({ viewEl, subNavEl, badgeNavEl, dialog, getSup
 
     const catalog = element("div", "card-grid");
     catalog.append(...documents.map((doc) => card({
+      label: updatedLabel(doc),
       title: doc.title,
       description: doc.description ?? "Official field office document",
       action: "OPEN DOCUMENT →",
@@ -63,7 +67,7 @@ export function createLibraryNode({ viewEl, subNavEl, badgeNavEl, dialog, getSup
     download.download = `${filename}.md`;
 
     const toolbar = element("div", "library-toolbar");
-    toolbar.append(button("← LIBRARY INDEX", showCatalog), download);
+    toolbar.append(button("← LIBRARY INDEX", showCatalog), download, element("span", "data-label", updatedLabel(doc)));
 
     const article = element("article", "library-document");
     article.setAttribute("aria-label", doc.title);
@@ -81,7 +85,7 @@ export function createLibraryNode({ viewEl, subNavEl, badgeNavEl, dialog, getSup
     async load() {
       const id = ++loadId;
       const [data, badgeEntries, armoryData] = await Promise.all([
-        unwrap(getSupabaseClient().from("library_documents").select("id, title, description, body").order("title", { ascending: true })),
+        unwrap(getSupabaseClient().from("library_documents").select("id, title, description, body, updated_at").order("title", { ascending: true })),
         loadBadgeEntries(),
         can("armory.view") ? armory.fetchData() : null
       ]);

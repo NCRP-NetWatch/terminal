@@ -1,7 +1,7 @@
 import { button, cell, element, emptyRow, statusCell } from "../../ui/dom.js";
 import { createControl } from "../../ui/fields.js";
 import { firstRow, unwrap } from "../../db.js";
-import { getWorldDateLabel } from "../../rules/dates.js";
+import { getWorldDateTimePresentation } from "../../rules/dates.js";
 import { formatCents } from "../../rules/format.js";
 
 const ACTION_NAMES = { ENCUMBRANCE: "Hold funds", PURCHASE: "Record paid purchase" };
@@ -35,7 +35,7 @@ export function createPurchaseRequests({ bodyEl, messageEl, getSupabaseClient, g
     }
 
     row.append(
-      cell(getWorldDateLabel(request.submitted_at, "Unknown date")),
+      cell(getWorldDateTimePresentation(request.submitted_at)?.label ?? "Unknown date"),
       cell(getAgentName(request.requested_by) || "Unnamed agent"),
       cell(`${request.purchase_id} · ${ACTION_NAMES[request.entry_type] ?? request.entry_type}`),
       cell(`${request.fund_code} / ${request.division || "NODE"}`),

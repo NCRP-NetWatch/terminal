@@ -1,10 +1,10 @@
-import { getWorldDatePresentation } from "../rules/dates.js";
+import { getWorldStampPresentation } from "../rules/dates.js";
 import { button, element, linkButton, part, statList, tagList, toned } from "./dom.js";
 import { createControl } from "./fields.js";
 
 function renderNote(note) {
   const item = toned(element("li"), note.tone);
-  const date = note.addedAt ? getWorldDatePresentation(note.addedAt) : null;
+  const date = note.addedAt ? getWorldStampPresentation(note.addedAt) : null;
   if (note.title || note.addedAt) {
     const head = element("div", "note-head");
     const title = note.onOpen ? linkButton(note.title ?? "", note.openLabel ?? note.title, note.onOpen) : element("strong", "", note.title ?? "");

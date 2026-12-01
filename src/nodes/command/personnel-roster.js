@@ -17,7 +17,6 @@ export function createPersonnelRoster({ rootEl, dialog, getSupabaseClient, getAc
   const setStatus = (message) => { statusEl.textContent = message; };
   const nameOf = (userId) => roster.find((person) => person.user_id === userId)?.agent_name;
   const displayName = (person) => person.agent_name || "Unnamed agent";
-  const canEdit = (person) => person.can_rename || person.can_set_flags;
 
   async function notifyAccessChange(logId) {
     const { error } = await getSupabaseClient().functions.invoke("access-change-discord-notify", { body: { log_id: logId } });
@@ -40,7 +39,7 @@ export function createPersonnelRoster({ rootEl, dialog, getSupabaseClient, getAc
   function render() {
     bodyEl.replaceChildren(...roster.map((person) => {
       const row = element("tr");
-      const agentCell = cell(linkButton(displayName(person), `${canEdit(person) ? "Personnel record" : "Access history"} for ${person.agent_name || "unnamed agent"}`, () => void openHistory(person)));
+      const agentCell = cell(linkButton(displayName(person), `Access history for ${person.agent_name || "unnamed agent"}`, () => void openHistory(person)));
       const rankCell = cell(person.can_change_rank ? undefined : person.rank || "Unassigned");
       const actionCell = element("td");
       if (person.can_change_rank) {
@@ -76,23 +75,23 @@ export function createPersonnelRoster({ rootEl, dialog, getSupabaseClient, getAc
       ...(person.can_rename ? [{ name: "agent_name", label: "Agent name", maxLength: 40, value: person.agent_name ?? "", required: true }] : []),
       ...(person.can_set_flags ? [{ name: "flags", label: "Flags", type: "checkboxes", value: person.flags ?? [], options: getAccess().flagCatalog.map(({ flag }) => ({ value: flag, label: flag })) }] : [])
     ];
+    const history = {
+      type: "notes",
+      emptyText: "No rank, flag, or name changes recorded.",
+      notes: (data ?? []).map((entry) => ({
+        title: CHANGES[entry.change]?.title ?? entry.change,
+        text: [entry.old_value, entry.new_value].map((value) => value || CHANGES[entry.change]?.empty || EMPTY_FLAG).join(" → "),
+        addedAt: entry.created_at,
+        author: entry.actor_id ? (nameOf(entry.actor_id) || "Unknown agent") : "Database (manual edit)"
+      }))
+    };
     dialog.open({
       kicker: "LIBRARY // ACCESS LOG",
       title: displayName(person),
-      blocks: [
-        fields.length && { type: "form", heading: "Personnel record", submitLabel: "Save record", fields, onSubmit: (values) => saveRecord(person, values) },
-        {
-          type: "notes",
-          heading: "Access history",
-          emptyText: "No rank, flag, or name changes recorded.",
-          notes: (data ?? []).map((entry) => ({
-            title: CHANGES[entry.change]?.title ?? entry.change,
-            text: [entry.old_value, entry.new_value].map((value) => value || CHANGES[entry.change]?.empty || EMPTY_FLAG).join(" → "),
-            addedAt: entry.created_at,
-            author: entry.actor_id ? (nameOf(entry.actor_id) || "Unknown agent") : "Database (manual edit)"
-          }))
-        }
-      ]
+      blocks: fields.length ? [
+        { type: "form", heading: "Personnel record", submitLabel: "Save record", fields, onSubmit: (values) => saveRecord(person, values) },
+        { ...history, heading: "Access history" }
+      ] : [history]
     });
   }
 

@@ -263,8 +263,11 @@ td textarea { min-height: calc(var(--control-h) + var(--sp-3)); }
 .field { display: grid; flex: 1 1 var(--field-min); gap: var(--sp-1); }
 .field-wide { flex-basis: 100%; }
 .field > :is(input, select, textarea) { width: 100%; }
-.field-checks { flex-basis: 100%; margin: 0; padding: var(--sp-2); border: 1px solid var(--rule); }
-.field-checks label { display: flex; align-items: baseline; gap: var(--sp-2); padding: var(--sp-0) 0; color: var(--text); font-weight: 400; letter-spacing: normal; line-height: var(--lh-snug); }
+.field-checks { display: flex; flex-wrap: wrap; flex-basis: 100%; gap: var(--sp-1) var(--sp-2); margin: 0; padding: 0; border: 0; }
+.field-checks legend { margin-bottom: var(--sp-1); padding: 0; }
+.field-checks label { --edge: var(--line); display: inline-flex; align-items: center; gap: var(--sp-2); min-height: var(--control-h-sm); padding: var(--sp-1) var(--sp-3) var(--sp-1) var(--sp-2); border: 1px solid var(--edge); border-left-width: 3px; background: var(--inset-fill); color: var(--text); font-weight: 400; letter-spacing: normal; line-height: var(--lh-snug); cursor: pointer; }
+.field-checks label:hover { --edge: var(--blue); }
+.field-checks label:has(:checked) { --edge: var(--blue-hi); background: var(--tint); color: var(--blue-hi); }
 .field-search { width: min(100%, 370px); }
 .field-compact { min-width: var(--field-min); }
 

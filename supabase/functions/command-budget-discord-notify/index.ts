@@ -64,7 +64,7 @@ Deno.serve(async (request) => {
     }
 
     const worldDateTime = getWorldDateTimePresentation(entries[0].created_at);
-    const dateLabel = worldDateTime ? ` · ${worldDateTime.label} UTC` : "";
+    const dateLabel = worldDateTime ? ` · ${worldDateTime.label}` : "";
     const fields = entries.map((entry) => {
       const memo = ledgerMemo(entry);
       const title = `${escapeDiscordText(entry.fund_code, 24)} // ${escapeDiscordText(getEntryLabel(entry), 28)} // FY ${escapeDiscordText(entry.fiscal_year, 8)}`;

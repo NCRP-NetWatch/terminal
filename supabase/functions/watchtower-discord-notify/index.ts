@@ -29,7 +29,7 @@ const FIXED_VALUE_LENGTH = "S: \nA: ".length + `\n${DIVIDER}`.length;
 
 function buildEmbeds(records: TraceSubmission[], agentName: string, submittedAt: string) {
   const worldDateTime = getWorldDateTimePresentation(submittedAt);
-  const dateLabel = worldDateTime ? ` · ${worldDateTime.label} UTC` : "";
+  const dateLabel = worldDateTime ? ` · ${worldDateTime.label}` : "";
   const description = `${escapeDiscordText(agentName, 80, true)} submitted ${plural(records.length, "trace")}${dateLabel}.`;
 
   const fieldNames = records.map((record, index) => `#${index + 1} ${escapeDiscordText(record.target_name, 220, true)}`);

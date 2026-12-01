@@ -24,11 +24,7 @@ export function createPersonnelRoster({ rootEl, dialog, getSupabaseClient, getAc
     return !error;
   }
 
-  function renderFlags(flags) {
-    if (!flags.length) return cell(EMPTY_FLAG);
-    const descriptions = new Map(getAccess().flagCatalog.map((item) => [item.flag, item.description]));
-    return cell(tagList(flags.map((flag) => ({ label: flag, tone: "case", title: descriptions.get(flag) }))));
-  }
+  const renderFlags = (flags) => cell(flags.length ? tagList(flags.map((label) => ({ label, tone: "case" }))) : EMPTY_FLAG);
 
   function rankSelect(person) {
     const options = [...getAccess().assignableRanks.map((rank) => ({ value: rank, label: rank })), { value: "", label: "Unassigned" }];

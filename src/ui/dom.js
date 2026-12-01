@@ -57,11 +57,7 @@ export function keyList(list, items) {
 
 export function tagList(tags) {
   const list = element("ul", "tag-list");
-  list.append(...tags.map(({ label, tone, title }) => {
-    const item = toned(element("li", "tag", label), tone);
-    if (title) item.title = title;
-    return item;
-  }));
+  list.append(...tags.map(({ label, tone }) => toned(element("li", "tag", label), tone)));
   return list;
 }
 

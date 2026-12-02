@@ -4,15 +4,15 @@ import { loadBadge, namespaceBadgeSvgIds, renderBadgeSvg } from "./badges/badges
 import { card } from "./ui/dom.js";
 import { createDialog } from "./ui/dialog.js";
 import { renderNavButtons } from "./ui/navigation.js";
-import { createArmoryNode } from "./nodes/armory/index.js";
 import { createCommandNode } from "./nodes/command/index.js";
+import { createDepotNode } from "./nodes/depot/index.js";
 import { createSchoolhouseNode } from "./nodes/schoolhouse/index.js";
 import { createWatchtowerNode } from "./nodes/watchtower/index.js";
 
 const NODE_FACTORIES = {
   command: createCommandNode,
   watchtower: createWatchtowerNode,
-  armory: createArmoryNode,
+  depot: createDepotNode,
   schoolhouse: createSchoolhouseNode
 };
 

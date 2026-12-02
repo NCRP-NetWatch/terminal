@@ -1,4 +1,4 @@
-import { button, cell, compose, element, linkButton, part, toned } from "../../ui/dom.js";
+import { button, cell, compose, element, linkButton, part, rowGroup, toned } from "../../ui/dom.js";
 import { renderForm } from "../../ui/forms.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
 import { foldText, formatCount, plural } from "../../rules/format.js";
@@ -56,7 +56,7 @@ export function createPartsSection({ data, rpc, ...context }) {
 
   const intakeForm = renderForm({
     submitLabel: "Receive parts",
-    fields: [CATEGORY_FIELD, { ...NAME_FIELD, list: "armoryPartSuggestions" }, QUANTITY_FIELD, SOURCE_FIELD, purchaseField([]), { ...NOTES_FIELD, type: "text" }],
+    fields: [CATEGORY_FIELD, { ...NAME_FIELD, list: "depotPartSuggestions" }, QUANTITY_FIELD, SOURCE_FIELD, purchaseField([]), { ...NOTES_FIELD, type: "text" }],
     onChange: matchCategory,
     async onSubmit(values) {
       await receive(values);
@@ -69,13 +69,7 @@ export function createPartsSection({ data, rpc, ...context }) {
   intakeEl.append(intakeForm);
 
   function ledgerBody({ icon, label }, rows) {
-    const body = element("tbody");
-    const bar = element("div", "group-head", label);
-    bar.append(element("span", "data-label", plural(rows.length, "kind")));
-    bar.dataset.icon = icon;
-    const head = Object.assign(element("th", "", bar), { colSpan: listEl.tHead.rows[0].cells.length - !context.canManage(), scope: "rowgroup" });
-    body.append(element("tr", "", head), ...rows.map((entry) => ledgerRow(entry, icon)));
-    return body;
+    return rowGroup({ label, icon, count: plural(rows.length, "kind"), columns: listEl.tHead.rows[0].cells.length - !context.canManage() }, rows.map((entry) => ledgerRow(entry, icon)));
   }
 
   function ledgerRow(entry, icon) {
@@ -123,7 +117,7 @@ export function createPartsSection({ data, rpc, ...context }) {
     const recounted = ({ quantity }) => quantity !== String(entry.quantity);
     section.openChange(entry.name, {
       submitLabel: "Save part",
-      note: "Correct the part's details. Changing the stock count needs a reason. Changes are recorded in the armory log.",
+      note: "Correct the part's details. Changing the stock count needs a reason. Changes are recorded in the depot log.",
       reasonLabel: null,
       fields: [...[CATEGORY_FIELD, NAME_FIELD, { ...QUANTITY_FIELD, label: "Stock count", min: 0 }, MINIMUM_FIELD, NOTES_FIELD].map((field) => ({ ...field, value: entry[field.name] ?? "" })), RECOUNT_FIELD],
       onChange: (values, form) => { form.elements.reason.closest("label").hidden = !recounted(values); },
@@ -145,7 +139,7 @@ export function createPartsSection({ data, rpc, ...context }) {
   function openRemove(entry) {
     section.openChange(entry.name, {
       submitLabel: "Remove part",
-      note: `${inStock(entry)}. Remove this part from the record? Its history stays in the armory log.${entry.on_orders ? ` The ${formatCount(entry.on_orders)} on open work orders stay on those orders.` : ""}`,
+      note: `${inStock(entry)}. Remove this part from the record? Its history stays in the depot log.${entry.on_orders ? ` The ${formatCount(entry.on_orders)} on open work orders stay on those orders.` : ""}`,
       run: ({ reason }) => rpc("armory_part_remove", { p_part_id: entry.id, p_reason: reason }),
       done: () => `${entry.name} removed from stock.`
     });

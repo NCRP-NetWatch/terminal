@@ -10,7 +10,7 @@ export function openIssueForm({ section, rpc, units, people, holder = "", reason
   section.openChange(choice ? item.name : withSerial(item.name, item.serial), {
     submitLabel: `${action} item`,
     note: [
-      choice ? `${units.length} in the armory.` : item.assigned_to ? `Currently issued to ${holderLabel(item)}.` : "Currently in the armory.",
+      choice ? `${units.length} in the depot.` : item.assigned_to ? `Currently issued to ${holderLabel(item)}.` : "Currently in the depot.",
       !choice && item.orders.length ? `${formatList(item.orders.map(describeOrder))} open on this item.` : "",
       item.notes ? `Notes: ${item.notes}` : ""
     ].filter(Boolean).join(" "),

@@ -3,7 +3,7 @@ import { unwrap } from "./db.js";
 export const NODES = [
   { id: "command", icon: "command", label: "NODE-0X-COMMAND", title: "Command", description: "Personnel roster, budget ledger, and budget forms." },
   { id: "watchtower", icon: "watchtower", label: "NODE-01-WATCHTOWER", title: "Watchtower", description: "Authoritative record of successful traces and high-priority investigations." },
-  { id: "armory", icon: "logistics", label: "NODE-02-ARMORY", title: "Armory", description: "Logistics: equipment, weapons, vehicles, parts, requests, and work orders." },
+  { id: "depot", icon: "logistics", label: "NODE-02-DEPOT", title: "Depot", description: "Logistics: equipment, weapons, vehicles, parts, requests, and work orders." },
   { id: "schoolhouse", icon: "schoolhouse", label: "NODE-03-SCHOOLHOUSE", title: "Schoolhouse", description: "Field office documents, personnel badges, isolated training simulations, and compliance exercises." }
 ];
 

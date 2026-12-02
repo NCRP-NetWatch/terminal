@@ -36,11 +36,12 @@ export const ORDER_KINDS = [
 ];
 
 const titleCase = (code) => `${code[0]}${code.slice(1).toLowerCase()}`;
+const IN_DEPOT = "In depot";
 const ANY = { value: "all", label: "All", match: () => true };
 
 export const ITEM_VIEWS = [
   ANY,
-  { value: "available", label: "In armory", match: (item) => !item.assigned_to },
+  { value: "available", label: IN_DEPOT, match: (item) => !item.assigned_to },
   { value: "issued", label: "Issued", match: (item) => Boolean(item.assigned_to) },
   { value: "mine", label: "Issued to you", match: (item, userId) => item.assigned_to === userId },
   { value: "workshop", label: "On a work order", match: (item) => item.orders.length > 0 }
@@ -98,13 +99,14 @@ export function itemStats(items, userId) {
   const issued = items.filter((item) => item.assigned_to);
   return [
     ["On record", items.length],
-    ["In armory", items.length - issued.length],
+    [IN_DEPOT, items.length - issued.length],
     ["Issued", issued.length],
     ["Issued to you", issued.filter((item) => item.assigned_to === userId).length]
   ];
 }
 
-const isOrderEntry = ({ changes, reason }) => [changes, reason].some((text) => /^WO-\d/.test(text ?? ""));
+const isOrderText = (text) => /^WO-\d/.test(text ?? "");
+const isOrderEntry = ({ changes, reason }) => isOrderText(changes) || isOrderText(reason);
 const isPart = ({ item_category: category }) => PART_CATEGORIES.some(({ id }) => id === category);
 
 export const LOG_VIEWS = [
@@ -117,26 +119,71 @@ export const LOG_VIEWS = [
 
 export const ACTION_TONES = { ADDED: "case", EDITED: "neutral", ISSUED: "case", RETURNED: "neutral", REASSIGNED: "warning", REMOVED: "danger", RECEIVED: "case", USED: "neutral", OPENED: "warning", COMPLETED: "case", CANCELLED: "neutral", REOPENED: "warning" };
 
-export const describeChanges = ({ action, changes, purchase_id: purchase }) => [changes, ["ADDED", "RECEIVED", "OPENED"].includes(action) && purchase && `Purchase ID ${purchase}`].filter(Boolean);
+const SHIFT = /^(Assigned|Category|Designation|Keep at least|Name|Purchase ID|Quantity|Rank limit|Serial|Stock) (.*) → (.*)$/;
 
-export const toHistoryNote = (entry) => ({
-  title: [entry.action, describeArmoryHolder(entry)].filter((text) => text !== "—").join(" · "),
-  text: entry.reason ?? describeChanges(entry).join("; "),
-  meta: entry.reason ? describeChanges(entry).join(" · ") : "",
-  addedAt: entry.created_at,
-  author: entry.actor_name ?? "Unknown agent",
-  tone: ACTION_TONES[entry.action]
-});
+function toChange(text) {
+  const [, label, from, to] = text.match(SHIFT) ?? [];
+  if (label) return { label, from, to };
+  if (isOrderText(text)) return { label: "Order", to: text };
+  if (text.startsWith("Units ")) return { label: "Units", to: text.replace(/Units (\w+): (\d+)/g, "$2 $1") };
+  const [, part] = text.match(/^(\w+) updated$/) ?? [];
+  return part ? { label: part, to: "Updated" } : { label: "Change", to: text };
+}
 
-export function filterArmoryLog(entries, query, view) {
+function holderChange({ action, from_name: from, to_name: to }) {
+  const agent = (name) => name ?? "Unknown agent";
+  return { ADDED: { to: IN_DEPOT }, ISSUED: { from: IN_DEPOT, to: agent(to) }, REASSIGNED: { from: agent(from), to: agent(to) }, RETURNED: { from: agent(from), to: IN_DEPOT }, REMOVED: { from: from ?? IN_DEPOT, to: "Off record" } }[action];
+}
+
+const orderReason = (entry) => isPart(entry) && entry.reason?.match(/^(WO-\d+ · \w+) · (.*)$/);
+export const logReason = (entry) => orderReason(entry)?.[2] ?? entry.reason;
+
+export function logChanges(entry) {
+  const { action, changes, purchase_id: purchase } = entry;
+  const source = orderReason(entry)?.[1];
+  const order = !isPart(entry) && isOrderText(changes);
+  const holder = !isPart(entry) && !order && holderChange(entry);
+  return [
+    ...(holder ? [{ label: "Holder", ...holder }] : []),
+    ...(changes?.split("; ") ?? []).map(toChange),
+    ...(source ? [{ label: "Order", to: source }] : []),
+    ...(order && action !== "EDITED" ? [{ label: "Assigned", to: entry.to_name ?? entry.from_name ?? "Unassigned" }] : []),
+    ...(purchase && ["ADDED", "RECEIVED", "OPENED"].includes(action) ? [{ label: "Purchase ID", to: purchase }] : [])
+  ];
+}
+
+const describeShift = ({ from, to }) => from === undefined ? to : `${from} → ${to}`;
+
+export function toHistoryNote(entry) {
+  const changes = logChanges(entry);
+  const details = changes.filter(({ label }) => label !== "Holder").map((change) => `${change.label}: ${describeShift(change)}`);
+  return {
+    title: [entry.action, ...changes.filter(({ label }) => label === "Holder").map(describeShift)].join(" · "),
+    text: logReason(entry) ?? details.join("\n"),
+    meta: entry.reason ? details.join(" · ") : "",
+    addedAt: entry.created_at,
+    author: entry.actor_name ?? "Unknown agent",
+    tone: ACTION_TONES[entry.action]
+  };
+}
+
+export function mergeLog(entries) {
+  const merged = new Map();
+  for (const entry of entries) {
+    const serials = entry.item_serial?.split(", ") ?? [];
+    const key = JSON.stringify([entry.created_at, entry.action, entry.item_name, entry.item_category, entry.from_name, entry.to_name, entry.changes, entry.reason]);
+    const row = merged.get(key) ?? { ...entry, serials: [], units: 0 };
+    row.serials.push(...serials);
+    row.units += serials.length || 1;
+    merged.set(key, row);
+  }
+  return [...merged.values()];
+}
+
+export function filterLog(entries, query, view) {
   const matches = textMatcher(query);
   const { match } = LOG_VIEWS.find((entry) => entry.value === view) ?? ANY;
   return entries.filter((entry) => match(entry) && matches([entry.action, entry.item_name, entry.item_serial, entry.item_category, entry.actor_name, entry.from_name, entry.to_name, entry.reason, entry.changes, entry.purchase_id]));
-}
-
-export function describeArmoryHolder({ action, from_name, to_name }) {
-  if (action === "REASSIGNED") return `${from_name ?? "Unknown agent"} → ${to_name ?? "Unknown agent"}`;
-  return (["ISSUED", "OPENED", "REOPENED"].includes(action) ? to_name : from_name) ?? "—";
 }
 
 export const withSerial = (text, serial) => serial ? `${text} · SN ${serial}` : text;
@@ -148,7 +195,7 @@ export const describeRequest = (request) => `${titleCase(request.kind)} · ${req
 export const isPending = ({ status }) => status === "PENDING";
 export const itemSearchFields = (item) => [item.name, item.serial, item.notes, item.minimum_rank, item.assignee_name, item.purchase_id, ...item.orders.map(describeOrder)];
 
-export const holderLabel = (item) => item.assigned_to ? item.assignee_name ?? "Unknown agent" : "In armory";
+export const holderLabel = (item) => item.assigned_to ? item.assignee_name ?? "Unknown agent" : IN_DEPOT;
 
 export const unitLabel = (item) => [item.serial ?? "No serial", ...item.orders.map(orderCode)].join(" · ");
 

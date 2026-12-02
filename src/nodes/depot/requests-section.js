@@ -49,7 +49,7 @@ export function createRequestsSection({ data, rpc, openItem, openOrder, ...conte
   function approve(request, item) {
     if (request.kind === "REPAIR") return openOrderForm({ section, data, rpc, item });
     const units = modelUnits(data, request.item_name).filter((unit) => !unit.assigned_to).sort((a, b) => (b.id === request.item_id) - (a.id === request.item_id) || a.orders.length - b.orders.length);
-    if (!units.length) return section.setStatus(`No ${request.item_name} in the armory. It can be issued once one is returned.`);
+    if (!units.length) return section.setStatus(`No ${request.item_name} in the depot. It can be issued once one is returned.`);
     const people = data.assignees.filter((person) => person.user_id === request.requested_by && mayHold(data.ranks, person.rank, units[0]));
     if (!people.length) return section.setStatus(`${nameOf(request)} no longer has the rank for this item.`);
     openIssueForm({ section, rpc, units, people, holder: request.requested_by, reason: request.reason });

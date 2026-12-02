@@ -63,7 +63,7 @@ export function createStockSection({ rootEl, dialog, data, rpc, canManage, getUs
       setStatus(message);
     } catch (error) {
       console.error(error);
-      setStatus("Saved, but the armory could not reload. Refresh the page to see the change.");
+      setStatus("Saved, but the depot could not reload. Refresh the page to see the change.");
     }
   }
 
@@ -95,7 +95,7 @@ export function createStockSection({ rootEl, dialog, data, rpc, canManage, getUs
   async function openHistory(title, id) {
     try {
       const entries = await rpc("armory_log", { p_item_id: id });
-      dialog.open({ kicker: `${kicker} // HISTORY`, title, blocks: [{ type: "notes", emptyText: "No armory changes recorded.", notes: entries.map(toHistoryNote) }] });
+      dialog.open({ kicker: `${kicker} // HISTORY`, title, blocks: [{ type: "notes", emptyText: "No changes recorded.", notes: entries.map(toHistoryNote) }] });
     } catch (error) {
       console.error(error);
       setStatus(`Could not load the history. ${error.message ?? "Try again."}`);

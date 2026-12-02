@@ -123,7 +123,7 @@ export function createPersonnelRoster({ rootEl, dialog, getSupabaseClient, getAc
       const data = await unwrap(getSupabaseClient().rpc("set_rank", { p_target_user_id: person.user_id, p_rank: newRank || null }));
       await load();
       const sent = await notifyAccessChange(data?.log_id);
-      const holdings = [[data?.armory_items, "armory item"], [data?.work_orders, "open work order"], [data?.armory_requests, "pending armory request"], [data?.pending_requests, "pending budget request"]].filter(([count]) => count > 0).map(([count, label]) => plural(count, label));
+      const holdings = [[data?.armory_items, "issued item"], [data?.work_orders, "open work order"], [data?.armory_requests, "pending depot request"], [data?.pending_requests, "pending budget request"]].filter(([count]) => count > 0).map(([count, label]) => plural(count, label));
       const reminder = holdings.length ? ` ${person.agent_name || "This agent"} still has ${formatList(holdings)}${newRank ? " the new rank does not allow" : ""}.` : "";
       setStatus(`Rank ${newRank ? "updated" : "cleared"}. ${notified(sent)}${reminder}`);
     } catch (error) {

@@ -1,6 +1,6 @@
 import { element } from "../../ui/dom.js";
 import { clipText } from "../../rules/format.js";
-import { ARMORY_CATEGORIES, modelKey, rankLimitLabel, unitState } from "../../rules/armory.js";
+import { ARMORY_CATEGORIES, PART_CATEGORIES, modelKey, rankLimitLabel, unitState } from "../../rules/armory.js";
 import { toOptions } from "./stock-section.js";
 
 const NONE = { value: "", label: "None" };
@@ -8,7 +8,7 @@ const NONE = { value: "", label: "None" };
 export const purchaseField = (purchases) => ({ name: "purchase_id", label: "Purchase ID", type: "select", options: [NONE, ...purchases.map(({ purchase_id: value, memo }) => ({ value, label: clipText(`${value} · ${memo}`, 64) }))] });
 
 export const itemFields = ({ ranks, purchases }, item, categories = ARMORY_CATEGORIES) => [
-  { name: "name", label: "Item", list: "armoryItemSuggestions", maxLength: 80, required: true, wide: true },
+  { name: "name", label: "Item", list: "depotItemSuggestions", maxLength: 80, required: true, wide: true },
   ...(categories.length > 1 ? [{ name: "category", label: "Category", type: "select", options: toOptions(categories) }] : []),
   { name: "serial", label: "Serial", maxLength: 40 },
   { name: "minimum_rank", label: "Rank limit", type: "select", options: [NONE, ...ranks.slice(1).map((value) => ({ value, label: rankLimitLabel(ranks, value) }))] },
@@ -18,7 +18,7 @@ export const itemFields = ({ ranks, purchases }, item, categories = ARMORY_CATEG
 
 export const itemArgs = (values) => ({ p_category: values.category, p_name: values.name, p_notes: values.notes, p_minimum_rank: values.minimum_rank, p_purchase_id: values.purchase_id });
 
-export const itemIcon = (category) => ARMORY_CATEGORIES.find((entry) => entry.id === category)?.icon ?? "armory";
+export const itemIcon = (category) => [...ARMORY_CATEGORIES, ...PART_CATEGORIES].find((entry) => entry.id === category)?.icon ?? "armory";
 export const placeOf = (category) => category === "VEHICLE" ? "Vehicles" : "the Armory";
 
 export function pip(item) {

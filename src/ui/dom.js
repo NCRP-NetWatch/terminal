@@ -34,6 +34,13 @@ export function emptyRow(bodyEl, text) {
   bodyEl.replaceChildren(element("tr", "", empty));
 }
 
+export function rowGroup({ label, count, icon, columns }, rows) {
+  const bar = element("div", "group-head", label);
+  if (icon) bar.dataset.icon = icon;
+  bar.append(element("span", "data-label", count));
+  return compose("tbody", "", element("tr", "", Object.assign(element("th", "", bar), { colSpan: columns, scope: "rowgroup" })), ...rows);
+}
+
 export function toned(node, tone) {
   if (tone) node.dataset.tone = tone;
   return node;

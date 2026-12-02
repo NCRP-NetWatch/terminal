@@ -7,8 +7,8 @@ import { createKnownFill, itemArgs, itemFields, placeOf } from "./item-fields.js
 import { modelUnits, openOrderForm } from "./order-form.js";
 
 const REQUEST_NOTES = {
-  ISSUE: "ARMORY flag holders review requests and choose which unit to issue.",
-  REPAIR: "Describe what is wrong. ARMORY flag holders review requests and open the work order."
+  ISSUE: "DEPOT flag holders review requests and choose which unit to issue.",
+  REPAIR: "Describe what is wrong. DEPOT flag holders review requests and open the work order."
 };
 
 export function createItemActions({ groups, data, rpc, canManage, canRequest, getAccess, section, openOrder, openRequest, onSaved }) {
@@ -37,9 +37,9 @@ export function createItemActions({ groups, data, rpc, canManage, canRequest, ge
   function openReturn(item) {
     openChange(item, {
       submitLabel: "Return item",
-      note: `Return this item from ${holderLabel(item)} to the armory.`,
+      note: `Return this item from ${holderLabel(item)} to the depot.`,
       run: ({ reason }) => assignItem(rpc, item, null, reason),
-      done: () => `${item.name} returned to the armory.`
+      done: () => `${item.name} returned to the depot.`
     });
   }
 
@@ -47,7 +47,7 @@ export function createItemActions({ groups, data, rpc, canManage, canRequest, ge
     const count = modelUnits(data, item.name).length;
     openChange(item, {
       submitLabel: "Save item",
-      note: "Correct the item's details. Changes are recorded in the armory log.",
+      note: "Correct the item's details. Changes are recorded in the depot log.",
       reasonLabel: null,
       fields: [...itemFields(data, item), ...(count > 1 ? [{ name: "scope", label: "Apply to", type: "select", options: [{ value: "one", label: "This item only" }, { value: "all", label: `All ${count} on record, each keeping its serial` }] }] : [])],
       run: async (values) => {
@@ -64,11 +64,11 @@ export function createItemActions({ groups, data, rpc, canManage, canRequest, ge
       submitLabel: "Remove item",
       note: [
         item.assigned_to ? `Currently issued to ${holderLabel(item)}.` : "",
-        "Remove this item from the armory record? Its history stays in the armory log.",
+        "Remove this item from the record? Its history stays in the depot log.",
         ...item.orders.map((order) => order.units.length > 1 ? `${describeOrder(order)} continues without it.` : `This cancels ${describeOrder(order)} and returns its parts to stock.`)
       ].filter(Boolean).join(" "),
       run: ({ reason }) => rpc("armory_remove", { p_item_id: item.id, p_reason: reason }),
-      done: () => `${item.name} removed from the armory.`
+      done: () => `${item.name} removed from the record.`
     });
   }
 
@@ -100,7 +100,7 @@ export function createItemActions({ groups, data, rpc, canManage, canRequest, ge
       ...holderWarning(item),
       ...(item.minimum_rank ? [{ term: "Rank limit", description: rankLimitLabel(data.ranks, item.minimum_rank) }] : []),
       ...section.purchaseRows(item.purchase_id),
-      ...item.requests.map((request) => ({ term: "Request", description: linkButton(describeRequest(request), "Open armory requests", () => openRequest(request)), tone: "warning" })),
+      ...item.requests.map((request) => ({ term: "Request", description: linkButton(describeRequest(request), "Open depot requests", () => openRequest(request)), tone: "warning" })),
       ...item.orders.map((order) => ({ term: "Work order", description: linkButton(describeOrder(order), `Open ${describeOrder(order)}`, () => openOrder(order)), tone: "warning" })),
       ...(item.service ? [{ term: "Last service", description: linkButton(describeOrder(item.service), `Open ${describeOrder(item.service)}`, () => openOrder(item.service)) }] : []),
       ...(canManage() ? [{ term: "History", description: linkButton("View", `History of ${withSerial(item.name, item.serial)}`, () => void section.openHistory(withSerial(item.name, item.serial), item.id)) }] : [])

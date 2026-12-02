@@ -11,7 +11,7 @@ import { createRequestsSection } from "./requests-section.js";
 
 const SECTIONS = [
   { id: "armory", icon: "armory", label: "ARMORY", capability: "armory.view" },
-  { id: "armory-log", icon: "armory-log", label: "ARMORY LOG", capability: "armory.manage" },
+  { id: "depot-log", icon: "depot-log", label: "DEPOT LOG", capability: "armory.manage" },
   { id: "parts", icon: "parts", label: "PARTS", capability: "armory.view" },
   { id: "requests", icon: "requests", label: "REQUESTS", capability: ["armory.request", "armory.manage"] },
   { id: "vehicles", icon: "vehicle", label: "VEHICLES", capability: "armory.view" },
@@ -19,31 +19,31 @@ const SECTIONS = [
 ];
 const INTROS = {
   armory: {
-    manage: "One slot per model, one mark per physical item. Issuing, returning, reassigning, and removing need a reason; every change is recorded in the armory log.",
-    view: "Armor, equipment, and weapons on record and who holds them. NCFO personnel can request an item or its repair; ARMORY flag holders review requests and issue items."
+    manage: "One slot per model, one mark per physical item. Issuing, returning, reassigning, and removing need a reason; every change is recorded in the depot log.",
+    view: "Armor, equipment, and weapons on record and who holds them. NCFO personnel can request an item or its repair; DEPOT flag holders review requests and issue items."
   },
   parts: {
     manage: "Receiving a part already on record adds to its stock. Receiving needs a source, and using, removing, or recounting needs a reason. Choose a part to see its history.",
-    view: "Parts and scrap in stock and on open work orders. ARMORY flag holders receive and use stock."
+    view: "Parts and scrap in stock and on open work orders. DEPOT flag holders receive and use stock."
   },
   requests: {
-    manage: "Requests from agents without the ARMORY flag. Approving one issues the item or opens its work order; issuing the item or opening a repair order from its record approves the request too.",
-    view: "Your requests for items and repairs. Send one from an item's record in Armory or Vehicles; ARMORY flag holders review it here."
+    manage: "Requests from agents without the DEPOT flag. Approving one issues the item or opens its work order; issuing the item or opening a repair order from its record approves the request too.",
+    view: "Your requests for items and repairs. Send one from an item's record in Armory or Vehicles; DEPOT flag holders review it here."
   },
   vehicles: {
-    manage: "One entry per vehicle. Issuing, returning, reassigning, and removing need a reason; every change is recorded in the armory log.",
-    view: "Vehicles on record and who holds them. NCFO personnel can request a vehicle or its repair; ARMORY flag holders review requests and issue vehicles."
+    manage: "One entry per vehicle. Issuing, returning, reassigning, and removing need a reason; every change is recorded in the depot log.",
+    view: "Vehicles on record and who holds them. NCFO personnel can request a vehicle or its repair; DEPOT flag holders review requests and issue vehicles."
   },
   workshop: {
     manage: "Open an order to build, modify, or repair one or more units of a model, then add its parts from stock. A completed build is added to Armory or Vehicles.",
-    view: "Work orders to build, modify, or repair items and vehicles. ARMORY flag holders open and close orders."
+    view: "Work orders to build, modify, or repair items and vehicles. DEPOT flag holders open and close orders."
   }
 };
 const STALE_AFTER = 60_000;
 const isVehicle = ({ id }) => id === "VEHICLE";
-const EMPTY = { items: [], parts: [], orders: [], requests: [], purchases: [], ranks: [], assignees: [], log: [], notice: "Loading the armory…" };
+const EMPTY = { items: [], parts: [], orders: [], requests: [], purchases: [], ranks: [], assignees: [], log: [], notice: "Loading the depot…" };
 
-export function createArmoryNode({ viewEl, subNavEl, dialog, getSupabaseClient, getAccess, can }) {
+export function createDepotNode({ viewEl, subNavEl, dialog, getSupabaseClient, getAccess, can }) {
   const sections = sectionsOf(viewEl);
   const data = { ...EMPTY };
   const suggestions = { items: part(viewEl, "item-suggestions"), parts: part(viewEl, "part-suggestions") };
@@ -111,7 +111,7 @@ export function createArmoryNode({ viewEl, subNavEl, dialog, getSupabaseClient, 
   });
   const controllers = {
     armory: createRacksSection({ ...contextFor("armory"), groups: ARMORY_CATEGORIES.filter((entry) => !isVehicle(entry)) }),
-    "armory-log": createLogSection({ rootEl: sections["armory-log"], data, getNotice }),
+    "depot-log": createLogSection(contextFor("depot-log")),
     parts: createPartsSection(contextFor("parts")),
     requests: createRequestsSection(contextFor("requests")),
     vehicles: createGarageSection({ ...contextFor("vehicles"), groups: ARMORY_CATEGORIES.filter(isVehicle) }),

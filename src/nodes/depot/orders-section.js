@@ -169,7 +169,7 @@ export function createOrdersSection({ data, rpc, openItem, ...context }) {
   function openReopen(order) {
     openChange(order, {
       submitLabel: "Reopen order",
-      note: `Reopen this ${order.status.toLowerCase()} work order? ${order.parts.length ? "Its parts stay on the order. " : ""}The earlier ${STATUS[order.status].outcome.toLowerCase()} stays in the armory log.`,
+      note: `Reopen this ${order.status.toLowerCase()} work order? ${order.parts.length ? "Its parts stay on the order. " : ""}The earlier ${STATUS[order.status].outcome.toLowerCase()} stays in the depot log.`,
       run: async ({ reason }) => {
         await rpc("armory_order_reopen", { p_order_id: order.id, p_reason: reason });
         section.showAll("open");

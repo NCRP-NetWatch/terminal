@@ -34,7 +34,7 @@ export function createRacksSection(context) {
 
   function modelSlot(model) {
     const slot = toned(button("", null, "slot"), stockTone(model));
-    slot.setAttribute("aria-label", `${model.name}, ${model.available} of ${model.units.length} in armory`);
+    slot.setAttribute("aria-label", `${model.name}, ${model.available} of ${model.units.length} in depot`);
     slot.append(
       element("strong", "", model.name),
       itemVisual({ image: armoryImageOf(model.name), icon: itemIcon(model.category) }),
@@ -56,7 +56,7 @@ export function createRacksSection(context) {
     sharedNotes = model.notes;
     detailEl.replaceChildren(
       compose("header", "sheet-head", element("span", "data-label", model.category), element("h3", "", model.name), model.notes && element("p", "form-note", model.notes)),
-      compose("p", "count-line", element("b", "", model.available), element("span", "", "in armory"), element("span", "data-label", `${model.units.length} on record`)),
+      compose("p", "count-line", element("b", "", model.available), element("span", "", "in depot"), element("span", "data-label", `${model.units.length} on record`)),
       element("h4", "block-heading", "SERIALS"),
       compose("div", "pick-list", ...units.draw(model.shown, unitEntry)),
       unitEl

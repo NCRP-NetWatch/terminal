@@ -127,14 +127,14 @@
       </section>
     </section>
 
-    <section id="armoryView" hidden>
+    <section id="depotView" hidden>
       <h1 class="node-title" data-code="RTE_04 // LOGISTICS_CTRL // SUPPLY_SYNC"></h1>
-      <datalist id="armoryItemSuggestions" data-part="item-suggestions"></datalist>
-      <datalist id="armoryPartSuggestions" data-part="part-suggestions"></datalist>
+      <datalist id="depotItemSuggestions" data-part="item-suggestions"></datalist>
+      <datalist id="depotPartSuggestions" data-part="part-suggestions"></datalist>
       <section data-section="armory" hidden aria-labelledby="armoryTitle">
         <div class="section-head">
           <div class="section-head-title">
-            <p class="kicker">ARMORY // INVENTORY</p>
+            <p class="kicker">DEPOT // INVENTORY</p>
             <h2 id="armoryTitle" class="node-title">ARMORY</h2>
           </div>
           <p class="intro" data-part="intro"></p>
@@ -154,29 +154,29 @@
           <aside class="dock"><div class="panel stack" data-part="detail"></div></aside>
         </div>
       </section>
-      <section data-section="armory-log" hidden aria-labelledby="armoryLogTitle">
+      <section data-section="depot-log" hidden aria-labelledby="depotLogTitle">
         <div class="section-head">
           <div class="section-head-title">
-            <p class="kicker">ARMORY // RECORDS</p>
-            <h2 id="armoryLogTitle" class="node-title">ARMORY LOG</h2>
+            <p class="kicker">DEPOT // RECORDS</p>
+            <h2 id="depotLogTitle" class="node-title">DEPOT LOG</h2>
           </div>
           <p class="intro">Every item, vehicle, part, and work order change, newest first (latest 500). Search by item, serial, work order, agent, action, or reason to trace a history.</p>
         </div>
         <div class="filter-bar">
-          <input class="field-search" data-part="log-search" name="armory_log_search" type="search" autocomplete="off" aria-label="Search armory log" placeholder="Search item, serial, agent, action, or reason…" />
-          <label>Show <select class="field-compact" data-part="log-view" name="armory_log_view" autocomplete="off"></select></label>
+          <input class="field-search" data-part="log-search" name="depot_log_search" type="search" autocomplete="off" aria-label="Search depot log" placeholder="Search item, serial, agent, action, or reason…" />
+          <label>Show <select class="field-compact" data-part="log-view" name="depot_log_view" autocomplete="off"></select></label>
         </div>
+        <div class="stat-row"><dl class="stat-strip" data-part="stats" aria-live="polite"></dl></div>
         <div class="table-wrap">
-          <table aria-label="Armory log">
-            <thead><tr><th scope="col">Date</th><th scope="col">Action</th><th scope="col">Item</th><th scope="col">Holder</th><th scope="col">Recorded By</th><th scope="col">Reason</th></tr></thead>
-            <tbody data-part="log-body"></tbody>
+          <table class="ledger" aria-label="Depot log" data-part="list">
+            <thead><tr><th class="ledger-fit" scope="col">Time</th><th class="ledger-fit" scope="col">Action</th><th class="ledger-main" scope="col">Item</th><th class="ledger-main" scope="col">Change</th><th scope="col">Reason</th><th class="ledger-fit" scope="col">Recorded By</th></tr></thead>
           </table>
         </div>
       </section>
       <section data-section="parts" hidden aria-labelledby="partsTitle">
         <div class="section-head">
           <div class="section-head-title">
-            <p class="kicker">ARMORY // SUPPLY</p>
+            <p class="kicker">DEPOT // SUPPLY</p>
             <h2 id="partsTitle" class="node-title">PARTS</h2>
           </div>
           <p class="intro" data-part="intro"></p>
@@ -193,14 +193,14 @@
         <div data-part="empty"></div>
         <div class="table-wrap" data-part="ledger">
           <table class="ledger" aria-label="Parts in stock" data-part="list">
-            <thead><tr><th scope="col">Part</th><th scope="col">Available / On Orders</th><th scope="col">In Stock</th><th scope="col">On Orders</th><th scope="col">Last Change</th><th scope="col">Action</th></tr></thead>
+            <thead><tr><th scope="col">Part</th><th scope="col">Available / On Orders</th><th class="ledger-end" scope="col">In Stock</th><th class="ledger-end" scope="col">On Orders</th><th scope="col">Last Change</th><th class="ledger-end" scope="col">Action</th></tr></thead>
           </table>
         </div>
       </section>
       <section data-section="requests" hidden aria-labelledby="requestsTitle">
         <div class="section-head">
           <div class="section-head-title">
-            <p class="kicker">ARMORY // REQUISITIONS</p>
+            <p class="kicker">DEPOT // REQUISITIONS</p>
             <h2 id="requestsTitle" class="node-title">REQUESTS</h2>
           </div>
           <p class="intro" data-part="intro"></p>
@@ -214,7 +214,7 @@
           <p class="status-line" data-part="status" role="status" aria-live="polite"></p>
         </div>
         <div class="table-wrap">
-          <table aria-label="Armory requests">
+          <table aria-label="Depot requests">
             <thead><tr><th scope="col">Item</th><th scope="col">Request</th><th scope="col">Requester</th><th scope="col">Reason / Review</th><th scope="col">Submitted</th><th scope="col">Status / Action</th></tr></thead>
             <tbody data-part="list"></tbody>
           </table>
@@ -223,7 +223,7 @@
       <section data-section="vehicles" hidden aria-labelledby="vehiclesTitle">
         <div class="section-head">
           <div class="section-head-title">
-            <p class="kicker">ARMORY // MOTOR POOL</p>
+            <p class="kicker">DEPOT // MOTOR POOL</p>
             <h2 id="vehiclesTitle" class="node-title">VEHICLES</h2>
           </div>
           <p class="intro" data-part="intro"></p>
@@ -246,7 +246,7 @@
       <section data-section="workshop" hidden aria-labelledby="workshopTitle">
         <div class="section-head">
           <div class="section-head-title">
-            <p class="kicker">ARMORY // MAINTENANCE</p>
+            <p class="kicker">DEPOT // MAINTENANCE</p>
             <h2 id="workshopTitle" class="node-title">WORKSHOP</h2>
           </div>
           <p class="intro" data-part="intro"></p>

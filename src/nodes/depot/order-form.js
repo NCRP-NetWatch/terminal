@@ -59,7 +59,7 @@ export function openOrderForm({ section, data, rpc, item, onOpened }) {
       ...(item ? [] : [
         { name: "model", label: "Item", type: "select", options: [{ value: "", label: "Choose item" }, ...groupModels(units, units).map((model) => ({ value: model.key, label: withCount(model.name, model.units.length) }))] },
         { name: "category", label: "Category", type: "select", options: toOptions(ARMORY_CATEGORIES) },
-        { name: "name", label: "Item to build", list: "armoryItemSuggestions", maxLength: 80 },
+        { name: "name", label: "Item to build", list: "depotItemSuggestions", maxLength: 80 },
         quantityField(1)
       ]),
       ...orderFields(data, { ...draft, kind: "" }, units)

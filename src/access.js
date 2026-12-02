@@ -15,6 +15,7 @@ export function createAccess(record) {
   const capabilities = new Set(Array.isArray(record.capabilities) ? record.capabilities : []);
   const can = (capability) => capabilities.has(capability);
   return Object.freeze({
+    signature: JSON.stringify(record),
     userId: record.user_id,
     agentName: String(record.agent_name ?? "").trim(),
     rank: record.rank ?? null,

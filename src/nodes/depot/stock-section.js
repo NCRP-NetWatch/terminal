@@ -1,5 +1,5 @@
 import { renderNavButtons } from "../../ui/navigation.js";
-import { element, linkButton, part, stage, statList } from "../../ui/dom.js";
+import { countStrip, element, linkButton, part, stage } from "../../ui/dom.js";
 import { setOptions } from "../../ui/fields.js";
 import { filterStock, toHistoryNote } from "../../rules/armory.js";
 
@@ -40,7 +40,7 @@ export function createPicker({ keyOf, onPick }) {
   };
 }
 
-export function createStockSection({ rootEl, dialog, data, rpc, canManage, getUserId, getNotice, refresh, noun, intros, all, groups, views, search, searchFields, getRows, stats, draw, onAdd }) {
+export function createStockSection({ rootEl, dialog, data, rpc, canManage, getAccess, getNotice, refresh, noun, intros, all, groups, views, search, searchFields, getRows, stats, draw, onAdd }) {
   const navEl = part(rootEl, "groups");
   const searchEl = part(rootEl, "search");
   const viewEl = part(rootEl, "view");
@@ -51,8 +51,8 @@ export function createStockSection({ rootEl, dialog, data, rpc, canManage, getUs
 
   const setStatus = (message) => { statusEl.textContent = message; };
 
-  function focusSelected() {
-    const entry = [...rootEl.querySelectorAll('[aria-pressed="true"]')].at(-1);
+  function focusSelected(index = -1) {
+    const entry = [...rootEl.querySelectorAll('[aria-pressed="true"]')].at(index);
     entry?.scrollIntoView({ block: "nearest" });
     entry?.focus({ preventScroll: true });
   }
@@ -117,7 +117,7 @@ export function createStockSection({ rootEl, dialog, data, rpc, canManage, getUs
 
   const viewRows = () => {
     const view = views.find((entry) => entry.value === viewEl.value) ?? views[0];
-    return getRows().filter((row) => view.match(row, getUserId()));
+    return getRows().filter((row) => view.match(row, getAccess().userId));
   };
 
   function renderBody() {
@@ -129,7 +129,7 @@ export function createStockSection({ rootEl, dialog, data, rpc, canManage, getUs
     const count = (id) => rows.filter((row) => !id || row.category === id).length;
     part(rootEl, "intro").textContent = canManage() ? intros.manage : intros.view;
     if (addEl) addEl.hidden = !canManage();
-    statList(stats(getRows()).map(([label, value]) => ({ label, value: String(value) })), part(rootEl, "stats"));
+    countStrip(stats(getRows()), part(rootEl, "stats"));
     if (navEl) {
       renderNavButtons(navEl, [{ id: "", ...all }, ...groups].map((entry) => ({ ...entry, label: `${entry.label} (${count(entry.id)})` })), {
         activeId: group,

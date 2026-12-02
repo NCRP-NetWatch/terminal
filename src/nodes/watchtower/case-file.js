@@ -1,6 +1,7 @@
+import { showField } from "../../ui/forms.js";
 import { getWorldDateLabel as dateLabel } from "../../rules/dates.js";
-import { foldText, formatEddies, plural } from "../../rules/format.js";
-import { CASE_KINDS, FINE_LABEL, FINE_RANGE, NOTE_KINDS, NOTE_MAX_LENGTH, RUNNER_FIELDS, SANCTION_OPTIONS, caseCode, caseCodeOf, describeSanction, getCases, isLogNote, validateSanction } from "../../rules/watchtower.js";
+import { foldText } from "../../rules/format.js";
+import { CASE_KINDS, NOTE_KINDS, NOTE_MAX_LENGTH, RUNNER_FIELDS, SANCTION_OPTIONS, SANCTION_VALUES, caseCode, caseCodeOf, describeSanction, getCases, isLogNote, readSanctionValues, sanctionTotals, validateSanction } from "../../rules/watchtower.js";
 
 const CASE_GROUNDS = Object.freeze([
   { value: "ATTACK", label: "Attack on NetWatch personnel or infrastructure" },
@@ -54,16 +55,6 @@ function getAssociates(notes) {
   };
 }
 
-function getSanctionHistory(notes) {
-  const sanctions = notes.filter((note) => note.kind === NOTE_KINDS.SANCTION);
-  const fines = sanctions.filter((note) => note.details.sanction === "FINE");
-  return {
-    sanctions,
-    fineCount: fines.length,
-    fineTotal: fines.reduce((total, note) => total + (Number(note.details.amount) || 0), 0)
-  };
-}
-
 function getTraceHistory(notes) {
   const traces = notes.filter((note) => note.kind === NOTE_KINDS.TRACE);
   return { firstAt: traces[0]?.addedAt ?? "", lastAt: traces.at(-1)?.addedAt ?? "" };
@@ -89,26 +80,26 @@ function buildLogEntryTab(openCases, investigate, actions) {
       ...(caseOpen ? [caseField(openCases)] : []),
       { name: "text", label: investigate ? "Entry" : "Note", type: "textarea", maxLength: NOTE_MAX_LENGTH, required: true }
     ],
-    onChange: caseOpen ? (values, form) => { form.elements.case.closest("label").hidden = values.kind === NOTE_KINDS.NOTE; } : undefined,
+    onChange: caseOpen ? (values, form) => showField(form, "case", values.kind !== NOTE_KINDS.NOTE) : undefined,
     onSubmit: ({ kind = NOTE_KINDS.NOTE, text, ...values }) => actions.onAddEntry(kind, text, kind === NOTE_KINDS.NOTE ? null : caseDetails(values))
   });
 }
 
-function buildInvestigationTabs(row, { openCases, canManageCase, statuses, lists, actions }) {
+function buildInvestigationTabs(row, { openCases, canManageCase, canControl, statuses, lists, actions }) {
   const tabs = [formTab("sanction", "Sanction", "Record sanction", {
     note: "For sanctions not recorded with a trace. Fines are deposited the same way as fines recorded in the Trace Recorder.",
     fields: [
       { name: "sanction", label: "Sanction", type: "select", options: SANCTION_OPTIONS },
-      { name: "amount", label: FINE_LABEL, type: "number", min: FINE_RANGE.min, max: FINE_RANGE.max },
+      ...SANCTION_VALUES.map(({ field }) => field),
       { name: "text", label: "Reason", type: "textarea", rows: 2, maxLength: 800, required: true }
     ],
     onChange: (values, form) => {
-      form.elements.amount.closest("label").hidden = values.sanction !== "FINE";
+      for (const { sanction, field } of SANCTION_VALUES) showField(form, field.name, values.sanction === sanction);
     },
-    onSubmit: ({ sanction, amount, text }) => {
-      const problem = validateSanction({ sanction, amount, reason: text });
+    onSubmit: ({ text, ...values }) => {
+      const problem = validateSanction({ ...values, reason: text });
       if (problem) throw new Error(problem.message);
-      return actions.onAddEntry(NOTE_KINDS.SANCTION, text, sanction === "FINE" ? { sanction, amount: Number(amount) } : { sanction });
+      return actions.onAddEntry(NOTE_KINDS.SANCTION, text, { sanction: values.sanction, ...readSanctionValues(values) });
     }
   })];
 
@@ -149,19 +140,20 @@ function buildInvestigationTabs(row, { openCases, canManageCase, statuses, lists
 
   tabs.push(
     formTab("record", "Edit record", "Save record", {
-      note: "Times traced is set only by the Trace Recorder.",
+      note: `Every change is logged to this file. ${canControl ? "Change times traced only to correct a miscount." : "Only a 01-WATCHTOWER flag holder can correct times traced."}`,
       fields: [
         { ...RUNNER_FIELDS.name, value: row.name, list: lists.name, required: true },
         { ...RUNNER_FIELDS.affiliation, value: row.affiliation, list: lists.affiliation },
-        { ...RUNNER_FIELDS.status, value: row.status, options: statuses.options(), required: true }
+        { ...RUNNER_FIELDS.status, value: row.status, options: statuses.options(), required: true },
+        ...(canControl ? [{ name: "traces", label: "Times traced", type: "number", min: 0, max: 9999, step: 1, value: String(row.traces ?? 0), required: true }] : [])
       ],
       onSubmit: actions.onUpdateRunner
     }),
-    formTab("merge", "Merge", "Merge files", {
+    ...(canControl ? [formTab("merge", "Merge", "Merge files", {
       note: "Moves a duplicate target file's traces, notes, and cases into this file, then deletes the duplicate. This file keeps its name and status; the duplicate's cases are renumbered after this file's, and associate entries naming the duplicate now name this target.",
       fields: [{ ...RUNNER_FIELDS.name, name: "duplicate", label: "Duplicate target", list: lists.name, required: true }],
       onSubmit: ({ duplicate }) => actions.onMerge(duplicate)
-    })
+    })] : [])
   );
   return tabs;
 }
@@ -182,7 +174,7 @@ function buildCaseBlock(item) {
   };
 }
 
-export function buildRunnerFileView(row, notes, { investigate, canAddNote, canManageCase, statuses, lists, findTarget, linkedCases = [], actions }) {
+export function buildRunnerFileView(row, notes, { investigate, canAddNote, canManageCase, canControl, statuses, lists, findTarget, linkedCases = [], actions }) {
   const status = String(row.status ?? "").trim();
   const statusTone = statuses.toneOf(status) || undefined;
   const cases = getCases(notes);
@@ -207,7 +199,7 @@ export function buildRunnerFileView(row, notes, { investigate, canAddNote, canMa
 
   if (investigate) {
     const associates = getAssociates(notes);
-    const sanctionHistory = getSanctionHistory(notes);
+    const sanctions = notes.filter((note) => note.kind === NOTE_KINDS.SANCTION);
     const associateNote = (note, label, tone) => {
       const file = findTarget(note.details.name);
       return { ...note, title: `${note.details.name} · ${label}`, tone, meta: caseCodeOf(note), ...fileLink(file !== row && file, actions.onOpenTarget) };
@@ -215,7 +207,7 @@ export function buildRunnerFileView(row, notes, { investigate, canAddNote, canMa
     const shownCases = openCases.length ? openCases : cases.slice(-1);
     tags.push(...(shownCases.length ? shownCases.map((item) => ({ label: caseState(item), tone: item.open ? "case" : "neutral" })) : [{ label: "No case", tone: "neutral" }]));
     stats.splice(1, 1,
-      { label: "Fines assessed", value: sanctionHistory.fineCount ? formatEddies(sanctionHistory.fineTotal) : "—", meta: sanctionHistory.fineCount ? plural(sanctionHistory.fineCount, "fine") : "" },
+      ...sanctionTotals(sanctions),
       { label: "Associates", value: String(associates.people), meta: `${associates.confirmedPeople} confirmed` }
     );
     blocks.push(
@@ -224,7 +216,7 @@ export function buildRunnerFileView(row, notes, { investigate, canAddNote, canMa
         area: "aside",
         heading: "Sanction record",
         emptyText: "No sanctions recorded.",
-        notes: sanctionHistory.sanctions.map((note) => ({ ...note, title: describeSanction(note.details.sanction, note.details.amount), tone: "warning" })).reverse()
+        notes: sanctions.map((note) => ({ ...note, title: describeSanction(note.details.sanction, note.details), tone: "warning" })).reverse()
       },
       {
         type: "notes",
@@ -250,7 +242,7 @@ export function buildRunnerFileView(row, notes, { investigate, canAddNote, canMa
       }] : []),
       ...(cases.length ? [...cases].sort(caseOrder).map(buildCaseBlock) : [NO_CASE_BLOCK])
     );
-    tabs.push(...buildInvestigationTabs(row, { openCases, canManageCase, statuses, lists, actions }));
+    tabs.push(...buildInvestigationTabs(row, { openCases, canManageCase, canControl, statuses, lists, actions }));
   }
 
   blocks.push({

@@ -1,5 +1,6 @@
 import { ARMORY_CATEGORIES, ORDER_KINDS, describeOrder, groupModels, modelKey, personOptions, unitLabel, withCount, withSerial } from "../../rules/armory.js";
 import { formatList } from "../../rules/format.js";
+import { showField } from "../../ui/forms.js";
 import { createKnownFill, purchaseField } from "./item-fields.js";
 import { toOptions, wholeNumber } from "./stock-section.js";
 
@@ -67,7 +68,8 @@ export function openOrderForm({ section, data, rpc, item, onOpened }) {
     onChange: (values, form) => {
       if (item) return;
       const build = isBuild(values);
-      for (const [name, shown] of [["model", !build], ["category", build], ["name", build], ["quantity", build]]) form.elements[name].closest("label").hidden = !shown;
+      for (const name of ["category", "name", "quantity"]) showField(form, name, build);
+      showField(form, "model", !build);
       if (units.length > 1) showUnits(form, units, build ? undefined : values.model);
       fillKnown(values, form);
     },

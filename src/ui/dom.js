@@ -28,11 +28,8 @@ export function cell(content, className) {
   return element("td", className, content);
 }
 
-export function emptyRow(bodyEl, text) {
-  const empty = cell(text);
-  empty.colSpan = bodyEl.closest("table").tHead.rows[0].cells.length;
-  bodyEl.replaceChildren(element("tr", "", empty));
-}
+export const noteRow = (text, columns) => element("tr", "", Object.assign(cell(text), { colSpan: columns }));
+export const emptyRow = (bodyEl, text) => bodyEl.replaceChildren(noteRow(text, bodyEl.closest("table").tHead.rows[0].cells.length));
 
 export function rowGroup({ label, count, icon, columns }, rows) {
   const bar = element("div", "group-head", label);
@@ -58,6 +55,8 @@ export function statList(stats, list = element("dl", "stat-strip")) {
   }));
   return list;
 }
+
+export const countStrip = (counts, list) => statList(counts.map(([label, value]) => ({ label, value: String(value) })), list);
 
 export function keyList(list, items) {
   list.replaceChildren(...items.map(({ term, description, tone }) => {

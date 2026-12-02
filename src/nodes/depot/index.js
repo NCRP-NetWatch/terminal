@@ -12,9 +12,9 @@ import { createRequestsSection } from "./requests-section.js";
 const SECTIONS = [
   { id: "armory", icon: "armory", label: "ARMORY", capability: "armory.view" },
   { id: "depot-log", icon: "depot-log", label: "DEPOT LOG", capability: "armory.manage" },
+  { id: "garage", icon: "vehicle", label: "GARAGE", capability: "armory.view" },
   { id: "parts", icon: "parts", label: "PARTS", capability: "armory.view" },
   { id: "requests", icon: "requests", label: "REQUESTS", capability: ["armory.request", "armory.manage"] },
-  { id: "vehicles", icon: "vehicle", label: "VEHICLES", capability: "armory.view" },
   { id: "workshop", icon: "workshop", label: "WORKSHOP", capability: "armory.view" }
 ];
 const INTROS = {
@@ -22,26 +22,25 @@ const INTROS = {
     manage: "One slot per model, one mark per physical item. Issuing, returning, reassigning, and removing need a reason; every change is recorded in the depot log.",
     view: "Armor, equipment, and weapons on record and who holds them. NCFO personnel can request an item or its repair; DEPOT flag holders review requests and issue items."
   },
-  parts: {
-    manage: "Receiving a part already on record adds to its stock. Receiving needs a source, and using, removing, or recounting needs a reason. Choose a part to see its history.",
-    view: "Parts and scrap in stock and on open work orders. DEPOT flag holders receive and use stock."
-  },
-  requests: {
-    manage: "Requests from agents without the DEPOT flag. Approving one issues the item or opens its work order; issuing the item or opening a repair order from its record approves the request too.",
-    view: "Your requests for items and repairs. Send one from an item's record in Armory or Vehicles; DEPOT flag holders review it here."
-  },
-  vehicles: {
+  garage: {
     manage: "One entry per vehicle. Issuing, returning, reassigning, and removing need a reason; every change is recorded in the depot log.",
     view: "Vehicles on record and who holds them. NCFO personnel can request a vehicle or its repair; DEPOT flag holders review requests and issue vehicles."
   },
+  parts: {
+    manage: "Receiving a part already on record adds to its stock. Receiving needs a source, and using, removing, or recounting needs a reason. Choose a part to see its history.",
+    view: "Components, scrap, and vehicle segments in stock and on open work orders. DEPOT flag holders receive and use stock."
+  },
+  requests: {
+    manage: "Requests from agents without the DEPOT flag. Approving one issues the item or opens its work order; issuing the item or opening a repair order from its record approves the request too.",
+    view: "Your requests for items and repairs. Send one from an item's record in Armory or Garage; DEPOT flag holders review it here."
+  },
   workshop: {
-    manage: "Open an order to build, modify, or repair one or more units of a model, then add its parts from stock. A completed build is added to Armory or Vehicles.",
+    manage: "Open an order to build, modify, or repair one or more units of a model, then add its parts from stock. A completed build is added to Armory or Garage.",
     view: "Work orders to build, modify, or repair items and vehicles. DEPOT flag holders open and close orders."
   }
 };
-const STALE_AFTER = 60_000;
 const isVehicle = ({ id }) => id === "VEHICLE";
-const EMPTY = { items: [], parts: [], orders: [], requests: [], purchases: [], ranks: [], assignees: [], log: [], notice: "Loading the depot…" };
+const EMPTY = { items: [], parts: [], orders: [], requests: [], purchases: [], ranks: [], control: false, assignees: [], log: [], notice: "Loading the depot…" };
 
 export function createDepotNode({ viewEl, subNavEl, dialog, getSupabaseClient, getAccess, can }) {
   const sections = sectionsOf(viewEl);
@@ -51,7 +50,6 @@ export function createDepotNode({ viewEl, subNavEl, dialog, getSupabaseClient, g
   const getNotice = () => data.notice;
   const rpc = (name, args) => unwrap(getSupabaseClient().rpc(name, args));
   let loadId = 0;
-  let loadedAt = 0;
 
   function setData(next) {
     Object.assign(data, next);
@@ -71,20 +69,15 @@ export function createDepotNode({ viewEl, subNavEl, dialog, getSupabaseClient, g
       list("armory_log", canManage())
     ]);
     if (id !== loadId) return;
-    loadedAt = Date.now();
-    setData({ items: prepareItems(items, orders, requests), parts, orders, requests, purchases, ranks: getAccess().ncfoRanks, assignees, log, notice: "" });
+    setData({ items: prepareItems(items, orders, requests), parts, orders, requests, purchases, ranks: getAccess().ncfoRanks, control: can("armory.control"), assignees, log, notice: "" });
   }
 
   async function refresh() {
     await load();
-    if (!viewEl.hidden) switcher.show(subNavEl);
-  }
-
-  function refreshIfStale() {
-    if (!loadedAt || viewEl.hidden || Date.now() - loadedAt < STALE_AFTER) return;
-    const picking = viewEl.contains(document.activeElement) && document.activeElement.matches("[aria-pressed]");
-    loadedAt = Date.now();
-    refresh().then(() => picking && controllers[switcher.active]?.focusSelected?.()).catch(console.error);
+    if (viewEl.hidden) return;
+    const picked = [...sections[switcher.active].querySelectorAll('[aria-pressed="true"]')].indexOf(document.activeElement);
+    switcher.show(subNavEl);
+    if (picked >= 0) controllers[switcher.active].focusSelected(picked);
   }
 
   function reveal(id, record) {
@@ -104,17 +97,16 @@ export function createDepotNode({ viewEl, subNavEl, dialog, getSupabaseClient, g
     canRequest: () => can("armory.request") && !canManage(),
     getAccess,
     getNotice,
-    getUserId: () => getAccess().userId,
-    openItem: (item) => reveal(isVehicle({ id: item.category }) ? "vehicles" : "armory", item),
+    openItem: (item) => reveal(isVehicle({ id: item.category }) ? "garage" : "armory", item),
     openOrder: (order) => reveal("workshop", order),
     openRequest: (request) => reveal("requests", request)
   });
   const controllers = {
     armory: createRacksSection({ ...contextFor("armory"), groups: ARMORY_CATEGORIES.filter((entry) => !isVehicle(entry)) }),
     "depot-log": createLogSection(contextFor("depot-log")),
+    garage: createGarageSection({ ...contextFor("garage"), groups: ARMORY_CATEGORIES.filter(isVehicle) }),
     parts: createPartsSection(contextFor("parts")),
     requests: createRequestsSection(contextFor("requests")),
-    vehicles: createGarageSection({ ...contextFor("vehicles"), groups: ARMORY_CATEGORIES.filter(isVehicle) }),
     workshop: createOrdersSection(contextFor("workshop"))
   };
   const switcher = createSectionSwitcher({
@@ -122,18 +114,13 @@ export function createDepotNode({ viewEl, subNavEl, dialog, getSupabaseClient, g
     items: SECTIONS,
     can,
     getCount: (id) => id === "requests" && canManage() ? data.requests.filter(isPending).length : 0,
-    onShow: (id) => {
-      controllers[id]?.render();
-      refreshIfStale();
-    }
+    onShow: (id) => controllers[id]?.render()
   });
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshIfStale(); });
 
   return {
-    load,
+    load: refresh,
     reset() {
       loadId += 1;
-      loadedAt = 0;
       setData(EMPTY);
       for (const controller of Object.values(controllers)) controller.reset();
       switcher.reset();

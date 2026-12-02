@@ -94,7 +94,7 @@ export function createCommandNode({ viewEl, subNavEl, dialog, activeNodeNames, g
 
   async function postLedgerEntries(entries, messageElement, submitButton, successText, afterPost) {
     const fail = (text) => { messageElement.textContent = text; return false; };
-    if (!isFinanceUser()) return fail("FINANCE access is required to modify the budget.");
+    if (!isFinanceUser()) return fail("FINANCE authority is required to modify the budget.");
     const validation = validateLedgerBatch(entries, ledgerRows, activeNodeNames);
     if (!validation.valid) return fail(validation.errors.join(" "));
     const userId = getAccess().userId;

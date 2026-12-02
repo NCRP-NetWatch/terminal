@@ -1,9 +1,9 @@
-import { button, cell, compose, element, emptyRow, itemVisual, linkButton, part } from "../../ui/dom.js";
+import { button, cell, compose, element, emptyRow, part } from "../../ui/dom.js";
 import { decisionCell, reviewCell } from "../../ui/requests.js";
 import { getWorldDateTimePresentation } from "../../rules/dates.js";
-import { REQUEST_VIEWS, armoryImageOf, describeOrder, describeRequest, isPending, mayHold, withSerial } from "../../rules/armory.js";
+import { REQUEST_VIEWS, describeRequest, isPending, mayHold } from "../../rules/armory.js";
 import { openIssueForm } from "./issue-form.js";
-import { itemIcon } from "./item-fields.js";
+import { itemLink, orderLink, thumbnail } from "./item-fields.js";
 import { modelUnits, openOrderForm } from "./order-form.js";
 import { createStockSection } from "./stock-section.js";
 
@@ -29,14 +29,14 @@ export function createRequestsSection({ data, rpc, openItem, openOrder, ...conte
     const item = data.items.find((entry) => entry.id === request.item_id);
     const order = data.orders.find((entry) => entry.id === request.order_id);
     const actions = !isPending(request) ? [] : context.canManage() && request.requested_by !== context.getAccess().userId ? [["Approve", approve], ["Reject", openReject]] : [["Withdraw", openWithdraw]];
-    const name = compose("div", "ledger-name", element("strong", "", item ? linkButton(request.item_name, `Open the record for ${withSerial(item.name, item.serial)}`, () => openItem(item)) : request.item_name), request.item_serial && element("small", "", `SN ${request.item_serial}`));
+    const name = compose("div", "ledger-name", element("strong", "", item ? itemLink(item, request.item_name, openItem) : request.item_name), request.item_serial && element("small", "", `SN ${request.item_serial}`));
     const requester = cell(nameOf(request));
     requester.append(element("small", "", request.requester_rank ?? "No rank assigned"));
     const decision = decisionCell(request.status, ...actions.map(([text, act]) => button(text, () => act(request, item))));
-    if (order) decision.append(compose("small", "", linkButton(describeOrder(order), `Open ${describeOrder(order)}`, () => openOrder(order))));
+    if (order) decision.append(compose("small", "", orderLink(order, openOrder)));
     const row = element("tr");
     row.append(
-      cell(compose("div", "ledger-item", itemVisual({ image: armoryImageOf(request.item_name), icon: itemIcon(request.item_category) }), name)),
+      cell(compose("div", "ledger-item", thumbnail(request.item_name, request.item_category), name)),
       cell(request.kind),
       requester,
       reviewCell(request.reason, request.reviewer_name, request.review_note),

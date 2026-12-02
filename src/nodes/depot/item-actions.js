@@ -1,9 +1,8 @@
 import { linkButton, readout } from "../../ui/dom.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
-import { formatList } from "../../rules/format.js";
 import { describeOrder, describeRequest, holderLabel, mayHold, rankLimitLabel, withSerial } from "../../rules/armory.js";
 import { assignItem, openIssueForm } from "./issue-form.js";
-import { createKnownFill, itemArgs, itemFields, placeOf } from "./item-fields.js";
+import { createKnownFill, itemArgs, itemFields, orderLink, placeOf } from "./item-fields.js";
 import { modelUnits, openOrderForm } from "./order-form.js";
 
 const REQUEST_NOTES = {
@@ -30,7 +29,7 @@ export function createItemActions({ groups, data, rpc, canManage, canRequest, ge
 
   function openIssue(item) {
     const people = data.assignees.filter((person) => person.user_id !== item.assigned_to && mayHold(data.ranks, person.rank, item));
-    if (!people.length) return section.setStatus("No other named NCFO personnel are available to hold this item.");
+    if (!people.length) return section.setStatus("No other NCFO personnel can hold this item.");
     openIssueForm({ section, rpc, units: [item], people });
   }
 
@@ -38,6 +37,7 @@ export function createItemActions({ groups, data, rpc, canManage, canRequest, ge
     openChange(item, {
       submitLabel: "Return item",
       note: `Return this item from ${holderLabel(item)} to the depot.`,
+      reason: "Returned",
       run: ({ reason }) => assignItem(rpc, item, null, reason),
       done: () => `${item.name} returned to the depot.`
     });
@@ -101,15 +101,15 @@ export function createItemActions({ groups, data, rpc, canManage, canRequest, ge
       ...(item.minimum_rank ? [{ term: "Rank limit", description: rankLimitLabel(data.ranks, item.minimum_rank) }] : []),
       ...section.purchaseRows(item.purchase_id),
       ...item.requests.map((request) => ({ term: "Request", description: linkButton(describeRequest(request), "Open depot requests", () => openRequest(request)), tone: "warning" })),
-      ...item.orders.map((order) => ({ term: "Work order", description: linkButton(describeOrder(order), `Open ${describeOrder(order)}`, () => openOrder(order)), tone: "warning" })),
-      ...(item.service ? [{ term: "Last service", description: linkButton(describeOrder(item.service), `Open ${describeOrder(item.service)}`, () => openOrder(item.service)) }] : []),
+      ...item.orders.map((order) => ({ term: "Work order", description: orderLink(order, openOrder), tone: "warning" })),
+      ...(item.service ? [{ term: "Last service", description: orderLink(item.service, openOrder) }] : []),
       ...(canManage() ? [{ term: "History", description: linkButton("View", `History of ${withSerial(item.name, item.serial)}`, () => void section.openHistory(withSerial(item.name, item.serial), item.id)) }] : [])
     ]),
     actionsFor: (item) => canManage() ? [
       ...(item.assigned_to ? [["Return", () => openReturn(item)], ["Reassign", () => openIssue(item)]] : [["Issue", () => openIssue(item)]]),
       ["Work order", () => openOrderForm({ section, data, rpc, item })],
       ["Edit", () => openEdit(item)],
-      ["Remove", () => openRemove(item)]
+      ...(data.control ? [["Remove", () => openRemove(item)]] : [])
     ] : canRequest() ? requestActions(item) : []
   };
 }

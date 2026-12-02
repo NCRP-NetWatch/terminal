@@ -10,8 +10,9 @@ type TraceSubmission = {
   status: string | null;
   trace_count: number;
   note: string | null;
-  sanction?: "WARNING" | "FINE" | "AUDIT_CHAIR" | null;
+  sanction?: "WARNING" | "FINE" | "ARREST" | null;
   fine_amount?: number | null;
+  arrest_minutes?: number | null;
   recorded_by: string;
   agent_name: string | null;
 };
@@ -41,7 +42,7 @@ function buildEmbeds(records: TraceSubmission[], agentName: string, submittedAt:
 
   const fields = records.map((record, index) => {
     const hasNote = Boolean(String(record.note ?? "").trim());
-    const sanction = record.sanction ? describeSanction(record.sanction, record.fine_amount) : "";
+    const sanction = record.sanction ? describeSanction(record.sanction, { amount: record.fine_amount, minutes: record.arrest_minutes }) : "";
     const fixedValue = FIXED_VALUE_LENGTH + (hasNote ? "\nN: ".length : 0) + (sanction ? `\nX: ${sanction}`.length : 0);
     const detailsBudget = Math.max(0, perRecordBudget - fixedValue);
     const status = escapeDiscordText(record.status, Math.min(40, Math.floor(detailsBudget * 0.3)), true);

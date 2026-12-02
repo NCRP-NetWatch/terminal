@@ -41,10 +41,10 @@ Deno.serve(async (request) => {
       headers: { "Content-Type": "application/json" },
       body: "{}"
     });
-    if (!accessResponse.ok) throw new Error("Could not verify FINANCE access");
+    if (!accessResponse.ok) throw new Error("Could not verify FINANCE authority");
     const actor = await accessResponse.json();
     if (!actor?.capabilities?.includes("budget.manage")) {
-      return respond({ error: "FINANCE access required" }, 403);
+      return respond({ error: "FINANCE authority required" }, 403);
     }
 
     const ledgerQuery = new URLSearchParams({

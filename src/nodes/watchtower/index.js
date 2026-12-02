@@ -1,5 +1,5 @@
 import { createSectionSwitcher } from "../../ui/navigation.js";
-import { keyList, part, sectionsOf } from "../../ui/dom.js";
+import { keyList, linkButton, part, sectionsOf } from "../../ui/dom.js";
 import { unwrap } from "../../db.js";
 import { SESSION_EXPIRED } from "../../access.js";
 import { createStatusRegistry } from "../../rules/watchtower.js";
@@ -10,6 +10,7 @@ const SECTIONS = [
   { id: "recorder", icon: "recorder", label: "TRACE RECORDER", capability: "watchtower.record" },
   { id: "database", icon: "database", label: "TRACE DATABASE", capability: "watchtower.view" }
 ];
+const TONES = [["neutral", "Gray"], ["case", "Cyan"], ["warning", "Amber"], ["danger", "Red"]].map(([value, label]) => ({ value, label }));
 const RELOAD_FAILED = "Saved, but Watchtower could not reload. Refresh the page to see the change.";
 
 export function createWatchtowerNode({ viewEl, subNavEl, dialog, getSupabaseClient, getAccess, can }) {
@@ -22,12 +23,34 @@ export function createWatchtowerNode({ viewEl, subNavEl, dialog, getSupabaseClie
   };
   let loadId = 0;
   let statuses = createStatusRegistry();
+  const canControl = () => can("watchtower.control");
 
   const select = async (enabled, query) => enabled ? await unwrap(query()) ?? [] : [];
 
   function setStatuses(rows) {
     statuses = createStatusRegistry(rows);
-    keyList(statusKeyEl, statuses.list.map((status) => ({ term: status.code, description: status.description, tone: status.tone })));
+    keyList(statusKeyEl, statuses.list.map((status) => ({ term: canControl() ? linkButton(status.code, `Edit ${status.code}`, () => openStatus(status)) : status.code, description: status.description, tone: status.tone })));
+  }
+
+  function openStatus({ code, description, notice, tone }) {
+    dialog.open({
+      kicker: "WATCHTOWER // STATUS KEY",
+      title: code,
+      blocks: [{
+        type: "form",
+        submitLabel: "Save status",
+        note: "Changes what every target with this status shows.",
+        fields: [
+          { name: "description", label: "Description", type: "textarea", rows: 4, maxLength: 600, value: description, required: true },
+          { name: "notice", label: "Notice shown in the Trace Recorder", maxLength: 120, value: notice ?? "" },
+          { name: "tone", label: "Color", type: "select", value: tone, options: TONES }
+        ],
+        async onSubmit(values) {
+          await runRpc("watchtower_status_update", { p_code: code, p_description: values.description, p_notice: values.notice, p_tone: values.tone });
+          dialog.close();
+        }
+      }]
+    });
   }
 
   function rpc(functionName, args) {
@@ -79,6 +102,7 @@ export function createWatchtowerNode({ viewEl, subNavEl, dialog, getSupabaseClie
     canAddNote: () => can("watchtower.note"),
     canInvestigate: () => can("watchtower.investigate"),
     canManageCase: () => can("watchtower.lead"),
+    canControl,
     onAddNote: (row, text, kind = "NOTE", details = null) => runRpc("watchtower_add_note", {
       p_trace_id: row.id,
       p_text: text,
@@ -89,7 +113,8 @@ export function createWatchtowerNode({ viewEl, subNavEl, dialog, getSupabaseClie
       p_trace_id: row.id,
       p_name: values.name,
       p_affiliation: values.affiliation,
-      p_status: values.status
+      p_status: values.status,
+      ...(values.traces === undefined ? {} : { p_traces: Number(values.traces) })
     }),
     onMergeTargets: (row, duplicate) => runRpc("watchtower_merge_targets", { p_keep_id: row.id, p_merge_id: duplicate.id })
   });

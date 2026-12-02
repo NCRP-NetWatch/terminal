@@ -22,7 +22,7 @@ function presentWorldDate(value, formatter, toIso) {
 
 export const getWorldFiscalYear = () => Number(ISO_DATE_FORMATTER.format(new Date()).slice(0, 4)) + WORLD_YEAR_OFFSET;
 
-export const getWorldDatePresentation = (value) => presentWorldDate(value, WORLD_DATE_FORMATTER, (date) => ISO_DATE_FORMATTER.format(date));
+const getWorldDatePresentation = (value) => presentWorldDate(value, WORLD_DATE_FORMATTER, (date) => ISO_DATE_FORMATTER.format(date));
 export const getWorldDateTimePresentation = (value) => presentWorldDate(value, WORLD_DATETIME_FORMATTER, (date) => date.toISOString());
 export const getWorldStampPresentation = (value) => isDateOnly(value) ? getWorldDatePresentation(value) : getWorldDateTimePresentation(value);
 export const getWorldDateLabel = (value, fallback = value ?? "") => getWorldDatePresentation(value)?.label ?? fallback;

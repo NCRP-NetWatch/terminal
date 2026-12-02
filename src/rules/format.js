@@ -4,6 +4,7 @@ const eddies = (formatter) => (value) => `€$${formatter.format(Number(value) |
 export const formatEddies = eddies(new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }));
 export const formatCents = eddies(new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 export const formatCount = (value) => (Number(value) || 0).toLocaleString("en-US");
+export const formatMinutes = (value) => `${formatCount(value)} ${Number(value) === 1 ? "minute" : "minutes"}`;
 export const formatList = (values) => new Intl.ListFormat("en").format(values);
 export const clipText = (text, length) => text.length > length ? `${text.slice(0, length - 1).trimEnd()}…` : text;
 export const foldText = (value) => String(value ?? "").trim().toLocaleLowerCase();

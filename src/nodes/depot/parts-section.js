@@ -1,10 +1,10 @@
-import { button, cell, compose, element, linkButton, part, rowGroup, toned } from "../../ui/dom.js";
-import { renderForm } from "../../ui/forms.js";
+import { button, cell, compose, element, linkButton, noteRow, part, rowGroup, toned } from "../../ui/dom.js";
+import { renderForm, showField } from "../../ui/forms.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
 import { foldText, formatCount, plural } from "../../rules/format.js";
 import { PART_CATEGORIES, PART_VIEWS, shortfall } from "../../rules/armory.js";
 import { setOptions } from "../../ui/fields.js";
-import { purchaseField } from "./item-fields.js";
+import { purchaseField, thumbnail } from "./item-fields.js";
 import { createStockSection, orEmpty, toOptions, wholeNumber } from "./stock-section.js";
 
 const CATEGORY_FIELD = { name: "category", label: "Category", type: "select", options: toOptions(PART_CATEGORIES) };
@@ -44,13 +44,14 @@ export function createPartsSection({ data, rpc, ...context }) {
       ["Below minimum", parts.filter(shortfall).length]
     ],
     draw(shown, emptyText) {
-      const bodies = PART_CATEGORIES.map((category) => [category, shown.filter((entry) => entry.category === category.id)]).filter(([, rows]) => rows.length).map(([category, rows]) => ledgerBody(category, rows));
+      const unfiltered = shown.length === data.parts.length;
+      const groups = PART_CATEGORIES.map((category) => ({ ...category, rows: shown.filter((entry) => entry.category === category.id) })).filter(({ rows }) => rows.length || unfiltered);
       intakeEl.hidden = !context.canManage();
       setOptions(intakeForm.elements.purchase_id, purchaseField(data.purchases).options);
-      part(context.rootEl, "ledger").hidden = !bodies.length;
-      part(context.rootEl, "empty").replaceChildren(...(bodies.length ? [] : orEmpty([], emptyText)));
+      part(context.rootEl, "ledger").hidden = !shown.length;
+      part(context.rootEl, "empty").replaceChildren(...(shown.length ? [] : orEmpty([], emptyText)));
       listEl.tHead.rows[0].lastElementChild.hidden = !context.canManage();
-      listEl.replaceChildren(listEl.tHead, ...bodies);
+      listEl.replaceChildren(listEl.tHead, ...groups.map(ledgerBody));
     }
   });
 
@@ -68,15 +69,14 @@ export function createPartsSection({ data, rpc, ...context }) {
   intakeForm.setAttribute("aria-label", "Receive parts");
   intakeEl.append(intakeForm);
 
-  function ledgerBody({ icon, label }, rows) {
-    return rowGroup({ label, icon, count: plural(rows.length, "kind"), columns: listEl.tHead.rows[0].cells.length - !context.canManage() }, rows.map((entry) => ledgerRow(entry, icon)));
+  function ledgerBody({ icon, label, rows }) {
+    const columns = listEl.tHead.rows[0].cells.length - !context.canManage();
+    return rowGroup({ label, icon, count: plural(rows.length, "kind"), columns }, rows.length ? rows.map(ledgerRow) : [noteRow(`No ${label.toLowerCase()} recorded.`, columns)]);
   }
 
-  function ledgerRow(entry, icon) {
+  function ledgerRow(entry) {
     const need = shortfall(entry);
     const row = toned(element("tr"), need || !entry.quantity ? "warning" : undefined);
-    const socket = element("span", "socket");
-    socket.dataset.icon = icon;
     const name = compose("div", "ledger-name", element("strong", "", context.canManage() ? linkButton(entry.name, `History of ${entry.name}`, () => void section.openHistory(entry.name, entry.id)) : entry.name), entry.notes && element("small", "", entry.notes));
     const stock = cell(element("b", "", formatCount(entry.quantity)), "ledger-count");
     if (entry.minimum) stock.append(element("small", "", need ? `Need ${formatCount(need)}` : `Minimum ${formatCount(entry.minimum)}`));
@@ -84,9 +84,9 @@ export function createPartsSection({ data, rpc, ...context }) {
     const gauge = element("span", "gauge");
     gauge.style.setProperty("--fill", `${onHand ? entry.quantity / onHand * 100 : 0}%`);
     gauge.dataset.empty = String(!onHand);
-    row.append(cell(compose("div", "ledger-item", socket, name)), cell(gauge), stock, cell(element("span", "", formatCount(entry.on_orders)), "ledger-count"), cell(getWorldDateLabel(entry.updated_at, "—")));
+    row.append(cell(compose("div", "ledger-item", thumbnail(entry.name, entry.category), name)), cell(gauge), stock, cell(element("span", "", formatCount(entry.on_orders)), "ledger-count"), cell(getWorldDateLabel(entry.updated_at, "—")));
     if (context.canManage()) {
-      const choices = [["Receive", openReceive], ...(entry.quantity ? [["Use", openUse]] : []), ["Edit", openEdit], ["Remove", openRemove]];
+      const choices = [["Receive", openReceive], ...(entry.quantity ? [["Use", openUse]] : []), ["Edit", openEdit], ...(data.control ? [["Remove", openRemove]] : [])];
       row.append(cell(compose("div", "button-row", ...choices.map(([text, open]) => button(text, () => open(entry))))));
     }
     return row;
@@ -120,7 +120,7 @@ export function createPartsSection({ data, rpc, ...context }) {
       note: "Correct the part's details. Changing the stock count needs a reason. Changes are recorded in the depot log.",
       reasonLabel: null,
       fields: [...[CATEGORY_FIELD, NAME_FIELD, { ...QUANTITY_FIELD, label: "Stock count", min: 0 }, MINIMUM_FIELD, NOTES_FIELD].map((field) => ({ ...field, value: entry[field.name] ?? "" })), RECOUNT_FIELD],
-      onChange: (values, form) => { form.elements.reason.closest("label").hidden = !recounted(values); },
+      onChange: (values, form) => showField(form, "reason", recounted(values)),
       run: async (values) => {
         if (recounted(values) && !values.reason) throw new Error(`${RECOUNT_FIELD.label} is required.`);
         return rpc("armory_part_update", {

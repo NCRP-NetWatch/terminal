@@ -23,6 +23,12 @@ function renderField(field) {
   return label;
 }
 
+export function showField(form, name, shown) {
+  const input = form.elements[name];
+  input.closest("label").hidden = !shown;
+  input.disabled = !shown;
+}
+
 function readFormValues(form, fields) {
   const values = {};
   for (const field of fields) {

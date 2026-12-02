@@ -16,6 +16,7 @@ const NODE_FACTORIES = {
   schoolhouse: createSchoolhouseNode
 };
 
+const STALE_AFTER = 60_000;
 const READ_ONLY_RECORD = "Your personnel record is read-only. Ask an administrator to set your agent name.";
 
 const $ = (id) => document.getElementById(id);
@@ -52,7 +53,7 @@ const nodes = Object.fromEntries(NODES.map((node) => {
   viewEl.querySelector(":scope > .node-title").textContent = node.label;
   return [node.id, { viewEl, controller: NODE_FACTORIES[node.id]({ ...nodeContext, viewEl }) }];
 }));
-const loadedNodes = new Set();
+const loadedAt = new Map();
 let activeUserId;
 let activeNodeId = "home";
 let sessionRequestId = 0;
@@ -84,7 +85,7 @@ function clearTerminalData() {
   sessionGeneration += 1;
   nodeRenderRequestId += 1;
   access = createAccess(null);
-  loadedNodes.clear();
+  loadedAt.clear();
   homeViewEl.hidden = true;
   hideNodes();
   for (const { controller } of Object.values(nodes)) controller.reset?.();
@@ -130,10 +131,16 @@ async function renderHomeBadge(sessionAccess) {
 }
 
 async function loadNodeData(nodeId) {
-  if (loadedNodes.has(nodeId)) return;
   const generation = sessionGeneration;
-  await nodes[nodeId].controller.load?.();
-  if (generation === sessionGeneration) loadedNodes.add(nodeId);
+  await nodes[nodeId].controller.load();
+  if (generation === sessionGeneration) loadedAt.set(nodeId, Date.now());
+}
+
+function refreshIfStale() {
+  const editing = document.activeElement?.matches("input:not([type=search]), select, textarea");
+  if (editing || document.hidden || !(Date.now() - loadedAt.get(activeNodeId) > STALE_AFTER)) return;
+  loadedAt.set(activeNodeId, Date.now());
+  loadNodeData(activeNodeId).catch(console.error);
 }
 
 async function renderNode(nodeId) {
@@ -146,15 +153,14 @@ async function renderNode(nodeId) {
   renderNodeNav(nodeId);
   hideNodes(nodeId);
 
-  subNavEl.replaceChildren("CONNECTING TO NODE…");
   viewEl.hidden = false;
-  controller.show?.();
+  controller.show();
+  if (loadedAt.has(nodeId)) return refreshIfStale();
 
   try {
     await loadNodeData(nodeId);
     if (requestId !== nodeRenderRequestId) return;
-    subNavEl.replaceChildren();
-    controller.show?.();
+    controller.show();
   } catch (error) {
     if (requestId !== nodeRenderRequestId) return;
     console.error(error);
@@ -178,7 +184,8 @@ async function activateSession(session) {
     activeUserId = session.user.id;
   }
 
-  showAuthGate("Verifying personnel record…");
+  const verified = access.userId === session.user.id;
+  if (!verified) showAuthGate("Verifying personnel record…");
 
   let sessionAccess;
   try {
@@ -186,9 +193,11 @@ async function activateSession(session) {
   } catch (error) {
     if (requestId !== sessionRequestId) return;
     console.error(error);
+    if (verified) return;
     return showAuthGate("Could not verify your personnel record. Try again or contact an administrator.");
   }
-  if (requestId !== sessionRequestId) return;
+  if (requestId !== sessionRequestId || (verified && sessionAccess?.signature === access.signature)) return;
+  if (verified) clearTerminalData();
 
   if (!sessionAccess) return showAuthGate("Your personnel record was not found. Contact an administrator.");
 
@@ -197,16 +206,17 @@ async function activateSession(session) {
   if (!access.agentName) {
     if (!access.can("profile.rename")) return showAuthGate(READ_ONLY_RECORD);
     agentNameInputEl.value = "";
-    showAuthGate("Set your in-character agent name to request terminal access.", { agentNameForm: true });
+    showAuthGate("Set your in-character agent name to request Terminal access.", { agentNameForm: true });
     agentNameInputEl.focus();
     return;
   }
 
   if (!access.rank) return showAuthGate("Your agent name is on file. A rank has not been assigned yet; ranks are assigned by personnel with the COMMAND designation.");
-  if (!access.nodes.length) return showAuthGate("Your rank does not grant terminal access. Contact an administrator.");
+  if (!access.nodes.length) return showAuthGate("Your rank does not grant Terminal access. Contact an administrator.");
 
   authGateEl.hidden = true;
   terminalAppEl.hidden = false;
+  if (verified && access.nodes.some((node) => node.id === activeNodeId)) return renderNode(activeNodeId);
   showHome();
 }
 
@@ -272,10 +282,12 @@ async function init() {
   supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
   signInBtn.addEventListener("click", () => void signInWithDiscord());
   for (const signOutButton of [authSignOutBtn, $("signOutBtn")]) signOutButton.addEventListener("click", () => void signOut());
+  subNavEl.addEventListener("click", refreshIfStale);
+  document.addEventListener("visibilitychange", refreshIfStale);
   agentNameFormEl.addEventListener("submit", (event) => void saveAgentName(event));
 
   supabaseClient.auth.onAuthStateChange((event, session) => {
-    if (event === "TOKEN_REFRESHED") return;
+    if (["INITIAL_SESSION", "TOKEN_REFRESHED"].includes(event)) return;
     window.setTimeout(() => void activateSession(session), 0);
   });
 

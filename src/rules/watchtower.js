@@ -1,4 +1,4 @@
-import { formatEddies, normalizeCode } from "./format.js";
+import { formatCount, formatEddies, formatMinutes, normalizeCode, plural } from "./format.js";
 
 const CASE_KIND_LIST = ["CASE_OPENED", "CASE_CLOSED", "FINDING", "EVIDENCE", "PURSUIT", "ASSOCIATE", "SANCTION"];
 export const NOTE_KINDS = Object.freeze(Object.fromEntries(["NOTE", "TRACE", "EDIT", ...CASE_KIND_LIST].map((kind) => [kind, kind])));
@@ -59,10 +59,13 @@ export function createStatusRegistry(rows = []) {
   };
 }
 
-export const SANCTIONS = Object.freeze({ WARNING: "Warning", FINE: "Fine", AUDIT_CHAIR: "Audit Chair" });
+const SANCTIONS = Object.freeze({ WARNING: "Warning", FINE: "Fine", ARREST: "Arrest" });
 export const SANCTION_OPTIONS = Object.entries(SANCTIONS).map(([value, label]) => ({ value, label }));
-export const FINE_RANGE = Object.freeze({ min: 200, max: 100000 });
-export const FINE_LABEL = `Fine (${formatEddies(FINE_RANGE.min)}–${formatEddies(FINE_RANGE.max)})`;
+const rangeField = (name, label, placeholder, min, max, format) => ({ name, label: `${label} (${format(min)}–${format(max)})`, type: "number", inputMode: "numeric", min, max, step: 1, placeholder });
+export const SANCTION_VALUES = Object.freeze([
+  { sanction: "FINE", total: "Fines assessed", describe: formatEddies, field: rangeField("amount", "Fine", "€$ amount", 200, 100000, formatEddies) },
+  { sanction: "ARREST", total: "Time in prison", describe: formatMinutes, field: rangeField("minutes", "Minutes in prison", "Minutes", 1, 1440, formatCount) }
+]);
 export const MAX_TRACE_BATCH = 30;
 export const NOTE_MAX_LENGTH = 1000;
 
@@ -72,17 +75,27 @@ export const RUNNER_FIELDS = Object.freeze({
   status: Object.freeze({ name: "status", label: "Status", type: "select" })
 });
 
-export function describeSanction(sanction, amount) {
+const valueOf = (sanction) => SANCTION_VALUES.find((entry) => entry.sanction === sanction);
+
+export function describeSanction(sanction, details) {
+  const { describe, field } = valueOf(sanction) ?? {};
   const label = SANCTIONS[sanction] ?? "Sanction";
-  return sanction === "FINE" ? `${label} · ${formatEddies(amount)}` : label;
+  return details[field?.name] ? `${label} · ${describe(details[field.name])}` : label;
 }
 
-export function validateSanction({ sanction, amount, reason }) {
+export const sanctionTotals = (notes) => SANCTION_VALUES.map(({ sanction, total, describe, field }) => {
+  const matching = notes.filter((note) => note.details.sanction === sanction);
+  const sum = matching.reduce((all, note) => all + (Number(note.details[field.name]) || 0), 0);
+  return { label: total, value: sum ? describe(sum) : "—", meta: matching.length ? plural(matching.length, SANCTIONS[sanction].toLowerCase()) : "" };
+});
+
+export const readSanctionValues = (values) => Object.fromEntries(SANCTION_VALUES.map(({ sanction, field: { name } }) => [name, sanction === values.sanction ? Number(values[name]) : null]));
+
+export function validateSanction({ sanction, reason, ...values }) {
   if (!sanction) return null;
   if (!SANCTIONS[sanction]) return { field: "sanction", message: "Choose a listed sanction." };
-  const fine = Number(amount);
-  if (sanction === "FINE" && !(Number.isInteger(fine) && fine >= FINE_RANGE.min && fine <= FINE_RANGE.max)) {
-    return { field: "amount", message: `Fines must be a whole amount from ${formatEddies(FINE_RANGE.min)} to ${formatEddies(FINE_RANGE.max)}.` };
-  }
+  const { field } = valueOf(sanction) ?? {};
+  const value = Number(values[field?.name]);
+  if (field && !(Number.isInteger(value) && value >= field.min && value <= field.max)) return { field: field.name, message: `Enter ${field.label} as a whole number.` };
   return String(reason ?? "").trim() ? null : { field: "reason", message: "Write the reason for the sanction." };
 }

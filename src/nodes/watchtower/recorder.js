@@ -1,7 +1,7 @@
 import { element, part } from "../../ui/dom.js";
 import { createEntryTable, setOptions } from "../../ui/fields.js";
 import { foldText, plural } from "../../rules/format.js";
-import { FINE_LABEL, FINE_RANGE, MAX_TRACE_BATCH, NOTE_MAX_LENGTH, RUNNER_FIELDS, SANCTION_OPTIONS, getCases, validateSanction } from "../../rules/watchtower.js";
+import { MAX_TRACE_BATCH, NOTE_MAX_LENGTH, RUNNER_FIELDS, SANCTION_OPTIONS, SANCTION_VALUES, getCases, readSanctionValues, validateSanction } from "../../rules/watchtower.js";
 
 const INITIAL_ROW_COUNT = 10;
 const DETAIL_FIELDS = ["affiliation", "status"];
@@ -20,17 +20,7 @@ function buildColumns(suggestionLists, statusOptions) {
           type: "select",
           options: [{ value: "", label: "None" }, ...SANCTION_OPTIONS]
         },
-        {
-          name: "amount",
-          label: FINE_LABEL,
-          type: "number",
-          inputMode: "numeric",
-          min: FINE_RANGE.min,
-          max: FINE_RANGE.max,
-          step: 1,
-          placeholder: "€$ amount",
-          hidden: true
-        }
+        ...SANCTION_VALUES.map(({ field }) => ({ ...field, hidden: true }))
       ]
     },
     { name: "note", label: "Notes and sanction reason", type: "textarea", rows: 1, maxLength: NOTE_MAX_LENGTH }
@@ -45,7 +35,7 @@ function describeResults(results) {
   ];
   for (const result of results) {
     if (result.statusResult === "kept") lines.push(`Row ${result.row} (${result.name}): status stays ${result.status}; ${result.requestedStatus} needs the rank that set it or higher.`);
-    if (result.affiliationResult === "kept") lines.push(`Row ${result.row} (${result.name}): affiliation stays ${result.affiliation}; an INVESTIGATIONS holder can change it from the target file.`);
+    if (result.affiliationResult === "kept") lines.push(`Row ${result.row} (${result.name}): affiliation stays ${result.affiliation}; an INVESTIGATIONS flag holder can change it from the target file.`);
   }
   return lines;
 }
@@ -92,9 +82,10 @@ export function createTraceRecorder({
   function refreshRows(rows = table.rows()) {
     const firstRows = new Map();
     rows.forEach(({ inputs, values, contextEl }, index) => {
-      const fine = inputs.sanction.value === "FINE";
-      inputs.amount.hidden = !fine;
-      inputs.amount.required = fine;
+      for (const { sanction, field } of SANCTION_VALUES) {
+        const chosen = inputs.sanction.value === sanction;
+        Object.assign(inputs[field.name], { hidden: !chosen, disabled: !chosen, required: chosen });
+      }
 
       const key = foldText(values.name);
       const repeat = key && firstRows.has(key) ? `Same target as row ${firstRows.get(key)}` : "";
@@ -164,7 +155,7 @@ export function createTraceRecorder({
         row,
         ...values,
         sanction: values.sanction || null,
-        amount: values.sanction === "FINE" ? Number(values.amount) : null
+        ...readSanctionValues(values)
       });
     }
     if (!entries.length) {
@@ -178,6 +169,8 @@ export function createTraceRecorder({
     table.reset();
     say("");
   });
+
+  window.addEventListener("beforeunload", (event) => { if (table.rows().some(({ values }) => values.name || values.note)) event.preventDefault(); });
 
   recorderFormEl.addEventListener("submit", async (event) => {
     event.preventDefault();

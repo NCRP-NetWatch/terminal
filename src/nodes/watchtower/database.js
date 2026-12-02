@@ -1,5 +1,5 @@
 import { NOTE_KINDS, caseCode, caseCodeOf, getCases, getVisibleNotes, isLogNote, normalizeNotes } from "../../rules/watchtower.js";
-import { cell, element, fillDatalist, linkButton, part, statList, statusCell, toned } from "../../ui/dom.js";
+import { cell, countStrip, element, fillDatalist, linkButton, part, statusCell, toned } from "../../ui/dom.js";
 import { compareText, foldText, sortByControl, textMatcher } from "../../rules/format.js";
 import { buildRunnerFileView } from "./case-file.js";
 
@@ -11,6 +11,7 @@ export function createWatchtowerDatabase({
   canAddNote,
   canInvestigate,
   canManageCase,
+  canControl,
   onAddNote,
   onUpdateRunner,
   onMergeTargets
@@ -54,6 +55,7 @@ export function createWatchtowerDatabase({
       investigate,
       canAddNote: canAddNote(),
       canManageCase: canManageCase(),
+      canControl: canControl(),
       statuses: getStatuses(),
       lists: Object.fromEntries(Object.entries(suggestionLists).map(([field, listEl]) => [field, listEl.id])),
       findTarget: findByName,
@@ -78,11 +80,7 @@ export function createWatchtowerDatabase({
       valueOf: { status: (row) => getStatuses().get(row.status)?.sort_order },
       tiebreak: (a, b) => compareText(a.name, b.name)
     });
-    statList([
-      { label: "Targets", value: String(records.length) },
-      { label: "Shown", value: String(rows.length) },
-      ...(canInvestigate() ? [{ label: "Open cases", value: String(openCaseCount) }] : [])
-    ], totalsEl);
+    countStrip([["Targets", records.length], ["Shown", rows.length], ...(canInvestigate() ? [["Open cases", openCaseCount]] : [])], totalsEl);
 
     bodyEl.replaceChildren(...rows.map((row) => {
       const tone = getStatuses().toneOf(row.status);

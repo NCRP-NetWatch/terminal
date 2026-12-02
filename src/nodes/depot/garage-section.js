@@ -1,14 +1,13 @@
-import { actionBar, button, compose, element, itemVisual, part, stage, toned } from "../../ui/dom.js";
-import { ITEM_VIEWS, armoryImageOf, holderLabel, itemSearchFields, itemStats, unitTone } from "../../rules/armory.js";
+import { actionBar, button, compose, element, part, stage, toned } from "../../ui/dom.js";
+import { ITEM_VIEWS, holderLabel, itemSearchFields, itemStats, unitTone } from "../../rules/armory.js";
 import { createItemActions } from "./item-actions.js";
-import { itemIcon } from "./item-fields.js";
+import { thumbnail } from "./item-fields.js";
 import { createPicker, createStockSection, orEmpty } from "./stock-section.js";
 
 const CAPTION_LENGTH = 60;
-const visualOf = (item) => itemVisual({ image: armoryImageOf(item.name), icon: itemIcon(item.category) });
 
 export function createGarageSection(context) {
-  const { rootEl, data, groups, getUserId } = context;
+  const { rootEl, data, groups, getAccess } = context;
   const bayEl = part(rootEl, "bay");
   const listEl = part(rootEl, "list");
   const stageEl = part(rootEl, "stage");
@@ -22,7 +21,7 @@ export function createGarageSection(context) {
     search: "Search vehicle, serial, or agent…",
     searchFields: itemSearchFields,
     getRows: () => data.items.filter((item) => groups.some((entry) => entry.id === item.category)),
-    stats: (items) => itemStats(items, getUserId()),
+    stats: (items) => itemStats(items, getAccess().userId),
     draw: (shown, emptyText) => listEl.replaceChildren(...orEmpty(vehicles.draw(shown, bayEntry), emptyText)),
     onAdd: () => actions.openAdd("vehicle")
   });
@@ -30,7 +29,7 @@ export function createGarageSection(context) {
 
   function bayEntry(item) {
     const entry = toned(button("", null, "bay"), unitTone(item));
-    entry.append(visualOf(item), element("strong", "", item.name), element("span", "data-label", [item.serial, holderLabel(item)].filter(Boolean).join(" · ")));
+    entry.append(thumbnail(item.name, item.category), element("strong", "", item.name), element("span", "data-label", [item.serial, holderLabel(item)].filter(Boolean).join(" · ")));
     return entry;
   }
 
@@ -38,7 +37,7 @@ export function createGarageSection(context) {
     bayEl.hidden = !item;
     if (!item) return;
     const caption = item.notes && item.notes.length <= CAPTION_LENGTH ? item.notes : "";
-    stageEl.replaceChildren(stage({ title: item.name, meta: caption, code: item.serial ?? "NO SERIAL", visual: visualOf(item) }));
+    stageEl.replaceChildren(stage({ title: item.name, meta: caption, code: item.serial ?? "NO SERIAL", visual: thumbnail(item.name, item.category) }));
     detailEl.replaceChildren(
       element("h3", "block-heading", item.assigned_to ? "ISSUED TO" : "KEYS"),
       compose("p", "count-line", element("b", "", holderLabel(item))),

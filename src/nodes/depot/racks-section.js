@@ -1,11 +1,11 @@
-import { actionBar, button, compose, element, itemVisual, part, toned } from "../../ui/dom.js";
-import { ITEM_VIEWS, armoryImageOf, groupModels, holderLabel, itemSearchFields, itemStats, modelKey, orderCode, stockTone } from "../../rules/armory.js";
+import { actionBar, button, compose, element, part, toned } from "../../ui/dom.js";
+import { ITEM_VIEWS, groupModels, holderLabel, itemSearchFields, itemStats, modelKey, orderCode, stockTone } from "../../rules/armory.js";
 import { createItemActions } from "./item-actions.js";
-import { itemIcon, pip } from "./item-fields.js";
+import { pip, thumbnail } from "./item-fields.js";
 import { createPicker, createStockSection, orEmpty } from "./stock-section.js";
 
 export function createRacksSection(context) {
-  const { rootEl, data, groups, getUserId } = context;
+  const { rootEl, data, groups, getAccess } = context;
   const listEl = part(rootEl, "list");
   const detailEl = part(rootEl, "detail");
   const unitEl = element("div", "stack");
@@ -22,7 +22,7 @@ export function createRacksSection(context) {
     search: "Search item, serial, or agent…",
     searchFields: itemSearchFields,
     getRows,
-    stats: (items) => itemStats(items, getUserId()),
+    stats: (items) => itemStats(items, getAccess().userId),
     draw: (shown, emptyText) => listEl.replaceChildren(...orEmpty(models.draw(groupModels(getRows(), shown), modelSlot), emptyText)),
     onAdd: () => actions.openAdd("item")
   });
@@ -37,7 +37,7 @@ export function createRacksSection(context) {
     slot.setAttribute("aria-label", `${model.name}, ${model.available} of ${model.units.length} in depot`);
     slot.append(
       element("strong", "", model.name),
-      itemVisual({ image: armoryImageOf(model.name), icon: itemIcon(model.category) }),
+      thumbnail(model.name, model.category),
       compose("span", "pips", ...model.units.map(pip)),
       compose("span", "slot-count", element("b", "", model.available), `/${model.units.length}`)
     );

@@ -1,9 +1,9 @@
-import { cell, compose, element, emptyRow, itemVisual, keyList, linkButton, part, rowGroup, statList, toned } from "../../ui/dom.js";
+import { cell, compose, countStrip, element, keyList, noteRow, part, rowGroup, toned } from "../../ui/dom.js";
 import { getWorldDateLabel, getWorldTimeLabel } from "../../rules/dates.js";
 import { plural } from "../../rules/format.js";
 import { setOptions } from "../../ui/fields.js";
-import { ACTION_TONES, LOG_VIEWS, armoryImageOf, describeOrder, filterLog, logChanges, logReason, mergeLog, withCount, withSerial } from "../../rules/armory.js";
-import { itemIcon } from "./item-fields.js";
+import { ACTION_TONES, LOG_VIEWS, categoryName, describeOrder, filterLog, logChanges, logReason, mergeLog, withCount, withSerial } from "../../rules/armory.js";
+import { itemLink, orderLink, thumbnail } from "./item-fields.js";
 
 const STATS = [["Added", "ADDED"], ["Issued", "ISSUED"], ["Returned", "RETURNED"], ["Removed", "REMOVED"]];
 
@@ -19,7 +19,7 @@ export function createLogSection({ rootEl, data, getNotice, openItem, openOrder 
 
   function changeLine({ label, from, to }) {
     const order = label === "Order" && data.orders.find((entry) => describeOrder(entry) === to);
-    return { term: label, description: compose("span", "", from !== undefined && `${from} → `, element("b", "", order ? linkButton(to, `Open ${to}`, () => openOrder(order)) : to), label === "Stock" && stockShift(from, to)) };
+    return { term: label, description: compose("span", "", from !== undefined && `${from} → `, element("b", "", order ? orderLink(order, openOrder) : to), label === "Stock" && stockShift(from, to)) };
   }
 
   function logRow(entry) {
@@ -35,8 +35,8 @@ export function createLogSection({ rootEl, data, getNotice, openItem, openOrder 
       toned(cell(time, "log-time"), tone),
       cell(toned(element("span", "tag", entry.action), tone)),
       cell(compose("div", "ledger-item",
-        itemVisual({ image: armoryImageOf(entry.item_name), icon: itemIcon(entry.item_category) }),
-        compose("div", "ledger-name", element("strong", "", item ? linkButton(name, `Open the record for ${withSerial(item.name, item.serial)}`, () => openItem(item)) : name), element("small", "", withSerial(entry.item_category, entry.serials.join(", "))))
+        thumbnail(entry.item_name, entry.item_category),
+        compose("div", "ledger-name", element("strong", "", item ? itemLink(item, name, openItem) : name), element("small", "", withSerial(categoryName(entry.item_category), entry.serials.join(", "))))
       )),
       cell(changes),
       cell(logReason(entry) ?? ""),
@@ -48,11 +48,10 @@ export function createLogSection({ rootEl, data, getNotice, openItem, openOrder 
     const shown = filterLog(data.log, searchEl.value, viewEl.value);
     const days = Map.groupBy(shown, (entry) => getWorldDateLabel(entry.created_at));
     const columns = tableEl.tHead.rows[0].cells.length;
-    statList([["Changes", shown.length], ...STATS.map(([label, action]) => [label, shown.filter((entry) => entry.action === action).length])].map(([label, value]) => ({ label, value: String(value) })), part(rootEl, "stats"));
-    tableEl.replaceChildren(tableEl.tHead, ...[...days].map(([label, entries]) => rowGroup({ label, count: plural(entries.length, "change"), columns }, mergeLog(entries).map(logRow))));
-    if (shown.length) return;
-    tableEl.append(element("tbody"));
-    emptyRow(tableEl.tBodies[0], getNotice() || (data.log.length ? "No log entries match this view." : "No changes recorded."));
+    const groups = [...days].map(([label, entries]) => rowGroup({ label, count: plural(entries.length, "change"), columns }, mergeLog(entries).map(logRow)));
+    const empty = compose("tbody", "", noteRow(getNotice() || (data.log.length ? "No changes match this view." : "No changes recorded."), columns));
+    countStrip([["Changes", shown.length], ...STATS.map(([label, action]) => [label, shown.filter((entry) => entry.action === action).length])], part(rootEl, "stats"));
+    tableEl.replaceChildren(tableEl.tHead, ...(groups.length ? groups : [empty]));
   }
 
   setOptions(viewEl, LOG_VIEWS);

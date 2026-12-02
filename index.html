@@ -66,7 +66,7 @@
             <p class="kicker">WATCHTOWER // FIELD INTAKE</p>
             <h2 id="traceRecorderTitle" class="node-title">TRACE RECORDER</h2>
           </div>
-          <p class="intro">One trace per row; blank rows are ignored. Known targets fill in their file and show its status under the name. Leave Status as — to keep it; new targets are filed as <span data-part="default-status">the default status</span>. A sanction needs its reason in Notes.</p>
+          <p class="intro">One trace per row; blank rows are ignored. Known targets fill in their file and show its status under the name. Leave Status as — to keep it; new targets are filed as <span data-part="default-status">the default status</span>. A sanction needs its reason in Notes, a fine its amount, and an arrest its duration.</p>
         </div>
         <div class="split-layout">
           <form class="panel" data-part="recorder-form">
@@ -173,6 +173,29 @@
           </table>
         </div>
       </section>
+      <section data-section="garage" hidden aria-labelledby="garageTitle">
+        <div class="section-head">
+          <div class="section-head-title">
+            <p class="kicker">DEPOT // MOTOR POOL</p>
+            <h2 id="garageTitle" class="node-title">GARAGE</h2>
+          </div>
+          <p class="intro" data-part="intro"></p>
+        </div>
+        <div class="filter-bar">
+          <input class="field-search" data-part="search" type="search" autocomplete="off" />
+          <label>Show <select class="field-compact" data-part="view" autocomplete="off"></select></label>
+          <button class="button-primary" type="button" data-part="add" hidden>Add vehicle</button>
+        </div>
+        <div class="stat-row">
+          <dl class="stat-strip" data-part="stats" aria-live="polite"></dl>
+          <p class="status-line" data-part="status" role="status" aria-live="polite"></p>
+        </div>
+        <div class="split-layout inspect-layout bay-layout" data-part="bay">
+          <div data-part="stage"></div>
+          <aside class="panel stack" data-part="detail"></aside>
+        </div>
+        <div class="bay-strip" data-part="list"></div>
+      </section>
       <section data-section="parts" hidden aria-labelledby="partsTitle">
         <div class="section-head">
           <div class="section-head-title">
@@ -193,7 +216,7 @@
         <div data-part="empty"></div>
         <div class="table-wrap" data-part="ledger">
           <table class="ledger" aria-label="Parts in stock" data-part="list">
-            <thead><tr><th scope="col">Part</th><th scope="col">Available / On Orders</th><th class="ledger-end" scope="col">In Stock</th><th class="ledger-end" scope="col">On Orders</th><th scope="col">Last Change</th><th class="ledger-end" scope="col">Action</th></tr></thead>
+            <thead><tr><th scope="col">Part</th><th scope="col">Available</th><th class="ledger-end" scope="col">In Stock</th><th class="ledger-end" scope="col">On Orders</th><th scope="col">Last Change</th><th class="ledger-end" scope="col">Action</th></tr></thead>
           </table>
         </div>
       </section>
@@ -219,29 +242,6 @@
             <tbody data-part="list"></tbody>
           </table>
         </div>
-      </section>
-      <section data-section="vehicles" hidden aria-labelledby="vehiclesTitle">
-        <div class="section-head">
-          <div class="section-head-title">
-            <p class="kicker">DEPOT // MOTOR POOL</p>
-            <h2 id="vehiclesTitle" class="node-title">VEHICLES</h2>
-          </div>
-          <p class="intro" data-part="intro"></p>
-        </div>
-        <div class="filter-bar">
-          <input class="field-search" data-part="search" type="search" autocomplete="off" />
-          <label>Show <select class="field-compact" data-part="view" autocomplete="off"></select></label>
-          <button class="button-primary" type="button" data-part="add" hidden>Add vehicle</button>
-        </div>
-        <div class="stat-row">
-          <dl class="stat-strip" data-part="stats" aria-live="polite"></dl>
-          <p class="status-line" data-part="status" role="status" aria-live="polite"></p>
-        </div>
-        <div class="split-layout inspect-layout bay-layout" data-part="bay">
-          <div data-part="stage"></div>
-          <aside class="panel stack" data-part="detail"></aside>
-        </div>
-        <div class="bay-strip" data-part="list"></div>
       </section>
       <section data-section="workshop" hidden aria-labelledby="workshopTitle">
         <div class="section-head">

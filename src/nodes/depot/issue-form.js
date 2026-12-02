@@ -3,7 +3,7 @@ import { describeOrder, holderLabel, personOptions, unitLabel, withSerial } from
 
 export const assignItem = (rpc, item, userId, reason) => rpc("armory_assign", { p_item_id: item.id, p_user_id: userId, p_reason: reason, p_seen: item.holder_since });
 
-export function openIssueForm({ section, rpc, units, people, holder = "", reason }) {
+export function openIssueForm({ section, rpc, units, people, holder = "", reason = units[0].notes }) {
   const [item] = units;
   const choice = units.length > 1;
   const action = item.assigned_to ? "Reassign" : "Issue";

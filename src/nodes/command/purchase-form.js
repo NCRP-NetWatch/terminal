@@ -209,7 +209,7 @@ export function createPurchaseForm({
     if (!Number.isFinite(amount) || amount <= 0) return say("Enter an amount greater than zero.");
     if (!reason) return say("Enter a reason.");
     if (REQUEST_ACTIONS.includes(action)) return say(await submitRequest(action, amount, reason));
-    if (!isFinanceUser()) return say("FINANCE access is required for this budget action.");
+    if (!isFinanceUser()) return say("FINANCE authority is required for this budget action.");
     const { entry, successText, error } = buildFinanceEntry(action, amount, reason);
     if (error) return say(error);
     await postLedgerEntries([entry], message, submitButton, successText, resetForm);

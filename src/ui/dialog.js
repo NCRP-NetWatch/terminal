@@ -105,6 +105,8 @@ export function createDialog(dialogEl) {
   const closeEl = part(dialogEl, "close");
   const state = { tabs: new Map() };
   let lastView = "";
+  let edited = false;
+  let pressedOutside = false;
 
   function renderBlock(block) {
     const section = toned(element("section", "notes-block"), block.tone);
@@ -136,6 +138,7 @@ export function createDialog(dialogEl) {
     } else {
       bodyEl.replaceChildren(...blocks.map(renderBlock));
     }
+    edited = false;
     if (!dialogEl.open) dialogEl.showModal();
     if (view.focus) bodyEl.querySelector(`[name="${view.focus}"]`)?.focus();
   }
@@ -145,9 +148,12 @@ export function createDialog(dialogEl) {
   }
 
   closeEl.addEventListener("click", close);
-  dialogEl.addEventListener("click", (event) => {
-    if (event.target === dialogEl) close();
-  });
+  bodyEl.addEventListener("input", () => { edited = true; });
+  dialogEl.addEventListener("close", () => { edited = false; });
+  dialogEl.addEventListener("cancel", (event) => { if (edited) event.preventDefault(); });
+  dialogEl.addEventListener("pointerdown", (event) => { pressedOutside = event.target === dialogEl; });
+  dialogEl.addEventListener("click", (event) => { if (event.target === dialogEl && pressedOutside && !edited) close(); });
+  window.addEventListener("beforeunload", (event) => { if (edited) event.preventDefault(); });
 
   return { open, close };
 }

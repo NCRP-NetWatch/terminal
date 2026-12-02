@@ -18,6 +18,9 @@ const ARMORY_IMAGES = {
   "quadra type-66 \"javelina\"": "./assets/armory/quadra-type-66-javelina.webp",
   "raiju": "./assets/armory/raiju.webp",
   "salvaged pre-krash os": "./assets/armory/salvaged-pre-krash-os.webp",
+  "tier 1 item component": "./assets/armory/tier-1-item-component.webp",
+  "tier 2 item component": "./assets/armory/tier-2-item-component.webp",
+  "tier 3 item component": "./assets/armory/tier-3-item-component.webp",
   "tsunami kappa": "./assets/armory/tsunami-kappa.webp",
   "tsunami rasetsu": "./assets/armory/tsunami-rasetsu.webp"
 };
@@ -25,9 +28,14 @@ const ARMORY_IMAGES = {
 export const armoryImageOf = (name) => ARMORY_IMAGES[String(name ?? "").trim().toLowerCase()];
 
 export const PART_CATEGORIES = [
-  { id: "PART", icon: "parts", label: "PARTS" },
-  { id: "SCRAP", icon: "scrap", label: "SCRAP" }
+  { id: "PART", icon: "parts", label: "COMPONENTS", name: "COMPONENT" },
+  { id: "SCRAP", icon: "scrap", label: "SCRAP" },
+  { id: "SEGMENT", icon: "segments", label: "VEHICLE SEGMENTS", name: "VEHICLE SEGMENT" }
 ];
+
+const CATEGORIES = new Map([...ARMORY_CATEGORIES, ...PART_CATEGORIES].map((category) => [category.id, category]));
+export const categoryName = (id) => CATEGORIES.get(id)?.name ?? id;
+export const categoryIcon = (id) => CATEGORIES.get(id)?.icon ?? "armory";
 
 export const ORDER_KINDS = [
   { id: "BUILD", icon: "build", label: "BUILD" },
@@ -112,8 +120,8 @@ const isPart = ({ item_category: category }) => PART_CATEGORIES.some(({ id }) =>
 export const LOG_VIEWS = [
   ANY,
   { value: "armory", label: "Armory", match: (entry) => !isPart(entry) && entry.item_category !== "VEHICLE" },
+  { value: "garage", label: "Garage", match: (entry) => entry.item_category === "VEHICLE" },
   { value: "parts", label: "Parts", match: isPart },
-  { value: "vehicles", label: "Vehicles", match: (entry) => entry.item_category === "VEHICLE" },
   { value: "orders", label: "Work orders", match: isOrderEntry }
 ];
 
@@ -123,7 +131,7 @@ const SHIFT = /^(Assigned|Category|Designation|Keep at least|Name|Purchase ID|Qu
 
 function toChange(text) {
   const [, label, from, to] = text.match(SHIFT) ?? [];
-  if (label) return { label, from, to };
+  if (label) return label === "Category" ? { label, from: categoryName(from), to: categoryName(to) } : { label, from, to };
   if (isOrderText(text)) return { label: "Order", to: text };
   if (text.startsWith("Units ")) return { label: "Units", to: text.replace(/Units (\w+): (\d+)/g, "$2 $1") };
   const [, part] = text.match(/^(\w+) updated$/) ?? [];
@@ -183,7 +191,7 @@ export function mergeLog(entries) {
 export function filterLog(entries, query, view) {
   const matches = textMatcher(query);
   const { match } = LOG_VIEWS.find((entry) => entry.value === view) ?? ANY;
-  return entries.filter((entry) => match(entry) && matches([entry.action, entry.item_name, entry.item_serial, entry.item_category, entry.actor_name, entry.from_name, entry.to_name, entry.reason, entry.changes, entry.purchase_id]));
+  return entries.filter((entry) => match(entry) && matches([entry.action, entry.item_name, entry.item_serial, categoryName(entry.item_category), entry.actor_name, entry.from_name, entry.to_name, entry.reason, entry.changes, entry.purchase_id]));
 }
 
 export const withSerial = (text, serial) => serial ? `${text} · SN ${serial}` : text;

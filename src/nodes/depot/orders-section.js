@@ -1,8 +1,8 @@
-import { actionBar, button, compose, element, itemVisual, linkButton, part, readout, stage, tagList, toned } from "../../ui/dom.js";
+import { actionBar, button, compose, element, part, readout, stage, tagList, toned } from "../../ui/dom.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
 import { formatCount } from "../../rules/format.js";
-import { ORDER_KINDS, ORDER_VIEWS, PART_CATEGORIES, armoryImageOf, holderLabel, modelKey, orderCode, orderTitle, withCount, withSerial } from "../../rules/armory.js";
-import { itemArgs, itemFields, itemIcon, pip, placeOf } from "./item-fields.js";
+import { ORDER_KINDS, ORDER_VIEWS, holderLabel, modelKey, orderCode, orderTitle, withCount, withSerial } from "../../rules/armory.js";
+import { itemArgs, itemFields, itemLink, pip, placeOf, thumbnail } from "./item-fields.js";
 import { isBuild, modelUnits, openOrderForm, orderArgs, orderFields } from "./order-form.js";
 import { createPicker, createStockSection, orEmpty, wholeNumber } from "./stock-section.js";
 
@@ -30,7 +30,7 @@ export function createOrdersSection({ data, rpc, openItem, ...context }) {
       const open = rows.filter((order) => order.status === "OPEN");
       return [
         ["Open", open.length],
-        ["Assigned to you", open.filter((order) => order.assigned_to === context.getUserId()).length],
+        ["Assigned to you", open.filter((order) => order.assigned_to === context.getAccess().userId).length],
         ["Completed", rows.filter((order) => order.status === "COMPLETED").length]
       ];
     },
@@ -57,13 +57,11 @@ export function createOrdersSection({ data, rpc, openItem, ...context }) {
   function unit({ item_id: id, serial }) {
     const item = data.items.find((entry) => entry.id === id);
     const label = serial ?? "No serial";
-    return compose("li", "", item && pip(item), item ? linkButton(label, `Open the record for ${withSerial(item.name, serial)}`, () => openItem(item)) : element("span", "", label), element("b", "", item ? holderLabel(item) : "Not on record"));
+    return compose("li", "", item && pip(item), item ? itemLink(item, label, openItem) : element("span", "", label), element("b", "", item ? holderLabel(item) : "Not on record"));
   }
 
   function component(line) {
-    const socket = element("span", "socket");
-    socket.dataset.icon = PART_CATEGORIES.find(({ id }) => id === data.parts.find((entry) => entry.id === line.part_id)?.category)?.icon ?? "parts";
-    return compose("li", "", socket, element("span", "", line.name), element("b", "", `×${formatCount(line.quantity)}`));
+    return compose("li", "", thumbnail(line.name, data.parts.find((entry) => entry.id === line.part_id)?.category ?? "PART"), element("span", "", line.name), element("b", "", `×${formatCount(line.quantity)}`));
   }
 
   function renderOrder(order) {
@@ -77,7 +75,7 @@ export function createOrdersSection({ data, rpc, openItem, ...context }) {
     const reopens = isBuild(order) ? order.status === "CANCELLED" : item;
     const choices = !context.canManage() ? [] : open ? [["Parts", openParts], ["Complete", openComplete], ["Edit", openEdit], ["Cancel", openCancel]] : reopens ? [["Reopen", openReopen]] : [];
     detailEl.replaceChildren(
-      compose("header", "sheet-head", element("span", "data-label", [orderCode(order), order.kind, several ? `${order.units.length} UNITS` : order.item_serial && `SN ${order.item_serial}`].filter(Boolean).join(" // ")), element("h3", "", several ? orderTitle(order) : item ? linkButton(order.item_name, `Open the record for ${withSerial(item.name, item.serial)}`, () => openItem(item)) : order.item_name), tagList([{ label, tone }])),
+      compose("header", "sheet-head", element("span", "data-label", [orderCode(order), order.kind, several ? `${order.units.length} UNITS` : order.item_serial && `SN ${order.item_serial}`].filter(Boolean).join(" // ")), element("h3", "", several ? orderTitle(order) : item ? itemLink(item, order.item_name, openItem) : order.item_name), tagList([{ label, tone }])),
       compose("div", "sheet-columns",
         compose("div", "",
           ...block("WORK", element("p", "note-text", order.details)),
@@ -86,7 +84,7 @@ export function createOrdersSection({ data, rpc, openItem, ...context }) {
           ...(open ? [] : block(outcome.toUpperCase(), element("p", "note-text", order.outcome)))
         ),
         compose("div", "stack",
-          stage({ code: orderCode(order), visual: itemVisual({ image: armoryImageOf(order.item_name), icon: itemIcon(order.item_category) }), variant: isBuild(order) && order.status !== "COMPLETED" ? "planned" : "plan" }),
+          stage({ code: orderCode(order), visual: thumbnail(order.item_name, order.item_category), variant: isBuild(order) && order.status !== "COMPLETED" ? "planned" : "plan" }),
           readout([
             { term: "Assigned to", description: order.assignee_name ?? "Unassigned" },
             ...section.purchaseRows(order.purchase_id),
@@ -133,7 +131,7 @@ export function createOrdersSection({ data, rpc, openItem, ...context }) {
     const toField = (field) => field.name === "serial" && count > 1 ? { ...field, label: `Serials, one per line (up to ${count})`, type: "textarea", rows: Math.min(count, 6), maxLength: undefined } : field;
     openChange(order, {
       submitLabel: "Complete order",
-      note: [build ? `Adds the finished ${count > 1 ? "items" : "item"} to Armory or Vehicles.` : "", order.parts.length ? "The parts on this order are used up." : ""].filter(Boolean).join(" "),
+      note: [build ? `Adds the finished ${count > 1 ? "items" : "item"} to Armory or Garage.` : "", order.parts.length ? "The parts on this order are used up." : ""].filter(Boolean).join(" "),
       fields: build ? itemFields(data, { category: order.item_category, name: order.item_name, notes: known?.notes, minimum_rank: known?.minimum_rank }).filter(({ name }) => name !== "purchase_id").map(toField) : [],
       reasonLabel: "Outcome",
       run: (values) => rpc("armory_order_complete", {

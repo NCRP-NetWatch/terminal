@@ -5,11 +5,10 @@ const HTML_ESCAPE_ENTITIES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&qu
 const ID_ATTRIBUTE = /\bid=(['"])([^'"]+)\1/g;
 const URL_REFERENCE = /url\(\s*(['"]?)#([^)'"\s]+)\1\s*\)/g;
 const MANIFEST_URL = new URL("../../assets/badges/badges.json", import.meta.url).href;
-export const GATEWAY_SVG_URL = new URL("gateway.svg", MANIFEST_URL).href;
 const fetchCache = new Map();
 let svgInstanceSequence = 0;
 
-export function rewriteUrlReferences(text, idMap) {
+function rewriteUrlReferences(text, idMap) {
   return text.replace(URL_REFERENCE, (match, quote, id) => `url(${quote}#${idMap.get(id) ?? id}${quote})`);
 }
 
@@ -36,29 +35,28 @@ export function getBadgeFields(svgText) {
   return [...new Set(svgText.match(PLACEHOLDER_PATTERN) ?? [])];
 }
 
-const GATEWAY_PALETTE = {
-  gold: { accent: "#ffd166", highlight: "#fff0a6" },
-  blue: { accent: "#00f2fe", highlight: "#7bf0ff" },
-  red: { accent: "#ff4766", highlight: "#ff8fa3" }
+const BADGE_PALETTE = {
+  gold: { accent: "#e0a63a", highlight: "#f6c65a" },
+  blue: { accent: "#27dfee", highlight: "#5fdbe6" },
+  red: { accent: "#b8323a", highlight: "#e3a0a6" }
 };
 
 const RANK_PALETTES = {
-  "section-chief": GATEWAY_PALETTE.gold,
-  supervisor: GATEWAY_PALETTE.blue,
-  "senior-agent": GATEWAY_PALETTE.blue,
-  agent: GATEWAY_PALETTE.red,
-  "probationary-agent": GATEWAY_PALETTE.red
+  "section-chief": BADGE_PALETTE.gold,
+  supervisor: BADGE_PALETTE.blue,
+  "senior-agent": BADGE_PALETTE.blue,
+  agent: BADGE_PALETTE.red,
+  "probationary-agent": BADGE_PALETTE.red
 };
 
 function renderRankBadgeSvg(svgText, item) {
   const palette = RANK_PALETTES[item.iconId];
   if (!palette) throw new Error(`No color palette is configured for ${item.iconId}`);
   svgText = svgText.replaceAll("#RANK_ACCENT#", palette.accent).replaceAll("#RANK_HIGHLIGHT#", palette.highlight);
-  svgText = svgText.replaceAll("GATEWAY_BACKGROUND_URL", GATEWAY_SVG_URL);
   const namedSvg = renderBadgeSvg(svgText, { "[RANK NAME]": item.label });
   const iconSlot = '<g id="rankIconSlot"></g>';
   if (!namedSvg.includes(iconSlot)) throw new Error("The shared rank badge is missing its icon slot");
-  return namedSvg.replace(iconSlot, `<g transform="translate(450, 406)">${getRankIcon(item.iconId, palette.accent)}</g>`);
+  return namedSvg.replace(iconSlot, getRankIcon(item.iconId));
 }
 
 export function fetchText(url) {

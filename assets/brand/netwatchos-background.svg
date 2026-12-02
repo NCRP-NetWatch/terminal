@@ -30,17 +30,17 @@
       <text x="0" y="15">SRC: NETWATCH-REG-02 [NCFO] // REGISTRY_SECTOR_09</text>
       <text x="0" y="32">WALL: BLACKWALL-GATEHOUSE-ALPHA [SEATED_ACTIVE]</text>
       <text x="0" y="49">MONOLITH: GATEHOUSE_PROJECTION_02 [LIVE_FEED]</text>
-      <text x="0" y="66">NODES: NODE-01-WATCHTOWER | NODE-02-ARMORY | NODE-03-SCHOOLHOUSE</text>
+      <text x="0" y="66">NODES: NODE-01-WATCHTOWER | NODE-02-DEPOT | NODE-03-SCHOOLHOUSE</text>
       <text x="0" y="83">02:004 PKT_01 NCFO -&gt; NC-NET_GRID PROTO=0x91(TOPO_ANCHOR)</text>
       <text x="0" y="100">[GATEHOUSE_ONLINE]: Local gatehouse spire seated on NC-NET;</text>
-      <text x="0" y="117">optic sweep active across Watchtower, Armory, and Schoolhouse relays.</text>
+      <text x="0" y="117">optic sweep active across Watchtower, Depot, and Schoolhouse relays.</text>
       <text x="0" y="134">02:188 PKT_02 NCFO -&gt; BW.GATE.ALPHA PROTO=0xFF(WALL_SYNC)</text>
       <text x="0" y="151">[WALL_MONITOR_ARMED]: Local Blackwall/AI boundary watch live</text>
       <text x="0" y="168">along top and side edges. Unshielded links incur feedback spike.</text>
       <text x="0" y="185">02.102 RTE_03 [0x4E54 7K39 0x9F2A 6C4E] &gt; NODE-01-WATCHTOWER</text>
       <text x="0" y="202">[ROLE=TRACE_ENGINE | BLOODHOUND=ARMED | ICE=NWSPEC ]:</text>
       <text x="0" y="219">Trace node; locks bloodhound trails, maps origin hops &amp; vectors.</text>
-      <text x="0" y="236">02.108 RTE_04 [7G9p 0xA8E3 2mR4 5F1C] &gt; NODE-02-ARMORY</text>
+      <text x="0" y="236">02.108 RTE_04 [7G9p 0xA8E3 2mR4 5F1C] &gt; NODE-02-DEPOT</text>
       <text x="0" y="253">[ROLE=LOGISTICS_CTRL | SUPPLY_SYNC=ON | STOCK_INDEX=ACTIVE]:</text>
       <text x="0" y="270">Logistics node; tracks parts, builds, repairs &amp; issued equipment.</text>
       <text x="0" y="287">02.115 RTE_05 [0x3D7B 4vN8 9E4A 1kP5] &gt; NODE-03-SCHOOLHOUSE</text>
@@ -75,7 +75,7 @@
       <text x="0" y="780">GATEWAY_PROJECTION_02: SCAN_VECTOR_STABLE</text>
       <text x="0" y="797">SUBNET_NODE_SYNC: 0x4E54_OK</text>
       <text x="0" y="814">NODE_01_WATCHTOWER: PING_ACK_NCFO</text>
-      <text x="0" y="831">NODE_02_ARMORY: SUPPLY_SYNC_ACTIVE</text>
+      <text x="0" y="831">NODE_02_DEPOT: SUPPLY_SYNC_ACTIVE</text>
       <text x="0" y="848">NODE_03_SCHOOLHOUSE: SANDBOX_CONTAINED</text>
       <text x="0" y="865">NETWATCH_SECURITY_CORE: OVERRIDE_ARMED</text>
       <text x="0" y="882">BLACKWALL_HEURISTIC_CONTROLLER: ONLINE</text>
@@ -89,7 +89,7 @@
       <text x="0" y="80">[APPOLLICING_ACTIVE]: Corporate access points across sector under</text>
       <text x="0" y="97">live NCFO surveillance. Bloodhound traces armed across relays.</text>
       <text x="0" y="114">ROUTING_TABLE: NODE_01_WATCHTOWER [SYNC]</text>
-      <text x="0" y="131">ROUTING_TABLE: NODE_02_ARMORY [SYNC]</text>
+      <text x="0" y="131">ROUTING_TABLE: NODE_02_DEPOT [SYNC]</text>
       <text x="0" y="162">ROUTING_TABLE: NODE_03_SCHOOLHOUSE [SYNC]</text>
       <text x="0" y="179">WARN: ANOMALOUS_AI_SIGNATURE_SECTOR_4</text>
       <text x="0" y="210">ISOLATION_STATUS: CONTAINMENT_GRID_SECURE</text>
@@ -124,7 +124,7 @@
       <text x="0" y="80">[APPOLLICING_ACTIVE]: Corporate access points across sector under</text>
       <text x="0" y="97">live NCFO surveillance. Bloodhound traces armed across relays.</text>
       <text x="0" y="114">ROUTING_TABLE: NODE_01_WATCHTOWER [SYNC]</text>
-      <text x="0" y="131">ROUTING_TABLE: NODE_02_ARMORY [SYNC]</text>
+      <text x="0" y="131">ROUTING_TABLE: NODE_02_DEPOT [SYNC]</text>
       <text x="0" y="162">ROUTING_TABLE: NODE_03_SCHOOLHOUSE [SYNC]</text>
       <text x="0" y="179">WARN: ANOMALOUS_AI_SIGNATURE_SECTOR_4</text>
       <text x="0" y="210">ISOLATION_STATUS: CONTAINMENT_GRID_SECURE</text>
@@ -179,7 +179,7 @@
       <text x="0" y="406">0x8F900160: 99c2 3f78 6c27 3k71 5809 7u4m 4e54 0x9f  |..?xl'3k715809u4mNT.|</text>
       <text x="0" y="423">&gt;&gt; NODE_01_WATCHTOWER [ONLINE] -- 0x4e54 // 7K39</text>
       <text x="0" y="440">0x8F900180: 5b09 7d4m ff01 4e88 8b20 0000 3f61 c419  |[.}m..N.. ..?a..|</text>
-      <text x="0" y="457">&gt;&gt; NODE_02_ARMORY [ONLINE] -- 0x3f78 // 99C2</text>
+      <text x="0" y="457">&gt;&gt; NODE_02_DEPOT [ONLINE] -- 0x3f78 // 99C2</text>
       <text x="0" y="474">0x8F900190: 7a05 2e7a 1d6b b04c 5d92 8e27 9c33 71e4  |z..z.k.L]..'?.3q1|</text>
       <text x="0" y="491">&gt;&gt; NODE_03_SCHOOLHOUSE [ONLINE] -- 0x1KIP // 0x6C27</text>
       <text x="0" y="508">0x9F800000: 7c4e 5f88 9b12 00ff 4e24 81a9 3c20 7f11  |..N_....N$..&lt; .|</text>

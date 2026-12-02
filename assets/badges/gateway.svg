@@ -479,7 +479,7 @@
         <text x="6" y="-2.5" class="mf-box-border-code">7G9P // 0xA8E3 // 2MR4 // 0x3D10</text>
         <text x="6" y="29" class="mf-box-border-code">5F1C // 9Q2W // 8XL6 // 0x6F44</text>
         <use href="#node-dot" x="10" y="11" />
-        <text x="22" y="15.5" class="mf-node">NODE-02-ARMORY</text>
+        <text x="22" y="15.5" class="mf-node">NODE-02-DEPOT</text>
       </g>
 
       <g transform="translate(56, 814)">

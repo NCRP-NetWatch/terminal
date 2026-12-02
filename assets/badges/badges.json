@@ -1,8 +1,8 @@
 [
-  { "id": "section-chief", "label": "SECTION CHIEF", "file": "./rank-badge.svg?v=7", "iconId": "section-chief" },
-  { "id": "supervisor", "label": "SUPERVISOR", "file": "./rank-badge.svg?v=7", "iconId": "supervisor" },
-  { "id": "senior-agent", "label": "SENIOR AGENT", "file": "./rank-badge.svg?v=7", "iconId": "senior-agent" },
-  { "id": "agent", "label": "AGENT", "file": "./rank-badge.svg?v=7", "iconId": "agent" },
-  { "id": "probationary-agent", "label": "PROBATIONARY AGENT", "file": "./rank-badge.svg?v=7", "iconId": "probationary-agent" },
+  { "id": "section-chief", "label": "SECTION CHIEF", "file": "./rank-badge.svg?v=8", "iconId": "section-chief" },
+  { "id": "supervisor", "label": "SUPERVISOR", "file": "./rank-badge.svg?v=8", "iconId": "supervisor" },
+  { "id": "senior-agent", "label": "SENIOR AGENT", "file": "./rank-badge.svg?v=8", "iconId": "senior-agent" },
+  { "id": "agent", "label": "AGENT", "file": "./rank-badge.svg?v=8", "iconId": "agent" },
+  { "id": "probationary-agent", "label": "PROBATIONARY AGENT", "file": "./rank-badge.svg?v=8", "iconId": "probationary-agent" },
   { "id": "gateway", "label": "GATEWAY", "file": "./gateway.svg" }
 ]

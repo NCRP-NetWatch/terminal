@@ -1,56 +1,30 @@
-import { GATEWAY_SVG_URL, fetchText, rewriteUrlReferences } from "../../badges/badges.js";
+import { fetchText } from "../../badges/badges.js";
 
-const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
-const GATEWAY_RESOURCE_IDS = ["blackwall-backdrop", "night-city-horizon", "cyberspace-floor", "icon-border-corners"];
+const FONT_CSS_URL = "https://fonts.googleapis.com/css2?family=Orbitron:wght@600;700;800";
 
-function parseSvg(text, failure) {
-  const svgDocument = new DOMParser().parseFromString(text, "image/svg+xml");
-  if (svgDocument.querySelector("parsererror")) throw new Error(failure);
-  return svgDocument;
+async function dataUrl(url) {
+  const blob = await (await fetch(url)).blob();
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.addEventListener("load", () => resolve(reader.result));
+    reader.addEventListener("error", () => reject(reader.error));
+    reader.readAsDataURL(blob);
+  });
 }
 
-function rewriteReferences(root, idMap) {
-  for (const element of [root, ...root.querySelectorAll("*")]) {
-    if (element.id && idMap.has(element.id)) element.id = idMap.get(element.id);
-
-    for (const attribute of [...element.attributes]) {
-      let value = rewriteUrlReferences(attribute.value, idMap);
-      if ((attribute.name === "href" || attribute.name === "xlink:href") && value.startsWith("#")) {
-        value = `#${idMap.get(value.slice(1)) ?? value.slice(1)}`;
-      }
-      element.setAttribute(attribute.name, value);
-    }
-
-    if (element.localName === "style") {
-      element.textContent = rewriteUrlReferences(element.textContent, idMap);
-    }
-  }
+async function embeddedFontCss() {
+  const css = await fetchText(FONT_CSS_URL);
+  const urls = [...new Set(css.match(/https:[^)"']+/g))];
+  const embedded = await Promise.all(urls.map(dataUrl));
+  return urls.reduce((text, url, index) => text.replaceAll(url, embedded[index]), css);
 }
 
 export async function makeBadgeExportSvg(svgText) {
-  const badgeDocument = parseSvg(svgText, "Could not prepare the badge SVG for download");
-  const gatewayDocument = parseSvg(await fetchText(GATEWAY_SVG_URL), "Could not load the badge background");
-  const idMap = new Map([...gatewayDocument.querySelectorAll("[id]")].map((element) => [element.id, `gateway-${element.id}`]));
-  const resources = badgeDocument.createElementNS(SVG_NAMESPACE, "defs");
-  const definitions = gatewayDocument.documentElement.querySelector(":scope > defs");
-  if (definitions) resources.append(badgeDocument.importNode(definitions, true));
-  for (const id of GATEWAY_RESOURCE_IDS) {
-    const element = gatewayDocument.getElementById(id);
-    if (element) resources.append(badgeDocument.importNode(element, true));
-  }
-
-  rewriteReferences(resources, idMap);
-  badgeDocument.documentElement.insertBefore(resources, badgeDocument.documentElement.firstChild);
-
-  for (const element of badgeDocument.querySelectorAll("use, image")) {
-    const attribute = element.hasAttribute("href") ? "href" : "xlink:href";
-    const href = element.getAttribute(attribute);
-    if (!href || !href.includes("gateway.svg#")) continue;
-    const id = href.slice(href.lastIndexOf("#") + 1);
-    element.setAttribute(attribute, `#${idMap.get(id) ?? id}`);
-  }
-
-  return new XMLSerializer().serializeToString(badgeDocument.documentElement);
+  const fontCss = await embeddedFontCss().catch((error) => {
+    console.error("Could not embed the badge font", error);
+    return "";
+  });
+  return svgText.replace("<defs>", () => `<defs><style>${fontCss}</style>`);
 }
 
 export async function makePng(svgText) {

@@ -1,18 +1,16 @@
 const RANK_ICONS = {
-  agent: { chevrons: [-22, -38] },
-  "probationary-agent": { chevrons: [-30] },
-  "section-chief": { bars: [[-27, 20], [7, 20]] },
-  "senior-agent": { chevrons: [-14, -30, -46] },
-  supervisor: { bars: [[-12, 24]] }
+  agent: { chevrons: [-35, -9] },
+  "probationary-agent": { chevrons: [-22] },
+  "section-chief": { bars: [-37, 9] },
+  "senior-agent": { chevrons: [-48, -22, 4] },
+  supervisor: { bars: [-14] }
 };
 
-const chevron = (y, accent) =>
-  `<path d="M -35,${y + 20} L 0,${y} L 35,${y + 20}" fill="none" stroke="${accent}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>`;
-const bar = ([x, width], accent) =>
-  `<rect x="${x}" y="-58" width="${width}" height="76" rx="2" fill="#020b12" stroke="${accent}" stroke-width="3"/>`;
+const chevron = (y) => `<path d="M-58 ${y + 28}L0 ${y}L58 ${y + 28}V${y + 44}L0 ${y + 16}L-58 ${y + 44}Z"/>`;
+const bar = (x) => `<path d="M${x} -38L${x + 6} -44H${x + 28}V38L${x + 22} 44H${x}Z"/>`;
 
-export function getRankIcon(iconId, accent) {
+export function getRankIcon(iconId) {
   const icon = RANK_ICONS[iconId];
   if (!icon) throw new Error(`No rank icon is configured for ${iconId}`);
-  return [...(icon.chevrons ?? []).map((y) => chevron(y, accent)), ...(icon.bars ?? []).map((spec) => bar(spec, accent))].join("");
+  return [...(icon.chevrons ?? []).map(chevron), ...(icon.bars ?? []).map(bar)].join("");
 }

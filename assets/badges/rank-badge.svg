@@ -1,60 +1,129 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 900" width="100%" height="100%">
   <defs>
-    <style>
-      @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;600;700;800;900&amp;family=Rajdhani:wght@400;500;600;700&amp;display=swap');
-      .orbit { font-family: 'Orbitron', sans-serif; }
-      .body { font-family: 'Rajdhani', sans-serif; }
-      .micro { font-family: 'Orbitron', sans-serif; font-weight: 600; letter-spacing: 2px; }
-    </style>
-    <linearGradient id="credentialGlass" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#03131e" />
-      <stop offset="1" stop-color="#01070d" />
+    <clipPath id="cardClip">
+      <path d="M0 0H900V146L884 162V660L900 676V857L871 889H90L80 900H0Z" />
+    </clipPath>
+    <radialGradient id="fieldGlow" gradientUnits="userSpaceOnUse" cx="518" cy="345" r="470">
+      <stop offset="0" stop-color="#96353a" />
+      <stop offset="0.45" stop-color="#742a2f" />
+      <stop offset="1" stop-color="#4b1c21" />
+    </radialGradient>
+    <radialGradient id="globeGlow" gradientUnits="userSpaceOnUse" cx="518" cy="337" r="213">
+      <stop offset="0" stop-color="#e2545a" stop-opacity="0.85" />
+      <stop offset="0.6" stop-color="#b83d43" stop-opacity="0.5" />
+      <stop offset="1" stop-color="#8f2a30" stop-opacity="0.12" />
+    </radialGradient>
+    <radialGradient id="markCyan" gradientUnits="userSpaceOnUse" cx="518" cy="440" r="390">
+      <stop offset="0" stop-color="#27dfee" />
+      <stop offset="0.36" stop-color="#48cdd8" />
+      <stop offset="0.66" stop-color="#b4d5db" stop-opacity="0.56" />
+      <stop offset="0.95" stop-color="#b4d5db" stop-opacity="0.06" />
+    </radialGradient>
+    <linearGradient id="stripWear">
+      <stop offset="0" stop-color="#c98c90" stop-opacity="0.5" />
+      <stop offset="0.3" stop-color="#63c3c9" stop-opacity="0" />
+      <stop offset="0.75" stop-color="#63c3c9" stop-opacity="0" />
+      <stop offset="1" stop-color="#c98c90" stop-opacity="0.35" />
     </linearGradient>
-    <filter id="badgeEdgeGlow" x="-15%" y="-15%" width="130%" height="130%">
-      <feGaussianBlur stdDeviation="1.7" result="blur" />
-      <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
-    </filter>
-    <clipPath id="gatewayFrameClip">
-      <rect x="36" y="36" width="828" height="828" />
-    </clipPath>
-    <clipPath id="credentialShieldClip">
-      <path d="M 228,220 H 672 V 546 C 672,590 585,635 450,660 C 315,635 228,590 228,546 Z" />
-    </clipPath>
+    <pattern id="fieldTone" width="900" height="60" patternUnits="userSpaceOnUse">
+      <rect y="4" width="900" height="16" fill="#3b2531" opacity="0.4" />
+      <rect y="30" width="900" height="12" fill="#b3262d" opacity="0.22" />
+      <rect y="50" width="900" height="6" fill="#3b2531" opacity="0.3" />
+    </pattern>
+    <pattern id="scan" width="900" height="5" patternUnits="userSpaceOnUse">
+      <rect width="900" height="2.1" fill="#270104" opacity="0.86" />
+      <rect y="3" width="900" height="1.2" fill="#ee8f93" opacity="0.4" />
+    </pattern>
+    <pattern id="stripScan" y="712" width="900" height="20" patternUnits="userSpaceOnUse">
+      <rect width="900" height="20" fill="#61c1c8" />
+      <rect y="10" width="900" height="10" fill="#a6a8ad" />
+      <path d="M0 1H900M0 19H900" stroke="#b4dfe1" stroke-width="1.6" />
+      <path d="M0 9H900M0 15H900" stroke="#3f8790" stroke-width="1.8" />
+      <path d="M0 11.5H900" stroke="#86999e" stroke-width="1.6" />
+    </pattern>
+    <pattern id="markScan" width="900" height="20" patternUnits="userSpaceOnUse">
+      <rect y="3" width="900" height="8" fill="#e5868c" opacity="0.32" />
+      <path d="M0 2H900M0 12H900" stroke="#0f5a63" stroke-width="1.4" stroke-opacity="0.35" />
+    </pattern>
+    <path id="hex" d="M0 -30L26 -15V15L0 30L-26 15V-15Z" />
+    <path id="spine-glyph" d="M8 4h4v4h-4zM16 4h14v4h-14zM20 8h8v2h-8zM22 10h2v4h-2zM32 12h26v4h-26zM22 14h4v2h-4zM4 16h4v2h-4zM22 16h8v2h-8zM40 16h16v2h-16zM4 18h6v2h-6zM4 22h4v2h-4zM20 22h22v4h-22zM44 22h14v4h-14zM6 24h2v2h-2zM22 26h20v2h-20zM44 26h6v4h-6zM54 26h4v2h-4zM8 28h6v2h-6zM18 28h24v2h-24zM54 28h6v2h-6zM6 30h18v2h-18zM30 30h8v2h-8zM48 30h2v2h-2zM54 30h4v2h-4zM4 32h22v2h-22zM28 32h12v2h-12zM46 32h14v2h-14zM4 34h24v4h-24zM32 34h10v2h-10zM44 34h14v2h-14zM32 36h24v2h-24zM34 38h22v2h-22zM22 40h2v2h-2zM48 40h2v4h-2zM52 40h4v4h-4zM20 42h6v4h-6zM36 42h2v2h-2zM34 44h4v2h-4zM22 46h4v2h-4zM34 46h6v4h-6zM4 48h8v2h-8zM6 50h2v2h-2zM10 50h2v2h-2zM36 50h2v2h-2zM4 52h22v4h-22zM32 52h2v2h-2zM36 52h6v2h-6zM48 52h8v2h-8zM32 54h24v2h-24zM8 56h6v2h-6zM18 56h2v2h-2zM22 56h2v2h-2zM26 56h6v2h-6zM34 56h22v4h-22zM2 58h14v2h-14zM20 58h12v2h-12zM10 60h4v2h-4zM20 60h2v2h-2zM28 60h4v2h-4zM36 60h20v2h-20zM22 62h4v2h-4zM22 64h2v2h-2zM4 66h8v4h-8zM4 70h2v2h-2zM10 70h2v2h-2zM4 72h8v2h-8zM22 74h4v4h-4zM4 78h14v8h-14zM22 78h2v2h-2zM50 78h10v2h-10zM50 80h8v2h-8zM52 82h8v2h-8zM54 84h4v4h-4zM4 86h4v2h-4zM18 86h4v2h-4zM4 88h6v2h-6zM16 88h6v2h-6zM50 88h10v2h-10zM20 92h6v4h-6zM22 96h2v2h-2zM22 98h4v4h-4zM46 100h12v2h-12zM20 102h6v2h-6zM46 102h14v2h-14zM20 104h4v2h-4zM22 106h2v6h-2zM4 108h8v6h-8zM30 108h4v2h-4zM38 108h10v2h-10zM28 110h24v2h-24zM56 110h2v2h-2zM20 112h6v2h-6zM28 112h32v2h-32zM22 114h4v2h-4zM22 116h2v2h-2zM20 118h6v2h-6zM56 118h2v2h-2zM22 120h4v2h-4zM54 120h4v6h-4zM4 122h22v4h-22zM4 126h4v2h-4zM16 126h8v2h-8zM4 128h22v2h-22zM16 130h8v2h-8zM20 132h6v2h-6zM20 134h4v4h-4zM4 136h10v4h-10zM18 138h10v2h-10zM16 140h4v2h-4zM26 140h2v2h-2zM38 140h8v2h-8zM16 142h34v2h-34zM16 144h40v4h-40zM16 148h44v2h-44zM16 150h4v2h-4zM24 150h8v2h-8zM36 150h18v2h-18zM4 152h4v2h-4zM16 152h42v2h-42zM4 154h6v2h-6zM16 154h34v2h-34zM52 154h6v2h-6zM18 156h14v2h-14zM34 156h14v2h-14zM52 156h4v2h-4zM20 158h8v2h-8zM34 158h22v2h-22zM30 160h24v2h-24zM4 162h6v4h-6zM20 162h6v4h-6zM30 162h18v2h-18zM58 162h2v2h-2zM12 164h6v2h-6zM56 164h4v2h-4zM4 166h4v2h-4zM12 166h18v2h-18zM4 168h26v2h-26zM36 168h8v2h-8zM48 168h4v2h-4zM56 168h4v2h-4zM8 170h8v2h-8zM32 170h20v2h-20zM56 170h2v2h-2zM4 172h14v2h-14zM22 172h2v2h-2zM32 172h28v2h-28zM4 174h22v2h-22zM12 176h8v2h-8zM22 176h4v2h-4zM22 178h2v2h-2zM22 180h4v2h-4zM20 182h6v2h-6zM40 182h2v2h-2zM16 184h10v4h-10zM30 184h16v2h-16zM50 184h8v2h-8zM28 186h18v2h-18zM50 186h10v2h-10zM4 188h22v4h-22zM30 188h8v2h-8zM42 188h4v2h-4zM50 188h4v2h-4zM22 192h2v2h-2zM34 192h26v2h-26zM32 194h28v2h-28zM38 198h22v2h-22zM56 200h2v2h-2zM20 202h6v4h-6zM22 206h2v2h-2zM20 208h6v2h-6zM22 210h2v2h-2zM20 212h8v2h-8zM30 212h2v2h-2zM20 214h40v2h-40zM22 216h34v2h-34zM20 218h40v2h-40zM22 220h36v2h-36zM20 222h40v4h-40zM22 230h2v2h-2zM20 232h6v2h-6zM20 234h4v2h-4zM18 236h4v2h-4zM24 236h36v2h-36zM18 238h42v2h-42z" />
+    <path id="shield-shape" d="M280 262V115L518 54L756 115V262H768L774 268V284H262V268L268 262ZM300 262H736V130L518 75L300 130ZM262 370H774V397L757 410H756V472C696 545 606 605 518 631C430 605 340 545 280 472V410H279L262 397ZM300 410V462C356 535 440 588 518 610C596 588 680 535 736 462V410ZM263.3 356V298.3H320.7L327.3 305V356H310V314H283.3V356ZM391.7 298.3H338L333.3 303V352L337.3 356H393.3V344.7L389.3 340.7H353.3V314H387.3L391.7 309.7ZM358 320.7H384.7V334H358ZM396.7 298.3H458.7L454 314H436.7V356H415.7V314H396.7ZM460.7 298.3H480.7L490.3 340.7H516L525.3 298.3H545.3L534 350.7L528 356H478.7L472.7 350.7ZM496 302.7H512L509.7 333.3H498.3ZM550.7 298.3H590.7L595.3 314H566.7L559.3 356H539ZM578 328.7H594.7L602.3 356H585.7ZM592.7 298.3H657.3V314H638.7V356H617.7V314H597.7ZM711.7 298.3H666.7L660.7 304.3V350L666.7 356H711.7V340.7H680V314H711.7ZM715.7 298.3H734.3V320.7H756V298.3H774V356H756V334H734.3V356H715.7Z" fill-rule="evenodd" />
+    <path id="globe-wires" d="M518 127A210 210 0 0 1 518 547A210 210 0 0 1 518 127A33 210 0 0 1 518 547A33 210 0 0 1 518 127A97 210 0 0 1 518 547A97 210 0 0 1 518 127A151 210 0 0 1 518 547A151 210 0 0 1 518 127A190 210 0 0 1 518 547A190 210 0 0 1 518 127M433 145Q518 128 603 145M372 184Q518 158 664 184M331 237Q518 206 705 237M331 437Q518 468 705 437M372 490Q518 516 664 490M433 529Q518 546 603 529" fill="none" />
   </defs>
 
-  <g clip-path="url(#gatewayFrameClip)">
-    <use href="GATEWAY_BACKGROUND_URL#blackwall-backdrop" />
-    <use href="GATEWAY_BACKGROUND_URL#night-city-horizon" />
-    <use href="GATEWAY_BACKGROUND_URL#cyberspace-floor" />
-  </g>
-
-  <path d="M 216,208 H 684 V 548 C 684,596 591,647 450,674 C 309,647 216,596 216,548 Z"
-    fill="url(#credentialGlass)" stroke="#00f2fe" stroke-width="2.2" />
-  <path d="M 228,220 H 672 V 546 C 672,590 585,635 450,660 C 315,635 228,590 228,546 Z"
-    fill="none" stroke="#7bf0ff" stroke-width="0.85" opacity="0.42" />
-  <path d="M 216,326 V 208 H 334 M 566,208 H 684 V 326"
-    fill="none" stroke="#RANK_ACCENT#" stroke-width="3" filter="url(#badgeEdgeGlow)" />
-
-  <g clip-path="url(#credentialShieldClip)">
-    <text x="450" y="261" text-anchor="middle" class="micro" font-size="10" fill="#7bf0ff" letter-spacing="2.2">NETWATCH // NIGHT CITY FIELD OFFICE</text>
-    <text x="450" y="292" text-anchor="middle" class="orbit" font-size="16" font-weight="700" fill="#00f2fe" letter-spacing="3">PERSONNEL CREDENTIAL</text>
-    <path d="M 284,316 H 616" fill="none" stroke="#00f2fe" stroke-width="1" opacity="0.55" />
-
-    <g fill="none" stroke="#RANK_ACCENT#" stroke-width="1.5" opacity="0.3">
-      <circle cx="450" cy="386" r="54" />
-      <ellipse cx="450" cy="386" rx="25" ry="54" />
-      <ellipse cx="450" cy="386" rx="41" ry="54" />
-      <path d="M 400,369 C 427,376 473,376 500,369 M 396,386 H 504 M 400,403 C 427,396 473,396 500,403" />
-      <path d="M 411,347 C 432,353 468,353 489,347 M 411,425 C 432,419 468,419 489,425" opacity="0.72" />
+  <g id="card-stock" clip-path="url(#cardClip)">
+    <rect x="131" width="769" height="704" fill="url(#fieldGlow)" />
+    <rect x="131" width="769" height="704" fill="url(#fieldTone)" />
+    <g fill="#240a10" opacity="0.85">
+      <use href="#spine-glyph" transform="translate(512 652) rotate(-90) scale(1.1 1.32)" />
+      <use href="#spine-glyph" transform="translate(132 700) rotate(-90) scale(0.34 1.3)" />
     </g>
-    <g id="rankIconSlot"></g>
+    <path d="M384 620V664M391 612V664M398 620V664M405 628V664M252 604V664M259 604V664M271 620V664M462 655H512M462 665H512M462 675H512M462 685H512" stroke="#2a0c12" stroke-width="3.6" stroke-dasharray="5 2" opacity="0.8" />
+    <rect x="131" width="769" height="704" fill="url(#scan)" />
+    <path d="M156 0V703M232 0V703M308 0V703M384 0V703M460 0V703M535 0V703M611 0V703M687 0V703M763 0V703M839 0V703" stroke="#f3b0b3" stroke-width="3" stroke-dasharray="2.4 2.6" stroke-dashoffset="-2.4" stroke-opacity="0.62" />
+    <path d="M131 18H900M131 94H900M131 170H900M131 246H900M131 322H900M131 398H900M131 474H900M131 550H900M131 626H900" stroke="#f3b0b3" stroke-width="2" stroke-opacity="0.3" />
+    <g fill="none" stroke="#f3c9ca" stroke-width="3">
+      <path d="M203 0V18M280 0V18M356 0V18M432 0V18M508 0V18M584 0V18M660 0V18M736 0V18M812 0V18M888 0V18" />
+      <path d="M131 46H166M131 96H166M131 122H166M131 172H166M131 248H166M131 324H166M131 350H166M131 400H166M131 476H166M131 552H166M131 602H166M131 628H166" stroke-opacity="0.85" />
+    </g>
+    <path d="M152 696V688M228 696V688M304 696V688M380 696V688M456 696V688M532 696V688M608 696V688M684 696V688M760 696V688M836 696V688" stroke="#f3c9ca" stroke-width="3" stroke-opacity="0.7" />
+    <path d="M209 12L214 6L219 12ZM292 12L297 6L302 12ZM139 394L145 388V400ZM139 558L145 552V564Z" fill="#f3c9ca" />
+    <path d="M872 8V170M872 190V470M872 478V700" stroke="#2a0c12" stroke-width="5" opacity="0.8" />
 
-    <text x="450" y="478" text-anchor="middle" class="orbit" font-size="23" font-weight="800" fill="#RANK_HIGHLIGHT#" letter-spacing="3" filter="url(#badgeEdgeGlow)">[RANK NAME]</text>
-    <text x="450" y="505" text-anchor="middle" class="micro" font-size="9" fill="#ff8fa3" opacity="0.85">RANK CLASS // <tspan fill="#RANK_ACCENT#">NCFO // GATE-01</tspan></text>
-    <path d="M 292,528 H 608" fill="none" stroke="#RANK_ACCENT#" stroke-width="1" opacity="0.48" />
-    <text x="450" y="556" text-anchor="middle" class="body" font-size="14" font-weight="700" fill="#7bf0ff" letter-spacing="3">AGENT IDENTITY</text>
-    <text x="450" y="590" text-anchor="middle" class="orbit" font-size="18" font-weight="700" fill="#ffffff" letter-spacing="2">[AGENT NAME]</text>
+    <rect width="131" height="900" fill="#3c1e21" />
+    <g fill="#f2c8ca" stroke="#1d090b" stroke-width="3" paint-order="stroke">
+      <use href="#spine-glyph" x="52" y="64" />
+      <use href="#spine-glyph" x="52" y="320" />
+      <use href="#spine-glyph" x="52" y="574" fill="#b5d9dd" />
+    </g>
+    <rect width="131" height="900" fill="url(#scan)" opacity="0.3" />
+    <path d="M60 20H93V53H60ZM71 31L82 42M82 31L71 42M60 838H93V871H60ZM71 849L82 860M82 849L71 860" fill="none" stroke="#f3dadb" stroke-width="3" />
+    <g transform="translate(42 70) rotate(90)" fill="none" stroke="#e9b4b6" stroke-width="2.6"><path d="M3 0H10L13 3V21L10 24H3L0 21V3Z" transform="translate(0)" /><path d="M3 0H10L13 3V21L10 24H3L0 21V3Z" transform="translate(20.4)" /><path d="M0 4L4 0H10L13 3V9L0 24H13" transform="translate(40.8)" /><path d="M13 10H3L0 7V3L3 0H10L13 3V15L6 24" transform="translate(61.2)" /><path d="M3 0H10L13 3V9L10 12H3L0 9V3ZM3 12L0 15V21L3 24H10L13 21V15L10 12" transform="translate(102)" /><path d="M0 4L4 0H10L13 3V9L0 24H13" transform="translate(122.4)" /><path d="M0 3L3 0H10L13 3V9L10 12H4M10 12L13 15V21L10 24H3L0 21" transform="translate(142.8)" /><path d="M2 4L7 0V24M1 24H13" transform="translate(163.2)" /><path d="M2 4L7 0V24M1 24H13" transform="translate(204)" /><path d="M0 4L4 0H10L13 3V9L0 24H13" transform="translate(224.4)" /><path d="M0 4L4 0H10L13 3V9L0 24H13" transform="translate(244.8)" /><path d="M0 0H13L4 24" transform="translate(265.2)" /><path d="M3 0H10L13 3V9L10 12H3L0 9V3ZM3 12L0 15V21L3 24H10L13 21V15L10 12" transform="translate(306)" /><path d="M0 3L3 0H10L13 3V9L10 12H4M10 12L13 15V21L10 24H3L0 21" transform="translate(326.4)" /><path d="M0 3L3 0H10L13 3V9L10 12H4M10 12L13 15V21L10 24H3L0 21" transform="translate(346.8)" /></g>
+
+    <rect x="131" y="712" width="769" height="188" fill="url(#stripScan)" />
+    <rect x="131" y="712" width="769" height="188" fill="url(#stripWear)" />
+    <rect x="131" y="703" width="769" height="9" fill="#RANK_ACCENT#" />
+    <path d="M131 701.5H900M131 713H900" stroke="#2a0c12" stroke-width="2" opacity="0.6" />
+    <path d="M138 716H145V738H138ZM577 716H584V738H577ZM138 868H145V889H138ZM577 868H584V889H577ZM586 742H606V749H586ZM586 860H606V867H586ZM131 742L137 745.5L131 749ZM131 860L137 863.5L131 867ZM878 742L890 745.5L878 749Z" fill="#340d11" />
+    <path d="M622 712V889" stroke="#b8323a" stroke-width="3" stroke-dasharray="5 6" />
+    <path d="M855 773.3A31 31 0 0 1 881.7 800H862.3A12 12 0 0 0 855 792.7ZM881.7 808A31 31 0 0 1 855 834.7V815.3A12 12 0 0 0 862.3 808ZM847 834.7A31 31 0 0 1 820.3 808H839.7A12 12 0 0 0 847 815.3ZM820.3 800A31 31 0 0 1 847 773.3V792.7A12 12 0 0 0 839.7 800Z" fill="#340d11" />
   </g>
 
-  <use href="GATEWAY_BACKGROUND_URL#icon-border-corners" style="--corner-accent: #RANK_ACCENT#" />
+  <g id="strip-hexes">
+    <g fill="none" stroke="#38090e" stroke-width="3.4">
+      <use href="#hex" x="236" y="756" /><use href="#hex" x="236" y="795" /><use href="#hex" x="201" y="814" /><use href="#hex" x="269" y="816" />
+      <use href="#hex" x="301" y="761" /><use href="#hex" x="365" y="756" /><use href="#hex" x="365" y="794" /><use href="#hex" x="438" y="798" />
+      <use href="#hex" x="474" y="817" /><use href="#hex" x="530" y="772" /><use href="#hex" x="532" y="818" />
+    </g>
+    <path d="M236 790L241 795L236 800L231 795ZM201 809L206 814L201 819L196 814ZM365 789L370 794L365 799L360 794ZM531 790L536 795L531 800L526 795Z" fill="#7c171f" />
+  </g>
+
+  <g id="shield-globe">
+    <circle cx="518" cy="337" r="213" fill="url(#globeGlow)" />
+    <path d="M452 220H584Q664 278 664 337T584 454H452Q372 396 372 337T452 220Z" fill="#df4d53" opacity="0.62" />
+    <use href="#globe-wires" stroke="#2a0407" stroke-width="10" stroke-opacity="0.7" />
+    <use href="#globe-wires" stroke="#d9585d" stroke-width="5" />
+    <path d="M525 284V298M525 356V370M525 412V452" stroke="#2a0407" stroke-width="5" stroke-dasharray="12 8" />
+    <circle cx="518" cy="337" r="214" fill="url(#scan)" opacity="0.9" />
+    <text x="518" y="578" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="24" letter-spacing="1.6" fill="#f6dfe0" stroke="#2a0407" stroke-width="4" paint-order="stroke">MCMXCI</text>
+  </g>
+
+  <g id="shield-mark">
+    <use href="#shield-shape" fill="none" stroke="#2a0407" stroke-width="6.5" stroke-opacity="0.85" />
+    <use href="#shield-shape" fill="#RANK_HIGHLIGHT#" />
+    <use href="#shield-shape" fill="url(#markCyan)" />
+    <use href="#shield-shape" fill="url(#markScan)" stroke="#eafafb" stroke-width="1.3" stroke-opacity="0.6" />
+    <path d="M312.7 380.7L329.3 395.7L346 380.7M351.7 382.3H382.7V394H351.7ZM424 382.3H391.7V388H422.3V394H390M450 380.7L466.7 395.7L483.3 380.7M488.3 382.3H521.7M505 382.3V394M488.3 394H521.7M529.3 382.3H559.3L561.7 384.7V391.7L559.3 394H529.3ZM601.7 382.3H569.3V394H601.7M569.3 388H600M609.3 395.7V382.3H640V395.7M624.7 382.3V395.7M649.3 380.7V394H679.3V380.7M721.7 382.3H689.3V388H720V394H687.7" fill="none" stroke="#5a1015" stroke-width="3.6" />
+  </g>
+
+  <g id="credential-print" font-family="Orbitron, sans-serif" font-weight="700" fill="#8f1f27">
+    <text x="518" y="684" text-anchor="middle" font-size="24" letter-spacing="1" fill="#f6dfe0" stroke="#2a0407" stroke-width="7" stroke-linejoin="round" paint-order="stroke" style="text-transform: uppercase">[AGENT NAME]</text>
+    <path d="M395 728H418V744H395ZM427 728H502V745H427ZM542 732H577V740H542ZM395 792H470V797H395ZM395 819H502V822H395Z" opacity="0.85" />
+    <path d="M433 734H496V738H433Z" fill="#d9666b" />
+    <text x="152" y="742" font-size="13">NCFO</text>
+    <text x="152" y="774" font-size="10">GATE-01</text>
+    <text x="652" y="756" font-size="13" letter-spacing="0.6">PERSONNEL CREDENTIAL</text>
+    <text x="152" y="878" font-size="27" font-weight="800" letter-spacing="1.2" fill="#340d11">[RANK NAME]</text>
+  </g>
+  <g id="rank-insignia" transform="translate(730 812)" fill="#340d11"><g id="rankIconSlot"></g></g>
 </svg>

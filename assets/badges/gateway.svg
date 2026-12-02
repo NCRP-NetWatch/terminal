@@ -1,525 +1,203 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 900" width="900" height="900">
   <defs>
-    <style>
-      .mf-wall-band-line {
-        fill: none;
-        stroke: #ff4766;
-        stroke-width: 1.2;
-        opacity: 0.45;
-      }
-
-      .mf-wall-tag {
-        font-family: 'Orbitron', sans-serif;
-        font-size: 9px;
-        font-weight: 700;
-        fill: #ff8fa3;
-        letter-spacing: 2.6px;
-        opacity: 0.75;
-        filter: url(#softGlow);
-      }
-
-      .mf-wall-filler {
-        font-family: 'Orbitron', sans-serif;
-        font-size: 7.5px;
-        font-weight: 600;
-        fill: #ff5c77;
-        letter-spacing: 1.6px;
-        opacity: 0.52;
-      }
-
-      .mf-header-top {
-        font-family: 'Orbitron', sans-serif;
-        font-size: 12px;
-        font-weight: 700;
-        fill: #7bf0ff;
-        letter-spacing: 1.8px;
-        filter: url(#softGlow);
-      }
-
-      .mf-header-sub {
-        font-family: 'Orbitron', sans-serif;
-        font-size: 11px;
-        font-weight: 600;
-        fill: #00f2fe;
-        letter-spacing: 2px;
-      }
-
-      .mf-node {
-        font-family: 'Orbitron', sans-serif;
-        font-size: 12.5px;
-        font-weight: 600;
-        fill: #7bf0ff;
-        letter-spacing: 1.8px;
-        opacity: 0.92;
-      }
-
-      .mf-box-border-code {
-        font-family: 'Orbitron', sans-serif;
-        font-size: 6px;
-        font-weight: 600;
-        fill: #7bf0ff;
-        letter-spacing: 0.85px;
-        opacity: 0.78;
-      }
-
-      .mf-node-box {
-        fill: #020b12;
-        fill-opacity: 0.82;
-        stroke: #00f2fe;
-        stroke-width: 0.95;
-        opacity: 0.85;
-      }
-
-      .mf-conduit-line {
-        fill: none;
-        stroke: #00f2fe;
-        stroke-width: 1.5;
-        opacity: 0.82;
-      }
-
-      .wall-streak {
-        stroke-linecap: round;
-      }
-
-      .horizon-mass {
-        fill: #040205;
-      }
-
-      .horizon-tier {
-        stroke: #ff3b5c;
-        stroke-width: 0.9;
-        opacity: 0.35;
-      }
-
-      .horizon-lights {
-        fill: #ff758f;
-        opacity: 0.6;
-      }
-
-      .floor-h-grid {
-        stroke: #00f2fe;
-      }
-
-      .floor-r-grid {
-        stroke: #00f2fe;
-        stroke-width: 1;
-        opacity: 0.16;
-      }
-
-      .iso-face {
-        stroke: #00f2fe;
-        stroke-linejoin: round;
-      }
-
-      .corner-bracket {
-        fill: none;
-        stroke: var(--corner-accent, #ff4766);
-        stroke-width: 2.5;
-      }
-    </style>
-
-    <clipPath id="iconFrameClip">
-      <rect x="36" y="36" width="828" height="828" />
+    <clipPath id="cardClip">
+      <path d="M0 0H900V146L884 162V660L900 676V857L871 889H29L0 857V676L16 660V162L0 146Z" />
     </clipPath>
-
-    <path id="wall-band-top" d="M 80,54 L 820,54" />
-    <path id="wall-band-left" d="M 54,550 L 54,66" />
-    <path id="wall-band-right" d="M 846,66 L 846,550" />
-
-    <radialGradient id="baseCrimsonGlow" cx="62%" cy="35%" r="78%">
-      <stop offset="0%" stop-color="#5c0514" />
-      <stop offset="48%" stop-color="#210309" />
-      <stop offset="85%" stop-color="#080205" />
-      <stop offset="100%" stop-color="#010408" />
+    <radialGradient id="wallGlow" gradientUnits="userSpaceOnUse" cx="610" cy="270" r="560">
+      <stop offset="0" stop-color="#e0525a" />
+      <stop offset="0.35" stop-color="#c0444b" />
+      <stop offset="0.75" stop-color="#9c373d" />
+      <stop offset="1" stop-color="#6b272c" />
     </radialGradient>
-
-    <linearGradient id="wallRedSweep" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#1c0206" stop-opacity="0.55" />
-      <stop offset="18%" stop-color="#6e0617" stop-opacity="0.86" />
-      <stop offset="42%" stop-color="#ad0b25" stop-opacity="0.92" />
-      <stop offset="65%" stop-color="#db0f2f" stop-opacity="0.96" />
-      <stop offset="78%" stop-color="#ff1c3b" stop-opacity="0.98" />
-      <stop offset="92%" stop-color="#6e0617" stop-opacity="0.74" />
-      <stop offset="100%" stop-color="#140205" stop-opacity="0.45" />
-    </linearGradient>
-
-    <linearGradient id="wallVerticalBlend" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#010408" stop-opacity="0.32" />
-      <stop offset="9%" stop-color="#010408" stop-opacity="0.05" />
-      <stop offset="54%" stop-color="#2b030a" stop-opacity="0.04" />
-      <stop offset="88%" stop-color="#3b040e" stop-opacity="0.22" />
-      <stop offset="100%" stop-color="#010408" stop-opacity="0.95" />
-    </linearGradient>
-
-    <radialGradient id="scarletHotspot" cx="72%" cy="38%" r="28%">
-      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.82" />
-      <stop offset="22%" stop-color="#ff6b82" stop-opacity="0.74" />
-      <stop offset="56%" stop-color="#e60e2e" stop-opacity="0.36" />
-      <stop offset="100%" stop-color="#ff1c3b" stop-opacity="0" />
+    <radialGradient id="hotspot" gradientUnits="userSpaceOnUse" cx="648" cy="238" r="150">
+      <stop offset="0" stop-color="#ffe9e9" stop-opacity="0.95" />
+      <stop offset="0.25" stop-color="#f3a3a6" stop-opacity="0.6" />
+      <stop offset="1" stop-color="#e2545a" stop-opacity="0" />
     </radialGradient>
-
-    <linearGradient id="darkRedFloor" x1="50%" y1="0%" x2="50%" y2="100%">
-      <stop offset="0%" stop-color="#94081f" stop-opacity="0.36" />
-      <stop offset="25%" stop-color="#38030c" stop-opacity="0.22" />
-      <stop offset="70%" stop-color="#0b0204" stop-opacity="0.38" />
-      <stop offset="100%" stop-color="#010408" stop-opacity="0.92" />
+    <linearGradient id="floorFade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7a2a2f" />
+      <stop offset="1" stop-color="#3a1418" />
     </linearGradient>
-
-    <radialGradient id="floorTowerPool" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#00f2fe" stop-opacity="0.24" />
-      <stop offset="65%" stop-color="#084c66" stop-opacity="0.09" />
-      <stop offset="100%" stop-color="#00f2fe" stop-opacity="0" />
+    <linearGradient id="towerLit" gradientUnits="userSpaceOnUse" x1="450" y1="120" x2="450" y2="670">
+      <stop offset="0" stop-color="#d3b3ba" />
+      <stop offset="0.3" stop-color="#7cc3cb" />
+      <stop offset="0.75" stop-color="#2fd6e4" />
+      <stop offset="1" stop-color="#45bfca" />
+    </linearGradient>
+    <linearGradient id="towerShade" gradientUnits="userSpaceOnUse" x1="450" y1="120" x2="450" y2="670">
+      <stop offset="0" stop-color="#6a4b55" />
+      <stop offset="0.35" stop-color="#2f6068" />
+      <stop offset="1" stop-color="#14525b" />
+    </linearGradient>
+    <radialGradient id="plateInk" gradientUnits="userSpaceOnUse" cx="450" cy="612" r="190">
+      <stop offset="0" stop-color="#27dfee" />
+      <stop offset="0.5" stop-color="#5fced8" />
+      <stop offset="1" stop-color="#d0b4ba" />
     </radialGradient>
-
-    <linearGradient id="towerBrightFace" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#175273" />
-      <stop offset="58%" stop-color="#082638" />
-      <stop offset="100%" stop-color="#020e16" />
+    <linearGradient id="beaconCone" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8ff0f7" stop-opacity="0.34" />
+      <stop offset="1" stop-color="#27dfee" stop-opacity="0.04" />
     </linearGradient>
-
-    <linearGradient id="towerDarkFace" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#051a27" />
-      <stop offset="65%" stop-color="#020b12" />
-      <stop offset="100%" stop-color="#010509" />
+    <linearGradient id="stripWear">
+      <stop offset="0" stop-color="#c98c90" stop-opacity="0.45" />
+      <stop offset="0.28" stop-color="#63c3c9" stop-opacity="0" />
+      <stop offset="0.72" stop-color="#63c3c9" stop-opacity="0" />
+      <stop offset="1" stop-color="#c98c90" stop-opacity="0.45" />
     </linearGradient>
-
-    <linearGradient id="towerCapFace" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#227199" />
-      <stop offset="100%" stop-color="#0a2e42" />
-    </linearGradient>
-
-    <linearGradient id="beaconCone" x1="50%" y1="0%" x2="50%" y2="100%">
-      <stop offset="0%" stop-color="#8af5ff" stop-opacity="0.26" />
-      <stop offset="72%" stop-color="#00f2fe" stop-opacity="0.05" />
-      <stop offset="100%" stop-color="#00f2fe" stop-opacity="0" />
-    </linearGradient>
-
-    <radialGradient id="eyeIris" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#ffffff" />
-      <stop offset="38%" stop-color="#00f2fe" />
-      <stop offset="78%" stop-color="#094a66" />
-      <stop offset="100%" stop-color="#020d14" />
-    </radialGradient>
-
-    <pattern id="crimsonScanBars" width="4" height="22" patternUnits="userSpaceOnUse">
-      <rect x="0" y="0" width="1.6" height="22" fill="#ff2442" opacity="0.52" />
-      <rect x="2" y="0" width="1.4" height="22" fill="#290208" opacity="0.55" />
+    <pattern id="wallBars" width="14" height="550" patternUnits="userSpaceOnUse">
+      <rect width="6" height="550" fill="#4a1218" opacity="0.5" />
+      <rect x="9" width="2" height="550" fill="#f0a3a6" opacity="0.28" />
     </pattern>
-
-    <pattern id="deepMaroonColumns" width="22" height="36" patternUnits="userSpaceOnUse">
-      <rect x="0" y="0" width="9" height="36" fill="#4a030f" opacity="0.38" />
-      <rect x="13" y="0" width="4" height="36" fill="#ff1736" opacity="0.16" />
+    <pattern id="scan" width="900" height="5" patternUnits="userSpaceOnUse">
+      <rect width="900" height="2.1" fill="#270104" opacity="0.86" />
+      <rect y="3" width="900" height="1.2" fill="#ee8f93" opacity="0.4" />
     </pattern>
-
-    <filter id="softGlow" x="-25%" y="-25%" width="150%" height="150%">
-      <feGaussianBlur stdDeviation="3.5" result="blur" />
-      <feMerge>
-        <feMergeNode in="blur" />
-        <feMergeNode in="SourceGraphic" />
-      </feMerge>
-    </filter>
-
-    <filter id="towerGlow" x="-35%" y="-35%" width="170%" height="170%">
-      <feGaussianBlur stdDeviation="6.5" result="blur1" />
-      <feGaussianBlur stdDeviation="2" result="blur2" />
-      <feMerge>
-        <feMergeNode in="blur1" />
-        <feMergeNode in="blur2" />
-        <feMergeNode in="SourceGraphic" />
-      </feMerge>
-    </filter>
-
-    <circle id="node-dot" r="2.3" fill="#7bf0ff" opacity="0.92" />
-    <circle id="anchor-dot" r="2.4" fill="#7bf0ff" opacity="0.95" />
-
-    <path id="conduit-1" d="M 334,616 L 304,753 L 280,753" />
-    <path id="conduit-2" d="M 354,626 L 322,785 L 240,785" />
-    <path id="conduit-3" d="M 374,636 L 342,817 L 292,817" />
-
-    <path id="conduit-4" d="M 566,616 L 596,753 L 620,753" />
-    <path id="conduit-5" d="M 546,626 L 578,785 L 660,785" />
-    <path id="conduit-6" d="M 526,636 L 558,817 L 608,817" />
+    <pattern id="stripScan" y="712" width="900" height="20" patternUnits="userSpaceOnUse">
+      <rect width="900" height="20" fill="#61c1c8" />
+      <rect y="10" width="900" height="10" fill="#a6a8ad" />
+      <path d="M0 1H900M0 19H900" stroke="#b4dfe1" stroke-width="1.6" />
+      <path d="M0 9H900M0 15H900" stroke="#3f8790" stroke-width="1.8" />
+      <path d="M0 11.5H900" stroke="#86999e" stroke-width="1.6" />
+    </pattern>
+    <pattern id="markScan" width="900" height="20" patternUnits="userSpaceOnUse">
+      <rect y="3" width="900" height="8" fill="#e5868c" opacity="0.28" />
+      <path d="M0 2H900M0 12H900" stroke="#0f5a63" stroke-width="1.4" stroke-opacity="0.35" />
+    </pattern>
+    <path id="hex" d="M0 -30L26 -15V15L0 30L-26 15V-15Z" />
+    <path id="conduits" d="M334 616L304 744H290M354 626L322 792H258M374 636L342 840H302M566 616L596 744H610M546 626L578 792H642M526 636L558 840H598" fill="none" />
+    <path id="tower-silhouette" d="M450 127L524 164V211L516 215V468H538V515H560V609L450 664L340 609V515H362V468H384V215L376 211V164Z" />
   </defs>
 
-  <rect width="900" height="900" fill="#010408" />
-
-  <g clip-path="url(#iconFrameClip)">
+  <g clip-path="url(#cardClip)">
     <g id="blackwall-backdrop">
-      <rect x="36" y="36" width="828" height="828" fill="url(#baseCrimsonGlow)" />
-      <rect x="36" y="36" width="828" height="514" fill="url(#wallRedSweep)" />
-      <rect x="36" y="36" width="828" height="514" fill="url(#deepMaroonColumns)" />
-      <rect x="36" y="36" width="828" height="514" fill="url(#crimsonScanBars)" opacity="0.88" />
-      <rect x="36" y="36" width="828" height="514" fill="url(#scarletHotspot)" />
-
-      <g class="wall-streak">
-        <line x1="75" y1="185" x2="290" y2="185" stroke="#590412" stroke-width="4" opacity="0.65" />
-        <line x1="110" y1="275" x2="340" y2="275" stroke="#ff2947" stroke-width="2" opacity="0.55" />
-        <line x1="80" y1="355" x2="320" y2="355" stroke="#47030e" stroke-width="5" opacity="0.6" />
-        <line x1="560" y1="210" x2="775" y2="210" stroke="#ff5e78" stroke-width="2" opacity="0.65" />
-        <line x1="585" y1="238" x2="820" y2="238" stroke="#ffffff" stroke-width="3.2" opacity="0.82" />
-        <line x1="550" y1="268" x2="780" y2="268" stroke="#ff2442" stroke-width="2.2" opacity="0.7" />
-        <line x1="610" y1="315" x2="835" y2="315" stroke="#690515" stroke-width="4.5" opacity="0.65" />
-        <line x1="570" y1="355" x2="795" y2="355" stroke="#ff4766" stroke-width="1.6" opacity="0.55" />
-      </g>
-
-      <g id="blackwall-perimeter-band">
-        <use href="#wall-band-top" class="mf-wall-band-line" />
-        <use href="#wall-band-left" class="mf-wall-band-line" />
-        <use href="#wall-band-right" class="mf-wall-band-line" />
-
-        <text class="mf-wall-filler">
-          <textPath href="#wall-band-top" startOffset="8">// 0xBW-A // GATE-01 //</textPath>
-        </text>
-        <text x="450" y="57" text-anchor="middle" class="mf-wall-tag">BLACKWALL-GATEHOUSE-ALPHA</text>
-        <text class="mf-wall-filler">
-          <textPath href="#wall-band-top" startOffset="587">// GATE-01 // 0xBW-A //</textPath>
-        </text>
-
-        <text class="mf-wall-tag">
-          <textPath href="#wall-band-left" startOffset="6">BLACKWALL-GATEHOUSE-ALPHA</textPath>
-        </text>
-        <text class="mf-wall-filler">
-          <textPath href="#wall-band-left" startOffset="194">// 0xA1 //</textPath>
-        </text>
-        <text class="mf-wall-tag">
-          <textPath href="#wall-band-left" startOffset="244">BLACKWALL-GATEHOUSE-ALPHA</textPath>
-        </text>
-
-        <text class="mf-wall-tag">
-          <textPath href="#wall-band-right" startOffset="6">BLACKWALL-GATEHOUSE-ALPHA</textPath>
-        </text>
-        <text class="mf-wall-filler">
-          <textPath href="#wall-band-right" startOffset="194">// 0xA1 //</textPath>
-        </text>
-        <text class="mf-wall-tag">
-          <textPath href="#wall-band-right" startOffset="244">BLACKWALL-GATEHOUSE-ALPHA</textPath>
-        </text>
-      </g>
-
-      <rect x="36" y="36" width="828" height="514" fill="url(#wallVerticalBlend)" />
-    </g>
-
-    <g id="night-city-horizon" opacity="0.88">
-      <path class="horizon-mass" d="M 36,550 L 36,432 L 54,432 L 54,394 L 70,394 L 70,458 L 82,458 L 82,318 L 94,318 L 94,296 L 102,296 L 102,248 L 106,248 L 106,210 L 110,210 L 110,248 L 114,248 L 114,296 L 122,296 L 122,318 L 134,318 L 134,442 L 146,442 L 146,356 L 164,336 L 182,336 L 182,356 L 194,356 L 194,312 L 222,312 L 222,356 L 234,356 L 234,474 L 246,474 L 246,324 L 278,298 L 306,334 L 306,478 L 320,478 L 320,418 L 338,418 L 338,494 L 354,494 L 354,550 Z" />
-      <rect x="198" y="294" width="20" height="18" fill="none" stroke="#ff3b5c" stroke-width="1.1" opacity="0.4" />
-      <line x1="208" y1="276" x2="208" y2="294" stroke="#ff3b5c" stroke-width="1.1" opacity="0.4" />
-
-      <path class="horizon-mass" d="M 546,550 L 546,482 L 564,482 L 564,392 L 588,392 L 588,452 L 604,452 L 604,316 L 638,292 L 666,328 L 666,446 L 682,446 L 682,358 L 698,358 L 698,318 L 706,318 L 706,252 L 712,252 L 712,202 L 716,202 L 716,252 L 722,252 L 722,318 L 730,318 L 730,358 L 746,358 L 746,466 L 762,466 L 762,338 L 802,338 L 814,366 L 814,456 L 832,456 L 832,412 L 848,412 L 848,468 L 864,468 L 864,550 Z" />
-      <polygon points="776,338 794,338 788,298 782,298" fill="#040205" />
-      <line x1="785" y1="274" x2="785" y2="298" stroke="#ff3b5c" stroke-width="1.2" opacity="0.4" />
-
-      <g class="horizon-tier">
-        <line x1="82" y1="364" x2="134" y2="364" />
-        <line x1="146" y1="392" x2="234" y2="392" />
-        <line x1="246" y1="368" x2="306" y2="368" />
-        <line x1="604" y1="358" x2="666" y2="358" />
-        <line x1="682" y1="402" x2="746" y2="402" />
-        <line x1="762" y1="382" x2="814" y2="382" />
-      </g>
-
-      <g class="horizon-lights">
-        <rect x="90" y="344" width="3" height="2" />
-        <rect x="104" y="328" width="4" height="2" />
-        <rect x="114" y="384" width="3" height="2" />
-        <rect x="158" y="372" width="4" height="2" />
-        <rect x="204" y="342" width="3" height="2" />
-        <rect x="256" y="344" width="4" height="2" />
-        <rect x="278" y="356" width="3" height="2" />
-        <rect x="616" y="336" width="4" height="2" />
-        <rect x="638" y="348" width="3" height="2" />
-        <rect x="704" y="344" width="3" height="2" />
-        <rect x="716" y="376" width="4" height="2" />
-        <rect x="774" y="364" width="3" height="2" />
-        <rect x="822" y="432" width="3" height="2" />
-      </g>
+      <rect width="900" height="712" fill="url(#wallGlow)" />
+      <rect width="900" height="550" fill="url(#wallBars)" />
+      <circle cx="648" cy="238" r="150" fill="url(#hotspot)" />
+      <path d="M560 210H775M550 268H780M570 355H795M110 275H340" stroke="#f0989c" stroke-width="2.4" opacity="0.7" />
+      <path d="M75 185H290M80 355H320M610 315H835" stroke="#3b0c12" stroke-width="5" opacity="0.6" />
     </g>
 
     <g id="cyberspace-floor">
-      <rect x="36" y="550" width="828" height="314" fill="url(#darkRedFloor)" />
-      <ellipse cx="450" cy="612" rx="215" ry="78" fill="url(#floorTowerPool)" />
-      <line x1="36" y1="550" x2="864" y2="550" stroke="#ff2442" stroke-width="1.8" opacity="0.65" />
+      <rect y="550" width="900" height="162" fill="url(#floorFade)" />
+      <path d="M0 574H900M0 606H900M0 646H900M0 692H900M450 550V712M450 550L367 712M450 550L533 712M450 550L275 712M450 550L625 712M450 550L171 712M450 550L729 712M450 550L20 712M450 550L880 712" fill="none" stroke="#e8686d" stroke-width="2" opacity="0.55" />
+      <path d="M0 550H900" stroke="#f0989c" stroke-width="3" opacity="0.8" />
+    </g>
 
-      <g class="floor-h-grid">
-        <line x1="36" y1="574" x2="864" y2="574" stroke-width="0.9" opacity="0.16" />
-        <line x1="36" y1="606" x2="864" y2="606" stroke-width="1" opacity="0.2" />
-        <line x1="36" y1="646" x2="864" y2="646" stroke-width="1.1" opacity="0.24" />
-        <line x1="36" y1="698" x2="864" y2="698" stroke-width="1.2" opacity="0.28" />
-        <line x1="36" y1="764" x2="864" y2="764" stroke-width="1.3" opacity="0.32" />
-      </g>
+    <rect width="900" height="712" fill="url(#scan)" />
 
-      <g class="floor-r-grid">
-        <line x1="450" y1="550" x2="450" y2="864" />
-        <line x1="450" y1="550" x2="290" y2="864" />
-        <line x1="450" y1="550" x2="610" y2="864" />
-        <line x1="450" y1="550" x2="110" y2="864" />
-        <line x1="450" y1="550" x2="790" y2="864" />
-        <line x1="450" y1="550" x2="-90" y2="864" />
-        <line x1="450" y1="550" x2="990" y2="864" />
+    <g id="night-city-horizon">
+      <path d="M0 550V470H20V410H36V432H54V394H70V458H82V318H94V296H102V248H106V210H110V248H114V296H122V318H134V442H146V356L164 336H182V356H194V312H222V356H234V474H246V324L278 298L306 334V478H320V418H338V494H354V550ZM546 550V482H564V392H588V452H604V316L638 292L666 328V446H682V358H698V318H706V252H712V202H716V252H722V318H730V358H746V466H762V338H776L782 298H788L794 338H802L814 366V456H832V412H848V468H868V430H900V550Z" fill="#2b0a0f" />
+      <path d="M198 312V294H218V312M208 276V294M785 274V298M82 364H134M146 392H234M246 368H306M604 358H666M682 402H746M762 382H814" fill="none" stroke="#e0686d" stroke-width="2" opacity="0.65" />
+      <path d="M90 344H94V347H90ZM104 328H108V331H104ZM114 384H118V387H114ZM158 372H162V375H158ZM204 342H208V345H204ZM256 344H260V347H256ZM278 356H282V359H278ZM616 336H620V339H616ZM638 348H642V351H638ZM704 344H708V347H704ZM716 376H720V379H716ZM774 364H778V367H774ZM822 432H826V435H822Z" fill="#f3b0b3" />
+      <rect y="200" width="900" height="349" fill="url(#scan)" opacity="0.25" />
+    </g>
+
+    <path d="M146 0V703M222 0V703M298 0V703M374 0V703M526 0V703M602 0V703M678 0V703M754 0V703" stroke="#f3b0b3" stroke-width="3" stroke-dasharray="2.4 2.6" stroke-dashoffset="-2.4" stroke-opacity="0.4" />
+
+    <g id="edge-rails">
+      <path d="M0 0H58V703H0ZM842 0H900V703H842Z" fill="#3c1e21" />
+      <path d="M0 0H58V703H0ZM842 0H900V703H842Z" fill="url(#scan)" opacity="0.3" />
+      <path d="M58 46H82M58 96H72M58 172H82M58 248H72M58 324H82M58 400H72M58 476H82M58 552H72M58 628H82M842 46H818M842 96H828M842 172H818M842 248H828M842 324H818M842 400H828M842 476H818M842 552H828M842 628H818M146 0V18M222 0V18M298 0V18M374 0V18M526 0V18M602 0V18M678 0V18M754 0V18" stroke="#f3c9ca" stroke-width="3" opacity="0.9" />
+      <path d="M16 20H44V48H16ZM25 29L35 39M35 29L25 39M856 20H884V48H856ZM865 29L875 39M875 29L865 39" fill="none" stroke="#f3dadb" stroke-width="3" />
+      <g font-family="Orbitron, sans-serif" font-size="15" font-weight="700" fill="#e9b4b6" letter-spacing="3.4">
+        <text transform="translate(42 642) rotate(-90)">BLACKWALL-GATEHOUSE-ALPHA <tspan fill="#5fdbe6">// 0xA1 //</tspan></text>
+        <text transform="translate(858 92) rotate(90)">BLACKWALL-GATEHOUSE-ALPHA <tspan fill="#5fdbe6">// 0xA1 //</tspan></text>
       </g>
     </g>
 
-    <g id="tower-expanded-floor">
-      <polygon points="314,616 450,684 586,616 450,548" fill="#01070d" fill-opacity="0.78" stroke="#00f2fe" stroke-width="1.4" opacity="0.65" />
-      <polygon points="314,606 450,674 586,606 450,538" fill="#03131e" fill-opacity="0.82" stroke="#7bf0ff" stroke-width="1.5" opacity="0.72" />
-      <line x1="314" y1="606" x2="314" y2="616" stroke="#00f2fe" stroke-width="1.4" opacity="0.65" />
-      <line x1="450" y1="674" x2="450" y2="684" stroke="#7bf0ff" stroke-width="1.5" opacity="0.72" />
-      <line x1="586" y1="606" x2="586" y2="616" stroke="#00f2fe" stroke-width="1.4" opacity="0.65" />
-      <line x1="382" y1="572" x2="518" y2="640" stroke="#00f2fe" stroke-width="0.9" opacity="0.26" />
-      <line x1="518" y1="572" x2="382" y2="640" stroke="#00f2fe" stroke-width="0.9" opacity="0.26" />
-    </g>
-
-    <g id="conduit-channels">
-      <use href="#conduit-1" class="mf-conduit-line" />
-      <use href="#anchor-dot" x="334" y="616" />
-
-      <use href="#conduit-2" class="mf-conduit-line" />
-      <use href="#anchor-dot" x="354" y="626" />
-
-      <use href="#conduit-3" class="mf-conduit-line" />
-      <use href="#anchor-dot" x="374" y="636" />
-
-      <use href="#conduit-4" class="mf-conduit-line" />
-      <use href="#anchor-dot" x="566" y="616" />
-
-      <use href="#conduit-5" class="mf-conduit-line" />
-      <use href="#anchor-dot" x="546" y="626" />
-
-      <use href="#conduit-6" class="mf-conduit-line" />
-      <use href="#anchor-dot" x="526" y="636" />
-    </g>
-
-    <g id="watchtower-monolith" filter="url(#towerGlow)">
-      <polygon points="330,612 450,672 570,612 450,552" fill="#00f2fe" opacity="0.16" />
-
-      <polygon class="iso-face" points="340,515 450,570 450,664 340,609" fill="url(#towerBrightFace)" stroke-width="2.4" />
-      <polygon class="iso-face" points="450,570 560,515 560,609 450,664" fill="url(#towerDarkFace)" stroke-width="2.4" />
-
-      <g stroke="#7bf0ff" stroke-width="1.2" opacity="0.65">
-        <line x1="364" y1="544" x2="364" y2="621" />
-        <line x1="396" y1="560" x2="396" y2="637" />
-        <line x1="424" y1="574" x2="424" y2="651" />
-        <line x1="340" y1="582" x2="450" y2="637" opacity="0.45" />
-      </g>
-      <g stroke="#00f2fe" stroke-width="1.1" opacity="0.45">
-        <line x1="476" y1="574" x2="476" y2="651" />
-        <line x1="504" y1="560" x2="504" y2="637" />
-        <line x1="536" y1="544" x2="536" y2="621" />
-        <line x1="450" y1="637" x2="560" y2="582" opacity="0.45" />
-      </g>
-
-      <polygon class="iso-face" points="362,468 450,512 450,570 362,526" fill="url(#towerBrightFace)" stroke-width="2.2" />
-      <polygon class="iso-face" points="450,512 538,468 538,526 450,570" fill="url(#towerDarkFace)" stroke-width="2.2" />
-
-      <polygon class="iso-face" points="384,225 450,258 450,512 384,479" fill="url(#towerBrightFace)" stroke-width="2.5" />
-      <polygon class="iso-face" points="450,258 516,225 516,479 450,512" fill="url(#towerDarkFace)" stroke-width="2.5" />
-
-      <g stroke="#7bf0ff" stroke-width="1.5" opacity="0.82">
-        <line x1="402" y1="268" x2="402" y2="488" />
-        <line x1="422" y1="278" x2="422" y2="498" />
-      </g>
-      <g stroke="#00f2fe" stroke-width="1.2" opacity="0.45">
-        <line x1="478" y1="278" x2="478" y2="498" />
-        <line x1="498" y1="268" x2="498" y2="488" />
-        <line x1="384" y1="330" x2="450" y2="363" />
-        <line x1="384" y1="405" x2="450" y2="438" />
-        <line x1="450" y1="363" x2="516" y2="330" />
-        <line x1="450" y1="438" x2="516" y2="405" />
-      </g>
-
-      <polygon class="iso-face" points="376,164 450,201 524,164 450,127" fill="url(#towerCapFace)" stroke="#7bf0ff" stroke-width="2.1" />
-      <polygon class="iso-face" points="376,164 450,201 450,248 376,211" fill="url(#towerBrightFace)" stroke-width="2.2" />
-      <polygon class="iso-face" points="450,201 524,164 524,211 450,248" fill="url(#towerDarkFace)" stroke-width="2.2" />
-
-      <g stroke="#7bf0ff" stroke-width="1.3" opacity="0.7">
-        <line x1="396" y1="184" x2="396" y2="208" />
-        <line x1="418" y1="195" x2="418" y2="219" />
-        <line x1="482" y1="195" x2="482" y2="219" />
-        <line x1="504" y1="184" x2="504" y2="208" />
-      </g>
-
-      <line x1="450" y1="74" x2="450" y2="127" stroke="#7bf0ff" stroke-width="2.4" />
-      <line x1="435" y1="96" x2="465" y2="96" stroke="#00f2fe" stroke-width="1.6" />
-      <line x1="440" y1="112" x2="460" y2="112" stroke="#00f2fe" stroke-width="1.4" />
-      <circle cx="450" cy="72" r="3.8" fill="#ffffff" />
-    </g>
-
-    <g id="surveillance-beacon">
-      <polygon points="450,204 298,594 602,594" fill="url(#beaconCone)" />
-      <line x1="450" y1="204" x2="298" y2="594" stroke="#00f2fe" stroke-width="1.3" stroke-dasharray="6 4" opacity="0.78" />
-      <line x1="450" y1="204" x2="602" y2="594" stroke="#00f2fe" stroke-width="1.3" stroke-dasharray="6 4" opacity="0.78" />
-
-      <g transform="translate(450, 204)" filter="url(#towerGlow)">
-        <polygon points="-24,-14 24,-14 38,0 24,14 -24,14 -38,0" fill="#020b12" stroke="#7bf0ff" stroke-width="2" />
-        <ellipse cx="0" cy="0" rx="18" ry="11" fill="none" stroke="#00f2fe" stroke-width="1.2" opacity="0.85" />
-        <circle cx="0" cy="0" r="9.5" fill="url(#eyeIris)" />
-        <ellipse cx="0" cy="0" rx="2.4" ry="6.5" fill="#010408" />
-        <circle cx="-3.5" cy="-3.2" r="1.5" fill="#ffffff" />
-      </g>
-    </g>
-
-    <g id="mainframe-header" opacity="0.96">
-      <rect x="298" y="594" width="304" height="36" fill="#020b12" fill-opacity="0.9" stroke="#00f2fe" stroke-width="0.9" opacity="0.82" />
-      <polyline points="298,603 298,594 307,594" fill="none" stroke="#7bf0ff" stroke-width="1.8" />
-      <polyline points="602,603 602,594 593,594" fill="none" stroke="#7bf0ff" stroke-width="1.8" />
-      <text x="450" y="610" text-anchor="middle" class="mf-header-top">NETWATCH-REG-02</text>
-      <text x="450" y="625" text-anchor="middle" class="mf-header-sub">NC-NET</text>
-    </g>
-
-    <g id="mainframe-subnodes">
-      <g transform="translate(56, 726)">
-        <rect width="224" height="22" class="mf-node-box" />
-        <text x="6" y="-2.5" class="mf-box-border-code">0x4E54 // 7K39 // 0x9F2A // 0x1B8D</text>
-        <text x="6" y="29" class="mf-box-border-code">6C4E // 4A0F // 0x7E19 // 8B3C</text>
-        <use href="#node-dot" x="10" y="11" />
-        <text x="22" y="15.5" class="mf-node">NODE-01-WATCHTOWER</text>
-      </g>
-
-      <g transform="translate(56, 770)">
-        <rect width="184" height="22" class="mf-node-box" />
-        <text x="6" y="-2.5" class="mf-box-border-code">7G9P // 0xA8E3 // 2MR4 // 0x3D10</text>
-        <text x="6" y="29" class="mf-box-border-code">5F1C // 9Q2W // 8XL6 // 0x6F44</text>
-        <use href="#node-dot" x="10" y="11" />
-        <text x="22" y="15.5" class="mf-node">NODE-02-DEPOT</text>
-      </g>
-
-      <g transform="translate(56, 814)">
-        <rect width="236" height="22" class="mf-node-box" />
-        <text x="6" y="-2.5" class="mf-box-border-code">0x3D7B // 4VN8 // 9E4A // 0x8C51 // 2A9E</text>
-        <text x="6" y="29" class="mf-box-border-code">1KP5 // 0x6C2F // 3R7T // 0x5B09 // 7D4M</text>
-        <use href="#node-dot" x="10" y="11" />
-        <text x="22" y="15.5" class="mf-node">NODE-03-SCHOOLHOUSE</text>
-      </g>
-
-      <g transform="translate(620, 726)">
-        <rect width="224" height="22" class="mf-node-box" />
-        <text x="218" y="-2.5" text-anchor="end" class="mf-box-border-code">0x9A12 // 0xFF01 // NULL // 0x0000</text>
-        <text x="218" y="29" text-anchor="end" class="mf-box-border-code">0x4E88 // HALT // 0x8B20 // DORMANT</text>
-        <use href="#node-dot" x="214" y="11" />
-        <text x="202" y="15.5" text-anchor="end" class="mf-node">NODE-04-OFFLINE</text>
-      </g>
-
-      <g transform="translate(660, 770)">
-        <rect width="184" height="22" class="mf-node-box" />
-        <text x="178" y="-2.5" text-anchor="end" class="mf-box-border-code">0x3F61 // 0xC419 // DROP // 0x0000</text>
-        <text x="178" y="29" text-anchor="end" class="mf-box-border-code">0x7A05 // IDLE // 0x2E7A // STALE</text>
-        <use href="#node-dot" x="174" y="11" />
-        <text x="162" y="15.5" text-anchor="end" class="mf-node">NODE-05-OFFLINE</text>
-      </g>
-
-      <g transform="translate(608, 814)">
-        <rect width="236" height="22" class="mf-node-box" />
-        <text x="230" y="-2.5" text-anchor="end" class="mf-box-border-code">0x1D6B // 0xB04C // 0x5D92 // LOCK // 0x0000</text>
-        <text x="230" y="29" text-anchor="end" class="mf-box-border-code">0x8E27 // 0x9C33 // OFFLINE // 0x71E4 // UNLINK</text>
-        <use href="#node-dot" x="226" y="11" />
-        <text x="214" y="15.5" text-anchor="end" class="mf-node">NODE-06-OFFLINE</text>
-      </g>
+    <g id="node-strip">
+      <rect y="712" width="900" height="188" fill="url(#stripScan)" />
+      <rect y="712" width="900" height="188" fill="url(#stripWear)" />
+      <rect y="703" width="900" height="9" fill="#b8323a" />
+      <path d="M0 701.5H900M0 713H900" stroke="#2a0c12" stroke-width="2" opacity="0.6" />
+      <path d="M14 718H21V740H14ZM879 718H886V740H879ZM352 866H359V889H352ZM541 866H548V889H541ZM363 876H383V883H363ZM517 876H537V883H517Z" fill="#340d11" />
     </g>
   </g>
 
-  <g id="icon-border-corners" opacity="0.95">
-    <path d="M 36,84 L 36,36 L 84,36" class="corner-bracket" />
-    <path d="M 864,84 L 864,36 L 816,36" class="corner-bracket" />
-    <path d="M 36,816 L 36,864 L 84,864" class="corner-bracket" />
-    <path d="M 864,816 L 864,864 L 816,864" class="corner-bracket" />
+  <g id="corner-brackets" fill="none" stroke="#f3c9ca" stroke-width="4">
+    <path d="M92 74V34H132M808 74V34H768M92 650V690H132M808 650V690H768" />
+  </g>
+
+  <g id="tower-footing" stroke="#2a0407" stroke-width="3.4" stroke-linejoin="round">
+    <path d="M314 606L450 674L586 606V616L450 684L314 616Z" fill="#14525b" />
+    <path d="M314 606L450 674L586 606L450 538Z" fill="#2f7f88" />
+  </g>
+  <use href="#conduits" stroke="#2a0407" stroke-width="8" />
+  <use href="#conduits" stroke="#8ff0f7" stroke-width="3" />
+
+  <g id="watchtower-monolith" stroke-linejoin="round">
+    <use href="#tower-silhouette" fill="none" stroke="#2a0407" stroke-width="11" />
+    <g stroke="#2a0407" stroke-width="3.4">
+      <path d="M340 515L450 570V664L340 609ZM362 468L450 512V570L362 526ZM384 211L450 244V512L384 479Z" fill="url(#towerLit)" />
+      <path d="M450 570L560 515V609L450 664ZM450 512L538 468V526L450 570ZM450 244L516 211V479L450 512Z" fill="url(#towerShade)" />
+      <path d="M376 164L450 201V248L376 211Z" fill="url(#towerLit)" />
+      <path d="M450 201L524 164V211L450 248Z" fill="url(#towerShade)" />
+      <path d="M376 164L450 127L524 164L450 201Z" fill="#f0d3d7" />
+    </g>
+    <path d="M364 544V613M396 560V629M424 574V643M340 582L450 637M402 262V480M422 272V490M396 184V208M418 195V219" fill="none" stroke="#0f4a52" stroke-width="3.4" />
+    <path d="M384 330L450 363L516 330M384 405L450 438L516 405M476 574V643M504 560V629M536 544V613M450 637L560 582M478 272V490M498 262V480M482 195V219M504 184V208" fill="none" stroke="#5fdbe6" stroke-width="2.4" opacity="0.75" />
+    <use href="#tower-silhouette" fill="url(#markScan)" stroke="#eafafb" stroke-width="1.6" stroke-opacity="0.75" />
+    <path d="M450 74V127M433 96H467M440 112H460" fill="none" stroke="#2a0407" stroke-width="10" />
+    <path d="M450 74V127M433 96H467M440 112H460" fill="none" stroke="#f0d3d7" stroke-width="4" />
+    <circle cx="450" cy="72" r="5" fill="#f6dfe0" stroke="#2a0407" stroke-width="2.4" />
+  </g>
+
+  <g id="surveillance-beacon">
+    <path d="M450 206L298 592H602Z" fill="url(#beaconCone)" />
+    <path d="M450 206L298 592M450 206L602 592" stroke="#8ff0f7" stroke-width="2.4" stroke-dasharray="9 6" opacity="0.9" />
+    <path d="M410 184H490L514 206L490 228H410L386 206Z" fill="#2a0407" stroke="#eafafb" stroke-width="3.4" />
+    <ellipse cx="450" cy="206" rx="30" ry="17" fill="none" stroke="#27dfee" stroke-width="3" />
+    <circle cx="450" cy="206" r="14" fill="#27dfee" />
+    <ellipse cx="450" cy="206" rx="4" ry="10" fill="#2a0407" />
+    <circle cx="444" cy="200" r="2.4" fill="#ffffff" />
+  </g>
+
+  <g id="mainframe-header" font-family="Orbitron, sans-serif" font-weight="800" text-anchor="middle">
+    <path d="M298 590H602L608 596V620L594 634H306L292 620V596Z" fill="url(#plateInk)" stroke="#2a0407" stroke-width="7" paint-order="stroke" />
+    <path d="M298 590H602L608 596V620L594 634H306L292 620V596Z" fill="url(#markScan)" stroke="#eafafb" stroke-width="1.6" stroke-opacity="0.7" />
+    <text x="450" y="611" font-size="18" letter-spacing="2.6" fill="#4a0d12">NETWATCH-REG-02</text>
+    <text x="450" y="628" font-size="13" letter-spacing="3" fill="#7c171f">NC-NET</text>
+  </g>
+
+  <g id="strip-mark">
+    <g fill="none" stroke="#38090e" stroke-width="3.4">
+      <use href="#hex" x="398" y="772" /><use href="#hex" x="450" y="749" /><use href="#hex" x="502" y="772" />
+    </g>
+    <path d="M450 744L455 749L450 754L445 749Z" fill="#7c171f" />
+    <path d="M4 -30.7A31 31 0 0 1 30.7 -4H11.3A12 12 0 0 0 4 -11.3ZM30.7 4A31 31 0 0 1 4 30.7V11.3A12 12 0 0 0 11.3 4ZM-4 30.7A31 31 0 0 1 -30.7 4H-11.3A12 12 0 0 0 -4 11.3ZM-30.7 -4A31 31 0 0 1 -4 -30.7V-11.3A12 12 0 0 0 -11.3 -4Z" transform="translate(450 824) scale(0.86)" fill="#340d11" />
+    <text x="450" y="876" text-anchor="middle" font-family="Orbitron, sans-serif" font-size="12" font-weight="700" letter-spacing="1.2" fill="#8f1f27">GATE-01</text>
+  </g>
+
+  <g id="mainframe-subnodes" font-family="Orbitron, sans-serif">
+    <path d="M36 731H290V757H36ZM36 779H258V805H36ZM36 827H302V853H36ZM610 731H864V757H610ZM642 779H864V805H642ZM598 827H864V853H598Z" fill="#d9f1f3" fill-opacity="0.42" stroke="#340d11" stroke-width="2.6" />
+    <g fill="none" stroke="#340d11" stroke-width="7">
+      <use href="#hex" transform="translate(53 744) scale(0.28)" /><use href="#hex" transform="translate(53 792) scale(0.28)" /><use href="#hex" transform="translate(53 840) scale(0.28)" />
+      <use href="#hex" transform="translate(847 744) scale(0.28)" /><use href="#hex" transform="translate(847 792) scale(0.28)" /><use href="#hex" transform="translate(847 840) scale(0.28)" />
+    </g>
+    <path d="M53 740.5L56.5 744L53 747.5L49.5 744ZM53 788.5L56.5 792L53 795.5L49.5 792ZM53 836.5L56.5 840L53 843.5L49.5 840Z" fill="#b8323a" />
+    <g font-size="13.4" font-weight="800" fill="#340d11" letter-spacing="1">
+      <text x="70" y="749">NODE-01-WATCHTOWER</text>
+      <text x="70" y="797">NODE-02-DEPOT</text>
+      <text x="70" y="845">NODE-03-SCHOOLHOUSE</text>
+      <text x="830" y="749" text-anchor="end">NODE-04-OFFLINE</text>
+      <text x="830" y="797" text-anchor="end">NODE-05-OFFLINE</text>
+      <text x="830" y="845" text-anchor="end">NODE-06-OFFLINE</text>
+    </g>
+    <g font-size="6.4" font-weight="700" fill="#8f1f27" letter-spacing="0.9">
+      <text x="38" y="726">0x4E54 // 7K39 // 0x9F2A // 0x1B8D</text>
+      <text x="38" y="765.2">6C4E // 4A0F // 0x7E19 // 8B3C</text>
+      <text x="38" y="774.6">7G9P // 0xA8E3 // 2MR4 // 0x3D10</text>
+      <text x="38" y="813.2">5F1C // 9Q2W // 8XL6 // 0x6F44</text>
+      <text x="38" y="822.6">0x3D7B // 4VN8 // 9E4A // 0x8C51 // 2A9E</text>
+      <text x="38" y="863">1KP5 // 0x6C2F // 3R7T // 0x5B09 // 7D4M</text>
+      <g text-anchor="end">
+        <text x="862" y="726">0x9A12 // 0xFF01 // NULL // 0x0000</text>
+        <text x="862" y="765.2">0x4E88 // HALT // 0x8B20 // DORMANT</text>
+        <text x="862" y="774.6">0x3F61 // 0xC419 // DROP // 0x0000</text>
+        <text x="862" y="813.2">0x7A05 // IDLE // 0x2E7A // STALE</text>
+        <text x="862" y="822.6">0x1D6B // 0xB04C // 0x5D92 // LOCK // 0x0000</text>
+        <text x="862" y="863">0x8E27 // 0x9C33 // OFFLINE // UNLINK</text>
+      </g>
+    </g>
   </g>
 </svg>

@@ -4,5 +4,5 @@
   { "id": "senior-agent", "label": "SENIOR AGENT", "file": "./rank-badge.svg?v=8", "iconId": "senior-agent" },
   { "id": "agent", "label": "AGENT", "file": "./rank-badge.svg?v=8", "iconId": "agent" },
   { "id": "probationary-agent", "label": "PROBATIONARY AGENT", "file": "./rank-badge.svg?v=8", "iconId": "probationary-agent" },
-  { "id": "gateway", "label": "GATEWAY", "file": "./gateway.svg" }
+  { "id": "gateway", "label": "GATEWAY", "file": "./gateway.svg?v=9" }
 ]

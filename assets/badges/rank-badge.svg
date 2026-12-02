@@ -36,9 +36,8 @@
     fill="none" stroke="#RANK_ACCENT#" stroke-width="3" filter="url(#badgeEdgeGlow)" />
 
   <g clip-path="url(#credentialShieldClip)">
-    <text x="450" y="244" text-anchor="middle" class="micro" font-size="10" fill="#ff8fa3" letter-spacing="2.4">NODE-02-LIBRARY</text>
-    <text x="450" y="273" text-anchor="middle" class="micro" font-size="10" fill="#7bf0ff" letter-spacing="2.2">NETWATCH // NIGHT CITY FIELD OFFICE</text>
-    <text x="450" y="301" text-anchor="middle" class="orbit" font-size="16" font-weight="700" fill="#00f2fe" letter-spacing="3">PERSONNEL CREDENTIAL</text>
+    <text x="450" y="261" text-anchor="middle" class="micro" font-size="10" fill="#7bf0ff" letter-spacing="2.2">NETWATCH // NIGHT CITY FIELD OFFICE</text>
+    <text x="450" y="292" text-anchor="middle" class="orbit" font-size="16" font-weight="700" fill="#00f2fe" letter-spacing="3">PERSONNEL CREDENTIAL</text>
     <path d="M 284,316 H 616" fill="none" stroke="#00f2fe" stroke-width="1" opacity="0.55" />
 
     <g fill="none" stroke="#RANK_ACCENT#" stroke-width="1.5" opacity="0.3">

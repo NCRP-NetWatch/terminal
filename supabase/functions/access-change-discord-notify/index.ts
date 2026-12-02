@@ -2,9 +2,9 @@ import { DISCORD_EMBED_COLOR, escapeDiscordText, postDiscordEmbeds } from "../_s
 import { isUuid, startCallerRequest } from "../_shared/http.js";
 
 const CHANGES: Record<string, { title: string; noun: string; empty: string }> = {
-  RANK: { title: "LIBRARY // RANK CHANGE", noun: "", empty: "Unassigned" },
-  FLAGS: { title: "LIBRARY // FLAG CHANGE", noun: "'s flags", empty: "no flags" },
-  NAME: { title: "LIBRARY // NAME CHANGE", noun: "", empty: "Unnamed agent" }
+  RANK: { title: "COMMAND // RANK CHANGE", noun: "", empty: "Unassigned" },
+  FLAGS: { title: "COMMAND // FLAG CHANGE", noun: "'s flags", empty: "no flags" },
+  NAME: { title: "COMMAND // NAME CHANGE", noun: "", empty: "Unnamed agent" }
 };
 
 Deno.serve(async (request) => {

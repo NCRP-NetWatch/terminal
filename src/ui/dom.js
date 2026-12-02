@@ -18,6 +18,12 @@ export function element(tag, className, content) {
   return node;
 }
 
+export function compose(tag, className, ...children) {
+  const node = element(tag, className);
+  node.append(...children.filter((child) => child || child === 0));
+  return node;
+}
+
 export function cell(content, className) {
   return element("td", className, content);
 }
@@ -55,6 +61,12 @@ export function keyList(list, items) {
   }));
 }
 
+export function readout(items) {
+  const list = element("dl", "readout");
+  keyList(list, items);
+  return list;
+}
+
 export function tagList(tags) {
   const list = element("ul", "tag-list");
   list.append(...tags.map(({ label, tone }) => toned(element("li", "tag", label), tone)));
@@ -77,6 +89,22 @@ export function linkButton(text, ariaLabel, onClick) {
 export function fillDatalist(listEl, values) {
   listEl.replaceChildren(...values.map((value) => new Option("", value)));
 }
+
+export function itemVisual({ image, icon }) {
+  const node = element(image ? "img" : "span", "item-visual");
+  if (image) Object.assign(node, { src: image, alt: "" });
+  else node.dataset.icon = icon;
+  node.setAttribute("aria-hidden", "true");
+  return node;
+}
+
+export function stage({ title, meta, code, visual, variant }) {
+  const node = compose("figure", "stage", visual, title && compose("figcaption", "stage-title", element("strong", "", title), meta && element("span", "", meta)), code && element("span", "stage-code", code));
+  if (variant) node.dataset.variant = variant;
+  return node;
+}
+
+export const actionBar = (actions) => actions.length ? [compose("div", "action-bar", ...actions.map(([text, onClick]) => button(text, onClick)))] : [];
 
 export function card({ label, title, description, action, onClick }) {
   const node = button("", onClick, "node-card");

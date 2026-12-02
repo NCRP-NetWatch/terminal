@@ -1,4 +1,13 @@
-import { element, part } from "../../ui/dom.js";
+import { createSectionSwitcher } from "../../ui/navigation.js";
+import { element, part, sectionsOf } from "../../ui/dom.js";
+import { createBadgeSection } from "./badge-section.js";
+import { createDocumentsSection } from "./documents.js";
+
+const SECTIONS = [
+  { id: "badges", icon: "badges", label: "BADGE CUSTOMIZER", capability: "badges.view" },
+  { id: "documents", icon: "documents", label: "DOCUMENTS", capability: "documents.view" },
+  { id: "instruction", icon: "instruction", label: "PROBATIONARY AGENT INSTRUCTION", capability: "instruction.view" }
+];
 
 const TOPICS = [
   "Command structure",
@@ -11,7 +20,32 @@ const TOPICS = [
   "Blackwall and AI directives"
 ];
 
-export function createSchoolhouseNode({ viewEl }) {
-  part(viewEl, "topics").replaceChildren(...TOPICS.map((topic) => element("li", "note-title", topic)));
-  return {};
+export function createSchoolhouseNode({ viewEl, subNavEl, badgeNavEl, getSupabaseClient, can }) {
+  const sections = sectionsOf(viewEl);
+  const badges = createBadgeSection({ rootEl: sections.badges, badgeNavEl, canExport: () => can("badges.export") });
+  const documents = createDocumentsSection({ rootEl: sections.documents, getSupabaseClient });
+  const controllers = { badges, documents };
+  const hide = () => Object.values(controllers).forEach((controller) => controller.hide());
+  const switcher = createSectionSwitcher({
+    sections,
+    items: SECTIONS,
+    can,
+    onShow: (id) => {
+      hide();
+      controllers[id]?.show();
+    }
+  });
+  part(sections.instruction, "topics").replaceChildren(...TOPICS.map((topic) => element("li", "note-title", topic)));
+
+  return {
+    load: documents.load,
+    reset() {
+      badges.reset();
+      documents.reset();
+      switcher.reset();
+    },
+    showError: documents.showError,
+    show: () => switcher.show(subNavEl),
+    hide
+  };
 }

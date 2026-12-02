@@ -1,7 +1,7 @@
 import { button, cell, element, keyList, linkButton, part, tagList } from "../../ui/dom.js";
 import { createControl } from "../../ui/fields.js";
 import { unwrap } from "../../db.js";
-import { plural } from "../../rules/format.js";
+import { formatList, plural } from "../../rules/format.js";
 
 const EMPTY_FLAG = "—";
 const CHANGES = { RANK: { title: "RANK CHANGE", empty: "Unassigned" }, FLAGS: { title: "FLAG CHANGE", empty: EMPTY_FLAG }, NAME: { title: "NAME CHANGE", empty: EMPTY_FLAG } };
@@ -82,7 +82,7 @@ export function createPersonnelRoster({ rootEl, dialog, getSupabaseClient, getAc
       }))
     };
     dialog.open({
-      kicker: "LIBRARY // ACCESS LOG",
+      kicker: "COMMAND // ACCESS LOG",
       title: displayName(person),
       blocks: fields.length ? [
         { type: "form", heading: "Personnel record", submitLabel: "Save record", fields, onSubmit: (values) => saveRecord(person, values) },
@@ -123,8 +123,8 @@ export function createPersonnelRoster({ rootEl, dialog, getSupabaseClient, getAc
       const data = await unwrap(getSupabaseClient().rpc("set_rank", { p_target_user_id: person.user_id, p_rank: newRank || null }));
       await load();
       const sent = await notifyAccessChange(data?.log_id);
-      const holdings = newRank ? [] : [[data?.armory_items, "armory item"], [data?.pending_requests, "pending budget request"]].filter(([count]) => count > 0).map(([count, label]) => plural(count, label));
-      const reminder = holdings.length ? ` ${person.agent_name || "This agent"} still has ${holdings.join(" and ")}.` : "";
+      const holdings = [[data?.armory_items, "armory item"], [data?.work_orders, "open work order"], [data?.armory_requests, "pending armory request"], [data?.pending_requests, "pending budget request"]].filter(([count]) => count > 0).map(([count, label]) => plural(count, label));
+      const reminder = holdings.length ? ` ${person.agent_name || "This agent"} still has ${formatList(holdings)}${newRank ? " the new rank does not allow" : ""}.` : "";
       setStatus(`Rank ${newRank ? "updated" : "cleared"}. ${notified(sent)}${reminder}`);
     } catch (error) {
       console.error(error);

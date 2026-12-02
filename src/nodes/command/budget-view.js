@@ -1,5 +1,5 @@
 import { cell, element, linkButton, part, statList, statusCell, toned } from "../../ui/dom.js";
-import { formatCents, plural, sortByControl, textMatcher } from "../../rules/format.js";
+import { formatCents, formatList, plural, sortByControl, textMatcher } from "../../rules/format.js";
 import { filterBudgetSummary, getAuditTrail, getEntryLabel, getReferenceLabel, isInitialDeposit, ledgerMemo } from "../../rules/budget.js";
 
 const BUDGET_TONES = {
@@ -10,7 +10,7 @@ const BUDGET_TONES = {
   "NO INITIAL DEPOSIT": "neutral"
 };
 
-export function createBudgetView({ rootEl, dialog, getLedgerRows, getBudgetSummary, getAgentName }) {
+export function createBudgetView({ rootEl, dialog, getLedgerRows, getBudgetSummary, getPurchaseRecords, getAgentName }) {
   const bodyEl = part(rootEl, "budget-body");
   const statusEl = part(rootEl, "budget-status");
   const fundFilter = part(rootEl, "budget-fund");
@@ -21,12 +21,13 @@ export function createBudgetView({ rootEl, dialog, getLedgerRows, getBudgetSumma
   function toAuditNote(row) {
     const location = [row.division, row.object_code].filter(Boolean).join(" / ");
     const reference = row.ref_id ? `${getReferenceLabel(row.entry_type).toUpperCase()} ${row.ref_id}` : "";
+    const records = getPurchaseRecords(row.ref_id);
     return {
       title: `${getEntryLabel(row)} — ${formatCents(row.amount)}`,
       text: ledgerMemo(row) || "No reason recorded.",
       addedAt: row.created_at,
       author: getAgentName(row.recorded_by) || (isInitialDeposit(row) && !row.recorded_by ? "SYSTEM" : "Unknown agent"),
-      meta: [`FY ${row.fiscal_year}`, location, reference].filter(Boolean).join(" · ")
+      meta: [`FY ${row.fiscal_year}`, location, reference, records.length && `Paid for ${formatList(records)}`].filter(Boolean).join(" · ")
     };
   }
 

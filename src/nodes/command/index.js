@@ -24,6 +24,7 @@ export function createCommandNode({ viewEl, subNavEl, dialog, activeNodeNames, g
   let ledgerRows = [];
   let agentNames = new Map();
   let fundDirectory = [];
+  let purchaseRecords = new Map();
   let budgetSummary = aggregateBudgetRows(ledgerRows);
   let openCommitments = getOpenCommitments(ledgerRows);
 
@@ -50,11 +51,16 @@ export function createCommandNode({ viewEl, subNavEl, dialog, activeNodeNames, g
   }
 
   async function loadLedger() {
-    replaceLedgerRows(await unwrap(getSupabaseClient()
-      .from("command_budget_ledger")
-      .select("id, created_at, fiscal_year, fund_code, division, object_code, ref_id, entry_type, amount, memo, recorded_by")
-      .order("created_at", { ascending: true })
-      .order("id", { ascending: true })));
+    const [rows, purchases] = await Promise.all([
+      unwrap(getSupabaseClient()
+        .from("command_budget_ledger")
+        .select("id, created_at, fiscal_year, fund_code, division, object_code, ref_id, entry_type, amount, memo, recorded_by")
+        .order("created_at", { ascending: true })
+        .order("id", { ascending: true })),
+      can("armory.view") ? unwrap(getSupabaseClient().rpc("armory_purchases")) : []
+    ]);
+    replaceLedgerRows(rows);
+    purchaseRecords = new Map((purchases ?? []).map((purchase) => [purchase.purchase_id, purchase.records]));
     purchaseForm.renderSuggestions();
     if (switcher.active === "budget-ledger") budgetView.render();
   }
@@ -117,6 +123,7 @@ export function createCommandNode({ viewEl, subNavEl, dialog, activeNodeNames, g
     dialog,
     getLedgerRows: () => ledgerRows,
     getBudgetSummary: () => budgetSummary,
+    getPurchaseRecords: (purchaseId) => purchaseRecords.get(purchaseId) ?? [],
     getAgentName
   });
   const modifyBudget = createModifyBudget({ rootEl: sections["modify-budget"], activeNodeNames, isFinanceUser, postLedgerEntries });
@@ -169,6 +176,7 @@ export function createCommandNode({ viewEl, subNavEl, dialog, activeNodeNames, g
       agentNames = new Map();
       fundDirectory = [];
       replaceLedgerRows([]);
+      purchaseRecords = new Map();
       purchaseRequests.clear();
       modifyBudget.clear();
       switcher.reset();

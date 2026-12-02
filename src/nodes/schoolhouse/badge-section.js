@@ -1,17 +1,19 @@
 import { renderNavButtons } from "../../ui/navigation.js";
 import { element, part } from "../../ui/dom.js";
 import { createControl } from "../../ui/fields.js";
-import { getBadgeFields, namespaceBadgeSvgIds, renderBadgeSvg } from "../../badges/badges.js";
+import { getBadgeFields, loadBadgeEntries, namespaceBadgeSvgIds, renderBadgeSvg } from "../../badges/badges.js";
 import { makeBadgeExportSvg, makePng } from "./badge-export.js";
 
-export function createBadgeSection({ viewEl, badgeNavEl, canExport }) {
-  const badgePromptEl = part(viewEl, "badge-prompt");
-  const badgeWorkspaceEl = part(viewEl, "badge-workspace");
-  const previewEl = part(viewEl, "preview");
-  const placeholderFieldsEl = part(viewEl, "badge-fields");
-  const downloadBtn = part(viewEl, "download");
+export function createBadgeSection({ rootEl, badgeNavEl, canExport }) {
+  const badgePromptEl = part(rootEl, "badge-prompt");
+  const badgeWorkspaceEl = part(rootEl, "badge-workspace");
+  const previewEl = part(rootEl, "preview");
+  const placeholderFieldsEl = part(rootEl, "badge-fields");
+  const downloadBtn = part(rootEl, "download");
+  const prompt = badgePromptEl.textContent;
   let entries = [];
   let activeIndex = -1;
+  let loading;
 
   const getRenderedSvg = (item) => namespaceBadgeSvgIds(renderBadgeSvg(item.svgText, item.fieldValues));
   const renderPreview = (item) => { previewEl.innerHTML = getRenderedSvg(item); };
@@ -45,11 +47,31 @@ export function createBadgeSection({ viewEl, badgeNavEl, canExport }) {
     const item = entries[index];
     activeIndex = item ? index : -1;
     downloadBtn.hidden = !canExport();
+    badgePromptEl.textContent = prompt;
     badgePromptEl.hidden = Boolean(item);
     badgeWorkspaceEl.hidden = !item;
     if (!item) return;
     renderFields(item);
     renderPreview(item);
+  }
+
+  function renderEntries() {
+    renderNavButtons(badgeNavEl, entries.map((item, index) => ({ id: String(index), label: item.label })), {
+      activeId: String(activeIndex),
+      onSelect: (id) => selectEntry(Number(id))
+    });
+    selectEntry(activeIndex);
+  }
+
+  function loadEntries() {
+    loading ??= loadBadgeEntries().then((items) => {
+      entries = items;
+      renderEntries();
+    }).catch((error) => {
+      console.error(error);
+      loading = undefined;
+      badgePromptEl.textContent = `Could not load the badges. ${error.message ?? "Try again."}`;
+    });
   }
 
   downloadBtn.addEventListener("click", async () => {
@@ -74,20 +96,19 @@ export function createBadgeSection({ viewEl, badgeNavEl, canExport }) {
   });
 
   return {
-    setData(items) {
-      entries = Array.isArray(items) ? items : [];
-      if (activeIndex >= entries.length) activeIndex = -1;
-    },
     show() {
       badgeNavEl.hidden = false;
-      renderNavButtons(badgeNavEl, entries.map((item, index) => ({ id: String(index), label: item.label })), {
-        activeId: String(activeIndex),
-        onSelect: (id) => selectEntry(Number(id))
-      });
-      selectEntry(activeIndex);
+      renderEntries();
+      loadEntries();
     },
     hide() {
       badgeNavEl.hidden = true;
+    },
+    reset() {
+      entries = [];
+      activeIndex = -1;
+      loading = undefined;
+      renderEntries();
     }
   };
 }

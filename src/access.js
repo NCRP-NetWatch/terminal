@@ -3,8 +3,8 @@ import { unwrap } from "./db.js";
 export const NODES = [
   { id: "command", icon: "command", label: "NODE-0X-COMMAND", title: "Command", description: "Personnel roster, budget ledger, and budget forms." },
   { id: "watchtower", icon: "watchtower", label: "NODE-01-WATCHTOWER", title: "Watchtower", description: "Authoritative record of successful traces and high-priority investigations." },
-  { id: "library", icon: "library", label: "NODE-02-LIBRARY", title: "Library", description: "Administrative records, directives, personnel badges, and the armory." },
-  { id: "schoolhouse", icon: "schoolhouse", label: "NODE-03-SCHOOLHOUSE", title: "Schoolhouse", description: "Isolated training simulations and compliance exercises." }
+  { id: "armory", icon: "logistics", label: "NODE-02-ARMORY", title: "Armory", description: "Logistics: equipment, weapons, vehicles, parts, requests, and work orders." },
+  { id: "schoolhouse", icon: "schoolhouse", label: "NODE-03-SCHOOLHOUSE", title: "Schoolhouse", description: "Field office documents, personnel badges, isolated training simulations, and compliance exercises." }
 ];
 
 export const SESSION_EXPIRED = "Your sign-in session has expired. Sign in again.";
@@ -19,6 +19,7 @@ export function createAccess(record) {
     agentName: String(record.agent_name ?? "").trim(),
     rank: record.rank ?? null,
     rankKey: record.rank_key ?? null,
+    ncfoRanks: Array.isArray(record.ncfo_ranks) ? [...record.ncfo_ranks] : [],
     assignableRanks: Array.isArray(record.assignable_ranks) ? [...record.assignable_ranks] : [],
     flagCatalog: Array.isArray(record.flag_catalog) ? [...record.flag_catalog] : [],
     can,

@@ -127,12 +127,152 @@
       </section>
     </section>
 
-    <section id="libraryView" hidden>
-      <h1 class="node-title" data-code="RTE_04 // CLERICAL_ADMIN // LEDGER_SYNC"></h1>
+    <section id="armoryView" hidden>
+      <h1 class="node-title" data-code="RTE_04 // LOGISTICS_CTRL // SUPPLY_SYNC"></h1>
+      <datalist id="armoryItemSuggestions" data-part="item-suggestions"></datalist>
+      <datalist id="armoryPartSuggestions" data-part="part-suggestions"></datalist>
+      <section data-section="armory" hidden aria-labelledby="armoryTitle">
+        <div class="section-head">
+          <div class="section-head-title">
+            <p class="kicker">ARMORY // INVENTORY</p>
+            <h2 id="armoryTitle" class="node-title">ARMORY</h2>
+          </div>
+          <p class="intro" data-part="intro"></p>
+        </div>
+        <div class="filter-bar">
+          <nav class="sub-nav" data-part="groups" aria-label="Filter armory items"></nav>
+          <input class="field-search" data-part="search" type="search" autocomplete="off" />
+          <label>Show <select class="field-compact" data-part="view" autocomplete="off"></select></label>
+          <button class="button-primary" type="button" data-part="add" hidden>Add item</button>
+        </div>
+        <div class="stat-row">
+          <dl class="stat-strip" data-part="stats" aria-live="polite"></dl>
+          <p class="status-line" data-part="status" role="status" aria-live="polite"></p>
+        </div>
+        <div class="split-layout inspect-layout">
+          <div class="slot-grid" data-part="list"></div>
+          <aside class="dock"><div class="panel stack" data-part="detail"></div></aside>
+        </div>
+      </section>
+      <section data-section="armory-log" hidden aria-labelledby="armoryLogTitle">
+        <div class="section-head">
+          <div class="section-head-title">
+            <p class="kicker">ARMORY // RECORDS</p>
+            <h2 id="armoryLogTitle" class="node-title">ARMORY LOG</h2>
+          </div>
+          <p class="intro">Every item, vehicle, part, and work order change, newest first (latest 500). Search by item, serial, work order, agent, action, or reason to trace a history.</p>
+        </div>
+        <div class="filter-bar">
+          <input class="field-search" data-part="log-search" name="armory_log_search" type="search" autocomplete="off" aria-label="Search armory log" placeholder="Search item, serial, agent, action, or reason…" />
+          <label>Show <select class="field-compact" data-part="log-view" name="armory_log_view" autocomplete="off"></select></label>
+        </div>
+        <div class="table-wrap">
+          <table aria-label="Armory log">
+            <thead><tr><th scope="col">Date</th><th scope="col">Action</th><th scope="col">Item</th><th scope="col">Holder</th><th scope="col">Recorded By</th><th scope="col">Reason</th></tr></thead>
+            <tbody data-part="log-body"></tbody>
+          </table>
+        </div>
+      </section>
+      <section data-section="parts" hidden aria-labelledby="partsTitle">
+        <div class="section-head">
+          <div class="section-head-title">
+            <p class="kicker">ARMORY // SUPPLY</p>
+            <h2 id="partsTitle" class="node-title">PARTS</h2>
+          </div>
+          <p class="intro" data-part="intro"></p>
+        </div>
+        <div class="panel intake" data-part="intake" hidden><h3 class="block-heading">RECEIVE PARTS</h3></div>
+        <div class="filter-bar">
+          <input class="field-search" data-part="search" type="search" autocomplete="off" />
+          <label>Show <select class="field-compact" data-part="view" autocomplete="off"></select></label>
+        </div>
+        <div class="stat-row">
+          <dl class="stat-strip" data-part="stats" aria-live="polite"></dl>
+          <p class="status-line" data-part="status" role="status" aria-live="polite"></p>
+        </div>
+        <div data-part="empty"></div>
+        <div class="table-wrap" data-part="ledger">
+          <table class="ledger" aria-label="Parts in stock" data-part="list">
+            <thead><tr><th scope="col">Part</th><th scope="col">Available / On Orders</th><th scope="col">In Stock</th><th scope="col">On Orders</th><th scope="col">Last Change</th><th scope="col">Action</th></tr></thead>
+          </table>
+        </div>
+      </section>
+      <section data-section="requests" hidden aria-labelledby="requestsTitle">
+        <div class="section-head">
+          <div class="section-head-title">
+            <p class="kicker">ARMORY // REQUISITIONS</p>
+            <h2 id="requestsTitle" class="node-title">REQUESTS</h2>
+          </div>
+          <p class="intro" data-part="intro"></p>
+        </div>
+        <div class="filter-bar">
+          <input class="field-search" data-part="search" type="search" autocomplete="off" />
+          <label>Show <select class="field-compact" data-part="view" autocomplete="off"></select></label>
+        </div>
+        <div class="stat-row">
+          <dl class="stat-strip" data-part="stats" aria-live="polite"></dl>
+          <p class="status-line" data-part="status" role="status" aria-live="polite"></p>
+        </div>
+        <div class="table-wrap">
+          <table aria-label="Armory requests">
+            <thead><tr><th scope="col">Item</th><th scope="col">Request</th><th scope="col">Requester</th><th scope="col">Reason / Review</th><th scope="col">Submitted</th><th scope="col">Status / Action</th></tr></thead>
+            <tbody data-part="list"></tbody>
+          </table>
+        </div>
+      </section>
+      <section data-section="vehicles" hidden aria-labelledby="vehiclesTitle">
+        <div class="section-head">
+          <div class="section-head-title">
+            <p class="kicker">ARMORY // MOTOR POOL</p>
+            <h2 id="vehiclesTitle" class="node-title">VEHICLES</h2>
+          </div>
+          <p class="intro" data-part="intro"></p>
+        </div>
+        <div class="filter-bar">
+          <input class="field-search" data-part="search" type="search" autocomplete="off" />
+          <label>Show <select class="field-compact" data-part="view" autocomplete="off"></select></label>
+          <button class="button-primary" type="button" data-part="add" hidden>Add vehicle</button>
+        </div>
+        <div class="stat-row">
+          <dl class="stat-strip" data-part="stats" aria-live="polite"></dl>
+          <p class="status-line" data-part="status" role="status" aria-live="polite"></p>
+        </div>
+        <div class="split-layout inspect-layout bay-layout" data-part="bay">
+          <div data-part="stage"></div>
+          <aside class="panel stack" data-part="detail"></aside>
+        </div>
+        <div class="bay-strip" data-part="list"></div>
+      </section>
+      <section data-section="workshop" hidden aria-labelledby="workshopTitle">
+        <div class="section-head">
+          <div class="section-head-title">
+            <p class="kicker">ARMORY // MAINTENANCE</p>
+            <h2 id="workshopTitle" class="node-title">WORKSHOP</h2>
+          </div>
+          <p class="intro" data-part="intro"></p>
+        </div>
+        <div class="filter-bar">
+          <input class="field-search" data-part="search" type="search" autocomplete="off" />
+          <label>Show <select class="field-compact" data-part="view" autocomplete="off"></select></label>
+          <button class="button-primary" type="button" data-part="add" hidden>Open work order</button>
+        </div>
+        <div class="stat-row">
+          <dl class="stat-strip" data-part="stats" aria-live="polite"></dl>
+          <p class="status-line" data-part="status" role="status" aria-live="polite"></p>
+        </div>
+        <div class="journal">
+          <div class="journal-list" data-part="list"></div>
+          <div class="dock"><article class="panel" data-part="detail"></article></div>
+        </div>
+      </section>
+    </section>
+
+    <section id="schoolhouseView" hidden>
+      <h1 class="node-title" data-code="RTE_05 // SIM_SANDBOX // ISOLATED"></h1>
       <section data-section="badges" hidden aria-labelledby="badgeCustomizerTitle">
         <div class="section-head">
           <div class="section-head-title">
-            <p class="kicker">LIBRARY // INSIGNIA</p>
+            <p class="kicker">SCHOOLHOUSE // INSIGNIA</p>
             <h2 id="badgeCustomizerTitle" class="node-title">BADGE CUSTOMIZER</h2>
           </div>
           <p class="intro" data-part="badge-prompt">Choose a badge to preview and personalize it.</p>
@@ -147,72 +287,25 @@
           </section>
         </div>
       </section>
-      <section data-section="documents" hidden aria-labelledby="libraryDocumentsTitle">
+      <section data-section="documents" hidden aria-labelledby="documentsTitle">
         <div class="section-head">
           <div class="section-head-title">
-            <p class="kicker">LIBRARY // ARCHIVE</p>
-            <h2 id="libraryDocumentsTitle" class="node-title">DOCUMENTS</h2>
+            <p class="kicker">SCHOOLHOUSE // ARCHIVE</p>
+            <h2 id="documentsTitle" class="node-title">DOCUMENTS</h2>
           </div>
         </div>
-        <div class="library-content" data-part="documents" aria-live="polite"></div>
+        <div class="document-content" data-part="documents" aria-live="polite"></div>
       </section>
-      <section data-section="armory" hidden aria-labelledby="libraryArmoryTitle">
+      <section data-section="instruction" hidden aria-labelledby="instructionTitle">
         <div class="section-head">
           <div class="section-head-title">
-            <p class="kicker">LIBRARY // ARMORY</p>
-            <h2 id="libraryArmoryTitle" class="node-title">ARMORY</h2>
+            <p class="kicker">SCHOOLHOUSE // TRAINING</p>
+            <h2 id="instructionTitle" class="node-title">PROBATIONARY AGENT INSTRUCTION</h2>
           </div>
-          <p class="intro" data-part="armory-intro"></p>
+          <p class="intro">Training takes place in an isolated environment. Live trace data and active investigation files are prohibited here. Probationary Agents are recommended to complete the instruction below before assisting assigned personnel under supervision.</p>
         </div>
-        <div class="split-layout rail-layout">
-          <aside class="rail">
-            <dl class="panel rail-readout" data-part="armory-readout"></dl>
-            <nav class="rail-nav" data-part="armory-categories" aria-label="Armory categories"></nav>
-            <form class="panel stack" data-part="armory-add-form" hidden aria-labelledby="armoryAddTitle">
-              <h3 id="armoryAddTitle" class="block-heading">ADD TO ARMORY</h3>
-              <label class="field">Category <select name="category" autocomplete="off" required></select></label>
-              <label class="field">Item <input name="name" maxlength="80" autocomplete="off" required></label>
-              <label class="field">Serial <input name="serial" maxlength="40" autocomplete="off"></label>
-              <label class="field">Notes <textarea name="notes" maxlength="500" rows="2" autocomplete="off"></textarea></label>
-              <button class="button-primary button-block" type="submit">Add item</button>
-            </form>
-          </aside>
-          <div class="stack">
-            <div class="filter-bar" data-part="armory-items-filter">
-              <input class="field-search" data-part="armory-search" name="armory_search" type="search" autocomplete="off" aria-label="Search armory" placeholder="Search item, serial, notes, or issued-to agent…" />
-              <label>Show <select id="armoryView" class="field-compact" data-part="armory-view" autocomplete="off">
-                <option value="all">All items</option>
-                <option value="available">In armory</option>
-                <option value="issued">Issued</option>
-                <option value="mine">Issued to you</option>
-              </select></label>
-            </div>
-            <div class="filter-bar" data-part="armory-log-filter" hidden>
-              <input class="field-search" data-part="armory-log-search" name="armory_log_search" type="search" autocomplete="off" aria-label="Search armory log" placeholder="Search item, serial, agent, action, or reason…" />
-            </div>
-            <p class="status-line" data-part="armory-status" role="status" aria-live="polite"></p>
-            <div class="card-grid" data-part="armory-items" aria-live="polite"></div>
-            <div class="table-wrap" data-part="armory-log" hidden>
-              <table aria-label="Armory log">
-                <thead><tr><th scope="col">Date</th><th scope="col">Action</th><th scope="col">Item</th><th scope="col">Holder</th><th scope="col">Recorded By</th><th scope="col">Reason</th></tr></thead>
-                <tbody data-part="armory-log-body"></tbody>
-              </table>
-            </div>
-          </div>
-        </div>
+        <ol class="notes-list" data-part="topics"></ol>
       </section>
-    </section>
-
-    <section id="schoolhouseView" hidden aria-labelledby="schoolhouseTitle">
-      <h1 class="node-title" data-code="RTE_05 // SIM_SANDBOX // ISOLATED"></h1>
-      <div class="section-head">
-        <div class="section-head-title">
-          <p class="kicker">SCHOOLHOUSE // TRAINING</p>
-          <h2 id="schoolhouseTitle" class="node-title">PROBATIONARY AGENT INSTRUCTION</h2>
-        </div>
-        <p class="intro">Training takes place in an isolated environment. Live trace data and active investigation files are prohibited here. Probationary Agents are recommended to complete the instruction below before assisting assigned personnel under supervision.</p>
-      </div>
-      <ol class="notes-list" data-part="topics"></ol>
     </section>
 
     <section id="commandView" hidden>

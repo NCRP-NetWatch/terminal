@@ -1,11 +1,11 @@
-import { button, cell, element, emptyRow, statusCell } from "../../ui/dom.js";
+import { button, cell, element, emptyRow } from "../../ui/dom.js";
 import { createControl } from "../../ui/fields.js";
+import { decisionCell, reviewCell } from "../../ui/requests.js";
 import { firstRow, unwrap } from "../../db.js";
 import { getWorldDateTimePresentation } from "../../rules/dates.js";
 import { formatCents } from "../../rules/format.js";
 
 const ACTION_NAMES = { ENCUMBRANCE: "Hold funds", PURCHASE: "Record paid purchase" };
-const STATUS_TONES = { PENDING: "warning", APPROVED: "case", REJECTED: "danger", WITHDRAWN: "neutral" };
 const NOTE_FIELD = { name: "review_note", className: "field-search", maxLength: 500, placeholder: "Optional review note" };
 
 export function createPurchaseRequests({ bodyEl, messageEl, getSupabaseClient, getAgentName, getUserId, isFinanceUser, notifyPosted }) {
@@ -14,24 +14,19 @@ export function createPurchaseRequests({ bodyEl, messageEl, getSupabaseClient, g
 
   function renderRequest(request) {
     const row = element("tr");
-    const reasonCell = cell(request.memo || "");
-    const reviewer = request.reviewed_by !== request.requested_by && getAgentName(request.reviewed_by);
-    if (reviewer || request.review_note) reasonCell.append(element("small", "", `${reviewer ? `Reviewed by ${reviewer}` : "Review"}${request.review_note ? `: ${request.review_note}` : ""}`));
-
-    const status = statusCell(request.status, STATUS_TONES[request.status]);
+    const reasonCell = reviewCell(request.memo, request.reviewed_by !== request.requested_by && getAgentName(request.reviewed_by), request.review_note);
     const pending = request.status === "PENDING";
+    const actions = [];
     if (isFinanceUser() && pending) {
       const note = createControl(NOTE_FIELD, { label: `Review note for ${request.purchase_id}` });
-      const actions = element("div", "button-row");
       for (const [decision, label] of [["APPROVED", "Approve"], ["REJECTED", "Reject"]]) {
         const decide = button(label, () => void review(request, decision, note, decide));
-        actions.append(decide);
+        actions.push(decide);
       }
       reasonCell.append(note);
-      status.append(actions);
     } else if (pending && request.requested_by === getUserId()) {
       const withdraw = button("Withdraw", () => void withdrawRequest(request, withdraw));
-      status.append(element("div", "button-row", withdraw));
+      actions.push(withdraw);
     }
 
     row.append(
@@ -42,7 +37,7 @@ export function createPurchaseRequests({ bodyEl, messageEl, getSupabaseClient, g
       cell(request.object_code),
       cell(formatCents(request.amount)),
       reasonCell,
-      status
+      decisionCell(request.status, ...actions)
     );
     return row;
   }

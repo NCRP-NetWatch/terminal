@@ -22,6 +22,7 @@ export function createAccess(record) {
     rankKey: record.rank_key ?? null,
     ncfoRanks: Array.isArray(record.ncfo_ranks) ? [...record.ncfo_ranks] : [],
     assignableRanks: Array.isArray(record.assignable_ranks) ? [...record.assignable_ranks] : [],
+    assignableFlags: Array.isArray(record.assignable_flags) ? [...record.assignable_flags] : [],
     flagCatalog: Array.isArray(record.flag_catalog) ? [...record.flag_catalog] : [],
     can,
     nodes: NODES.filter((node) => can(`node.${node.id}`))

@@ -17,6 +17,7 @@ export function createPersonnelRoster({ rootEl, dialog, getSupabaseClient, getAc
   const setStatus = (message) => { statusEl.textContent = message; };
   const nameOf = (userId) => roster.find((person) => person.user_id === userId)?.agent_name;
   const displayName = (person) => person.agent_name || "Unnamed agent";
+  const assignableFlags = (person) => (person.flags ?? []).filter((flag) => getAccess().assignableFlags.includes(flag));
 
   async function notifyAccessChange(logId) {
     const { error } = await getSupabaseClient().functions.invoke("access-change-discord-notify", { body: { log_id: logId } });
@@ -69,7 +70,7 @@ export function createPersonnelRoster({ rootEl, dialog, getSupabaseClient, getAc
     if (error) return setStatus(`Could not load access history. ${error.message}`);
     const fields = [
       ...(person.can_rename ? [{ name: "agent_name", label: "Agent name", maxLength: 40, value: person.agent_name ?? "", required: true }] : []),
-      ...(person.can_set_flags ? [{ name: "flags", label: "Flags", type: "checkboxes", value: person.flags ?? [], options: getAccess().flagCatalog.map(({ flag }) => ({ value: flag, label: flag })) }] : [])
+      ...(person.can_set_flags ? [{ name: "flags", label: "Flags", type: "checkboxes", value: assignableFlags(person), options: getAccess().assignableFlags.map((flag) => ({ value: flag, label: flag })) }] : [])
     ];
     const history = {
       type: "notes",
@@ -94,7 +95,7 @@ export function createPersonnelRoster({ rootEl, dialog, getSupabaseClient, getAc
   async function saveRecord(person, { agent_name: name, flags }) {
     const changes = [
       person.can_rename && name !== (person.agent_name ?? "") && ["set_agent_name", { p_target_user_id: person.user_id, p_name: name }, "name changed"],
-      person.can_set_flags && !sameFlags(flags, person.flags ?? []) && ["set_flags", { p_target_user_id: person.user_id, p_flags: flags }, "flags updated"]
+      person.can_set_flags && !sameFlags(flags, assignableFlags(person)) && ["set_flags", { p_target_user_id: person.user_id, p_flags: flags }, "flags updated"]
     ].filter(Boolean);
     if (!changes.length) throw new Error("No changes to save.");
     const saved = [];

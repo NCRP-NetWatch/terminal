@@ -1,6 +1,6 @@
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "./config.js";
 import { NODES, createAccess, loadAccess } from "./access.js";
-import { loadBadge, namespaceBadgeSvgIds, renderBadgeSvg } from "./badges/badges.js";
+import { getRankTone, loadBadge, namespaceBadgeSvgIds, renderBadgeSvg } from "./badges/badges.js";
 import { card } from "./ui/dom.js";
 import { createDialog } from "./ui/dialog.js";
 import { renderNavButtons } from "./ui/navigation.js";
@@ -105,6 +105,7 @@ function showHome() {
   nodeRenderRequestId += 1;
   activeNodeId = "home";
   homeTitleEl.textContent = `${access.rank} ${access.agentName}`;
+  homeTitleEl.dataset.tone = getRankTone(access.rankKey);
   void renderHomeBadge(access);
   homeNodeGridEl.replaceChildren(...access.nodes.map((node) => card({ ...node, onClick: () => void renderNode(node.id) })));
   hideNodes();

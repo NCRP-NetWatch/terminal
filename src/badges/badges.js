@@ -36,9 +36,9 @@ export function getBadgeFields(svgText) {
 }
 
 const BADGE_PALETTE = {
-  gold: { accent: "#e0a63a", highlight: "#f6c65a" },
-  blue: { accent: "#27dfee", highlight: "#5fdbe6" },
-  red: { accent: "#b8323a", highlight: "#e3a0a6" }
+  gold: { accent: "#e0a63a", highlight: "#f6c65a", tone: "warning" },
+  blue: { accent: "#27dfee", highlight: "#5fdbe6", tone: "case" },
+  red: { accent: "#b8323a", highlight: "#e3a0a6", tone: "danger" }
 };
 
 const RANK_PALETTES = {
@@ -48,6 +48,8 @@ const RANK_PALETTES = {
   agent: BADGE_PALETTE.red,
   "probationary-agent": BADGE_PALETTE.red
 };
+
+export const getRankTone = (rankKey) => (RANK_PALETTES[rankKey] ?? BADGE_PALETTE.blue).tone;
 
 function renderRankBadgeSvg(svgText, item) {
   const palette = RANK_PALETTES[item.iconId];

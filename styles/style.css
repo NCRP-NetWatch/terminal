@@ -323,7 +323,7 @@ h1.node-title::before { bottom: var(--sp-2); }
 #homeView .section-head-title { grid-template-columns: auto minmax(0, 1fr); align-items: center; justify-items: center; gap: var(--sp-2); width: min(100%, 900px); }
 #homeView .section-head-title > :is(.kicker, .intro) { grid-column: 1 / -1; }
 #homeView .section-head-title > .intro { font-size: var(--type-lead); }
-#homeView .section-head-title > .node-title { grid-column: 2; grid-row: 2; justify-self: start; margin: 0; padding: 0; border: 0; text-align: left; }
+#homeView .section-head-title > .node-title { grid-column: 2; grid-row: 2; justify-self: start; margin: 0; padding: 0; border: 0; color: var(--tone-ink); text-align: left; }
 #homeView .node-title::before { display: none; }
 
 .home-badge { display: grid; grid-column: 1; grid-row: 2; place-items: center; width: clamp(72px, 9vw, 120px); aspect-ratio: 1; filter: drop-shadow(0 0 9px var(--glow)); }

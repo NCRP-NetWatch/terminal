@@ -8,7 +8,7 @@ import { createWatchtowerDatabase } from "./database.js";
 
 const SECTIONS = [
   { id: "recorder", icon: "recorder", label: "TRACE RECORDER", capability: "watchtower.record" },
-  { id: "database", icon: "database", label: "TRACE DATABASE", capability: "watchtower.view" }
+  { id: "database", icon: "database", label: "TRACE DATABASE", capability: "watchtower.view", stat: "Targets" }
 ];
 const TONES = [["neutral", "Gray"], ["case", "Cyan"], ["warning", "Amber"], ["danger", "Red"]].map(([value, label]) => ({ value, label }));
 const RELOAD_FAILED = "Saved, but Watchtower could not reload. Refresh the page to see the change.";
@@ -133,6 +133,7 @@ export function createWatchtowerNode({ viewEl, subNavEl, dialog, getSupabaseClie
     sections,
     items: SECTIONS,
     can,
+    getStats: database.stats,
     onShow: (id) => id === "recorder" && recorder.ensureRows()
   });
 
@@ -145,8 +146,9 @@ export function createWatchtowerNode({ viewEl, subNavEl, dialog, getSupabaseClie
       recorder.clear();
       switcher.reset();
     },
-    show() {
-      switcher.show(subNavEl);
+    floors: switcher.floors,
+    show(id) {
+      switcher.show(subNavEl, id);
       database.render();
     }
   };

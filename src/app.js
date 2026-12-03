@@ -1,8 +1,9 @@
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "./config.js";
 import { NODES, createAccess, loadAccess } from "./access.js";
-import { getRankTone, loadBadge, namespaceBadgeSvgIds, renderBadgeSvg } from "./badges/badges.js";
-import { card } from "./ui/dom.js";
+import { createAnnouncements } from "./announcements.js";
+import { createHome } from "./home.js";
 import { createDialog } from "./ui/dialog.js";
+import { part } from "./ui/dom.js";
 import { renderNavButtons } from "./ui/navigation.js";
 import { createCommandNode } from "./nodes/command/index.js";
 import { createDepotNode } from "./nodes/depot/index.js";
@@ -29,9 +30,6 @@ const agentNameInputEl = $("agentNameInput");
 const saveAgentNameBtn = $("saveAgentName");
 const terminalAppEl = $("terminalApp");
 const homeViewEl = $("homeView");
-const homeTitleEl = $("homeTitle");
-const homeBadgeEl = $("homeBadge");
-const homeNodeGridEl = $("homeNodeGrid");
 const nodeNavEl = $("nodeNav");
 const subNavEl = $("subNav");
 
@@ -53,12 +51,14 @@ const nodes = Object.fromEntries(NODES.map((node) => {
   viewEl.querySelector(":scope > .node-title").textContent = node.label;
   return [node.id, { viewEl, controller: NODE_FACTORIES[node.id]({ ...nodeContext, viewEl }) }];
 }));
+const home = createHome({ viewEl: homeViewEl, getAccess: nodeContext.getAccess, getController: (nodeId) => nodes[nodeId].controller, openNode: (...target) => void renderNode(...target), loadNode: (nodeId) => void loadFloors(nodeId) });
+const announcements = createAnnouncements({ ...nodeContext, rootEl: part(homeViewEl, "announcements") });
 const loadedAt = new Map();
+const loading = new Map();
 let activeUserId;
 let activeNodeId = "home";
 let sessionRequestId = 0;
 let nodeRenderRequestId = 0;
-let homeBadgeRequestId = 0;
 let sessionGeneration = 0;
 
 const say = (text) => { authMessageEl.textContent = text; };
@@ -86,9 +86,11 @@ function clearTerminalData() {
   nodeRenderRequestId += 1;
   access = createAccess(null);
   loadedAt.clear();
+  loading.clear();
   homeViewEl.hidden = true;
   hideNodes();
   for (const { controller } of Object.values(nodes)) controller.reset?.();
+  announcements.reset();
   nodeNavEl.replaceChildren();
   subNavEl.replaceChildren();
 }
@@ -104,47 +106,56 @@ function showHome() {
   if (!access.userId) return;
   nodeRenderRequestId += 1;
   activeNodeId = "home";
-  homeTitleEl.textContent = `${access.rank} ${access.agentName}`;
-  homeTitleEl.dataset.tone = getRankTone(access.rankKey);
-  void renderHomeBadge(access);
-  homeNodeGridEl.replaceChildren(...access.nodes.map((node) => card({ ...node, onClick: () => void renderNode(node.id) })));
   hideNodes();
-  homeViewEl.hidden = false;
   subNavEl.replaceChildren();
   renderNodeNav("home");
+  home.show();
+  announcements.render();
+  refreshHome();
 }
 
-async function renderHomeBadge(sessionAccess) {
-  const requestId = ++homeBadgeRequestId;
-  homeBadgeEl.hidden = true;
-  homeBadgeEl.replaceChildren();
-  if (!sessionAccess.rankKey) return;
+function refreshHome() {
+  for (const { id } of access.nodes) void loadFloors(id);
+  if (access.can("announcements.view") && !isFresh("announcements")) loadData("announcements", announcements).catch(console.error);
+}
 
+const isFresh = (id) => Date.now() - loadedAt.get(id) <= STALE_AFTER;
+
+async function loadFloors(nodeId) {
+  const generation = sessionGeneration;
+  if (loadedAt.has(nodeId)) home.update(nodeId);
+  if (isFresh(nodeId) && !loading.has(nodeId)) return;
+  home.load(nodeId);
   try {
-    const badge = await loadBadge(sessionAccess.rankKey);
-    if (!badge || requestId !== homeBadgeRequestId || access !== sessionAccess || activeNodeId !== "home") return;
-    homeBadgeEl.innerHTML = namespaceBadgeSvgIds(renderBadgeSvg(badge.svgText, { "[AGENT NAME]": sessionAccess.agentName }));
-    homeBadgeEl.setAttribute("aria-label", `${sessionAccess.rank} badge for ${sessionAccess.agentName}`);
-    homeBadgeEl.hidden = false;
+    await loadData(nodeId);
+    if (generation === sessionGeneration) home.update(nodeId);
   } catch (error) {
-    console.error("Could not load the home badge", error);
+    console.error(error);
+    if (generation === sessionGeneration) home.fail(nodeId);
   }
 }
 
-async function loadNodeData(nodeId) {
-  const generation = sessionGeneration;
-  await nodes[nodeId].controller.load();
-  if (generation === sessionGeneration) loadedAt.set(nodeId, Date.now());
+function loadData(id, controller = nodes[id].controller) {
+  if (loading.has(id)) return loading.get(id);
+  const request = controller.load().then(() => {
+    if (loading.get(id) === request) loadedAt.set(id, Date.now());
+  }).finally(() => {
+    if (loading.get(id) === request) loading.delete(id);
+  });
+  loading.set(id, request);
+  return request;
 }
 
 function refreshIfStale() {
   const editing = document.activeElement?.matches("input:not([type=search]), select, textarea");
-  if (editing || document.hidden || !(Date.now() - loadedAt.get(activeNodeId) > STALE_AFTER)) return;
+  if (editing || document.hidden) return;
+  if (activeNodeId === "home") return refreshHome();
+  if (!loadedAt.has(activeNodeId) || isFresh(activeNodeId)) return;
   loadedAt.set(activeNodeId, Date.now());
-  loadNodeData(activeNodeId).catch(console.error);
+  loadData(activeNodeId).catch(console.error);
 }
 
-async function renderNode(nodeId) {
+async function renderNode(nodeId, sectionId) {
   if (!access.nodes.some((node) => node.id === nodeId)) return;
 
   const requestId = ++nodeRenderRequestId;
@@ -155,11 +166,11 @@ async function renderNode(nodeId) {
   hideNodes(nodeId);
 
   viewEl.hidden = false;
-  controller.show();
+  controller.show(sectionId);
   if (loadedAt.has(nodeId)) return refreshIfStale();
 
   try {
-    await loadNodeData(nodeId);
+    await loadData(nodeId);
     if (requestId !== nodeRenderRequestId) return;
     controller.show();
   } catch (error) {

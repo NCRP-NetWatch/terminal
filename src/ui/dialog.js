@@ -1,5 +1,5 @@
 import { getWorldStampPresentation } from "../rules/dates.js";
-import { button, element, linkButton, part, statList, tagList, toned } from "./dom.js";
+import { actionBar, button, element, linkButton, part, statList, tagList, toned } from "./dom.js";
 import { renderForm } from "./forms.js";
 
 function renderNote(note) {
@@ -41,6 +41,7 @@ const BLOCK_RENDERERS = {
     return list;
   },
   form: renderForm,
+  actions: (block) => actionBar(block.actions)[0],
   tabs(block, state) {
     const wrapper = element("div", "notes-tabs");
     const tablist = element("div", "notes-tablist");

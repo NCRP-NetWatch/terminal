@@ -1,5 +1,5 @@
 import { button, card, compose, element, part } from "../../ui/dom.js";
-import { unwrap } from "../../db.js";
+import { reloadIfRefused, unwrap } from "../../db.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
 import { renderMarkdown } from "./markdown.js";
 
@@ -34,7 +34,7 @@ export function createDocumentsSection({ rootEl, dialog, getSupabaseClient, canM
   }
 
   async function change(name, args, id) {
-    const saved = await unwrap(getSupabaseClient().rpc(name, args));
+    const saved = await unwrap(getSupabaseClient().rpc(name, args)).catch(reloadIfRefused(load));
     await load();
     dialog.close();
     const doc = documents.find((entry) => entry.id === (id ?? saved));
@@ -107,6 +107,7 @@ export function createDocumentsSection({ rootEl, dialog, getSupabaseClient, canM
       loadId += 1;
       documents = [];
     },
+    stats: () => [["On record", documents.length]],
     showError: (message) => contentEl.replaceChildren(element("p", "document-error", message)),
     show: showCatalog,
     hide: clearDownloadUrl

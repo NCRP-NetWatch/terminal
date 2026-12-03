@@ -137,6 +137,7 @@ export function createPersonnelRoster({ rootEl, dialog, getSupabaseClient, getAc
 
   return {
     load,
+    stats: () => [["On record", roster.length]],
     reset() {
       roster = [];
       bodyEl.replaceChildren();

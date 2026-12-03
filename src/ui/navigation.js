@@ -18,7 +18,7 @@ export function renderNavButtons(navEl, items, { activeId, onSelect }) {
   }));
 }
 
-export function createSectionSwitcher({ sections, items, can = () => true, getCount = () => 0, onShow }) {
+export function createSectionSwitcher({ sections, items, can = () => true, getCount = () => 0, getStats = () => [], onShow }) {
   let active;
   const available = () => items.filter((item) => !item.capability || [item.capability].flat().some(can)).sort((a, b) => compareText(a.label, b.label));
 
@@ -39,6 +39,13 @@ export function createSectionSwitcher({ sections, items, can = () => true, getCo
       renderNavButtons(navEl, available().map((item) => ({ ...item, label: `${item.label}${getCount(item.id) ? ` (${getCount(item.id)})` : ""}` })), { activeId: active, onSelect: select });
       if (focused) navEl.querySelector(".active")?.focus();
     },
+    floors: () => available().map(({ id, icon, label, stat }) => ({
+      id,
+      icon,
+      label,
+      reading: stat && getStats(id).find(([name]) => name === stat),
+      waiting: getCount(id)
+    })),
     reset() {
       active = undefined;
       showOnly(sections);

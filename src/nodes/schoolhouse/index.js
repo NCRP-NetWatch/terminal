@@ -5,8 +5,8 @@ import { createDocumentsSection } from "./documents.js";
 
 const SECTIONS = [
   { id: "badges", icon: "badges", label: "BADGE CUSTOMIZER", capability: "badges.view" },
-  { id: "documents", icon: "documents", label: "DOCUMENTS", capability: "documents.view" },
-  { id: "instruction", icon: "instruction", label: "PROBATIONARY AGENT INSTRUCTION", capability: "instruction.view" }
+  { id: "documents", icon: "documents", label: "DOCUMENTS", capability: "documents.view", stat: "On record" },
+  { id: "instruction", icon: "instruction", label: "PROBATIONARY AGENT INSTRUCTION", capability: "instruction.view", stat: "Topics" }
 ];
 
 const TOPICS = [
@@ -30,6 +30,7 @@ export function createSchoolhouseNode({ viewEl, subNavEl, badgeNavEl, dialog, ge
     sections,
     items: SECTIONS,
     can,
+    getStats: (id) => id === "documents" ? documents.stats() : [["Topics", TOPICS.length]],
     onShow: (id) => {
       hide();
       controllers[id]?.show();
@@ -45,7 +46,8 @@ export function createSchoolhouseNode({ viewEl, subNavEl, badgeNavEl, dialog, ge
       switcher.reset();
     },
     showError: documents.showError,
-    show: () => switcher.show(subNavEl),
+    floors: switcher.floors,
+    show: (id) => switcher.show(subNavEl, id),
     hide
   };
 }

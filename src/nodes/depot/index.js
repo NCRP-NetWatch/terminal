@@ -10,12 +10,12 @@ import { createRacksSection } from "./racks-section.js";
 import { createRequestsSection } from "./requests-section.js";
 
 const SECTIONS = [
-  { id: "armory", icon: "armory", label: "ARMORY", capability: "armory.view" },
+  { id: "armory", icon: "armory", label: "ARMORY", capability: "armory.view", stat: "In depot" },
   { id: "depot-log", icon: "depot-log", label: "DEPOT LOG", capability: "armory.manage" },
-  { id: "garage", icon: "vehicle", label: "GARAGE", capability: "armory.view" },
-  { id: "parts", icon: "parts", label: "PARTS", capability: "armory.view" },
-  { id: "requests", icon: "requests", label: "REQUESTS", capability: ["armory.request", "armory.manage"] },
-  { id: "workshop", icon: "workshop", label: "WORKSHOP", capability: "armory.view" }
+  { id: "garage", icon: "vehicle", label: "GARAGE", capability: "armory.view", stat: "In depot" },
+  { id: "parts", icon: "parts", label: "PARTS", capability: "armory.view", stat: "In stock" },
+  { id: "requests", icon: "requests", label: "REQUESTS", capability: ["armory.request", "armory.manage"], stat: "Pending" },
+  { id: "workshop", icon: "workshop", label: "WORKSHOP", capability: "armory.view", stat: "Open" }
 ];
 const INTROS = {
   armory: {
@@ -114,6 +114,7 @@ export function createDepotNode({ viewEl, subNavEl, dialog, getSupabaseClient, g
     items: SECTIONS,
     can,
     getCount: (id) => id === "requests" && canManage() ? data.requests.filter(isPending).length : 0,
+    getStats: (id) => controllers[id].stats(),
     onShow: (id) => controllers[id]?.render()
   });
 
@@ -129,6 +130,7 @@ export function createDepotNode({ viewEl, subNavEl, dialog, getSupabaseClient, g
       data.notice = message;
       controllers[switcher.active]?.render();
     },
-    show: () => switcher.show(subNavEl)
+    floors: switcher.floors,
+    show: (id) => switcher.show(subNavEl, id)
   };
 }

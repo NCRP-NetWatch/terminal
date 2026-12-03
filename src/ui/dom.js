@@ -112,8 +112,9 @@ export function stage({ title, meta, code, visual, variant }) {
 
 export const actionBar = (actions) => actions.length ? [compose("div", "action-bar", ...actions.map(([text, onClick]) => button(text, onClick)))] : [];
 
-export function card({ label, title, description, action, onClick }) {
+export function card({ icon, label, title, description, action, onClick }) {
   const node = button("", onClick, "node-card");
+  if (icon) node.append(itemVisual({ icon }));
   if (label) node.append(element("span", "node-card-label", label));
   node.append(element("strong", "node-card-title", title));
   if (description) node.append(element("span", "node-card-description", description));

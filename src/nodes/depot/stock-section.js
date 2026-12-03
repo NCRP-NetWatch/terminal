@@ -1,6 +1,7 @@
 import { renderNavButtons } from "../../ui/navigation.js";
 import { countStrip, element, linkButton, part, stage } from "../../ui/dom.js";
 import { setOptions } from "../../ui/fields.js";
+import { reloadIfRefused } from "../../db.js";
 import { filterStock, toHistoryNote } from "../../rules/armory.js";
 
 const REASON_FIELD = { name: "reason", label: "Reason", type: "textarea", maxLength: 500, required: true };
@@ -79,10 +80,7 @@ export function createStockSection({ rootEl, dialog, data, rpc, canManage, getAc
         submitLabel,
         onChange,
         onSubmit: async (values) => {
-          const result = await run(values).catch((error) => {
-            if (error.code) void refresh().catch(console.error);
-            throw error;
-          });
+          const result = await run(values).catch(reloadIfRefused(refresh));
           if (!after) dialog.close();
           await settle(done(values, result));
           focusSelected();
@@ -164,6 +162,7 @@ export function createStockSection({ rootEl, dialog, data, rpc, canManage, getAc
     },
     settle,
     setStatus,
+    stats: () => stats(getRows()),
     getGroup: () => group,
     reset() {
       group = "";

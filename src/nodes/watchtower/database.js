@@ -128,6 +128,7 @@ export function createWatchtowerDatabase({
       updateSuggestions();
       renderRows();
     },
-    render: renderRows
+    render: renderRows,
+    stats: () => [["Targets", records.length]]
   };
 }

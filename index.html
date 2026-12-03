@@ -47,15 +47,30 @@
     </header>
 
     <section id="homeView" hidden aria-labelledby="homeTitle">
-      <div class="section-head">
-        <div class="section-head-title">
-          <p class="kicker">NCRP // NETWATCH NCFO</p>
-          <h1 id="homeTitle" class="node-title">Agent Name</h1>
-          <div id="homeBadge" class="home-badge" role="img" aria-label="Agent rank badge" hidden></div>
-          <p class="intro">Choose a node to get started.</p>
+      <div class="stage gatehouse">
+        <div class="credential">
+          <div class="badge-card" data-part="badge" role="img" hidden></div>
+          <div class="stack">
+            <p class="kicker">NCRP // NETWATCH NCFO</p>
+            <h1 id="homeTitle" data-part="title"><small data-part="rank"></small> <span data-part="name"></span></h1>
+            <div data-part="flags"></div>
+          </div>
+        </div>
+        <div class="item-visual" data-part="gatehouse" aria-hidden="true"></div>
+        <span class="stage-code" aria-hidden="true">GATEHOUSE_PROJECTION_02</span>
+        <div class="bulletin">
+          <p class="count-line"><b data-part="time"></b><span class="data-label" data-part="date"></span></p>
+          <section data-part="announcements" aria-labelledby="homeAnnouncementsTitle" hidden>
+            <div class="stat-row">
+              <h2 id="homeAnnouncementsTitle" class="block-heading">ANNOUNCEMENTS</h2>
+              <button type="button" data-part="announcement-post" aria-label="Post announcement">Post</button>
+            </div>
+            <p class="form-note" data-part="announcement-note" role="status"></p>
+            <div class="card-grid" data-part="announcement-list"></div>
+          </section>
         </div>
       </div>
-      <div id="homeNodeGrid" class="card-grid"></div>
+      <div class="architecture" data-part="shafts"></div>
     </section>
 
     <section id="watchtowerView" hidden>

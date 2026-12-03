@@ -5,26 +5,27 @@ import { firstRow, unwrap } from "../../db.js";
 import { getWorldDateTimePresentation } from "../../rules/dates.js";
 import { formatCents } from "../../rules/format.js";
 
+const isPending = ({ status }) => status === "PENDING";
 const ACTION_NAMES = { ENCUMBRANCE: "Hold funds", PURCHASE: "Record paid purchase" };
 const NOTE_FIELD = { name: "review_note", className: "field-search", maxLength: 500, placeholder: "Optional review note" };
 
-export function createPurchaseRequests({ bodyEl, messageEl, getSupabaseClient, getAgentName, getUserId, isFinanceUser, notifyPosted }) {
+export function createPurchaseRequests({ bodyEl, messageEl, getSupabaseClient, getAgentName, getUserId, isFinanceUser, notifyPosted, onLoad }) {
+  let pending = [];
   const say = (text) => { messageEl.textContent = text; };
   const rpc = (name, args) => unwrap(getSupabaseClient().rpc(name, args));
 
   function renderRequest(request) {
     const row = element("tr");
     const reasonCell = reviewCell(request.memo, request.reviewed_by !== request.requested_by && getAgentName(request.reviewed_by), request.review_note);
-    const pending = request.status === "PENDING";
     const actions = [];
-    if (isFinanceUser() && pending) {
+    if (isFinanceUser() && isPending(request)) {
       const note = createControl(NOTE_FIELD, { label: `Review note for ${request.purchase_id}` });
       for (const [decision, label] of [["APPROVED", "Approve"], ["REJECTED", "Reject"]]) {
         const decide = button(label, () => void review(request, decision, note, decide));
         actions.push(decide);
       }
       reasonCell.append(note);
-    } else if (pending && request.requested_by === getUserId()) {
+    } else if (isPending(request) && request.requested_by === getUserId()) {
       const withdraw = button("Withdraw", () => void withdrawRequest(request, withdraw));
       actions.push(withdraw);
     }
@@ -52,7 +53,9 @@ export function createPurchaseRequests({ bodyEl, messageEl, getSupabaseClient, g
       .from("command_budget_purchase_requests")
       .select("id,purchase_id,fund_code,division,object_code,entry_type,amount,memo,requested_by,status,submitted_at,review_note,reviewed_by")
       .order("submitted_at", { ascending: false })) || [];
-    render(requests.sort((a, b) => (b.status === "PENDING") - (a.status === "PENDING")));
+    pending = requests.filter(isPending);
+    render(requests.sort((a, b) => isPending(b) - isPending(a)));
+    onLoad();
   }
 
   async function review(request, decision, noteInput, decisionButton) {
@@ -84,5 +87,12 @@ export function createPurchaseRequests({ bodyEl, messageEl, getSupabaseClient, g
     }
   }
 
-  return { load, clear: () => bodyEl.replaceChildren() };
+  return {
+    load,
+    getPending: () => pending,
+    clear() {
+      pending = [];
+      bodyEl.replaceChildren();
+    }
+  };
 }

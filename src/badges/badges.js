@@ -86,6 +86,12 @@ export async function loadBadge(id) {
   return { ...item, svgText: item.iconId ? renderRankBadgeSvg(template, item) : template };
 }
 
+export async function loadGatehouseSvg() {
+  const gateway = new DOMParser().parseFromString((await loadBadge("gateway")).svgText, "image/svg+xml");
+  const art = ["defs", "#tower-footing", "#watchtower-monolith", "#surveillance-beacon", "#mainframe-header"].map((selector) => gateway.querySelector(selector).outerHTML);
+  return namespaceBadgeSvgIds(`<svg viewBox="286 62 328 624" preserveAspectRatio="xMidYMax">${art.join("")}</svg>`);
+}
+
 export async function loadBadgeEntries() {
   return Promise.all((await loadManifest()).map(({ id }) => loadBadge(id)));
 }

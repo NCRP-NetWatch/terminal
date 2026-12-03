@@ -4,4 +4,9 @@ export async function unwrap(request) {
   return data;
 }
 
+export const reloadIfRefused = (load) => (error) => {
+  if (error.code) load().catch(console.error);
+  throw error;
+};
+
 export const firstRow = (data) => Array.isArray(data) ? data[0] : data;

@@ -108,7 +108,6 @@ function showHome() {
   activeNodeId = "home";
   hideNodes();
   subNavEl.replaceChildren();
-  renderNodeNav("home");
   home.show();
   announcements.render();
   refreshHome();
@@ -293,7 +292,7 @@ async function init() {
 
   supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
   signInBtn.addEventListener("click", () => void signInWithDiscord());
-  for (const signOutButton of [authSignOutBtn, $("signOutBtn")]) signOutButton.addEventListener("click", () => void signOut());
+  for (const signOutButton of [authSignOutBtn, ...terminalAppEl.querySelectorAll(".disconnect")]) signOutButton.addEventListener("click", () => void signOut());
   subNavEl.addEventListener("click", refreshIfStale);
   document.addEventListener("visibilitychange", refreshIfStale);
   agentNameFormEl.addEventListener("submit", (event) => void saveAgentName(event));

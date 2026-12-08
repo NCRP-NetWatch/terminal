@@ -159,13 +159,12 @@ def gatehouse():
     body += poly(seg(*((13 * math.cos(math.radians(a)), 13 * math.sin(math.radians(a)), 46) for a in range(15, 375, 60))), 'stroke-width="0.8" opacity="0.6"')
     body += lines('stroke-width="0.9" opacity="0.75"', seg((-28, 21, 35.5), (-28, -10, 35.5)))
     body += lines('stroke-width="0.8" opacity="0.6"', seg((-10, -28, 35.5), (21, -28, 35.5)))
-    gx, gy = b.p(-28, -28, 0)
     masts = []
     for _, _, (cu, cv) in turrets:
         x, y = b.p(cu, cv, 79)
         masts += [f"{xy(x, y)} {xy(x, y - 5)}", f"{xy(x - 1.6, y - 3)} {xy(x + 1.6, y - 3)}"]
         body += f'  <circle cx="{n(x)}" cy="{n(y - 5.6)}" r="0.8" fill="#000" stroke="none" />\n'
-    body += lines('stroke-width="1.1"', f"{xy(gx, gy)} {xy(gx, 47)}", *masts)
+    body += lines('stroke-width="1.1"', *masts)
     body += lines('stroke-width="0.6" opacity="0.5"', "3,5 8,5", "3,8 6,8")
     return svg(body)
 

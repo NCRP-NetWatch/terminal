@@ -32,8 +32,24 @@ export function createHome({ viewEl, getAccess, getController, openNode, loadNod
   }
 
   async function renderGatehouse() {
-    if (!gatehouseEl.childElementCount) gatehouseEl.innerHTML = await loadGatehouseSvg();
-    syncProjection();
+    try {
+      if (!gatehouseEl.childElementCount) gatehouseEl.innerHTML = await loadGatehouseSvg();
+    } finally {
+      syncProjection();
+      aimConduits();
+    }
+  }
+
+  function aimConduits() {
+    if (viewEl.hidden) return;
+    const { left, width } = gatehouseEl.getBoundingClientRect();
+    for (const [nodeId, { shaft }] of shafts) {
+      const port = gatehouseEl.querySelector(`.link[data-node="${nodeId}"] .port`)?.getBoundingClientRect() ?? { left, width };
+      const head = shaft.getBoundingClientRect();
+      const reach = port.left + port.width / 2 - head.left - head.width / 2;
+      shaft.style.setProperty("--reach", `${reach}px`);
+      shaft.dataset.side = Math.abs(reach) < 24 ? 0 : -Math.sign(reach);
+    }
   }
 
   function syncProjection() {
@@ -60,7 +76,6 @@ export function createHome({ viewEl, getAccess, getController, openNode, loadNod
     const headEl = card({ icon: node.icon, label: node.code, title: node.title, onClick: () => openNode(node.id) });
     const shaft = compose("section", "shaft", noticeEl, headEl, compose("ol", "floors", ...floorEls.map((floorEl) => element("li", "", floorEl))));
     shaft.setAttribute("aria-label", node.label);
-    shaft.dataset.side = Math.sign(offset);
     shaft.style.setProperty("--offset", Math.abs(offset));
     shafts.set(node.id, { shaft, noticeEl, floorEls });
     return shaft;
@@ -75,6 +90,8 @@ export function createHome({ viewEl, getAccess, getController, openNode, loadNod
 
   window.setInterval(() => { if (!viewEl.hidden) tick(); }, 1000);
   for (const type of ["pointerover", "pointerout", "focusin", "focusout"]) shaftsEl.addEventListener(type, () => requestAnimationFrame(syncProjection));
+  const resizes = new ResizeObserver(aimConduits);
+  for (const el of [gatehouseEl, shaftsEl]) resizes.observe(el);
 
   return {
     show() {
@@ -83,8 +100,8 @@ export function createHome({ viewEl, getAccess, getController, openNode, loadNod
       renderCredential(access);
       shafts.clear();
       shaftsEl.replaceChildren(...access.nodes.map(renderShaft));
-      Promise.all([renderBadge(access), renderGatehouse()]).catch((error) => console.error("Could not load the home badge or projection", error));
       viewEl.hidden = false;
+      Promise.all([renderBadge(access), renderGatehouse()]).catch((error) => console.error("Could not load the home badge or projection", error));
     },
     load: (nodeId) => setBusy(nodeId, true),
     update(nodeId) {

@@ -419,7 +419,7 @@ h1.node-title::before { bottom: var(--sp-2); }
 .gatehouse .link[data-locked] .core { stroke-dasharray: 3 5; }
 .gatehouse .link .mark { transition: opacity 120ms ease; }
 .gatehouse .link[data-lit] .mark { opacity: 1; }
-.gatehouse .link[data-lit] .pulse { animation: relay 500ms ease-out; }
+.gatehouse .link[data-lit] .pulse { animation: relay 500ms linear; }
 .gatehouse .link[data-busy] .pulse { animation: relay 900ms linear infinite reverse; }
 .gatehouse [data-locked]:not(.link) { opacity: .4; }
 .gatehouse > .credential { justify-self: stretch; padding-bottom: var(--sp-6); }
@@ -445,12 +445,11 @@ h1.node-title::before { bottom: var(--sp-2); }
 .shaft { position: relative; min-width: 0; }
 .architecture .shaft > .tag { --edge: var(--tone); position: absolute; top: -14px; right: var(--sp-3); z-index: 1; min-height: 0; background: linear-gradient(var(--tone-tint), var(--tone-tint)), var(--black); }
 .shaft::before {
-  --start: calc(var(--offset) * 8px);
-  --level: calc(28px - var(--start));
+  --level: calc(28px - var(--offset) * 8px);
   position: absolute;
   right: calc(50% - 1.5px);
   bottom: 100%;
-  width: calc(var(--offset) * (100% + var(--gap)) - var(--start) + 3px);
+  width: calc(var(--reach) * -1 + 3px);
   height: var(--conduit);
   background: linear-gradient(90deg, transparent, var(--white), transparent) -80px 0 / 80px 100% no-repeat var(--tone, var(--blue-dim));
   clip-path: polygon(
@@ -460,10 +459,10 @@ h1.node-title::before { bottom: var(--sp-2); }
   transition: background-color 120ms ease;
   content: "";
 }
-.shaft:has(:hover, :focus-visible)::before { background-color: var(--tone, var(--blue-hi)); animation: transmit 500ms ease-out; }
+.shaft:has(:hover, :focus-visible)::before { background-color: var(--tone, var(--blue-hi)); animation: transmit 500ms ease-out 500ms; }
 .shaft[aria-busy="true"]::before { animation: transmit 900ms linear infinite reverse; }
-.shaft[data-side="-1"]::before { right: auto; left: calc(50% - 1.5px); transform: scaleX(-1); }
-.shaft[data-side="0"]::before { clip-path: none; }
+.shaft[data-side="-1"]::before { right: auto; left: calc(50% - 1.5px); width: calc(var(--reach) + 3px); transform: scaleX(-1); }
+.shaft[data-side="0"]::before { clip-path: none; width: 3px; translate: var(--reach); }
 .floors { margin: 0; padding: 0; list-style: none; animation: scan-in 260ms ease-out; }
 .floors li { position: relative; padding: var(--sp-1) 0 0 var(--sp-5); }
 .floors li::before { position: absolute; top: 0; left: var(--sp-2); width: var(--sp-4); height: calc(50% + var(--sp-0)); border: solid var(--line); border-width: 0 0 1px 1px; content: ""; }

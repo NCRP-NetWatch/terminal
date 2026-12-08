@@ -5,10 +5,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 BADGE, OUT_FILE = ROOT / "assets/badges/gateway.svg", ROOT / "assets/brand/gatehouse.svg"
 OX, OY = 450, 620
-VIEW = (30, 270, 840, 416)
 OUT = "#2a0407"
 INK, RULE, DIM = "#0e0e17", "#1b3145", "#2570d4"
 NS = {"s": "http://www.w3.org/2000/svg"}
+BADGE_ROOT = ET.parse(BADGE).getroot()
+
+
+def find(key):
+    return BADGE_ROOT.find(f".//*[@id='{key}']")
 
 
 def n(value):
@@ -26,6 +30,25 @@ def route(*points, close=False):
 
 def toward(a, c, d):
     return tuple(x + d * ((y > x) - (y < x)) for x, y in zip(a, c))
+
+
+def remap(d, to):
+    out, x, y = "", 0.0, 0.0
+    for cmd, args in re.findall(r"([MLHVZ])([^MLHVZ]*)", d):
+        values = [float(a) for a in args.split()]
+        if cmd in "ML":
+            for i in range(0, len(values), 2):
+                x, y = values[i:i + 2]
+                out += ("L" if i else cmd) + "{} {}".format(*map(n, to(x, y)))
+        elif cmd == "H":
+            x = values[-1]
+            out += f"H{n(to(x, y)[0])}"
+        elif cmd == "V":
+            y = values[-1]
+            out += f"V{n(to(x, y)[1])}"
+        else:
+            out += "Z"
+    return out
 
 
 class B:
@@ -232,37 +255,16 @@ def schoolhouse(b):
 
 
 def watchtower(b):
-    root = ET.parse(BADGE).getroot()
-    find = lambda key: root.find(f".//*[@id='{key}']")
     ox, oy = b.p(0, 0)
     to = lambda x, y: (ox + (x - 450) * b.s, oy + (y - 609) * b.s)
     num = lambda el, key: float(el.get(key))
     size = lambda el, key: n(num(el, key) * b.s)
-
-    def remap(d):
-        out, x, y = "", 0.0, 0.0
-        for cmd, args in re.findall(r"([MLHVZ])([^MLHVZ]*)", d):
-            values = [float(a) for a in args.split()]
-            if cmd in "ML":
-                for i in range(0, len(values), 2):
-                    x, y = values[i:i + 2]
-                    out += ("L" if i else cmd) + "{} {}".format(*map(n, to(x, y)))
-            elif cmd == "H":
-                x = values[-1]
-                out += f"H{n(to(x, y)[0])}"
-            elif cmd == "V":
-                y = values[-1]
-                out += f"V{n(to(x, y)[1])}"
-            else:
-                out += "Z"
-        return out
-
     monolith, beacon = find("watchtower-monolith"), find("surveillance-beacon")
-    silhouette = remap(find("tower-silhouette").get("d"))
-    lit, shade, cap_lit, cap_shade, cap_top = (remap(p.get("d")) for p in monolith.find("s:g", NS).findall("s:path", NS))
-    detail_dark, detail_bright, mast, _ = (remap(p.get("d")) for p in monolith.findall("s:path", NS))
+    silhouette = remap(find("tower-silhouette").get("d"), to)
+    lit, shade, cap_lit, cap_shade, cap_top = (remap(p.get("d"), to) for p in monolith.find("s:g", NS).findall("s:path", NS))
+    detail_dark, detail_bright, mast, _ = (remap(p.get("d"), to) for p in monolith.findall("s:path", NS))
     tip = monolith.find("s:circle", NS)
-    cone, cone_edges, visor = (remap(p.get("d")) for p in beacon.findall("s:path", NS))
+    cone, cone_edges, visor = (remap(p.get("d"), to) for p in beacon.findall("s:path", NS))
     ring, pupil = beacon.findall("s:ellipse", NS)
     iris, glint = beacon.findall("s:circle", NS)
     ex, ey = to(num(iris, "cx"), num(iris, "cy"))
@@ -293,11 +295,9 @@ def gatehouse(b):
     hexagon = b.poly(*((13 * math.cos(math.radians(a)), 13 * math.sin(math.radians(a)), 46) for a in range(15, 375, 60)))
     gate = b.wall((-28, -17), (-28, -28), 0, 26) + b.wall((-28, -28), (-17, -28), 0, 26)
     ice = "".join(b.line((-28, -17, z), (-28, -28, z), (-17, -28, z)) for z in (6, 12, 18))
-    gx, gy = b.p(-28, -28, 0)
     parts = [
         footing(b, PLAZA, PLAZA),
         path(b.poly((-48, -48), (48, -48), (48, 48), (-48, 48)), 'fill="none" stroke="#8ff0f7" stroke-width="1.6" stroke-dasharray="6 4" opacity="0.6"'),
-        cable(f"M{n(gx)} {n(gy)}V{VIEW[1] + VIEW[3]}", "#8ff0f7"),
         solid(keep),
         windows(b, ((-28, 24), (-28, -13), 33, 38), ((-13, -28), (24, -28), 33, 38)),
         path(hexagon, 'fill="#14525b" fill-opacity="0.35" stroke="#5fdbe6" stroke-width="1.8"'),
@@ -319,29 +319,86 @@ def gatehouse(b):
     return parts
 
 
-G, T, D, C, S = B(0, 0), B(0, 144, 0.5), B(144, 0), B(-52, 256), B(256, -52)
+def access_point(b):
+    pylon, cap = b.box(-5, 5, -5, 5, 0, 36), b.box(-7, 7, -7, 7, 36, 40)
+    mast, tip = b.mast(0, 0, 40, 12, [(6, 4)])
+    return (
+        footing(b, 12, 12),
+        solid(pylon, edge=6),
+        windows(b, ((-5, 4), (-5, -4), 22, 30), ((-4, -5), (4, -5), 22, 30)),
+        scan(pylon),
+        solid(cap, edge=5),
+        antenna(mast, tip, 2.6),
+    )
+
+
+def data_wall(a, c, height=20, step=36):
+    w = B(0, 0, 1)
+    span = abs(c[0] - a[0]) + abs(c[1] - a[1])
+    posts = [toward(a, c, d) for d in range(0, int(span), step)] + [c]
+    panel = w.wall(a, c, 0, height)
+    return (
+        path(panel, 'fill="#8ff0f7" fill-opacity="0.08"'),
+        path(panel, 'fill="url(#nodeScan)" opacity="0.5"'),
+        bright(w.line((*a, height / 2), (*c, height / 2)), 1.2, ' stroke-dasharray="4 3"'),
+        cable(w.line((*a, height), (*c, height)), "#7cc3cb", 5),
+        *(solid(w.box(u - 2.5, u + 2.5, v - 2.5, v + 2.5, 0, height + 4), edge=5) for u, v in posts),
+    )
+
+
+def sigil(cx, cy, k=1.3):
+    mark = find("strip-mark")
+    centers = [(float(use.get("x")), float(use.get("y"))) for use in mark.find("s:g", NS).findall("s:use", NS)]
+    mx, my = (sum(axis) / len(centers) for axis in zip(*centers))
+    flat = lambda ox, oy: lambda x, y: (cx + (ox + x - mx) * k, cy + (oy + y - my) * k / 2)
+    hexes = "".join(remap(find("hex").get("d"), flat(ox, oy)) for ox, oy in centers)
+    return (
+        path(hexes, 'fill="#14525b" fill-opacity="0.3" stroke="#5fdbe6" stroke-width="1.8" opacity="0.75"'),
+        path(remap(mark.find("s:path", NS).get("d"), flat(0, 0)), 'fill="#8ff0f7"'),
+    )
+
+
+def ground(x, y):
+    return ((x - OX) + 2 * (OY - y)) / 2, (2 * (OY - y) - (x - OX)) / 2
+
+
+GU, LANE = 250, 8
+G = B(GU, GU)
+REACH = PLAZA * G.s
+C, T = B(GU - 390, GU - 62), B(GU - 200, GU - 56, 0.5)
+D, S = B(GU - 74, GU - 210), B(GU - 62, GU - 390)
 NODES = [
-    ("command", C, command, (44, 44), [(0, 0), (C.cu, 0), (C.cu, C.cv)]),
-    ("watchtower", T, watchtower, (68, 68), [(0, 0), (0, T.cv)]),
-    ("depot", D, depot, (58, 37), [(0, 0), (D.cu, 0)]),
-    ("schoolhouse", S, schoolhouse, (44, 44), [(0, 0), (0, S.cv), (S.cu, S.cv)]),
+    ("command", C, command, (44, 44), (0, LANE)),
+    ("watchtower", T, watchtower, (68, 68), (0, -LANE)),
+    ("depot", D, depot, (58, 37), (-LANE, 0)),
+    ("schoolhouse", S, schoolhouse, (44, 44), (LANE, 0)),
 ]
+def port_reach(b, ru, rv):
+    return min(ru, rv) * b.s + 20
 
 
-def link(node, b, ru, rv, points):
+BOTTOM = max(at(b.cu, b.cv)[1] + port_reach(b, ru, rv) for _, b, _, (ru, rv), _ in NODES) + 15
+
+
+def link(node, b, ru, rv, lane):
+    du, dv = lane
+    inset = min(ru, rv) * b.s - 8
+    drop = BOTTOM - at(b.cu, b.cv)[1]
+    turn = (GU + du if du else b.cu + inset, GU + dv if dv else b.cv + inset)
+    points = [(GU, GU), (GU + du, GU + dv), turn, (b.cu + inset, b.cv + inset), (b.cu - drop, b.cv - drop)]
     corners = [at(*q) for q in points]
     travel = sum(math.dist(p, q) for p, q in zip(corners, corners[1:]))
-    ou, ov = toward(*points[-2:], PLAZA * G.s + 12)
-    square = lambda r: route((ou - r, ov - r), (ou + r, ov - r), (ou + r, ov + r), (ou - r, ov + r), close=True)
-    mu, mv, arm = ru * b.s + 10, rv * b.s + 10, 14
-    marks = "".join(route((b.cu + su * (mu - arm), b.cv + sv * mv), (b.cu + su * mu, b.cv + sv * mv), (b.cu + su * mu, b.cv + sv * (mv - arm))) for su, sv in ((-1, 1), (-1, -1), (1, -1), (1, 1)))
+    pu = pv = -port_reach(b, ru, rv)
+    square = lambda r: route((b.cu + pu - r, b.cv + pv - r), (b.cu + pu + r, b.cv + pv - r), (b.cu + pu + r, b.cv + pv + r), (b.cu + pu - r, b.cv + pv + r), close=True)
+    mu, mv, tick = ru * b.s + 10, rv * b.s + 10, 14
+    marks = "".join(route((b.cu + su * (mu - tick), b.cv + sv * mv), (b.cu + su * mu, b.cv + sv * mv), (b.cu + su * mu, b.cv + sv * (mv - tick))) for su, sv in ((-1, 1), (-1, -1), (1, -1), (1, 1)))
     use = lambda attrs: f'<use href="#lane-{node}" {attrs}/>'
     return (
         f'<path id="lane-{node}" d="{route(*points)}"/>',
         g(f'class="link" data-node="{node}" color="{DIM}" style="--travel: -{n(travel)}"',
             use(f'stroke="{RULE}" stroke-width="12"'),
             use('class="core" stroke="currentColor" stroke-width="3"'),
-            path(square(9), f'fill="{INK}" stroke="currentColor" stroke-width="2.4"'),
+            path(square(9), f'class="port" fill="{INK}" stroke="currentColor" stroke-width="2.4"'),
             path(square(2.6), 'fill="currentColor"'),
             use('class="pulse" stroke="#fff" stroke-width="3" stroke-linecap="butt" stroke-dasharray="24 9999" stroke-dashoffset="24"'),
             path(marks, 'class="mark" stroke="currentColor" stroke-width="2.4" opacity="0"'),
@@ -349,10 +406,19 @@ def link(node, b, ru, rv, points):
     )
 
 
-links = [link(node, b, ru, rv, points) for node, b, _, (ru, rv), points in NODES]
+links = [link(node, b, ru, rv, lane) for node, b, _, (ru, rv), lane in NODES]
 buildings = [(f'data-node="{node}"', b, draw) for node, b, draw, _, _ in NODES] + [('class="home"', G, gatehouse)]
-art = "".join(g(f'{attrs} stroke-linejoin="round"', *draw(b)) for attrs, b, draw in sorted(buildings, key=lambda item: -(item[1].cu + item[1].cv)))
-x, y, w, h = VIEW
+edge = 40 - OX + GU + REACH
+environment = (
+    *(g('class="access-point" opacity="0.6" stroke-linejoin="round"', *access_point(B(*ground(x, y)))) for x, y in ((200, 395), (55, 470), (690, 395), (800, 355))),
+    g('class="data-wall" stroke-linejoin="round"', *data_wall((GU - REACH, GU + REACH), (edge, GU + REACH)), *data_wall((GU + REACH, GU - REACH), (GU + REACH, edge))),
+    g('class="sigil"', *sigil(OX, BOTTOM - 84)),
+)
+art = "".join(environment) + "".join(g(f'{attrs} stroke-linejoin="round"', *draw(b)) for attrs, b, draw in sorted(buildings, key=lambda item: -(item[1].cu + item[1].cv)))
+shapes = " ".join(re.findall(r' d="([^"]*)"', re.sub(r'<g transform="[^"]*">.*?</g>', "", art + "".join(group for _, group in links))))
+xs, ys = zip(*((float(px), float(py)) for px, py in re.findall(r"(-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?)", shapes)))
+half = max(OX - min(xs), max(xs) - OX) + 6
+x, y, w, h = OX - half, math.floor(min(ys) - 6), 2 * half, BOTTOM - math.floor(min(ys) - 6)
 
 svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="{x} {y} {w} {h}" preserveAspectRatio="xMidYMax">
   <defs>

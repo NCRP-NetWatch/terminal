@@ -409,6 +409,7 @@ def link(node, b, ru, rv, lane):
 links = [link(node, b, ru, rv, lane) for node, b, _, (ru, rv), lane in NODES]
 buildings = [(f'data-node="{node}"', b, draw) for node, b, draw, _, _ in NODES] + [('class="home"', G, gatehouse)]
 edge = 40 - OX + GU + REACH
+HORIZON = at(GU + REACH, GU + REACH)[1] - 12
 environment = (
     *(g('class="access-point" opacity="0.6" stroke-linejoin="round"', *access_point(B(*ground(x, y)))) for x, y in ((200, 395), (55, 470), (690, 395), (800, 355))),
     g('class="data-wall" stroke-linejoin="round"', *data_wall((GU - REACH, GU + REACH), (edge, GU + REACH)), *data_wall((GU + REACH, GU - REACH), (GU + REACH, edge))),
@@ -420,7 +421,7 @@ xs, ys = zip(*((float(px), float(py)) for px, py in re.findall(r"(-?\d+(?:\.\d+)
 half = max(OX - min(xs), max(xs) - OX) + 6
 x, y, w, h = OX - half, math.floor(min(ys) - 6), 2 * half, BOTTOM - math.floor(min(ys) - 6)
 
-svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="{x} {y} {w} {h}" preserveAspectRatio="xMidYMax">
+svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="{x} {y} {w} {h}" preserveAspectRatio="xMidYMax" data-horizon="{n(HORIZON)}">
   <defs>
     <linearGradient id="nodeLit" gradientUnits="userSpaceOnUse" x1="450" y1="{y}" x2="450" y2="{y + h}"><stop offset="0" stop-color="#d3b3ba"/><stop offset="0.3" stop-color="#7cc3cb"/><stop offset="0.75" stop-color="#2fd6e4"/><stop offset="1" stop-color="#45bfca"/></linearGradient>
     <linearGradient id="nodeShade" gradientUnits="userSpaceOnUse" x1="450" y1="{y}" x2="450" y2="{y + h}"><stop offset="0" stop-color="#6a4b55"/><stop offset="0.35" stop-color="#2f6068"/><stop offset="1" stop-color="#14525b"/></linearGradient>

@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="11.5 224 877.0 449.24" preserveAspectRatio="xMidYMax">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="11.5 224 877.0 449.24" preserveAspectRatio="xMidYMax" data-horizon="304.2">
   <defs>
     <linearGradient id="nodeLit" gradientUnits="userSpaceOnUse" x1="450" y1="224" x2="450" y2="673.24"><stop offset="0" stop-color="#d3b3ba"/><stop offset="0.3" stop-color="#7cc3cb"/><stop offset="0.75" stop-color="#2fd6e4"/><stop offset="1" stop-color="#45bfca"/></linearGradient>
     <linearGradient id="nodeShade" gradientUnits="userSpaceOnUse" x1="450" y1="224" x2="450" y2="673.24"><stop offset="0" stop-color="#6a4b55"/><stop offset="0.35" stop-color="#2f6068"/><stop offset="1" stop-color="#14525b"/></linearGradient>

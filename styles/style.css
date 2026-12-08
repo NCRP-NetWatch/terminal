@@ -409,9 +409,10 @@ h1.node-title::before { bottom: var(--sp-2); }
 
 #terminalApp:has(> #homeView:not([hidden])) > .terminal-header { display: none; }
 #homeView { display: grid; grid-template-rows: 1fr auto; }
-.gatehouse { --item-visual: clamp(260px, 34vh, 460px); grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: var(--sp-5); padding: var(--sp-4) var(--sp-6) 0; color: var(--text); }
+.gatehouse { --item-visual: clamp(260px, 34vh, 460px); --horizon: 37%; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: var(--sp-5); padding: var(--sp-4) var(--sp-6) 0; color: var(--text); }
+.gatehouse::before { top: calc(100% - var(--horizon)); }
 .gatehouse > .item-visual { align-self: stretch; width: clamp(18vw, 36vw - 100px, 31vw); max-width: none; height: auto; min-height: var(--item-visual); animation: none; }
-.gatehouse > .item-visual::before { position: absolute; inset: 0 -50vw 37%; z-index: -1; background: linear-gradient(var(--danger), var(--danger)) bottom / 100% 1px no-repeat, repeating-linear-gradient(90deg, var(--danger) 0 1px, transparent 1px 5px), repeating-linear-gradient(90deg, var(--danger-tint) 0 9px, transparent 9px 23px), repeating-linear-gradient(90deg, var(--danger-tint) 0 14px, transparent 14px 37px); mask: linear-gradient(90deg, transparent, rgb(0 0 0 / 35%) 38%, var(--black) 45% 55%, rgb(0 0 0 / 35%) 62%, transparent), linear-gradient(transparent, var(--black)); mask-composite: intersect; opacity: .7; animation: pulse 4s ease-in-out infinite alternate; content: ""; }
+.gatehouse > .item-visual::before { position: absolute; inset: 0 -50vw var(--horizon); z-index: -1; background: linear-gradient(var(--danger), var(--danger)) bottom / 100% 1px no-repeat, repeating-linear-gradient(90deg, var(--danger) 0 1px, transparent 1px 5px), repeating-linear-gradient(90deg, var(--danger-tint) 0 9px, transparent 9px 23px), repeating-linear-gradient(90deg, var(--danger-tint) 0 14px, transparent 14px 37px); mask: linear-gradient(90deg, transparent, rgb(0 0 0 / 35%) 38%, var(--black) 45% 55%, rgb(0 0 0 / 35%) 62%, transparent), linear-gradient(transparent, var(--black)); mask-composite: intersect; opacity: .7; animation: pulse 4s ease-in-out infinite alternate; content: ""; }
 .gatehouse > .item-visual svg { position: absolute; inset: 0; width: 100%; height: 100%; animation: scan-in 400ms ease-out; }
 .gatehouse .link { color: var(--tone, var(--blue-dim)); transition: color 120ms ease; }
 .gatehouse .link[data-lit] { color: var(--tone, var(--blue-hi)); }

@@ -36,13 +36,15 @@ export function createHome({ viewEl, getAccess, getController, openNode, loadNod
       if (!gatehouseEl.childElementCount) gatehouseEl.innerHTML = await loadGatehouseSvg();
     } finally {
       syncProjection();
-      aimConduits();
+      alignProjection();
     }
   }
 
-  function aimConduits() {
+  function alignProjection() {
     if (viewEl.hidden) return;
-    const { left, width } = gatehouseEl.getBoundingClientRect();
+    const { left, width, bottom } = gatehouseEl.getBoundingClientRect();
+    const svg = gatehouseEl.querySelector("svg");
+    if (svg) { const { d, f } = svg.getScreenCTM(); gatehouseEl.parentElement.style.setProperty("--horizon", `${bottom - d * svg.dataset.horizon - f}px`); }
     for (const [nodeId, { shaft }] of shafts) {
       const port = gatehouseEl.querySelector(`.link[data-node="${nodeId}"] .port`)?.getBoundingClientRect() ?? { left, width };
       const head = shaft.getBoundingClientRect();
@@ -90,7 +92,7 @@ export function createHome({ viewEl, getAccess, getController, openNode, loadNod
 
   window.setInterval(() => { if (!viewEl.hidden) tick(); }, 1000);
   for (const type of ["pointerover", "pointerout", "focusin", "focusout"]) shaftsEl.addEventListener(type, () => requestAnimationFrame(syncProjection));
-  const resizes = new ResizeObserver(aimConduits);
+  const resizes = new ResizeObserver(alignProjection);
   for (const el of [gatehouseEl, shaftsEl]) resizes.observe(el);
 
   return {

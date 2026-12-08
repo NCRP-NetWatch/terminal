@@ -7,7 +7,7 @@ function renderNote(note) {
   const date = note.addedAt ? getWorldStampPresentation(note.addedAt) : null;
   if (note.title || note.addedAt) {
     const head = element("div", "note-head");
-    const title = note.onOpen ? linkButton(note.title ?? "", note.openLabel ?? note.title, note.onOpen) : element("strong", "", note.title ?? "");
+    const title = note.onOpen ? linkButton(note.title, note.openLabel, note.onOpen) : element("strong", "", note.title ?? "");
     title.classList.add("note-title");
     head.append(title);
     if (note.addedAt) {
@@ -26,9 +26,7 @@ function renderNote(note) {
 const BLOCK_RENDERERS = {
   notes(block) {
     const list = element("ol", "notes-list");
-    const items = (block.notes ?? []).map(renderNote);
-    if (!items.length) items.push(element("li", "", block.emptyText ?? "No notes recorded."));
-    list.replaceChildren(...items);
+    list.append(...(block.notes.length ? block.notes.map(renderNote) : [element("li", "", block.emptyText)]));
     return list;
   },
   facts(block) {
@@ -46,14 +44,14 @@ const BLOCK_RENDERERS = {
     const wrapper = element("div", "notes-tabs");
     const tablist = element("div", "notes-tablist");
     tablist.setAttribute("role", "tablist");
-    if (block.heading) tablist.setAttribute("aria-label", block.heading);
+    tablist.setAttribute("aria-label", block.heading);
     const remembered = state.tabs.get(block.id);
-    const active = block.tabs.some((tab) => tab.id === remembered) ? remembered : block.tabs[0]?.id;
+    const active = block.tabs.some((tab) => tab.id === remembered) ? remembered : block.tabs[0].id;
     const buttons = [];
     const panels = [];
 
     const select = (id, focus = false) => {
-      if (block.id) state.tabs.set(block.id, id);
+      state.tabs.set(block.id, id);
       block.tabs.forEach((tab, index) => {
         const selected = tab.id === id;
         buttons[index].setAttribute("aria-selected", String(selected));
@@ -64,7 +62,7 @@ const BLOCK_RENDERERS = {
     };
 
     block.tabs.forEach((tab, index) => {
-      const tabId = `notes-tab-${block.id ?? "tabs"}-${tab.id}`;
+      const tabId = `notes-tab-${block.id}-${tab.id}`;
       const tabButton = button(tab.label, () => select(tab.id), "notes-tab");
       tabButton.id = tabId;
       tabButton.setAttribute("role", "tab");
@@ -85,7 +83,7 @@ const BLOCK_RENDERERS = {
     });
     tablist.append(...buttons);
     wrapper.append(tablist, ...panels);
-    if (active) select(active);
+    select(active);
     return wrapper;
   }
 };

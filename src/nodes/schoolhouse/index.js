@@ -20,10 +20,10 @@ const TOPICS = [
   "Blackwall and AI directives"
 ];
 
-export function createSchoolhouseNode({ viewEl, subNavEl, badgeNavEl, dialog, getSupabaseClient, can }) {
+export function createSchoolhouseNode({ viewEl, subNavEl, badgeNavEl, dialog, getSupabaseClient, rpc, can }) {
   const sections = sectionsOf(viewEl);
   const badges = createBadgeSection({ rootEl: sections.badges, badgeNavEl, canExport: () => can("badges.export") });
-  const documents = createDocumentsSection({ rootEl: sections.documents, dialog, getSupabaseClient, canManage: () => can("documents.manage") });
+  const documents = createDocumentsSection({ rootEl: sections.documents, dialog, getSupabaseClient, rpc, canManage: () => can("documents.manage") });
   const controllers = { badges, documents };
   const hide = () => Object.values(controllers).forEach((controller) => controller.hide());
   const switcher = createSectionSwitcher({

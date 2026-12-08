@@ -2,10 +2,9 @@ import { chunkFieldEmbeds, escapeDiscordText, postDiscordEmbeds } from "../_shar
 import { isUuid, startCallerRequest } from "../_shared/http.js";
 import { getWorldDateTimePresentation } from "../../../src/rules/dates.js";
 import { formatCents, plural } from "../../../src/rules/format.js";
-import { MAX_LEDGER_BATCH as MAX_ENTRIES, getEntryLabel, getReferenceLabel, ledgerMemo } from "../../../src/rules/budget.js";
+import { MAX_LEDGER_BATCH, getEntryLabel, getReferenceLabel, ledgerMemo } from "../../../src/rules/budget.js";
 
 type LedgerEntry = {
-  id: string;
   fiscal_year: number;
   fund_code: string;
   division: string | null;
@@ -14,11 +13,8 @@ type LedgerEntry = {
   entry_type: string;
   amount: number;
   memo: string | null;
-  recorded_by: string;
   created_at: string;
 };
-
-const money = (value: unknown) => Number.isFinite(Number(value)) ? formatCents(value) : "amount unavailable";
 
 Deno.serve(async (request) => {
   const context = await startCallerRequest(request, "COMMAND_BUDGET_DISCORD_WEBHOOK_URL", "Budget notification is not configured");
@@ -28,19 +24,15 @@ Deno.serve(async (request) => {
   const ledgerIds = Array.isArray(payload?.ledger_ids)
     ? [...new Set(payload.ledger_ids.map((id: unknown) => String(id)))]
     : [];
-  if (ledgerIds.length < 1 || ledgerIds.length > MAX_ENTRIES || !ledgerIds.every(isUuid)) {
-    return respond({ error: `Expected between 1 and ${MAX_ENTRIES} valid ledger IDs` }, 400);
+  if (ledgerIds.length < 1 || ledgerIds.length > MAX_LEDGER_BATCH || !ledgerIds.every(isUuid)) {
+    return respond({ error: `Expected between 1 and ${MAX_LEDGER_BATCH} valid ledger IDs` }, 400);
   }
 
   try {
     const user = await getUser();
     if (!user) return respond({ error: "Unauthorized" }, 401);
 
-    const accessResponse = await fetchAsCaller("/rest/v1/rpc/my_access", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: "{}"
-    });
+    const accessResponse = await fetchAsCaller("/rest/v1/rpc/my_access");
     if (!accessResponse.ok) throw new Error("Could not verify FINANCE authority");
     const actor = await accessResponse.json();
     if (!actor?.capabilities?.includes("budget.manage")) {
@@ -50,32 +42,30 @@ Deno.serve(async (request) => {
     const ledgerQuery = new URLSearchParams({
       id: `in.(${ledgerIds.join(",")})`,
       recorded_by: `eq.${user.id}`,
-      select: "id,fiscal_year,fund_code,division,object_code,ref_id,entry_type,amount,memo,recorded_by,created_at",
+      select: "fiscal_year,fund_code,division,object_code,ref_id,entry_type,amount,memo,created_at",
       order: "created_at.asc"
     });
     const ledgerResponse = await fetchAsCaller(`/rest/v1/command_budget_ledger?${ledgerQuery}`);
-    if (!ledgerResponse.ok) {
-      console.error("Could not verify posted ledger entries", ledgerResponse.status);
-      throw new Error("Could not verify the posted ledger entries");
-    }
+    if (!ledgerResponse.ok) throw new Error(`Ledger lookup failed (${ledgerResponse.status})`);
     const entries = await ledgerResponse.json() as LedgerEntry[];
-    if (entries.length !== ledgerIds.length || entries.some((entry) => entry.recorded_by !== user.id)) {
+    if (entries.length !== ledgerIds.length) {
       return respond({ error: "Posted ledger entries could not be confirmed" }, 409);
     }
 
     const worldDateTime = getWorldDateTimePresentation(entries[0].created_at);
     const dateLabel = worldDateTime ? ` · ${worldDateTime.label}` : "";
+    const reasonLength = Math.min(150, Math.floor(2200 / entries.length));
     const fields = entries.map((entry) => {
       const memo = ledgerMemo(entry);
       const title = `${escapeDiscordText(entry.fund_code, 24)} // ${escapeDiscordText(getEntryLabel(entry), 28)} // FY ${escapeDiscordText(entry.fiscal_year, 8)}`;
       const details = [
-        `Amount: ${money(entry.amount)}`,
+        `Amount: ${formatCents(entry.amount)}`,
         entry.division ? `NODE: ${escapeDiscordText(entry.division, 70)}` : "",
         entry.object_code ? `OBJCODE: ${escapeDiscordText(entry.object_code, 60)}` : "",
         entry.ref_id ? `${getReferenceLabel(entry.entry_type)}: ${escapeDiscordText(entry.ref_id, 60)}` : "",
-        memo ? `Reason: ${escapeDiscordText(memo, 150)}` : ""
+        memo ? `Reason: ${escapeDiscordText(memo, reasonLength)}` : ""
       ].filter(Boolean).join("\n");
-      return { name: title.slice(0, 256), value: details.slice(0, 1024), inline: false };
+      return { name: title, value: details };
     });
     const embeds = chunkFieldEmbeds({
       title: "COMMAND // BUDGET LEDGER",
@@ -91,5 +81,5 @@ Deno.serve(async (request) => {
     return respond({ error: "Could not send the budget notification" }, 502);
   }
 
-  return respond({ sent: true, count: ledgerIds.length }, 200);
+  return respond({ sent: true }, 200);
 });

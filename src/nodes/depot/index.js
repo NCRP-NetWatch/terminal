@@ -1,7 +1,7 @@
 import { createSectionSwitcher } from "../../ui/navigation.js";
 import { fillDatalist, part, sectionsOf } from "../../ui/dom.js";
-import { unwrap } from "../../db.js";
-import { ARMORY_CATEGORIES, isPending, prepareItems } from "../../rules/armory.js";
+import { isPending } from "../../ui/requests.js";
+import { ARMORY_CATEGORIES, ITEM_VIEWS, isVehicle, itemSearchFields, itemStats, prepareItems } from "../../rules/armory.js";
 import { createGarageSection } from "./garage-section.js";
 import { createLogSection } from "./log-section.js";
 import { createOrdersSection } from "./orders-section.js";
@@ -39,16 +39,13 @@ const INTROS = {
     view: "Work orders to build, modify, or repair items and vehicles. DEPOT flag holders open and close orders."
   }
 };
-const isVehicle = ({ id }) => id === "VEHICLE";
 const EMPTY = { items: [], parts: [], orders: [], requests: [], purchases: [], ranks: [], control: false, assignees: [], log: [], notice: "Loading the depot…" };
 
-export function createDepotNode({ viewEl, subNavEl, dialog, getSupabaseClient, getAccess, can }) {
+export function createDepotNode({ viewEl, subNavEl, dialog, rpc, getAccess, can }) {
   const sections = sectionsOf(viewEl);
   const data = { ...EMPTY };
   const suggestions = { items: part(viewEl, "item-suggestions"), parts: part(viewEl, "part-suggestions") };
   const canManage = () => can("armory.manage");
-  const getNotice = () => data.notice;
-  const rpc = (name, args) => unwrap(getSupabaseClient().rpc(name, args));
   let loadId = 0;
 
   function setData(next) {
@@ -96,15 +93,22 @@ export function createDepotNode({ viewEl, subNavEl, dialog, getSupabaseClient, g
     canManage,
     canRequest: () => can("armory.request") && !canManage(),
     getAccess,
-    getNotice,
-    openItem: (item) => reveal(isVehicle({ id: item.category }) ? "garage" : "armory", item),
+    openItem: (item) => reveal(isVehicle(item.category) ? "garage" : "armory", item),
     openOrder: (order) => reveal("workshop", order),
     openRequest: (request) => reveal("requests", request)
   });
+  const itemContext = (id, groups) => ({
+    ...contextFor(id),
+    groups,
+    views: ITEM_VIEWS,
+    searchFields: itemSearchFields,
+    getRows: () => data.items.filter((item) => groups.some((entry) => entry.id === item.category)),
+    stats: (items) => itemStats(items, getAccess().userId)
+  });
   const controllers = {
-    armory: createRacksSection({ ...contextFor("armory"), groups: ARMORY_CATEGORIES.filter((entry) => !isVehicle(entry)) }),
+    armory: createRacksSection(itemContext("armory", ARMORY_CATEGORIES.filter((entry) => !isVehicle(entry.id)))),
     "depot-log": createLogSection(contextFor("depot-log")),
-    garage: createGarageSection({ ...contextFor("garage"), groups: ARMORY_CATEGORIES.filter(isVehicle) }),
+    garage: createGarageSection(itemContext("garage", ARMORY_CATEGORIES.filter((entry) => isVehicle(entry.id)))),
     parts: createPartsSection(contextFor("parts")),
     requests: createRequestsSection(contextFor("requests")),
     workshop: createOrdersSection(contextFor("workshop"))

@@ -29,7 +29,7 @@ export function cell(content, className) {
 }
 
 export const noteRow = (text, columns) => element("tr", "", Object.assign(cell(text), { colSpan: columns }));
-export const emptyRow = (bodyEl, text) => bodyEl.replaceChildren(noteRow(text, bodyEl.closest("table").tHead.rows[0].cells.length));
+export const fillRows = (bodyEl, rows, emptyText) => bodyEl.replaceChildren(...(rows.length ? rows : [noteRow(emptyText, bodyEl.closest("table").tHead.rows[0].cells.length)]));
 
 export function rowGroup({ label, count, icon, columns }, rows) {
   const bar = element("div", "group-head", label);
@@ -40,6 +40,7 @@ export function rowGroup({ label, count, icon, columns }, rows) {
 
 export function toned(node, tone) {
   if (tone) node.dataset.tone = tone;
+  else delete node.dataset.tone;
   return node;
 }
 
@@ -65,19 +66,18 @@ export function keyList(list, items) {
     if (description != null) item.append(element("dd", "", description));
     return item;
   }));
-}
-
-export function readout(items) {
-  const list = element("dl", "readout");
-  keyList(list, items);
   return list;
 }
+
+export const readout = (items) => keyList(element("dl", "readout"), items);
 
 export function tagList(tags) {
   const list = element("ul", "tag-list");
   list.append(...tags.map(({ label, tone }) => toned(element("li", "tag", label), tone)));
   return list;
 }
+
+export const flagTags = (flags) => tagList(flags.map((label) => ({ label, tone: "case" })));
 
 export function button(text, onClick, className = "") {
   const node = element("button", className, text);

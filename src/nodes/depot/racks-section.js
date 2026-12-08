@@ -1,28 +1,23 @@
 import { actionBar, button, compose, element, part, toned } from "../../ui/dom.js";
-import { ITEM_VIEWS, groupModels, holderLabel, itemSearchFields, itemStats, modelKey, orderCode, stockTone } from "../../rules/armory.js";
+import { groupModels, holderLabel, modelKey, orderCode, serialLabel, stockTone } from "../../rules/armory.js";
 import { createItemActions } from "./item-actions.js";
 import { pip, thumbnail } from "./item-fields.js";
 import { createPicker, createStockSection, orEmpty } from "./stock-section.js";
 
 export function createRacksSection(context) {
-  const { rootEl, data, groups, getAccess } = context;
+  const { rootEl, getRows } = context;
   const listEl = part(rootEl, "list");
   const detailEl = part(rootEl, "detail");
   const unitEl = element("div", "stack");
   let sharedNotes;
   const models = createPicker({ keyOf: (model) => model.key, onPick: renderModel });
   const units = createPicker({ keyOf: (item) => item.id, onPick: renderUnit });
-  const getRows = () => data.items.filter((item) => groups.some((entry) => entry.id === item.category));
 
   const section = createStockSection({
     ...context,
     noun: "armory items",
     all: { icon: "armory", label: "ALL" },
-    views: ITEM_VIEWS,
     search: "Search item, serial, or agent…",
-    searchFields: itemSearchFields,
-    getRows,
-    stats: (items) => itemStats(items, getAccess().userId),
     draw: (shown, emptyText) => listEl.replaceChildren(...orEmpty(models.draw(groupModels(getRows(), shown), modelSlot), emptyText)),
     onAdd: () => actions.openAdd("item")
   });
@@ -46,7 +41,7 @@ export function createRacksSection(context) {
 
   function unitEntry(item) {
     const entry = button("", null, "pick");
-    entry.append(pip(item), element("strong", "", item.serial ?? "No serial"), element("span", "data-label", [holderLabel(item), ...item.orders.map(orderCode)].join(" · ")));
+    entry.append(pip(item), element("strong", "", serialLabel(item)), element("span", "data-label", [holderLabel(item), ...item.orders.map(orderCode)].join(" · ")));
     return entry;
   }
 

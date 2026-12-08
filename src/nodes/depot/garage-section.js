@@ -1,5 +1,5 @@
 import { actionBar, button, compose, element, part, stage, toned } from "../../ui/dom.js";
-import { ITEM_VIEWS, holderLabel, itemSearchFields, itemStats, unitTone } from "../../rules/armory.js";
+import { holderLabel, unitTone } from "../../rules/armory.js";
 import { createItemActions } from "./item-actions.js";
 import { thumbnail } from "./item-fields.js";
 import { createPicker, createStockSection, orEmpty } from "./stock-section.js";
@@ -7,7 +7,7 @@ import { createPicker, createStockSection, orEmpty } from "./stock-section.js";
 const CAPTION_LENGTH = 60;
 
 export function createGarageSection(context) {
-  const { rootEl, data, groups, getAccess } = context;
+  const { rootEl } = context;
   const bayEl = part(rootEl, "bay");
   const listEl = part(rootEl, "list");
   const stageEl = part(rootEl, "stage");
@@ -17,11 +17,7 @@ export function createGarageSection(context) {
   const section = createStockSection({
     ...context,
     noun: "vehicles",
-    views: ITEM_VIEWS,
     search: "Search vehicle, serial, or agent…",
-    searchFields: itemSearchFields,
-    getRows: () => data.items.filter((item) => groups.some((entry) => entry.id === item.category)),
-    stats: (items) => itemStats(items, getAccess().userId),
     draw: (shown, emptyText) => listEl.replaceChildren(...orEmpty(vehicles.draw(shown, bayEntry), emptyText)),
     onAdd: () => actions.openAdd("vehicle")
   });

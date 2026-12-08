@@ -1,17 +1,16 @@
-import { element, part } from "../../ui/dom.js";
+import { element, part, toned } from "../../ui/dom.js";
 import { createEntryTable, setOptions } from "../../ui/fields.js";
 import { foldText, plural } from "../../rules/format.js";
-import { MAX_TRACE_BATCH, NOTE_MAX_LENGTH, RUNNER_FIELDS, SANCTION_OPTIONS, SANCTION_VALUES, getCases, readSanctionValues, validateSanction } from "../../rules/watchtower.js";
+import { MAX_TRACE_BATCH, NOTE_MAX_LENGTH, SANCTION_OPTIONS, SANCTION_VALUES, TARGET_FIELDS, readSanctionValues, validateSanction } from "../../rules/watchtower.js";
 
 const INITIAL_ROW_COUNT = 10;
 const DETAIL_FIELDS = ["affiliation", "status"];
 
-function buildColumns(suggestionLists, statusOptions) {
-  const runnerColumn = (field) => ({ ...RUNNER_FIELDS[field], list: suggestionLists[field]?.id });
+function buildColumns(statusOptions) {
   return [
-    runnerColumn("name"),
-    runnerColumn("affiliation"),
-    { ...RUNNER_FIELDS.status, options: statusOptions },
+    TARGET_FIELDS.name,
+    TARGET_FIELDS.affiliation,
+    { ...TARGET_FIELDS.status, options: statusOptions },
     {
       fields: [
         {
@@ -40,23 +39,12 @@ function describeResults(results) {
   return lines;
 }
 
-export function createTraceRecorder({
-  rootEl,
-  suggestionLists,
-  getRecords,
-  getNotes,
-  getStatuses,
-  canLookup,
-  canSeeCases,
-  onSubmitTraceBatch,
-  canRecord
-}) {
+export function createTraceRecorder({ rootEl, findRecord, getStatuses, canLookup, onSubmitTraceBatch }) {
   const recorderFormEl = part(rootEl, "recorder-form");
   const submitBatchBtn = part(rootEl, "submit");
   const recorderMessageEl = part(rootEl, "recorder-message");
   const say = (text) => { recorderMessageEl.textContent = text; };
   const statusOptions = () => [{ value: "", label: "—" }, ...getStatuses().options()];
-  const findRecord = (name) => getRecords().find((record) => foldText(record.name) === foldText(name));
 
   function describeTarget(name, chosenStatus) {
     if (!name || !canLookup()) return { text: "" };
@@ -67,13 +55,13 @@ export function createTraceRecorder({
       return { text: `New target · filed as ${status?.code ?? "default status"}`, tone: status?.tone };
     }
     const status = statuses.get(record.status);
-    const openCases = canSeeCases() ? getCases(getNotes(record)).filter((item) => item.open).length : 0;
+    const openCases = record.openCases.length;
     return {
       text: [
-        record.status || "No status",
-        plural(Number(record.traces) || 0, "prior trace"),
+        record.status,
+        plural(record.traces, "prior trace"),
         openCases ? `${plural(openCases, "CASE", "CASES")} OPEN` : "",
-        status?.notice ?? ""
+        status?.notice
       ].filter(Boolean).join(" · "),
       tone: status?.tone
     };
@@ -92,8 +80,7 @@ export function createTraceRecorder({
       if (key && !firstRows.has(key)) firstRows.set(key, index + 1);
       const context = describeTarget(values.name, values.status);
       contextEl.textContent = [repeat, context.text].filter(Boolean).join(" · ");
-      if (context.tone) contextEl.dataset.tone = context.tone;
-      else delete contextEl.dataset.tone;
+      toned(contextEl, context.tone);
     });
   }
 
@@ -104,7 +91,7 @@ export function createTraceRecorder({
       const next = {};
       for (const field of DETAIL_FIELDS) {
         const input = row.inputs[field];
-        const wasAutoFilled = Object.hasOwn(autoFilled, field) && input.value === autoFilled[field];
+        const wasAutoFilled = input.value === autoFilled[field];
         if (target && (!input.value.trim() || wasAutoFilled)) {
           input.value = target[field] ?? "";
           next[field] = input.value;
@@ -120,7 +107,7 @@ export function createTraceRecorder({
 
   const table = createEntryTable({
     bodyEl: part(rootEl, "recorder-rows"),
-    columns: buildColumns(suggestionLists, statusOptions),
+    columns: buildColumns(statusOptions),
     addButton: part(rootEl, "add-row"),
     countEl: part(rootEl, "row-count"),
     maxRows: MAX_TRACE_BATCH,
@@ -132,8 +119,7 @@ export function createTraceRecorder({
       attachAutofill(row);
       say("");
     },
-    onChange: refreshRows,
-    onLimit: (max) => say(`A batch can contain up to ${max} rows.`)
+    onChange: refreshRows
   });
 
   function collectEntries() {
@@ -165,16 +151,12 @@ export function createTraceRecorder({
     return { entries };
   }
 
-  part(rootEl, "clear-rows").addEventListener("click", () => {
-    table.reset();
-    say("");
-  });
+  part(rootEl, "clear-rows").addEventListener("click", table.reset);
 
   window.addEventListener("beforeunload", (event) => { if (table.rows().some(({ values }) => values.name || values.note)) event.preventDefault(); });
 
   recorderFormEl.addEventListener("submit", async (event) => {
     event.preventDefault();
-    if (!canRecord()) return;
     const { entries, error } = collectEntries();
     if (error) return say(error);
 

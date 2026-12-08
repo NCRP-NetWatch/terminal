@@ -1,8 +1,7 @@
 import { createSectionSwitcher } from "../../ui/navigation.js";
-import { button, part, sectionsOf } from "../../ui/dom.js";
-import { unwrap } from "../../db.js";
-import { SESSION_EXPIRED } from "../../access.js";
-import { formatEddies, normalizeCode } from "../../rules/format.js";
+import { button, fillDatalist, part, sectionsOf } from "../../ui/dom.js";
+import { RELOAD_FAILED, notifyDiscord, reloaded, unwrap } from "../../db.js";
+import { formatEddies } from "../../rules/format.js";
 import { aggregateBudgetRows, getOpenCommitments, toLedgerEntry, validateLedgerBatch } from "../../rules/budget.js";
 import { createBudgetView } from "./budget-view.js";
 import { createModifyBudget } from "./modify-budget.js";
@@ -17,10 +16,10 @@ const SECTIONS = [
   { id: "modify-budget", icon: "modify-budget", label: "MODIFY BUDGET", capability: "budget.manage" }
 ];
 
-export function createCommandNode({ viewEl, subNavEl, dialog, activeNodeNames, getSupabaseClient, getAccess, can }) {
+export function createCommandNode({ viewEl, subNavEl, dialog, activeNodeNames, getSupabaseClient, rpc, getAccess, can }) {
   const sections = sectionsOf(viewEl);
   const budgetFormEl = sections["budget-form"];
-  const requestLogEl = part(budgetFormEl, "purchase-request-log");
+  const fundListEl = part(sections["modify-budget"], "fund-suggestions");
   let ledgerRows = [];
   let agentNames = new Map();
   let fundDirectory = [];
@@ -29,9 +28,9 @@ export function createCommandNode({ viewEl, subNavEl, dialog, activeNodeNames, g
   let openCommitments = getOpenCommitments(ledgerRows);
 
   const isFinanceUser = () => can("budget.manage");
-  const canSubmitRequest = () => can("budget.request") && !isFinanceUser();
   const getFunds = () => can("budget.view") ? budgetSummary.rows.filter((row) => row.status !== "NO INITIAL DEPOSIT") : fundDirectory;
   const getAgentName = (userId) => agentNames.get(userId) || (userId === getAccess().userId ? getAccess().agentName : undefined);
+  const notifyBudget = (ledgerIds) => notifyDiscord(getSupabaseClient(), "command-budget-discord-notify", { ledger_ids: ledgerIds });
   const switcher = createSectionSwitcher({
     sections,
     items: SECTIONS,
@@ -47,13 +46,14 @@ export function createCommandNode({ viewEl, subNavEl, dialog, activeNodeNames, g
 
   async function loadAgentNames() {
     const data = await unwrap(getSupabaseClient().from("profiles").select("user_id, agent_name"));
-    agentNames = new Map((data ?? []).map((profile) => [profile.user_id, profile.agent_name?.trim()]));
+    agentNames = new Map(data.map((profile) => [profile.user_id, profile.agent_name?.trim()]));
   }
 
   function replaceLedgerRows(rows) {
-    ledgerRows = Array.isArray(rows) ? rows : [];
+    ledgerRows = rows;
     budgetSummary = aggregateBudgetRows(ledgerRows);
     openCommitments = getOpenCommitments(ledgerRows);
+    fillDatalist(fundListEl, budgetSummary.rows.map((row) => row.fund_code));
   }
 
   async function loadLedger() {
@@ -63,29 +63,26 @@ export function createCommandNode({ viewEl, subNavEl, dialog, activeNodeNames, g
         .select("id, created_at, fiscal_year, fund_code, division, object_code, ref_id, entry_type, amount, memo, recorded_by")
         .order("created_at", { ascending: true })
         .order("id", { ascending: true })),
-      can("armory.view") ? unwrap(getSupabaseClient().rpc("armory_purchases")) : []
+      can("armory.view") ? rpc("armory_purchases") : []
     ]);
     replaceLedgerRows(rows);
-    purchaseRecords = new Map((purchases ?? []).map((purchase) => [purchase.purchase_id, purchase.records]));
+    purchaseRecords = new Map(purchases.map((purchase) => [purchase.purchase_id, purchase.records]));
     purchaseForm.renderSuggestions();
     if (switcher.active === "budget-ledger") budgetView.render();
   }
 
-  async function notifyBudget(ledgerIds) {
-    try {
-      await unwrap(getSupabaseClient().functions.invoke("command-budget-discord-notify", { body: { ledger_ids: ledgerIds } }));
-      return true;
-    } catch (error) {
-      console.error("Budget Discord notification failed", error);
-      return false;
-    }
+  async function loadFunds() {
+    if (can("budget.request")) fundDirectory = await rpc("budget_funds");
+    purchaseForm.renderSuggestions();
   }
+
+  const loadBudget = () => can("budget.view") ? loadLedger() : loadFunds();
 
   async function notifyPosted(ledgerId) {
     if (!ledgerId) return "";
     const notified = await notifyBudget([ledgerId]);
-    await loadLedger();
-    return notified ? "" : " Discord notification could not be sent.";
+    const fresh = await reloaded(loadBudget);
+    return `${notified ? "" : " Discord notification could not be sent."}${fresh ? "" : ` ${RELOAD_FAILED}`}`;
   }
 
   function reportNotification(messageElement, ledgerIds, successText, sent) {
@@ -99,31 +96,28 @@ export function createCommandNode({ viewEl, subNavEl, dialog, activeNodeNames, g
   }
 
   async function postLedgerEntries(entries, messageElement, submitButton, successText, afterPost) {
-    const fail = (text) => { messageElement.textContent = text; return false; };
-    if (!isFinanceUser()) return fail("FINANCE authority is required to modify the budget.");
+    const say = (text) => { messageElement.textContent = text; };
+    if (!isFinanceUser()) return say("FINANCE authority is required to modify the budget.");
     const validation = validateLedgerBatch(entries, ledgerRows, activeNodeNames);
-    if (!validation.valid) return fail(validation.errors.join(" "));
-    const userId = getAccess().userId;
-    if (!userId) return fail(SESSION_EXPIRED);
+    if (!validation.valid) return say(validation.errors.join(" "));
 
-    const batch = validation.entries.map((entry) => ({ id: crypto.randomUUID(), ...toLedgerEntry(entry), recorded_by: userId }));
+    const batch = validation.entries.map((entry) => ({ id: crypto.randomUUID(), ...toLedgerEntry(entry), recorded_by: getAccess().userId }));
     submitButton.disabled = true;
-    messageElement.textContent = "Posting…";
+    say("Posting…");
     try {
       await unwrap(getSupabaseClient().from("command_budget_ledger").insert(batch));
-      await loadLedger();
-      afterPost?.(batch);
-      const ledgerIds = batch.map((entry) => entry.id);
-      reportNotification(messageElement, ledgerIds, successText, await notifyBudget(ledgerIds));
-      return true;
     } catch (error) {
-      return fail(`Could not post to the budget ledger. ${error.message || "Try again."}`);
-    } finally {
       submitButton.disabled = false;
+      return say(`Could not post to the budget ledger. ${error.message || "Try again."}`);
     }
+    const fresh = await reloaded(loadLedger);
+    afterPost();
+    submitButton.disabled = false;
+    const ledgerIds = batch.map((entry) => entry.id);
+    reportNotification(messageElement, ledgerIds, fresh ? successText : RELOAD_FAILED, await notifyBudget(ledgerIds));
   }
 
-  const roster = createPersonnelRoster({ rootEl: sections.personnel, dialog, getSupabaseClient, getAccess });
+  const roster = createPersonnelRoster({ rootEl: sections.personnel, dialog, getSupabaseClient, rpc, getAccess });
   const budgetView = createBudgetView({
     rootEl: sections["budget-ledger"],
     dialog,
@@ -132,51 +126,36 @@ export function createCommandNode({ viewEl, subNavEl, dialog, activeNodeNames, g
     getPurchaseRecords: (purchaseId) => purchaseRecords.get(purchaseId) ?? [],
     getAgentName
   });
-  const modifyBudget = createModifyBudget({ rootEl: sections["modify-budget"], activeNodeNames, isFinanceUser, postLedgerEntries });
+  const modifyBudget = createModifyBudget({ rootEl: sections["modify-budget"], activeNodeNames, postLedgerEntries });
   const purchaseRequests = createPurchaseRequests({
     bodyEl: part(budgetFormEl, "purchase-requests"),
     messageEl: part(budgetFormEl, "purchase-message"),
     getSupabaseClient,
+    rpc,
     getAgentName,
     getUserId: () => getAccess().userId,
     isFinanceUser,
     notifyPosted,
     onLoad: () => { if (!viewEl.hidden) switcher.show(subNavEl); }
   });
-
-  async function loadRequestLog() {
-    requestLogEl.hidden = !can("budget.view") && !can("budget.request");
-    if (!requestLogEl.hidden) await purchaseRequests.load();
-  }
-
   const purchaseForm = createPurchaseForm({
     rootEl: budgetFormEl,
-    fundListEl: part(sections["modify-budget"], "fund-suggestions"),
     activeNodeNames,
-    getSupabaseClient,
+    rpc,
     isFinanceUser,
-    canSubmitRequest,
     getLedgerRows: () => ledgerRows,
     getFunds,
     getOpenCommitments: () => openCommitments,
-    getFundSummary: (fundCode) => budgetSummary.rows.find((row) => row.fund_code === normalizeCode(fundCode)),
     postLedgerEntries,
     notifyPosted,
-    reloadPurchaseRequests: loadRequestLog
+    reloadPurchaseRequests: purchaseRequests.load
   });
 
   return {
     async load() {
-      if (can("personnel.view")) await roster.load();
-      if (can("budget.view")) {
-        await loadAgentNames();
-        await loadLedger();
-      } else {
-        if (canSubmitRequest()) fundDirectory = await unwrap(getSupabaseClient().rpc("budget_funds")) ?? [];
-        purchaseForm.renderSuggestions();
-      }
+      await Promise.all([can("personnel.view") && roster.load(), can("budget.view") && loadAgentNames(), loadBudget()]);
       if (isFinanceUser()) modifyBudget.ensureRows();
-      await loadRequestLog();
+      if (can("budget.request") || isFinanceUser()) await purchaseRequests.load();
     },
     reset() {
       roster.reset();

@@ -9,4 +9,11 @@ export const reloadIfRefused = (load) => (error) => {
   throw error;
 };
 
-export const firstRow = (data) => Array.isArray(data) ? data[0] : data;
+export const RELOAD_FAILED = "Saved, but the Terminal could not reload. Refresh the page to see the change.";
+export const reloaded = (load) => load().then(() => true, console.error);
+
+export async function notifyDiscord(client, name, body) {
+  const { error } = await client.functions.invoke(name, { body });
+  if (error) console.error(`${name} failed`, error);
+  return !error;
+}

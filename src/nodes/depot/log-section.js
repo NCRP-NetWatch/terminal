@@ -2,8 +2,8 @@ import { cell, compose, countStrip, element, keyList, noteRow, part, rowGroup, t
 import { getWorldDateLabel, getWorldTimeLabel } from "../../rules/dates.js";
 import { plural } from "../../rules/format.js";
 import { setOptions } from "../../ui/fields.js";
-import { ACTION_TONES, LOG_VIEWS, categoryName, describeOrder, filterLog, logChanges, logReason, mergeLog, withCount, withSerial } from "../../rules/armory.js";
-import { itemLink, orderLink, thumbnail } from "./item-fields.js";
+import { ACTION_TONES, LOG_VIEWS, agentLabel, categoryName, describeOrder, filterLog, logChanges, logReason, mergeLog, withCount, withSerial } from "../../rules/armory.js";
+import { itemLink, ledgerItem, orderLink } from "./item-fields.js";
 
 const STATS = [["Added", "ADDED"], ["Issued", "ISSUED"], ["Returned", "RETURNED"], ["Removed", "REMOVED"]];
 
@@ -12,9 +12,9 @@ function stockShift(from, to) {
   return toned(element("span", "data-label", `${moved > 0 ? "+" : "−"}${Math.abs(moved)}`), moved > 0 ? "case" : "neutral");
 }
 
-export function createLogSection({ rootEl, data, getNotice, openItem, openOrder }) {
-  const searchEl = part(rootEl, "log-search");
-  const viewEl = part(rootEl, "log-view");
+export function createLogSection({ rootEl, data, openItem, openOrder }) {
+  const searchEl = part(rootEl, "search");
+  const viewEl = part(rootEl, "view");
   const tableEl = part(rootEl, "list");
 
   function changeLine({ label, from, to }) {
@@ -26,21 +26,15 @@ export function createLogSection({ rootEl, data, getNotice, openItem, openOrder 
     const order = data.orders.find(({ id }) => id === entry.item_id);
     const item = data.items.find(({ id }) => id === (order ?? entry).item_id);
     const tone = ACTION_TONES[entry.action];
-    const name = withCount(entry.item_name, entry.units);
     const time = element("time", "", getWorldTimeLabel(entry.created_at));
     time.dateTime = entry.created_at;
-    const changes = element("dl", "change-list");
-    keyList(changes, logChanges(entry).map(changeLine));
     return compose("tr", "",
       toned(cell(time, "log-time"), tone),
       cell(toned(element("span", "tag", entry.action), tone)),
-      cell(compose("div", "ledger-item",
-        thumbnail(entry.item_name, entry.item_category),
-        compose("div", "ledger-name", element("strong", "", item ? itemLink(item, name, openItem) : name), element("small", "", withSerial(categoryName(entry.item_category), entry.serials.join(", "))))
-      )),
-      cell(changes),
+      ledgerItem(entry.item_name, entry.item_category, itemLink(item, withCount(entry.item_name, entry.units), openItem), withSerial(categoryName(entry.item_category), entry.serials.join(", "))),
+      cell(keyList(element("dl", "change-list"), logChanges(entry).map(changeLine))),
       cell(logReason(entry) ?? ""),
-      cell(entry.actor_name ?? "Unknown agent")
+      cell(agentLabel(entry.actor_name))
     );
   }
 
@@ -49,7 +43,7 @@ export function createLogSection({ rootEl, data, getNotice, openItem, openOrder 
     const days = Map.groupBy(shown, (entry) => getWorldDateLabel(entry.created_at));
     const columns = tableEl.tHead.rows[0].cells.length;
     const groups = [...days].map(([label, entries]) => rowGroup({ label, count: plural(entries.length, "change"), columns }, mergeLog(entries).map(logRow)));
-    const empty = compose("tbody", "", noteRow(getNotice() || (data.log.length ? "No changes match this view." : "No changes recorded."), columns));
+    const empty = compose("tbody", "", noteRow(data.notice || (data.log.length ? "No changes match this view." : "No changes recorded."), columns));
     countStrip([["Changes", shown.length], ...STATS.map(([label, action]) => [label, shown.filter((entry) => entry.action === action).length])], part(rootEl, "stats"));
     tableEl.replaceChildren(tableEl.tHead, ...(groups.length ? groups : [empty]));
   }

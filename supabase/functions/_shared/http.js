@@ -38,14 +38,14 @@ export async function startCallerRequest(request, webhookEnvName, notConfiguredM
   const payload = await readJson(request);
   if (payload === undefined) return fail("Invalid JSON payload", 400);
 
-  const asCaller = { apikey: anonKey, authorization };
+  const fetchAsCaller = (path) => fetch(`${supabaseUrl}${path}`, { headers: { apikey: anonKey, authorization } });
   return {
     payload,
     webhookUrl,
     respond: (body, status) => jsonResponse(body, status, corsHeaders),
-    fetchAsCaller: (path, init = {}) => fetch(`${supabaseUrl}${path}`, { ...init, headers: { ...asCaller, ...init.headers } }),
+    fetchAsCaller,
     async getUser() {
-      const response = await fetch(`${supabaseUrl}/auth/v1/user`, { headers: asCaller });
+      const response = await fetchAsCaller("/auth/v1/user");
       return response.ok ? response.json() : null;
     }
   };

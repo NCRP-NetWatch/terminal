@@ -1,11 +1,12 @@
 import { card, linkButton, part } from "./ui/dom.js";
-import { reloadIfRefused, unwrap } from "./db.js";
+import { removalForm } from "./ui/forms.js";
+import { RELOAD_FAILED, reloadIfRefused, reloaded, unwrap } from "./db.js";
 import { getWorldDateLabel } from "./rules/dates.js";
 
 const LOADING = "Loading announcements…";
 const FAILED = "Could not load announcements.";
 
-export function createAnnouncements({ rootEl, dialog, getSupabaseClient, can }) {
+export function createAnnouncements({ rootEl, dialog, getSupabaseClient, rpc, can }) {
   const listEl = part(rootEl, "announcement-list");
   const noteEl = part(rootEl, "announcement-note");
   const postEl = part(rootEl, "announcement-post");
@@ -49,9 +50,9 @@ export function createAnnouncements({ rootEl, dialog, getSupabaseClient, can }) 
   }
 
   async function change(name, args) {
-    await unwrap(getSupabaseClient().rpc(name, args)).catch(reloadIfRefused(load));
-    const loaded = await load().then(() => true, console.error);
-    const saved = loaded && announcements.find(({ id }) => id === args.p_id);
+    await rpc(name, args).catch(reloadIfRefused(load));
+    if (!await reloaded(load)) return RELOAD_FAILED;
+    const saved = announcements.find(({ id }) => id === args.p_id);
     if (saved) openAnnouncement(saved);
     else dialog.close();
   }
@@ -70,15 +71,7 @@ export function createAnnouncements({ rootEl, dialog, getSupabaseClient, can }) 
     });
   }
 
-  function openRemove(entry) {
-    open(entry.title, {
-      type: "form",
-      submitLabel: "Remove announcement",
-      note: "Remove this announcement from Home? A copy stays in the database.",
-      fields: [],
-      onSubmit: () => change("announcement_remove", { p_id: entry.id, p_seen: entry.updated_at })
-    });
-  }
+  const openRemove = (entry) => open(entry.title, removalForm("announcement", "Home", () => change("announcement_remove", { p_id: entry.id, p_seen: entry.updated_at })));
 
   function openAnnouncement(entry) {
     open(entry.title,

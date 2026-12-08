@@ -1,4 +1,4 @@
-import { ARMORY_CATEGORIES, ORDER_KINDS, describeOrder, groupModels, modelKey, personOptions, unitLabel, withCount, withSerial } from "../../rules/armory.js";
+import { ARMORY_CATEGORIES, ORDER_KINDS, agentLabel, describeOrder, groupModels, isBuild, modelKey, modelUnits, personOptions, requesterName, unitLabel, withCount, withSerial } from "../../rules/armory.js";
 import { formatList } from "../../rules/format.js";
 import { showField } from "../../ui/forms.js";
 import { createKnownFill, purchaseField } from "./item-fields.js";
@@ -6,12 +6,10 @@ import { toOptions, wholeNumber } from "./stock-section.js";
 
 const WORK_LENGTH = 500;
 const WORK_FIELD = { name: "details", label: "Work", type: "textarea", rows: 3, maxLength: WORK_LENGTH, required: true };
-export const isBuild = ({ kind }) => kind === "BUILD";
-export const modelUnits = (data, name) => data.items.filter((item) => modelKey(item.name) === modelKey(name));
 
 function assigneeField(people, { assigned_to: value, assignee_name: name }) {
   const missing = value && !people.some((person) => person.user_id === value);
-  return { name: "assignee", label: "Assigned to", type: "select", value: value ?? "", options: [{ value: "", label: "Unassigned" }, ...(missing ? [{ value, label: name ?? "Unknown agent" }] : []), ...personOptions(people)] };
+  return { name: "assignee", label: "Assigned to", type: "select", value: value ?? "", options: [{ value: "", label: "Unassigned" }, ...(missing ? [{ value, label: agentLabel(name) }] : []), ...personOptions(people)] };
 }
 
 const quantityField = (value) => ({ name: "quantity", label: "Quantity", type: "number", min: 1, max: 50, step: 1, value: String(value) });
@@ -43,27 +41,27 @@ function showUnits(form, items, model) {
 
 export function openOrderForm({ section, data, rpc, item, onOpened }) {
   const fillKnown = createKnownFill(data);
-  const units = item ? modelUnits(data, item.name) : data.items;
+  const units = item ? modelUnits(data.items, item.name) : data.items;
   const repairs = item?.requests.filter(({ kind }) => kind === "REPAIR") ?? [];
-  const kinds = item ? ORDER_KINDS.filter((kind) => !isBuild({ kind: kind.id })).reverse() : ORDER_KINDS;
-  const draft = { kind: kinds[0].id, units: item ? [{ item_id: item.id }] : [], details: repairs.map(({ reason }) => reason).join("\n").slice(0, WORK_LENGTH) };
+  const kinds = item ? ORDER_KINDS.filter(({ id }) => id !== "BUILD").reverse() : ORDER_KINDS;
+  const draft = { units: item ? [{ item_id: item.id }] : [], details: repairs.map(({ reason }) => reason).join("\n").slice(0, WORK_LENGTH) };
   section.openChange(item ? withSerial(item.name, item.serial) : "Open work order", {
     code: item && "WORK ORDER",
     submitLabel: "Open work order",
     note: [
       item?.orders.length ? `${formatList(item.orders.map(describeOrder))} already open on this item.` : "",
-      repairs.length ? `Opening a repair order approves the request from ${formatList(repairs.map((request) => request.requester_name ?? "Unnamed agent"))}.` : ""
+      repairs.length ? `Opening a repair order approves the request from ${formatList(repairs.map(requesterName))}.` : ""
     ].filter(Boolean).join(" "),
     reasonLabel: null,
     fields: [
       { name: "kind", label: "Type", type: "select", options: toOptions(kinds) },
       ...(item ? [] : [
-        { name: "model", label: "Item", type: "select", options: [{ value: "", label: "Choose item" }, ...groupModels(units, units).map((model) => ({ value: model.key, label: withCount(model.name, model.units.length) }))] },
+        { name: "model", label: "Item", type: "select", options: [{ value: "", label: "Choose item" }, ...groupModels(units, units).map((model) => ({ value: model.key, label: withCount(model.name, model.units.length) }))], required: true },
         { name: "category", label: "Category", type: "select", options: toOptions(ARMORY_CATEGORIES) },
-        { name: "name", label: "Item to build", list: "depotItemSuggestions", maxLength: 80 },
+        { name: "name", label: "Item to build", list: "depotItemSuggestions", maxLength: 80, required: true },
         quantityField(1)
       ]),
-      ...orderFields(data, { ...draft, kind: "" }, units)
+      ...orderFields(data, draft, units)
     ],
     onChange: (values, form) => {
       if (item) return;
@@ -75,8 +73,6 @@ export function openOrderForm({ section, data, rpc, item, onOpened }) {
     },
     run: async (values) => {
       const build = isBuild(values);
-      if (build && !values.name) throw new Error("Enter the item to build.");
-      if (!build && !item && !values.model) throw new Error("Choose an item.");
       const id = await rpc("armory_order_open", { p_kind: values.kind, ...orderArgs(build, values, units.map((unit) => unit.id)), ...(build ? { p_category: values.category, p_name: values.name } : {}) });
       onOpened?.(id);
     },

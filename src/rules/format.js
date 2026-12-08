@@ -4,10 +4,11 @@ const eddies = (formatter) => (value) => `€$${formatter.format(Number(value) |
 export const formatEddies = eddies(new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }));
 export const formatCents = eddies(new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 export const formatCount = (value) => (Number(value) || 0).toLocaleString("en-US");
-export const formatMinutes = (value) => `${formatCount(value)} ${Number(value) === 1 ? "minute" : "minutes"}`;
 export const formatList = (values) => new Intl.ListFormat("en").format(values);
 export const clipText = (text, length) => text.length > length ? `${text.slice(0, length - 1).trimEnd()}…` : text;
-export const foldText = (value) => String(value ?? "").trim().toLocaleLowerCase();
+export const foldText = (value) => String(value ?? "").trim().toLowerCase();
+export const titleCase = (code) => `${code[0]}${code.slice(1).toLowerCase()}`;
+export const slugOf = (value) => foldText(value).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
 export function textMatcher(query) {
   const needle = foldText(query);
@@ -23,7 +24,7 @@ export function normalizeCode(value) {
 }
 
 export function plural(count, singular, pluralForm = `${singular}s`) {
-  return `${count} ${count === 1 ? singular : pluralForm}`;
+  return `${formatCount(count)} ${count === 1 ? singular : pluralForm}`;
 }
 
 export function sortByControl(rows, controlValue, { numericFields = [], valueOf = {}, tiebreak } = {}) {

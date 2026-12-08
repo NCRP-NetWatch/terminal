@@ -1,7 +1,7 @@
 import { renderNavButtons } from "../../ui/navigation.js";
 import { element, part } from "../../ui/dom.js";
 import { createControl } from "../../ui/fields.js";
-import { getBadgeFields, loadBadgeEntries, namespaceBadgeSvgIds, renderBadgeSvg } from "../../badges/badges.js";
+import { getBadgeFields, loadBadgeEntries, renderBadgeSvg } from "../../badges/badges.js";
 import { makeBadgeExportSvg, makePng } from "./badge-export.js";
 
 export function createBadgeSection({ rootEl, badgeNavEl, canExport }) {
@@ -15,7 +15,7 @@ export function createBadgeSection({ rootEl, badgeNavEl, canExport }) {
   let activeIndex = -1;
   let loading;
 
-  const getRenderedSvg = (item) => namespaceBadgeSvgIds(renderBadgeSvg(item.svgText, item.fieldValues));
+  const getRenderedSvg = (item) => renderBadgeSvg(item.svgText, item.fieldValues);
   const renderPreview = (item) => { previewEl.innerHTML = getRenderedSvg(item); };
 
   function renderFields(item) {
@@ -23,7 +23,7 @@ export function createBadgeSection({ rootEl, badgeNavEl, canExport }) {
     if (!tokens.length) return placeholderFieldsEl.replaceChildren(element("p", "form-note", "This badge has no bracketed fields to fill in."));
 
     item.fieldValues ??= {};
-    placeholderFieldsEl.replaceChildren(...tokens.map((token, index) => {
+    placeholderFieldsEl.replaceChildren(...tokens.map((token) => {
       const name = token.slice(1, -1);
       const label = element("label", "field", name);
       const input = createControl({
@@ -32,7 +32,6 @@ export function createBadgeSection({ rootEl, badgeNavEl, canExport }) {
         placeholder: `Enter ${name.toLowerCase()}`,
         value: item.fieldValues[token] ?? ""
       });
-      input.id = `badge-placeholder-${index}`;
       input.disabled = !canExport();
       input.addEventListener("input", () => {
         item.fieldValues[token] = input.value;
@@ -89,7 +88,9 @@ export function createBadgeSection({ rootEl, badgeNavEl, canExport }) {
       link.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (error) {
-      console.error("Could not download the badge as PNG", error);
+      console.error(error);
+      badgePromptEl.textContent = `Could not download the badge. ${error.message ?? "Try again."}`;
+      badgePromptEl.hidden = false;
     } finally {
       downloadBtn.disabled = false;
     }

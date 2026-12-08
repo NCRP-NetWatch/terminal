@@ -1,8 +1,8 @@
 const WORLD_YEAR_OFFSET = 51;
 const TIME_ZONE = "America/Los_Angeles";
-const WORLD_DATE_FORMATTER = new Intl.DateTimeFormat(undefined, { dateStyle: "long", timeZone: TIME_ZONE });
-const WORLD_DATETIME_FORMATTER = new Intl.DateTimeFormat(undefined, { year: "numeric", month: "long", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short", timeZone: TIME_ZONE });
-const WORLD_TIME_FORMATTER = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit", timeZoneName: "short", timeZone: TIME_ZONE });
+const WORLD_DATE_FORMATTER = new Intl.DateTimeFormat(undefined, { dateStyle: "long", numberingSystem: "latn", timeZone: TIME_ZONE });
+const WORLD_DATETIME_FORMATTER = new Intl.DateTimeFormat(undefined, { year: "numeric", month: "long", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short", numberingSystem: "latn", timeZone: TIME_ZONE });
+const WORLD_TIME_FORMATTER = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit", timeZoneName: "short", numberingSystem: "latn", timeZone: TIME_ZONE });
 const ISO_DATE_FORMATTER = new Intl.DateTimeFormat("en-CA", { timeZone: TIME_ZONE });
 const isDateOnly = (value) => /^\d{4}-\d{2}-\d{2}$/.test(String(value ?? "").trim());
 
@@ -12,19 +12,17 @@ function parseSourceDate(value) {
   return Number.isNaN(date.valueOf()) ? null : date;
 }
 
-function presentWorldDate(value, formatter, toIso) {
-  const sourceDate = parseSourceDate(value);
-  if (!sourceDate) return null;
-  const worldDate = new Date(sourceDate);
-  worldDate.setUTCFullYear(sourceDate.getUTCFullYear() + WORLD_YEAR_OFFSET);
-  return { iso: toIso(worldDate), label: formatter.format(worldDate) };
+const inWorldYear = (formatter, date) => formatter.formatToParts(date).map(({ type, value }) => type === "year" ? Number(value) + WORLD_YEAR_OFFSET : value).join("");
+
+function presentWorldDate(value, formatter) {
+  const date = parseSourceDate(value);
+  return date && { iso: inWorldYear(ISO_DATE_FORMATTER, date), label: inWorldYear(formatter, date) };
 }
 
 export const getWorldFiscalYear = () => Number(ISO_DATE_FORMATTER.format(new Date()).slice(0, 4)) + WORLD_YEAR_OFFSET;
 
-const getWorldDatePresentation = (value) => presentWorldDate(value, WORLD_DATE_FORMATTER, (date) => ISO_DATE_FORMATTER.format(date));
-export const getWorldDateTimePresentation = (value) => presentWorldDate(value, WORLD_DATETIME_FORMATTER, (date) => date.toISOString());
+const getWorldDatePresentation = (value) => presentWorldDate(value, WORLD_DATE_FORMATTER);
+export const getWorldDateTimePresentation = (value) => presentWorldDate(value, WORLD_DATETIME_FORMATTER);
 export const getWorldStampPresentation = (value) => isDateOnly(value) ? getWorldDatePresentation(value) : getWorldDateTimePresentation(value);
 export const getWorldDateLabel = (value, fallback = value ?? "") => getWorldDatePresentation(value)?.label ?? fallback;
-export const getWorldTimeLabel = (value) => presentWorldDate(value, WORLD_TIME_FORMATTER, String)?.label ?? value;
-export const getWorldDateSortValue = (value) => parseSourceDate(value)?.valueOf() ?? null;
+export const getWorldTimeLabel = (value) => presentWorldDate(value, WORLD_TIME_FORMATTER)?.label ?? value;

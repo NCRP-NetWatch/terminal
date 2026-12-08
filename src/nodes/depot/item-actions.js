@@ -1,9 +1,9 @@
 import { linkButton, readout } from "../../ui/dom.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
-import { describeOrder, describeRequest, holderLabel, mayHold, rankLimitLabel, withSerial } from "../../rules/armory.js";
+import { describeOrder, describeRequest, holderLabel, mayHold, modelUnits, rankLimitLabel, withSerial } from "../../rules/armory.js";
 import { assignItem, openIssueForm } from "./issue-form.js";
 import { createKnownFill, itemArgs, itemFields, orderLink, placeOf } from "./item-fields.js";
-import { modelUnits, openOrderForm } from "./order-form.js";
+import { openOrderForm } from "./order-form.js";
 
 const REQUEST_NOTES = {
   ISSUE: "DEPOT flag holders review requests and choose which unit to issue.",
@@ -44,7 +44,7 @@ export function createItemActions({ groups, data, rpc, canManage, canRequest, ge
   }
 
   function openEdit(item) {
-    const count = modelUnits(data, item.name).length;
+    const count = modelUnits(data.items, item.name).length;
     openChange(item, {
       submitLabel: "Save item",
       note: "Correct the item's details. Changes are recorded in the depot log.",
@@ -84,8 +84,8 @@ export function createItemActions({ groups, data, rpc, canManage, canRequest, ge
 
   function requestActions(item) {
     const { userId, rank } = getAccess();
-    const open = { ISSUE: item.assigned_to !== userId && mayHold(data.ranks, rank, item), REPAIR: true };
-    return Object.keys(open).filter((kind) => open[kind] && !item.requests.some((request) => request.kind === kind)).map((kind) => [`Request ${kind.toLowerCase()}`, () => openRequestForm(item, kind)]);
+    const kinds = item.assigned_to !== userId && mayHold(data.ranks, rank, item) ? ["ISSUE", "REPAIR"] : ["REPAIR"];
+    return kinds.filter((kind) => !item.requests.some((request) => request.kind === kind)).map((kind) => [`Request ${kind.toLowerCase()}`, () => openRequestForm(item, kind)]);
   }
 
   function holderWarning(item) {

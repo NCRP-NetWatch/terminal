@@ -40,20 +40,19 @@ export function createEntryTable({
   columns,
   addButton,
   countEl,
-  maxRows = Infinity,
+  maxRows,
   initialRows = 1,
   removable = false,
   defaults = () => ({}),
   onRowCreate,
-  onChange,
-  onLimit
+  onChange
 }) {
   const fields = columns.flatMap(columnFields);
   const rows = [];
 
   function updateCount() {
     if (countEl) countEl.textContent = `${rows.length} / ${maxRows} rows`;
-    if (addButton) addButton.disabled = rows.length >= maxRows;
+    addButton.disabled = rows.length >= maxRows;
   }
 
   function readValues(row) {
@@ -61,22 +60,21 @@ export function createEntryTable({
   }
 
   function removeRow(row) {
-    if (rows.length <= 1) return;
     rows.splice(rows.indexOf(row), 1);
     row.el.remove();
+    if (!rows.length) return addRow();
     updateCount();
     onChange?.(api.rows());
   }
 
   function addRow() {
-    if (rows.length >= maxRows) return onLimit?.(maxRows);
     const number = rows.length + 1;
     const initial = defaults();
     const row = { el: element("tr"), inputs: {} };
     for (const column of columns) {
       const td = element("td");
       for (const field of columnFields(column)) {
-        row.inputs[field.name] = createControl(field, { value: initial[field.name] ?? field.value, label: `Row ${number} ${field.label}` });
+        row.inputs[field.name] = createControl(field, { value: initial[field.name], label: `Row ${number} ${field.label}` });
         td.append(row.inputs[field.name]);
       }
       row.el.append(td);
@@ -85,7 +83,7 @@ export function createEntryTable({
     for (const type of ["input", "change"]) row.el.addEventListener(type, () => onChange?.(api.rows()));
     rows.push(row);
     bodyEl.append(row.el);
-    onRowCreate?.(row);
+    onRowCreate(row);
     updateCount();
     onChange?.(api.rows());
   }
@@ -98,20 +96,20 @@ export function createEntryTable({
 
   const api = {
     clear,
-    reset(count = initialRows) {
+    reset() {
       clear();
-      for (let index = 0; index < count; index += 1) addRow();
+      for (let index = 0; index < initialRows; index += 1) addRow();
     },
     ensureRows() {
       if (!rows.length) api.reset();
     },
     rows: () => rows.map((row) => ({ ...row, values: readValues(row) })),
     setDisabled(disabled) {
-      if (addButton) addButton.disabled = disabled || rows.length >= maxRows;
+      addButton.disabled = disabled || rows.length >= maxRows;
     }
   };
 
-  addButton?.addEventListener("click", () => addRow());
+  addButton.addEventListener("click", addRow);
   updateCount();
   return api;
 }

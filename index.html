@@ -19,10 +19,10 @@
       <form id="agentNameForm" class="stack agent-name-form" hidden>
         <label for="agentNameInput">Agent Name</label>
         <input id="agentNameInput" name="agent_name" type="text" maxlength="40" autocomplete="off" required />
-        <small class="form-note">Use the name other personnel should see; it cannot be changed after you save it. Ranks and node access are assigned by personnel with the COMMAND designation.</small>
-        <button id="saveAgentName" class="button-primary button-block" type="submit">Save Agent Name</button>
+        <small class="form-note">Use the name other personnel should see; it cannot be changed after you save it. Ranks and node access are assigned by COMMAND flag holders.</small>
+        <button id="saveAgentName" class="button-primary" type="submit">Save Agent Name</button>
       </form>
-      <button id="discordSignIn" class="button-primary button-block" type="button">Continue with Discord</button>
+      <button id="discordSignIn" class="button-primary" type="button">Continue with Discord</button>
       <button id="authSignOut" class="link-button auth-signout" type="button" hidden>Disconnect</button>
     </section>
   </main>
@@ -101,7 +101,7 @@
                 <button class="button-primary" type="submit" data-part="submit">Submit trace batch</button>
               </div>
             </div>
-            <p class="status-line" data-part="recorder-message" role="status" aria-live="polite"></p>
+            <p class="status-line" data-part="recorder-message" role="status"></p>
           </form>
 
           <aside class="panel" aria-labelledby="watchtowerStatusKeyTitle">
@@ -120,8 +120,8 @@
           <p class="intro">Choose a name to open its file. Targets marked * have notes on record.</p>
         </div>
         <div class="filter-bar">
-          <input class="field-search" data-part="search" name="trace_search" type="search" autocomplete="off" aria-label="Search trace database" placeholder="Search name, affiliation, traces, or status…" />
-          <label>Sort by <select id="dbSort" class="field-compact" data-part="sort" autocomplete="off" aria-label="Sort trace database">
+          <input class="field-search" data-part="search" name="trace_search" type="search" autocomplete="off" aria-label="Search trace database" placeholder="Search name, affiliation, status, or notes…" />
+          <label>Sort by <select class="field-compact" data-part="sort" name="trace_sort" autocomplete="off">
             <option value="name-asc">Name (A–Z)</option>
             <option value="name-desc">Name (Z–A)</option>
             <option value="affiliation-asc">Affiliation (A–Z)</option>
@@ -162,7 +162,7 @@
         </div>
         <div class="stat-row">
           <dl class="stat-strip" data-part="stats" aria-live="polite"></dl>
-          <p class="status-line" data-part="status" role="status" aria-live="polite"></p>
+          <p class="status-line" data-part="status" role="status"></p>
         </div>
         <div class="split-layout inspect-layout">
           <div class="slot-grid" data-part="list"></div>
@@ -178,8 +178,8 @@
           <p class="intro">Every item, vehicle, part, and work order change, newest first (latest 500). Search by item, serial, work order, agent, action, or reason to trace a history.</p>
         </div>
         <div class="filter-bar">
-          <input class="field-search" data-part="log-search" name="depot_log_search" type="search" autocomplete="off" aria-label="Search depot log" placeholder="Search item, serial, agent, action, or reason…" />
-          <label>Show <select class="field-compact" data-part="log-view" name="depot_log_view" autocomplete="off"></select></label>
+          <input class="field-search" data-part="search" name="depot_log_search" type="search" autocomplete="off" aria-label="Search depot log" placeholder="Search item, serial, agent, action, or reason…" />
+          <label>Show <select class="field-compact" data-part="view" name="depot_log_view" autocomplete="off"></select></label>
         </div>
         <div class="stat-row"><dl class="stat-strip" data-part="stats" aria-live="polite"></dl></div>
         <div class="table-wrap">
@@ -203,7 +203,7 @@
         </div>
         <div class="stat-row">
           <dl class="stat-strip" data-part="stats" aria-live="polite"></dl>
-          <p class="status-line" data-part="status" role="status" aria-live="polite"></p>
+          <p class="status-line" data-part="status" role="status"></p>
         </div>
         <div class="split-layout inspect-layout bay-layout" data-part="bay">
           <div data-part="stage"></div>
@@ -226,7 +226,7 @@
         </div>
         <div class="stat-row">
           <dl class="stat-strip" data-part="stats" aria-live="polite"></dl>
-          <p class="status-line" data-part="status" role="status" aria-live="polite"></p>
+          <p class="status-line" data-part="status" role="status"></p>
         </div>
         <div data-part="empty"></div>
         <div class="table-wrap" data-part="ledger">
@@ -249,7 +249,7 @@
         </div>
         <div class="stat-row">
           <dl class="stat-strip" data-part="stats" aria-live="polite"></dl>
-          <p class="status-line" data-part="status" role="status" aria-live="polite"></p>
+          <p class="status-line" data-part="status" role="status"></p>
         </div>
         <div class="table-wrap">
           <table aria-label="Depot requests">
@@ -273,7 +273,7 @@
         </div>
         <div class="stat-row">
           <dl class="stat-strip" data-part="stats" aria-live="polite"></dl>
-          <p class="status-line" data-part="status" role="status" aria-live="polite"></p>
+          <p class="status-line" data-part="status" role="status"></p>
         </div>
         <div class="journal">
           <div class="journal-list" data-part="list"></div>
@@ -298,7 +298,7 @@
             <h3 id="placeholderTitle" class="block-heading">PERSONALIZE BADGE</h3>
             <p class="form-note">Fill in the bracketed fields to update the preview.</p>
             <div class="field-grid" data-part="badge-fields"></div>
-            <button class="button-primary button-block" type="button" data-part="download" data-icon="download">Download badge</button>
+            <button class="button-primary" type="button" data-part="download" data-icon="download">Download badge</button>
           </section>
         </div>
       </section>
@@ -309,7 +309,7 @@
             <h2 id="documentsTitle" class="node-title">DOCUMENTS</h2>
           </div>
         </div>
-        <div class="document-content" data-part="documents" aria-live="polite"></div>
+        <div data-part="documents"></div>
       </section>
       <section data-section="instruction" hidden aria-labelledby="instructionTitle">
         <div class="section-head">
@@ -332,9 +332,9 @@
             <p class="kicker">COMMAND // PERSONNEL AUTHORITY</p>
             <h2 id="personnelRosterTitle" class="node-title">PERSONNEL ROSTER</h2>
           </div>
-          <p class="intro">Each rank change is announced on Discord. Choosing Unassigned clears a rank and removes Terminal access. Choose an agent to see their access history and change any flags you may assign.</p>
+          <p class="intro">Rank, flag, and name changes are announced on Discord. Choosing Unassigned clears a rank and removes Terminal access. Choose an agent to see their access history and change any flags you may assign.</p>
         </div>
-        <p class="status-line" data-part="roster-status" role="status" aria-live="polite"></p>
+        <p class="status-line" data-part="roster-status" role="status"></p>
         <div class="split-layout">
           <div class="table-wrap">
             <table aria-label="Personnel roster">
@@ -357,16 +357,16 @@
           </div>
         </div>
         <div class="filter-bar">
-          <label>Fund <input class="field-compact" data-part="budget-fund" name="fund_filter" list="budgetFundSuggestions" autocomplete="off" placeholder="All funds"></label>
-          <input class="field-search" data-part="budget-search" name="fund_search" type="search" autocomplete="off" aria-label="Search budget funds" placeholder="Search fund or NODE…">
-          <label>Sort by <select id="budgetSort" class="field-compact" data-part="budget-sort" autocomplete="off" aria-label="Sort budget funds">
+          <label>Fund <input class="field-compact" data-part="budget-fund" name="fund_filter" list="budgetFundSuggestions" autocomplete="off" placeholder="All funds" /></label>
+          <input class="field-search" data-part="budget-search" name="fund_search" type="search" autocomplete="off" aria-label="Search budget funds" placeholder="Search fund or NODE…" />
+          <label>Sort by <select class="field-compact" data-part="budget-sort" name="budget_sort" autocomplete="off">
             <option value="fund_code-asc">Fund (A–Z)</option>
             <option value="available-asc">Available Funds (lowest first)</option>
             <option value="available-desc">Available Funds (highest first)</option>
           </select></label>
         </div>
         <dl class="stat-strip" data-part="budget-totals" aria-live="polite"></dl>
-        <p class="status-line" data-part="budget-status" role="status" aria-live="polite"></p>
+        <p class="status-line" data-part="budget-status" role="status"></p>
         <div class="table-wrap">
           <table aria-label="Budget ledger">
             <thead><tr><th scope="col">Fund</th><th scope="col">NODE</th><th scope="col">Cash Balance</th><th scope="col">Held Funds</th><th scope="col">Available Funds</th><th scope="col">Status</th></tr></thead>
@@ -398,21 +398,21 @@
                 </select>
               </label>
               <div class="field-grid field-wide" data-part="new-purchase-fields">
-                <label class="field">Fund <input class="field-compact" name="fund_code" list="purchaseFundSuggestions" autocomplete="off" maxlength="40" required></label>
+                <label class="field">Fund <input class="field-compact" name="fund_code" list="purchaseFundSuggestions" autocomplete="off" maxlength="40" required /></label>
                 <label class="field">NODE <select class="field-compact" name="division" autocomplete="off" required></select></label>
-                <label class="field">OBJCODE <input class="field-compact" name="object_code" list="budgetObjectSuggestions" autocomplete="off" required></label>
+                <label class="field">OBJCODE <input class="field-compact" name="object_code" list="budgetObjectSuggestions" autocomplete="off" maxlength="80" required /></label>
               </div>
-              <label class="field field-wide" data-part="existing-purchase-field" hidden>Open Hold <select class="field-compact" name="open_purchase" autocomplete="off"></select></label>
-              <label class="field">Amount (€$) <input class="field-compact" name="amount" type="number" autocomplete="off" min="0.01" step="0.01" required></label>
-              <label class="field">Reason <input class="field-compact" name="reason" autocomplete="off" maxlength="500" required></label>
+              <label class="field field-wide" hidden>Open Hold <select class="field-compact" name="open_purchase" autocomplete="off" disabled required></select></label>
+              <label class="field">Amount (€$) <input class="field-compact" name="amount" type="number" autocomplete="off" min="0.01" step="0.01" required /></label>
+              <label class="field">Reason <input class="field-compact" name="reason" autocomplete="off" maxlength="500" required /></label>
             </div>
-            <p class="status-line" data-part="purchase-summary" role="status" aria-live="polite"></p>
+            <p class="status-line" data-part="purchase-summary" role="status"></p>
             <div class="form-actions">
               <div class="button-row">
                 <button class="button-primary" data-part="purchase-submit" type="submit">Hold funds</button>
               </div>
             </div>
-            <p class="status-line" data-part="purchase-message" role="status" aria-live="polite"></p>
+            <p class="status-line" data-part="purchase-message" role="status"></p>
           </form>
           <div class="key-stack">
             <aside class="panel" aria-labelledby="budgetActionKeyTitle">
@@ -432,7 +432,7 @@
             </aside>
           </div>
         </div>
-        <section class="log-block" data-part="purchase-request-log" hidden aria-labelledby="budgetRequestsTitle">
+        <section class="log-block" aria-labelledby="budgetRequestsTitle">
           <h3 id="budgetRequestsTitle" class="block-heading">BUDGET REQUESTS</h3>
           <div class="table-wrap">
             <table aria-label="Budget requests">
@@ -464,7 +464,7 @@
               <button class="button-primary" type="submit" data-part="ledger-submit">Save changes</button>
             </div>
           </div>
-          <p class="status-line" data-part="ledger-entry-message" role="status" aria-live="polite"></p>
+          <p class="status-line" data-part="ledger-entry-message" role="status"></p>
         </form>
       </section>
     </section>

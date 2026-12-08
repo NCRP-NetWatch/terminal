@@ -18,15 +18,15 @@ export function renderNavButtons(navEl, items, { activeId, onSelect }) {
   }));
 }
 
-export function createSectionSwitcher({ sections, items, can = () => true, getCount = () => 0, getStats = () => [], onShow }) {
+export function createSectionSwitcher({ sections, items, can, getCount = () => 0, getStats, onShow }) {
   let active;
-  const available = () => items.filter((item) => !item.capability || [item.capability].flat().some(can)).sort((a, b) => compareText(a.label, b.label));
+  const available = () => items.filter((item) => [item.capability].flat().some(can)).sort((a, b) => compareText(a.label, b.label));
 
   function select(id) {
     const options = available();
     active = options.some((item) => item.id === id) ? id : options[0]?.id;
     showOnly(sections, active);
-    onShow?.(active);
+    onShow(active);
   }
 
   return {

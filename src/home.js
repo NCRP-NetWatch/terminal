@@ -1,5 +1,5 @@
-import { getRankTone, loadBadge, loadGatehouseSvg, namespaceBadgeSvgIds, renderBadgeSvg } from "./badges/badges.js";
-import { button, card, compose, element, part, tagList, toned } from "./ui/dom.js";
+import { getRankTone, loadBadge, loadGatehouseSvg, renderBadgeSvg } from "./badges/badges.js";
+import { button, card, compose, element, flagTags, part, toned } from "./ui/dom.js";
 import { getWorldDateLabel, getWorldTimeLabel } from "./rules/dates.js";
 
 export function createHome({ viewEl, getAccess, getController, openNode, loadNode }) {
@@ -19,14 +19,14 @@ export function createHome({ viewEl, getAccess, getController, openNode, loadNod
     write("rank", access.rank);
     write("name", access.agentName);
     toned(part(viewEl, "title"), getRankTone(access.rankKey));
-    part(viewEl, "flags").replaceChildren(...(access.flags.length ? [tagList(access.flags.map((label) => ({ label, tone: "case" })))] : []));
+    part(viewEl, "flags").replaceChildren(...(access.flags.length ? [flagTags(access.flags)] : []));
   }
 
   async function renderBadge(access) {
     badgeEl.hidden = true;
     const badge = access.rankKey && await loadBadge(access.rankKey);
     if (!badge || access !== getAccess()) return;
-    badgeEl.innerHTML = namespaceBadgeSvgIds(renderBadgeSvg(badge.svgText, { "[AGENT NAME]": access.agentName }));
+    badgeEl.innerHTML = renderBadgeSvg(badge.svgText, { "[AGENT NAME]": access.agentName });
     badgeEl.setAttribute("aria-label", `${access.rank} badge for ${access.agentName}`);
     badgeEl.hidden = false;
   }
@@ -56,14 +56,9 @@ export function createHome({ viewEl, getAccess, getController, openNode, loadNod
     return shaft;
   }
 
-  function retone(node, tone) {
-    delete node.dataset.tone;
-    toned(node, tone);
-  }
-
   function setNotice({ shaft, noticeEl }, text, tone, onclick) {
     Object.assign(noticeEl, { hidden: !text, textContent: text, onclick });
-    for (const node of [shaft, noticeEl]) retone(node, text && tone);
+    for (const node of [shaft, noticeEl]) toned(node, text && tone);
   }
 
   const setBusy = (nodeId, busy) => { shafts.get(nodeId).shaft.ariaBusy = String(busy); };
@@ -88,7 +83,7 @@ export function createHome({ viewEl, getAccess, getController, openNode, loadNod
       floors.forEach(({ reading: [label, value] = [], waiting: count }, index) => {
         const floorEl = entry.floorEls[index];
         floorEl.lastChild.replaceChildren(...(label ? [element("b", "", value), element("span", "data-label", label)] : []));
-        retone(floorEl, count && "warning");
+        toned(floorEl, count && "warning");
       });
       setNotice(entry, waiting ? `${waiting} pending` : "", "warning", () => openNode(nodeId, floors.find((floor) => floor.waiting).id));
       setBusy(nodeId, false);

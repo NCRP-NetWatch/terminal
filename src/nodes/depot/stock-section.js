@@ -1,7 +1,7 @@
 import { renderNavButtons } from "../../ui/navigation.js";
 import { countStrip, element, linkButton, part, stage } from "../../ui/dom.js";
 import { setOptions } from "../../ui/fields.js";
-import { reloadIfRefused } from "../../db.js";
+import { RELOAD_FAILED, reloadIfRefused, reloaded } from "../../db.js";
 import { filterStock, toHistoryNote } from "../../rules/armory.js";
 
 const REASON_FIELD = { name: "reason", label: "Reason", type: "textarea", maxLength: 500, required: true };
@@ -41,7 +41,7 @@ export function createPicker({ keyOf, onPick }) {
   };
 }
 
-export function createStockSection({ rootEl, dialog, data, rpc, canManage, getAccess, getNotice, refresh, noun, intros, all, groups, views, search, searchFields, getRows, stats, draw, onAdd }) {
+export function createStockSection({ rootEl, dialog, data, rpc, canManage, getAccess, refresh, noun, intros, all, groups, views, search, searchFields, getRows, stats, draw, onAdd }) {
   const navEl = part(rootEl, "groups");
   const searchEl = part(rootEl, "search");
   const viewEl = part(rootEl, "view");
@@ -58,15 +58,7 @@ export function createStockSection({ rootEl, dialog, data, rpc, canManage, getAc
     entry?.focus({ preventScroll: true });
   }
 
-  async function settle(message) {
-    try {
-      await refresh();
-      setStatus(message);
-    } catch (error) {
-      console.error(error);
-      setStatus("Saved, but the depot could not reload. Refresh the page to see the change.");
-    }
-  }
+  const settle = async (message) => setStatus(await reloaded(refresh) ? message : RELOAD_FAILED);
 
   function openChange(title, { code, submitLabel, note, blocks = [], fields = [], reasonLabel = REASON_FIELD.label, reason, focus, onChange, run, done, after }) {
     dialog.open({
@@ -119,7 +111,7 @@ export function createStockSection({ rootEl, dialog, data, rpc, canManage, getAc
   };
 
   function renderBody() {
-    draw(filterStock(viewRows(), { group, query: searchEl.value, searchFields }), getNotice() || `No ${noun} ${getRows().length ? "match this view" : "recorded"}.`);
+    draw(filterStock(viewRows(), { group, query: searchEl.value, searchFields }), data.notice || `No ${noun} ${getRows().length ? "match this view" : "recorded"}.`);
   }
 
   function render() {

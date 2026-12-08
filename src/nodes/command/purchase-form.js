@@ -1,5 +1,7 @@
 import { fillDatalist, keyList, part } from "../../ui/dom.js";
-import { firstRow, unwrap } from "../../db.js";
+import { setOptions } from "../../ui/fields.js";
+import { showField } from "../../ui/forms.js";
+import { RELOAD_FAILED, reloaded } from "../../db.js";
 import { getWorldFiscalYear } from "../../rules/dates.js";
 import { compareText, formatCents, normalizeCode } from "../../rules/format.js";
 import { OBJECT_CODES, getReferenceLabel } from "../../rules/budget.js";
@@ -10,61 +12,40 @@ const DETAIL_ACTIONS = ["commit", "payNow", "credit"];
 const ACTION_ENTRY_TYPES = { commit: "ENCUMBRANCE", payNow: "PURCHASE", pay: "PURCHASE", cancel: "LIQUIDATION", credit: "CREDIT", addMoney: "DEPOSIT" };
 const NO_DEPOSIT_MESSAGE = "Choose a fund with an initial deposit.";
 const NO_HOLD_MESSAGE = "Choose an open hold.";
-const NO_REQUEST_MESSAGE = "Your rank cannot submit budget requests.";
 const OVER_AVAILABLE_MESSAGE = "Amount exceeds the fund's available balance.";
 
-export function createPurchaseForm({
-  rootEl,
-  fundListEl,
-  activeNodeNames,
-  getSupabaseClient,
-  isFinanceUser,
-  canSubmitRequest,
-  getLedgerRows,
-  getFunds,
-  getOpenCommitments,
-  getFundSummary,
-  postLedgerEntries,
-  notifyPosted,
-  reloadPurchaseRequests
-}) {
+export function createPurchaseForm({ rootEl, activeNodeNames, rpc, isFinanceUser, getLedgerRows, getFunds, getOpenCommitments, postLedgerEntries, notifyPosted, reloadPurchaseRequests }) {
   const form = part(rootEl, "budget-form");
   const { budget_action: actionInput, fund_code: fundInput, division: nodeInput, object_code: objectInput, open_purchase: openPurchaseInput, amount: amountInput, reason: reasonInput } = form.elements;
   const newPurchaseFields = part(form, "new-purchase-fields");
-  const existingPurchaseField = part(form, "existing-purchase-field");
   const summary = part(form, "purchase-summary");
   const message = part(form, "purchase-message");
   const submitButton = part(form, "purchase-submit");
   const fundSuggestions = part(form, "purchase-fund-suggestions");
-  const lists = {
-    fund_code: { listEl: fundListEl, defaults: [] },
-    object_code: { listEl: part(form, "object-suggestions"), defaults: OBJECT_CODES }
-  };
+  const objectSuggestions = part(form, "object-suggestions");
 
   keyList(part(rootEl, "object-code-key"), OBJECT_CODES.map((term) => ({ term })));
 
   const say = (text) => { message.textContent = text; };
   const getOpenPurchase = (rowId) => getOpenCommitments().find((purchase) => purchase.id === rowId);
-  const fundNode = (fundCode) => getFunds().find((fund) => fund.fund_code === normalizeCode(fundCode))?.node ?? "";
+  const getFund = (fundCode) => getFunds().find((fund) => fund.fund_code === normalizeCode(fundCode));
   const exceedsNote = (exceeds) => exceeds ? " · Amount exceeds balance" : "";
 
   function summaryText() {
-    if (!isFinanceUser()) {
-      return canSubmitRequest() ? "This budget request will be sent to a FINANCE reviewer for approval." : NO_REQUEST_MESSAGE;
-    }
+    if (!isFinanceUser()) return "This budget request will be sent to a FINANCE reviewer for approval.";
     const action = actionInput.value;
     const amount = Number(amountInput.value);
     if (OPEN_PURCHASE_ACTIONS.includes(action)) {
       const purchase = getOpenPurchase(openPurchaseInput.value);
       if (!purchase) return NO_HOLD_MESSAGE;
-      const cash = getFundSummary(purchase.fund_code)?.actuals || 0;
-      const exceeds = Number.isFinite(amount) && (amount > purchase.open_amount || (action === "pay" && amount > cash));
+      const cash = getFund(purchase.fund_code)?.actuals || 0;
+      const exceeds = amount > purchase.open_amount || (action === "pay" && amount > cash);
       return `Purchase ID ${purchase.ref_id} · Open ${formatCents(purchase.open_amount)} · Cash ${formatCents(cash)}${exceedsNote(exceeds)}`;
     }
-    const fund = getFundSummary(fundInput.value);
+    const fund = getFund(fundInput.value);
     if (!fund) return NO_DEPOSIT_MESSAGE;
     const addsCash = action === "addMoney";
-    const exceeds = DETAIL_ACTIONS.includes(action) && Number.isFinite(amount) && amount > fund.available;
+    const exceeds = DETAIL_ACTIONS.includes(action) && amount > fund.available;
     return `${addsCash ? "Cash" : "Available"} ${formatCents(addsCash ? fund.actuals : fund.available)}${exceedsNote(exceeds)}`;
   }
 
@@ -77,72 +58,51 @@ export function createPurchaseForm({
 
     const action = actionInput.value;
     const usesOpenPurchase = OPEN_PURCHASE_ACTIONS.includes(action);
-    const needsPurchaseDetails = DETAIL_ACTIONS.includes(action);
     newPurchaseFields.hidden = usesOpenPurchase;
-    existingPurchaseField.hidden = !usesOpenPurchase;
-    fundInput.disabled = usesOpenPurchase;
-    fundInput.required = !usesOpenPurchase;
-    for (const input of [nodeInput, objectInput]) {
-      input.disabled = usesOpenPurchase || !needsPurchaseDetails;
-      input.required = needsPurchaseDetails;
-      input.closest("label").hidden = !needsPurchaseDetails;
-    }
-    openPurchaseInput.disabled = !usesOpenPurchase;
-    openPurchaseInput.required = usesOpenPurchase;
+    showField(form, "fund_code", !usesOpenPurchase);
+    showField(form, "open_purchase", usesOpenPurchase);
+    for (const name of ["division", "object_code"]) showField(form, name, DETAIL_ACTIONS.includes(action));
     submitButton.textContent = finance ? actionInput.options[actionInput.selectedIndex].textContent : "Submit for approval";
     submitButton.disabled = usesOpenPurchase && !openPurchaseInput.value;
     updateSummary();
   }
 
   function renderSuggestions() {
-    for (const [field, { listEl, defaults }] of Object.entries(lists)) {
-      const used = getLedgerRows().map((row) => row[field]).filter((value) => value && !defaults.includes(value)).sort(compareText);
-      fillDatalist(listEl, [...new Set([...defaults, ...used])]);
-    }
-
-    const previousFund = fundInput.value;
+    const used = getLedgerRows().map((row) => row.object_code).filter((value) => value && !OBJECT_CODES.includes(value)).sort(compareText);
+    fillDatalist(objectSuggestions, [...new Set([...OBJECT_CODES, ...used])]);
     fundSuggestions.replaceChildren(...getFunds().map((fund) => new Option(`${fund.fund_code} · ${fund.node || "NODE unassigned"}`, fund.fund_code)));
-    fundInput.value = previousFund;
-
-    const selectedNode = nodeInput.value;
-    nodeInput.replaceChildren(new Option("Choose NODE", ""), ...activeNodeNames.map((node) => new Option(node, node)));
-    if (activeNodeNames.includes(selectedNode)) nodeInput.value = selectedNode;
-
-    const selectedPurchaseId = openPurchaseInput.value;
-    const openPurchases = getOpenCommitments();
-    openPurchaseInput.replaceChildren(new Option("Choose open hold", ""), ...openPurchases.map((purchase) => new Option(
-      `${purchase.ref_id} · ${purchase.fund_code} · ${purchase.division || "NODE"} / ${purchase.object_code || "OBJCODE"} · Open ${formatCents(purchase.open_amount)}`,
-      purchase.id
-    )));
-    if (openPurchases.some((purchase) => purchase.id === selectedPurchaseId)) openPurchaseInput.value = selectedPurchaseId;
+    setOptions(nodeInput, [{ value: "", label: "Choose NODE" }, ...activeNodeNames.map((node) => ({ value: node, label: node }))]);
+    setOptions(openPurchaseInput, [{ value: "", label: "Choose open hold" }, ...getOpenCommitments().map((purchase) => ({
+      value: purchase.id,
+      label: `${purchase.ref_id} · ${purchase.fund_code} · ${purchase.division || "NODE"} / ${purchase.object_code || "OBJCODE"} · Open ${formatCents(purchase.open_amount)}`
+    }))]);
     updateFields();
   }
 
-  function createPurchaseId(prefix) {
-    return `${prefix}-${getWorldFiscalYear()}-${crypto.randomUUID().replace(/-/g, "").slice(0, 8).toUpperCase()}`;
-  }
+  const createPurchaseId = (prefix) => `${prefix}-${getWorldFiscalYear()}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
 
   function resetForm() {
     form.reset();
-    renderSuggestions();
+    updateFields();
   }
 
   async function submitRequest(action, amount, reason) {
-    if (!isFinanceUser() && !canSubmitRequest()) return NO_REQUEST_MESSAGE;
     const fundCode = normalizeCode(fundInput.value);
     const node = nodeInput.value;
     const objectCode = objectInput.value.trim();
     if (!fundCode) return "Enter a fund.";
     if (!activeNodeNames.includes(node)) return "Choose an active NODE.";
     if (!objectCode) return "Enter an OBJCODE.";
-    if (!getFunds().some((fund) => fund.fund_code === fundCode)) return NO_DEPOSIT_MESSAGE;
-    if (isFinanceUser() && amount > getFundSummary(fundCode).available) return OVER_AVAILABLE_MESSAGE;
+    const fund = getFund(fundCode);
+    if (!fund) return NO_DEPOSIT_MESSAGE;
+    if (isFinanceUser() && amount > fund.available) return OVER_AVAILABLE_MESSAGE;
 
     const purchaseId = createPurchaseId("P");
     submitButton.disabled = true;
     say("Submitting budget request…");
+    let result;
     try {
-      const result = firstRow(await unwrap(getSupabaseClient().rpc("submit_command_purchase_request", {
+      [result] = await rpc("submit_command_purchase_request", {
         p_purchase_id: purchaseId,
         p_fiscal_year: getWorldFiscalYear(),
         p_fund_code: fundCode,
@@ -151,19 +111,16 @@ export function createPurchaseForm({
         p_entry_type: ACTION_ENTRY_TYPES[action],
         p_amount: amount,
         p_memo: reason
-      })));
-      const approved = result?.final_status === "APPROVED";
-      const notice = approved ? await notifyPosted(result.posted_ledger_entry_id) : "";
-      await reloadPurchaseRequests();
-      resetForm();
-      actionInput.value = "commit";
-      updateFields();
-      return approved ? `Budget request ${purchaseId} approved and posted automatically.${notice}` : `Budget request ${purchaseId} submitted for FINANCE approval.`;
+      });
     } catch (error) {
-      return `Could not submit the budget request. ${error.message || "Try again."}`;
-    } finally {
       submitButton.disabled = false;
+      return `Could not submit the budget request. ${error.message || "Try again."}`;
     }
+    resetForm();
+    const approved = result.final_status === "APPROVED";
+    const notice = approved ? await notifyPosted(result.posted_ledger_entry_id) : "";
+    if (!await reloaded(reloadPurchaseRequests)) return RELOAD_FAILED;
+    return approved ? `Budget request ${purchaseId} approved and posted automatically.${notice}` : `Budget request ${purchaseId} submitted for FINANCE approval.`;
   }
 
   function buildFinanceEntry(action, amount, reason) {
@@ -171,8 +128,9 @@ export function createPurchaseForm({
 
     if (OPEN_PURCHASE_ACTIONS.includes(action)) {
       const purchase = getOpenPurchase(openPurchaseInput.value);
-      const fund = purchase && getFundSummary(purchase.fund_code);
-      if (!purchase || !fund) return { error: NO_HOLD_MESSAGE };
+      if (!purchase) return { error: NO_HOLD_MESSAGE };
+      const fund = getFund(purchase.fund_code);
+      if (!fund) return { error: NO_DEPOSIT_MESSAGE };
       if (amount > purchase.open_amount) return { error: "Amount exceeds the open hold." };
       if (action === "pay" && amount > fund.actuals) return { error: "Amount exceeds the fund's cash balance." };
       return {
@@ -181,7 +139,7 @@ export function createPurchaseForm({
       };
     }
 
-    const fund = getFundSummary(fundInput.value);
+    const fund = getFund(fundInput.value);
     if (!fund) return { error: NO_DEPOSIT_MESSAGE };
 
     if (action === "addMoney") {
@@ -221,7 +179,7 @@ export function createPurchaseForm({
     updateFields();
   });
   fundInput.addEventListener("change", () => {
-    const node = fundNode(fundInput.value);
+    const node = getFund(fundInput.value)?.node;
     if (activeNodeNames.includes(node)) nodeInput.value = node;
     updateSummary();
   });

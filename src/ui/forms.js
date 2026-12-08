@@ -41,13 +41,14 @@ function readFormValues(form, fields) {
   return values;
 }
 
+export const removalForm = (noun, place, onSubmit) => ({ type: "form", submitLabel: `Remove ${noun}`, note: `Remove this ${noun} from ${place}? A copy stays in the database.`, fields: [], onSubmit });
+
 export function renderForm(block) {
   const form = element("form", "entry-form");
   const message = element("p", "status-line");
   message.setAttribute("role", "status");
-  message.setAttribute("aria-live", "polite");
   const say = (text) => { message.textContent = text; };
-  const submit = element("button", "button-primary", block.submitLabel ?? "Save");
+  const submit = element("button", "button-primary", block.submitLabel);
   submit.type = "submit";
   const fields = element("div", "field-grid");
   fields.append(...block.fields.map(renderField));
@@ -58,16 +59,16 @@ export function renderForm(block) {
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const values = readFormValues(form, block.fields);
-    const missing = block.fields.find((field) => field.required && !(Array.isArray(values[field.name]) ? values[field.name].length : values[field.name]));
+    const missing = block.fields.find((field) => field.required && !form.elements[field.name].disabled && !(Array.isArray(values[field.name]) ? values[field.name].length : values[field.name]));
     if (missing) return say(`${missing.label} is required.`);
     submit.disabled = true;
     say("Saving…");
     try {
-      await block.onSubmit(values);
-      say("");
+      const notice = await block.onSubmit(values) ?? "";
+      say(notice);
+      submit.disabled = Boolean(notice);
     } catch (error) {
       say(`Not saved. ${error.message ?? "Try again."}`);
-    } finally {
       submit.disabled = false;
     }
   });

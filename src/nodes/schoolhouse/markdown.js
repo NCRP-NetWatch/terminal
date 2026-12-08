@@ -48,12 +48,16 @@ function renderTable(lines, index) {
   return { element: wrapper, nextIndex: index };
 }
 
-function renderList(lines, index, ordered, indent = indentOf(lines[index])) {
+function renderList(lines, index) {
+  const first = listItem(lines[index]);
+  const indent = indentOf(lines[index]);
+  const ordered = isOrdered(first);
   const list = element(ordered ? "ol" : "ul");
+  if (ordered) list.start = Number.parseInt(first[1], 10);
   for (let item; index < lines.length && (item = listItem(lines[index])) && indentOf(lines[index]) >= indent;) {
     if (indentOf(lines[index]) > indent) {
-      const nested = renderList(lines, index, isOrdered(item));
-      (list.lastElementChild ?? list.appendChild(element("li"))).append(nested.element);
+      const nested = renderList(lines, index);
+      list.lastElementChild.append(nested.element);
       index = nested.nextIndex;
       continue;
     }
@@ -71,8 +75,7 @@ function blockAt(lines, index) {
   if (heading) return () => ({ element: appendInline(element(`h${Math.min(6, heading[1].length + 1)}`), heading[2]), nextIndex: index + 1 });
   if (RULE.test(trimmed)) return () => ({ element: element("hr"), nextIndex: index + 1 });
   if (trimmed.startsWith("|") && TABLE_DIVIDER.test(lines[index + 1]?.trim() ?? "")) return () => renderTable(lines, index);
-  const item = listItem(line);
-  return item ? () => renderList(lines, index, isOrdered(item)) : null;
+  return listItem(line) ? () => renderList(lines, index) : null;
 }
 
 export function renderMarkdown(markdown) {

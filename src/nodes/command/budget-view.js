@@ -1,6 +1,6 @@
-import { cell, element, linkButton, part, statList, statusCell, toned } from "../../ui/dom.js";
+import { cell, countStrip, element, linkButton, part, statusCell, toned } from "../../ui/dom.js";
 import { formatCents, formatList, plural, sortByControl, textMatcher } from "../../rules/format.js";
-import { filterBudgetSummary, getAuditTrail, getEntryLabel, getReferenceLabel, isInitialDeposit, ledgerMemo } from "../../rules/budget.js";
+import { filterBudgetSummary, getAuditTrail, getEntryLabel, getReferenceLabel, ledgerMemo } from "../../rules/budget.js";
 
 const BUDGET_TONES = {
   "OVER COMMITTED": "danger",
@@ -26,7 +26,7 @@ export function createBudgetView({ rootEl, dialog, getLedgerRows, getBudgetSumma
       title: `${getEntryLabel(row)} — ${formatCents(row.amount)}`,
       text: ledgerMemo(row) || "No reason recorded.",
       addedAt: row.created_at,
-      author: getAgentName(row.recorded_by) || (isInitialDeposit(row) && !row.recorded_by ? "SYSTEM" : "Unknown agent"),
+      author: row.recorded_by ? getAgentName(row.recorded_by) || "Unknown agent" : "SYSTEM",
       meta: [`FY ${row.fiscal_year}`, location, reference, records.length && `Paid for ${formatList(records)}`].filter(Boolean).join(" · ")
     };
   }
@@ -41,13 +41,9 @@ export function createBudgetView({ rootEl, dialog, getLedgerRows, getBudgetSumma
 
   function render() {
     const result = filterBudgetSummary(getBudgetSummary(), fundFilter.value);
-    statList([
-      { label: "Cash Balance", value: formatCents(result.totalActuals) },
-      { label: "Held Funds", value: formatCents(result.totalEncumbered) },
-      { label: "Available Funds", value: formatCents(result.totalAvailable) }
-    ], totals);
+    countStrip([["Cash Balance", formatCents(result.totalActuals)], ["Held Funds", formatCents(result.totalEncumbered)], ["Available Funds", formatCents(result.totalAvailable)]], totals);
     const matches = textMatcher(search.value);
-    const shown = sortByControl(result.rows.filter((row) => matches([`${row.fund_code} ${row.node}`])), sort.value, { numericFields: ["available"] });
+    const shown = sortByControl(result.rows.filter((row) => matches([row.fund_code, row.node])), sort.value, { numericFields: ["available"] });
 
     bodyEl.replaceChildren(...shown.map((row) => {
       const tone = BUDGET_TONES[row.status];

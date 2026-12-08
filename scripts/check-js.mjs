@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-const excluded = /(^|[\\/])(\.git|node_modules|scripts)([\\/]|$)/;
+const excluded = /(^|[\\/])(\.git|node_modules)([\\/]|$)/;
 const files = (await readdir(root, { recursive: true })).filter((file) => file.endsWith(".js") && !excluded.test(file)).map((file) => join(root, file)).sort();
 
 for (const file of files) {

@@ -1,9 +1,9 @@
 import { actionBar, button, compose, element, part, readout, stage, tagList, toned } from "../../ui/dom.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
 import { formatCount } from "../../rules/format.js";
-import { ORDER_KINDS, ORDER_VIEWS, holderLabel, modelKey, orderCode, orderTitle, withCount, withSerial } from "../../rules/armory.js";
+import { ORDER_KINDS, ORDER_VIEWS, agentLabel, holderLabel, isBuild, isOpen, modelKey, modelUnits, orderCode, orderTitle, serialLabel, withCount, withSerial } from "../../rules/armory.js";
 import { itemArgs, itemFields, itemLink, pip, placeOf, thumbnail } from "./item-fields.js";
-import { isBuild, modelUnits, openOrderForm, orderArgs, orderFields } from "./order-form.js";
+import { openOrderForm, orderArgs, orderFields } from "./order-form.js";
 import { createPicker, createStockSection, orEmpty, wholeNumber } from "./stock-section.js";
 
 const STATUS = {
@@ -12,25 +12,24 @@ const STATUS = {
   CANCELLED: { label: "Cancelled", tone: "neutral", outcome: "Reason" }
 };
 
-export function createOrdersSection({ data, rpc, openItem, ...context }) {
-  const listEl = part(context.rootEl, "list");
-  const detailEl = part(context.rootEl, "detail");
+export function createOrdersSection(context) {
+  const { rootEl, data, rpc, canManage, getAccess, openItem } = context;
+  const listEl = part(rootEl, "list");
+  const detailEl = part(rootEl, "detail");
   const orders = createPicker({ keyOf: (order) => order.id, onPick: renderOrder });
 
   const section = createStockSection({
     ...context,
-    data,
-    rpc,
     noun: "work orders",
     views: ORDER_VIEWS,
     search: "Search order, item, work, or agent…",
     searchFields: (order) => [orderCode(order), order.item_name, order.item_serial, order.purchase_id, order.details, order.outcome, order.assignee_name, order.opened_name, order.closed_name, ...order.parts.map((line) => line.name)],
     getRows: () => data.orders,
     stats: (rows) => {
-      const open = rows.filter((order) => order.status === "OPEN");
+      const open = rows.filter(isOpen);
       return [
         ["Open", open.length],
-        ["Assigned to you", open.filter((order) => order.assigned_to === context.getAccess().userId).length],
+        ["Assigned to you", open.filter((order) => order.assigned_to === getAccess().userId).length],
         ["Completed", rows.filter((order) => order.status === "COMPLETED").length]
       ];
     },
@@ -56,7 +55,7 @@ export function createOrdersSection({ data, rpc, openItem, ...context }) {
 
   function unit({ item_id: id, serial }) {
     const item = data.items.find((entry) => entry.id === id);
-    const label = serial ?? "No serial";
+    const label = serialLabel({ serial });
     return compose("li", "", item && pip(item), item ? itemLink(item, label, openItem) : element("span", "", label), element("b", "", item ? holderLabel(item) : "Not on record"));
   }
 
@@ -67,15 +66,15 @@ export function createOrdersSection({ data, rpc, openItem, ...context }) {
   function renderOrder(order) {
     detailEl.hidden = !order;
     if (!order) return;
-    const open = order.status === "OPEN";
+    const open = isOpen(order);
     const { label, tone, outcome } = STATUS[order.status];
     const block = (heading, ...content) => [element("h4", "block-heading", heading), ...content];
     const several = order.units.length > 1;
     const item = data.items.find((entry) => entry.id === order.item_id);
     const reopens = isBuild(order) ? order.status === "CANCELLED" : item;
-    const choices = !context.canManage() ? [] : open ? [["Parts", openParts], ["Complete", openComplete], ["Edit", openEdit], ["Cancel", openCancel]] : reopens ? [["Reopen", openReopen]] : [];
+    const choices = !canManage() ? [] : open ? [["Parts", openParts], ["Complete", openComplete], ["Edit", openEdit], ["Cancel", openCancel]] : reopens ? [["Reopen", openReopen]] : [];
     detailEl.replaceChildren(
-      compose("header", "sheet-head", element("span", "data-label", [orderCode(order), order.kind, several ? `${order.units.length} UNITS` : order.item_serial && `SN ${order.item_serial}`].filter(Boolean).join(" // ")), element("h3", "", several ? orderTitle(order) : item ? itemLink(item, order.item_name, openItem) : order.item_name), tagList([{ label, tone }])),
+      compose("header", "sheet-head", element("span", "data-label", [orderCode(order), order.kind, several ? `${order.units.length} UNITS` : order.item_serial && `SN ${order.item_serial}`].filter(Boolean).join(" // ")), element("h3", "", several ? orderTitle(order) : itemLink(item, order.item_name, openItem)), tagList([{ label, tone }])),
       compose("div", "sheet-columns",
         compose("div", "",
           ...block("WORK", element("p", "note-text", order.details)),
@@ -89,8 +88,8 @@ export function createOrdersSection({ data, rpc, openItem, ...context }) {
             { term: "Assigned to", description: order.assignee_name ?? "Unassigned" },
             ...section.purchaseRows(order.purchase_id),
             { term: "Opened", description: getWorldDateLabel(order.opened_at) },
-            { term: "Opened by", description: order.opened_name ?? "Unknown agent" },
-            ...(open ? [] : [{ term: "Closed", description: getWorldDateLabel(order.closed_at) }, { term: "Closed by", description: order.closed_name ?? "Unknown agent" }])
+            { term: "Opened by", description: agentLabel(order.opened_name) },
+            ...(open ? [] : [{ term: "Closed", description: getWorldDateLabel(order.closed_at) }, { term: "Closed by", description: agentLabel(order.closed_name) }])
           ])
         )
       ),
@@ -127,7 +126,7 @@ export function createOrdersSection({ data, rpc, openItem, ...context }) {
   function openComplete(order) {
     const build = isBuild(order);
     const count = order.units.length;
-    const known = modelUnits(data, order.item_name)[0];
+    const known = modelUnits(data.items, order.item_name)[0];
     const toField = (field) => field.name === "serial" && count > 1 ? { ...field, label: `Serials, one per line (up to ${count})`, type: "textarea", rows: Math.min(count, 6), maxLength: undefined } : field;
     openChange(order, {
       submitLabel: "Complete order",
@@ -179,7 +178,7 @@ export function createOrdersSection({ data, rpc, openItem, ...context }) {
   return {
     ...section,
     reveal(order) {
-      section.showAll(order.status === "OPEN" ? "open" : "all");
+      section.showAll(isOpen(order) ? "open" : "all");
       orders.select(order.id);
     }
   };

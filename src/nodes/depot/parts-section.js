@@ -4,25 +4,25 @@ import { getWorldDateLabel } from "../../rules/dates.js";
 import { foldText, formatCount, plural } from "../../rules/format.js";
 import { PART_CATEGORIES, PART_VIEWS, shortfall } from "../../rules/armory.js";
 import { setOptions } from "../../ui/fields.js";
-import { purchaseField, thumbnail } from "./item-fields.js";
+import { NOTES_FIELD, ledgerItem, purchaseField } from "./item-fields.js";
 import { createStockSection, orEmpty, toOptions, wholeNumber } from "./stock-section.js";
 
 const CATEGORY_FIELD = { name: "category", label: "Category", type: "select", options: toOptions(PART_CATEGORIES) };
 const NAME_FIELD = { name: "name", label: "Part", maxLength: 80, required: true };
 const QUANTITY_FIELD = { name: "quantity", label: "Quantity", type: "number", min: 1, step: 1, required: true };
 const SOURCE_FIELD = { name: "reason", label: "Source", maxLength: 500, required: true };
-const NOTES_FIELD = { name: "notes", label: "Notes", type: "textarea", rows: 2, maxLength: 500 };
-const RECOUNT_FIELD = { name: "reason", label: "Reason for the new count", type: "textarea", rows: 2, maxLength: 500 };
+const RECOUNT_FIELD = { name: "reason", label: "Reason for the new count", type: "textarea", rows: 2, maxLength: 500, required: true };
 const MINIMUM_FIELD = { name: "minimum", label: "Keep at least", type: "number", min: 0, step: 1 };
 const inStock = ({ quantity }) => `${formatCount(quantity)} in stock`;
 const moved = (name, quantity, action) => `${name} ×${formatCount(quantity)} ${action}.`;
 
-export function createPartsSection({ data, rpc, ...context }) {
+export function createPartsSection(context) {
+  const { rootEl, data, rpc, canManage } = context;
   const findPart = (name) => data.parts.find((entry) => foldText(entry.name) === foldText(name));
   const receive = (values) => rpc("armory_part_receive", { p_category: values.category, p_name: values.name, p_quantity: wholeNumber(values.quantity), p_reason: values.reason, p_notes: values.notes, p_purchase_id: values.purchase_id });
 
-  const listEl = part(context.rootEl, "list");
-  const intakeEl = part(context.rootEl, "intake");
+  const listEl = part(rootEl, "list");
+  const intakeEl = part(rootEl, "intake");
   const matchCategory = ({ name }, form) => {
     const known = findPart(name);
     if (known) form.elements.category.value = known.category;
@@ -30,8 +30,6 @@ export function createPartsSection({ data, rpc, ...context }) {
 
   const section = createStockSection({
     ...context,
-    data,
-    rpc,
     noun: "parts",
     views: PART_VIEWS,
     search: "Search part or notes…",
@@ -46,11 +44,11 @@ export function createPartsSection({ data, rpc, ...context }) {
     draw(shown, emptyText) {
       const unfiltered = shown.length === data.parts.length;
       const groups = PART_CATEGORIES.map((category) => ({ ...category, rows: shown.filter((entry) => entry.category === category.id) })).filter(({ rows }) => rows.length || unfiltered);
-      intakeEl.hidden = !context.canManage();
+      intakeEl.hidden = !canManage();
       setOptions(intakeForm.elements.purchase_id, purchaseField(data.purchases).options);
-      part(context.rootEl, "ledger").hidden = !shown.length;
-      part(context.rootEl, "empty").replaceChildren(...(shown.length ? [] : orEmpty([], emptyText)));
-      listEl.tHead.rows[0].lastElementChild.hidden = !context.canManage();
+      part(rootEl, "ledger").hidden = !shown.length;
+      part(rootEl, "empty").replaceChildren(...(shown.length ? [] : orEmpty([], emptyText)));
+      listEl.tHead.rows[0].lastElementChild.hidden = !canManage();
       listEl.replaceChildren(listEl.tHead, ...groups.map(ledgerBody));
     }
   });
@@ -70,22 +68,22 @@ export function createPartsSection({ data, rpc, ...context }) {
   intakeEl.append(intakeForm);
 
   function ledgerBody({ icon, label, rows }) {
-    const columns = listEl.tHead.rows[0].cells.length - !context.canManage();
+    const columns = listEl.tHead.rows[0].cells.length - !canManage();
     return rowGroup({ label, icon, count: plural(rows.length, "kind"), columns }, rows.length ? rows.map(ledgerRow) : [noteRow(`No ${label.toLowerCase()} recorded.`, columns)]);
   }
 
   function ledgerRow(entry) {
     const need = shortfall(entry);
     const row = toned(element("tr"), need || !entry.quantity ? "warning" : undefined);
-    const name = compose("div", "ledger-name", element("strong", "", context.canManage() ? linkButton(entry.name, `History of ${entry.name}`, () => void section.openHistory(entry.name, entry.id)) : entry.name), entry.notes && element("small", "", entry.notes));
+    const name = canManage() ? linkButton(entry.name, `History of ${entry.name}`, () => void section.openHistory(entry.name, entry.id)) : entry.name;
     const stock = cell(element("b", "", formatCount(entry.quantity)), "ledger-count");
     if (entry.minimum) stock.append(element("small", "", need ? `Need ${formatCount(need)}` : `Minimum ${formatCount(entry.minimum)}`));
     const onHand = entry.quantity + entry.on_orders;
     const gauge = element("span", "gauge");
     gauge.style.setProperty("--fill", `${onHand ? entry.quantity / onHand * 100 : 0}%`);
     gauge.dataset.empty = String(!onHand);
-    row.append(cell(compose("div", "ledger-item", thumbnail(entry.name, entry.category), name)), cell(gauge), stock, cell(element("span", "", formatCount(entry.on_orders)), "ledger-count"), cell(getWorldDateLabel(entry.updated_at, "—")));
-    if (context.canManage()) {
+    row.append(ledgerItem(entry.name, entry.category, name, entry.notes), cell(gauge), stock, cell(element("span", "", formatCount(entry.on_orders)), "ledger-count"), cell(getWorldDateLabel(entry.updated_at, "—")));
+    if (canManage()) {
       const choices = [["Receive", openReceive], ...(entry.quantity ? [["Use", openUse]] : []), ["Edit", openEdit], ...(data.control ? [["Remove", openRemove]] : [])];
       row.append(cell(compose("div", "button-row", ...choices.map(([text, open]) => button(text, () => open(entry))))));
     }
@@ -121,17 +119,14 @@ export function createPartsSection({ data, rpc, ...context }) {
       reasonLabel: null,
       fields: [...[CATEGORY_FIELD, NAME_FIELD, { ...QUANTITY_FIELD, label: "Stock count", min: 0 }, MINIMUM_FIELD, NOTES_FIELD].map((field) => ({ ...field, value: entry[field.name] ?? "" })), RECOUNT_FIELD],
       onChange: (values, form) => showField(form, "reason", recounted(values)),
-      run: async (values) => {
-        if (recounted(values) && !values.reason) throw new Error(`${RECOUNT_FIELD.label} is required.`);
-        return rpc("armory_part_update", {
-          p_part_id: entry.id,
-          p_category: values.category,
-          p_name: values.name,
-          p_notes: values.notes,
-          p_minimum: wholeNumber(values.minimum || 0, 0),
-          ...(recounted(values) ? { p_quantity: wholeNumber(values.quantity, 0), p_reason: values.reason } : {})
-        });
-      },
+      run: async (values) => rpc("armory_part_update", {
+        p_part_id: entry.id,
+        p_category: values.category,
+        p_name: values.name,
+        p_notes: values.notes,
+        p_minimum: wholeNumber(values.minimum || 0, 0),
+        ...(recounted(values) ? { p_quantity: wholeNumber(values.quantity, 0), p_reason: values.reason } : {})
+      }),
       done: ({ name }) => `${name} updated.`
     });
   }

@@ -1,29 +1,14 @@
-import { getWorldDateSortValue } from "./dates.js";
 import { compareText, normalizeCode } from "./format.js";
 
 const ENTRY_TYPES = new Set(["INITIAL_DEPOSIT", "ACTUAL", "DEPOSIT", "ENCUMBRANCE", "LIQUIDATION", "PURCHASE", "CREDIT"]);
 const PURCHASE_ACTIONS = new Set(["ENCUMBRANCE", "LIQUIDATION", "PURCHASE", "CREDIT"]);
-function cents(amount) {
-  const source = String(amount ?? "").trim();
-  const match = source.match(/^([+-]?)(\d+)(?:\.(\d*))?$/);
-  if (match) {
-    const fraction = match[3] ?? "";
-    let result = BigInt(match[2]) * 100n + BigInt((fraction + "00").slice(0, 2));
-    if (fraction[2] >= "5") result += 1n;
-    if (match[1] === "-") result *= -1n;
-    return Number(result);
-  }
-  const numeric = Number(amount);
-  return Number.isFinite(numeric) ? Math.round((numeric + Number.EPSILON) * 100) : 0;
-}
+const cents = (amount) => Math.round(Number(amount) * 100) || 0;
 const dollars = (amount) => amount / 100;
-const amountCents = (row) => Number.isFinite(Number(row.amount)) ? cents(row.amount) : 0;
-const asRows = (rows) => Array.isArray(rows) ? rows : [];
 const INITIAL_DEPOSIT_MARKER = "[INITIAL DEPOSIT]";
 export const OBJECT_CODES = Object.freeze(["EQUIPMENT", "MEDIA", "SERVICES", "VEHICLES", "WEAPONS", "OTHER"]);
 export const MAX_LEDGER_BATCH = 30;
 
-export function isInitialDeposit(row) {
+function isInitialDeposit(row) {
   return row.entry_type === "APPROPRIATION" && normalizeCode(row.memo).startsWith(INITIAL_DEPOSIT_MARKER);
 }
 
@@ -60,48 +45,18 @@ function summarizeFunds(rows) {
 }
 
 export function getOpenCommitments(rows) {
-  const entries = asRows(rows);
   const commitments = new Map();
-  const legacyPairs = new Map();
-  for (const row of entries) {
-    if (!["LIQUIDATION", "PURCHASE"].includes(row.entry_type) || !row.ref_id || !row.created_at) continue;
-    const amount = amountCents(row);
-    const pairKey = JSON.stringify([commitmentMapKey(row), String(row.created_at), amount]);
-    const counts = legacyPairs.get(pairKey) || { liquidation: 0, purchase: 0, amount };
-    counts[row.entry_type === "LIQUIDATION" ? "liquidation" : "purchase"] += 1;
-    legacyPairs.set(pairKey, counts);
-  }
-
-  for (const row of entries) {
+  for (const row of rows) {
     if (!["ENCUMBRANCE", "LIQUIDATION", "PURCHASE"].includes(row.entry_type) || !row.ref_id) continue;
     const key = commitmentMapKey(row);
     const commitment = commitments.get(key) || { ...row, amountCents: 0 };
-    commitment.amountCents += row.entry_type === "ENCUMBRANCE" ? amountCents(row) : -amountCents(row);
+    commitment.amountCents += row.entry_type === "ENCUMBRANCE" ? cents(row.amount) : -cents(row.amount);
     commitments.set(key, commitment);
-  }
-  for (const [pairKey, counts] of legacyPairs) {
-    const pairedAmount = Math.min(counts.liquidation, counts.purchase) * counts.amount;
-    if (!pairedAmount) continue;
-    const commitment = commitments.get(JSON.parse(pairKey)[0]);
-    if (commitment) commitment.amountCents += pairedAmount;
   }
   return [...commitments.values()]
     .filter((item) => item.amountCents > 0)
     .map(({ amountCents: value, ...item }) => ({ ...item, open_amount: dollars(value) }));
 }
-
-function compareLedgerRows(a, b) {
-  const timeOrder = a.time - b.time;
-  if (timeOrder) return timeOrder;
-  const leftId = String(a.row.id ?? a.index).toLowerCase();
-  const rightId = String(b.row.id ?? b.index).toLowerCase();
-  return leftId < rightId ? -1 : leftId > rightId ? 1 : 0;
-}
-
-const sortLedger = (rows) => rows
-  .map((row, index) => ({ row, index, time: getWorldDateSortValue(row.created_at) ?? Number.MAX_SAFE_INTEGER + index }))
-  .sort(compareLedgerRows)
-  .map(({ row }) => row);
 
 function fundStatus(availableCents, heldRatio) {
   if (availableCents < 0) return "OVER COMMITTED";
@@ -109,49 +64,26 @@ function fundStatus(availableCents, heldRatio) {
   return heldRatio >= 0.75 ? "NEAR LIMIT" : "AVAILABLE";
 }
 
+function summarizeFund([fund, history]) {
+  const openCommitments = getOpenCommitments(history);
+  const heldCents = openCommitments.reduce((sum, item) => sum + cents(item.open_amount), 0);
+  const initialIndex = history.findIndex(isInitialDeposit);
+  const ownerNode = String(history[initialIndex]?.division ?? "").trim();
+  const nodes = ownerNode ? [ownerNode] : [...new Set(openCommitments.map((item) => String(item.division ?? "").trim()).filter(Boolean))].sort(compareText);
+  const summary = { fund_code: fund, node: nodes.join(", "), encumbered: dollars(heldCents) };
+  if (initialIndex < 0) return { ...summary, status: "NO INITIAL DEPOSIT" };
+
+  const balanceIndex = Math.max(initialIndex, history.findLastIndex((row) => row.entry_type === "ACTUAL"));
+  const cashCents = history.slice(balanceIndex + 1).reduce((total, row) => {
+    if (["PURCHASE", "CREDIT"].includes(row.entry_type)) return total - cents(row.amount);
+    return row.entry_type === "DEPOSIT" ? total + cents(row.amount) : total;
+  }, cents(history[balanceIndex].amount));
+  const availableCents = cashCents - heldCents;
+  return { ...summary, actuals: dollars(cashCents), available: dollars(availableCents), status: fundStatus(availableCents, heldCents / cashCents) };
+}
+
 export function aggregateBudgetRows(rows) {
-  const histories = new Map();
-  for (const row of asRows(rows)) {
-    const fund = normalizeCode(row.fund_code);
-    if (!fund) continue;
-    if (!histories.has(fund)) histories.set(fund, []);
-    histories.get(fund).push(row);
-  }
-  const summary = [];
-
-  for (const [fund, fundRows] of histories) {
-    const history = sortLedger(fundRows);
-    const initialIndex = history.findIndex(isInitialDeposit);
-    const initialDeposit = history[initialIndex];
-    const hasInitialDeposit = initialIndex >= 0;
-    const balanceIndex = Math.max(initialIndex, history.findLastIndex((row) => row.entry_type === "ACTUAL"));
-    const actualsCents = hasInitialDeposit
-      ? history.slice(balanceIndex + 1).reduce((total, row) => {
-        if (["PURCHASE", "CREDIT"].includes(row.entry_type)) return total - amountCents(row);
-        if (row.entry_type === "DEPOSIT") return total + amountCents(row);
-        return total;
-      }, amountCents(history[balanceIndex]))
-      : undefined;
-    const openCommitments = getOpenCommitments(history);
-    const encumberedCents = openCommitments.reduce((sum, item) => sum + cents(item.open_amount), 0);
-    const ownerNode = String(initialDeposit?.division ?? "").trim();
-    const nodes = ownerNode
-      ? [ownerNode]
-      : [...new Set(openCommitments.map((item) => String(item.division ?? "").trim()).filter(Boolean))].sort(compareText);
-    const availableCents = hasInitialDeposit ? actualsCents - encumberedCents : undefined;
-    const heldRatio = hasInitialDeposit && actualsCents > 0 ? encumberedCents / actualsCents : undefined;
-
-    summary.push({
-      fund_code: fund,
-      node: nodes.join(", "),
-      encumbered: dollars(encumberedCents),
-      actuals: hasInitialDeposit ? dollars(actualsCents) : undefined,
-      available: hasInitialDeposit ? dollars(availableCents) : undefined,
-      status: hasInitialDeposit ? fundStatus(availableCents, heldRatio) : "NO INITIAL DEPOSIT"
-    });
-  }
-
-  summary.sort((a, b) => compareText(a.fund_code, b.fund_code));
+  const summary = [...Map.groupBy(rows, (row) => normalizeCode(row.fund_code))].map(summarizeFund).sort((a, b) => compareText(a.fund_code, b.fund_code));
   return { rows: summary, ...summarizeFunds(summary) };
 }
 
@@ -165,13 +97,13 @@ export function filterBudgetSummary(summary, fundCode) {
 
 export function getAuditTrail(rows, fundCode) {
   const fund = normalizeCode(fundCode);
-  return sortLedger(asRows(rows).filter((row) => normalizeCode(row.fund_code) === fund));
+  return rows.filter((row) => normalizeCode(row.fund_code) === fund);
 }
 
-export function validateLedgerBatch(entries, existingRows = [], activeNodeNames = []) {
-  const existing = asRows(existingRows);
+export function validateLedgerBatch(entries, existing, activeNodeNames) {
   const errors = [];
-  const normalized = asRows(entries).map((entry) => ({
+  const failAt = (index) => (message) => errors.push(`Row ${entries[index].row ?? index + 1}: ${message}`);
+  const normalized = entries.map(({ row, ...entry }) => ({
     ...entry,
     fiscal_year: Number(entry.fiscal_year),
     fund_code: normalizeCode(entry.fund_code),
@@ -185,25 +117,22 @@ export function validateLedgerBatch(entries, existingRows = [], activeNodeNames 
   const existingFunds = new Set(existing.map((row) => normalizeCode(row.fund_code)));
   const existingInitialFunds = new Set(existing.filter(isInitialDeposit).map((row) => normalizeCode(row.fund_code)));
   const initialFunds = new Set(existingInitialFunds);
-  const newInitialFunds = new Set();
-  const actualFundsInBatch = new Set();
-  const activeNodes = new Set(activeNodeNames.map((node) => String(node).toUpperCase()));
   const batchActionsByFund = new Map();
   for (const { fund_code: fund } of normalized) batchActionsByFund.set(fund, (batchActionsByFund.get(fund) ?? 0) + 1);
 
   normalized.forEach((entry, index) => {
-    const fail = (message) => errors.push(`Row ${index + 1}: ${message}`);
+    const fail = failAt(index);
     const { fund_code: fund, entry_type: type, amount } = entry;
     if (!Number.isInteger(entry.fiscal_year) || entry.fiscal_year < 1900 || entry.fiscal_year > 9999) fail("enter a valid fiscal year.");
     if (!fund) fail("enter a fund.");
     if (!ENTRY_TYPES.has(type)) fail("choose a valid budget action.");
     if (!Number.isFinite(amount) || amount < 0 || (amount === 0 && !["ACTUAL", "INITIAL_DEPOSIT"].includes(type))) fail("enter a valid non-negative amount.");
-    if (Number.isFinite(amount) && Math.abs(amount * 100 - Math.round(amount * 100)) > 0.000001) fail("amounts must use no more than two decimal places.");
+    if (Number.isFinite(amount) && dollars(cents(amount)) !== amount) fail("amounts must use no more than two decimal places.");
     if (!entry.memo) fail("enter a reason for the audit log.");
 
     if (PURCHASE_ACTIONS.has(type) || type === "INITIAL_DEPOSIT") {
       if (!entry.division) fail(type === "INITIAL_DEPOSIT" ? "choose the NODE this fund belongs to." : "NODE is required for a purchase action.");
-      else if (activeNodes.size && !activeNodes.has(entry.division.toUpperCase())) fail("choose an active NODE.");
+      else if (!activeNodeNames.includes(entry.division)) fail("choose an active NODE.");
     }
     if (PURCHASE_ACTIONS.has(type)) {
       if (!entry.object_code) fail("OBJCODE is required for a purchase action.");
@@ -217,15 +146,9 @@ export function validateLedgerBatch(entries, existingRows = [], activeNodeNames 
         fail(`the initial deposit must be the first ledger entry for fund ${fund}.`);
       } else {
         initialFunds.add(fund);
-        newInitialFunds.add(fund);
       }
-    } else if (!existingInitialFunds.has(fund) || newInitialFunds.has(fund)) {
+    } else if (!existingInitialFunds.has(fund)) {
       fail("post the fund's initial deposit in a separate batch before recording other activity.");
-    }
-
-    if (type === "ACTUAL") {
-      if (actualFundsInBatch.has(fund)) fail("set the cash balance once per fund in each batch.");
-      actualFundsInBatch.add(fund);
     }
   });
 
@@ -237,7 +160,7 @@ export function validateLedgerBatch(entries, existingRows = [], activeNodeNames 
   }
 
   normalized.forEach((entry, index) => {
-    const fail = (message) => errors.push(`Row ${index + 1}: ${message}`);
+    const fail = failAt(index);
     const { fund_code: fund, entry_type: type } = entry;
     const state = openingFunds.get(fund);
     if (!state || type === "INITIAL_DEPOSIT") return;

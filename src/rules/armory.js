@@ -1,4 +1,4 @@
-import { compareText, foldText, textMatcher } from "./format.js";
+import { compareText, foldText, slugOf, textMatcher, titleCase } from "./format.js";
 
 export const ARMORY_CATEGORIES = [
   { id: "ARMOR", icon: "armor", label: "ARMOR" },
@@ -7,26 +7,29 @@ export const ARMORY_CATEGORIES = [
   { id: "WEAPON", icon: "weapon", label: "WEAPONS" }
 ];
 
-const ARMORY_IMAGES = {
-  "archer quartz nomad ii": "./assets/armory/archer-quartz-nomad-ii.webp",
-  "dying night": "./assets/armory/dying-night.webp",
-  "kang tao g-58 dian": "./assets/armory/kang-tao-g-58-dian.webp",
-  "mahir supron kurtz": "./assets/armory/mahir-supron-kurtz.webp",
-  "militech hercules 3ax": "./assets/armory/militech-hercules-3ax.webp",
-  "militech m-76e omaha": "./assets/armory/militech-m-76e-omaha.webp",
-  "militech m221 saratoga": "./assets/armory/militech-m221-saratoga.webp",
-  "ndi osprey prototype": "./assets/armory/ndi-osprey-prototype.webp",
-  "quadra type-66 \"javelina\"": "./assets/armory/quadra-type-66-javelina.webp",
-  "raiju": "./assets/armory/raiju.webp",
-  "salvaged pre-krash os": "./assets/armory/salvaged-pre-krash-os.webp",
-  "tier 1 item component": "./assets/armory/tier-1-item-component.webp",
-  "tier 2 item component": "./assets/armory/tier-2-item-component.webp",
-  "tier 3 item component": "./assets/armory/tier-3-item-component.webp",
-  "tsunami kappa": "./assets/armory/tsunami-kappa.webp",
-  "tsunami rasetsu": "./assets/armory/tsunami-rasetsu.webp"
-};
+const ARMORY_IMAGES = new Set([
+  "archer-quartz-nomad-ii",
+  "dying-night",
+  "kang-tao-g-58-dian",
+  "mahir-supron-kurtz",
+  "militech-hercules-3ax",
+  "militech-m-76e-omaha",
+  "militech-m221-saratoga",
+  "ndi-osprey-prototype",
+  "quadra-type-66-javelina",
+  "raiju",
+  "salvaged-pre-krash-os",
+  "tier-1-item-component",
+  "tier-2-item-component",
+  "tier-3-item-component",
+  "tsunami-kappa",
+  "tsunami-rasetsu"
+]);
 
-export const armoryImageOf = (name) => ARMORY_IMAGES[String(name ?? "").trim().toLowerCase()];
+export function armoryImageOf(name) {
+  const file = slugOf(name);
+  return ARMORY_IMAGES.has(file) ? `./assets/armory/${file}.webp` : undefined;
+}
 
 export const PART_CATEGORIES = [
   { id: "PART", icon: "parts", label: "COMPONENTS", name: "COMPONENT" },
@@ -37,6 +40,7 @@ export const PART_CATEGORIES = [
 const CATEGORIES = new Map([...ARMORY_CATEGORIES, ...PART_CATEGORIES].map((category) => [category.id, category]));
 export const categoryName = (id) => CATEGORIES.get(id)?.name ?? id;
 export const categoryIcon = (id) => CATEGORIES.get(id)?.icon ?? "armory";
+export const isVehicle = (category) => category === "VEHICLE";
 
 export const ORDER_KINDS = [
   { id: "BUILD", icon: "build", label: "BUILD" },
@@ -44,7 +48,8 @@ export const ORDER_KINDS = [
   { id: "REPAIR", icon: "repair", label: "REPAIR" }
 ];
 
-const titleCase = (code) => `${code[0]}${code.slice(1).toLowerCase()}`;
+export const isBuild = ({ kind }) => kind === "BUILD";
+export const isOpen = ({ status }) => status === "OPEN";
 const IN_DEPOT = "In depot";
 const ANY = { value: "all", label: "All", match: () => true };
 
@@ -67,8 +72,8 @@ export const PART_VIEWS = [
 ];
 
 export const ORDER_VIEWS = [
-  { value: "open", label: "Open", match: (order) => order.status === "OPEN" },
-  { value: "mine", label: "Assigned to you", match: (order, userId) => order.status === "OPEN" && order.assigned_to === userId },
+  { value: "open", label: "Open", match: isOpen },
+  { value: "mine", label: "Assigned to you", match: (order, userId) => isOpen(order) && order.assigned_to === userId },
   { value: "completed", label: "Completed", match: (order) => order.status === "COMPLETED" },
   { value: "cancelled", label: "Cancelled", match: (order) => order.status === "CANCELLED" },
   ANY
@@ -86,7 +91,8 @@ export function filterStock(rows, { group, query, searchFields }) {
 
 export const unitState = (item) => item.orders.length ? "workshop" : item.assigned_to ? "issued" : "available";
 export const unitTone = (item) => ({ workshop: "warning", issued: "case" })[unitState(item)];
-export const modelKey = (name) => foldText(name);
+export const modelKey = foldText;
+export const modelUnits = (items, name) => items.filter((item) => modelKey(item.name) === modelKey(name));
 export const stockTone = ({ available, units }) => available === units.length ? undefined : available ? "case" : "warning";
 
 export function groupModels(items, shown) {
@@ -120,11 +126,13 @@ const isPart = ({ item_category: category }) => PART_CATEGORIES.some(({ id }) =>
 
 export const LOG_VIEWS = [
   ANY,
-  { value: "armory", label: "Armory", match: (entry) => !isPart(entry) && entry.item_category !== "VEHICLE" },
-  { value: "garage", label: "Garage", match: (entry) => entry.item_category === "VEHICLE" },
+  { value: "armory", label: "Armory", match: (entry) => !isPart(entry) && !isVehicle(entry.item_category) },
+  { value: "garage", label: "Garage", match: (entry) => isVehicle(entry.item_category) },
   { value: "parts", label: "Parts", match: isPart },
   { value: "orders", label: "Work orders", match: isOrderEntry }
 ];
+
+export const agentLabel = (name) => name ?? "Unknown agent";
 
 export const ACTION_TONES = { ADDED: "case", EDITED: "neutral", ISSUED: "case", RETURNED: "neutral", REASSIGNED: "warning", REMOVED: "danger", RECEIVED: "case", USED: "neutral", OPENED: "warning", COMPLETED: "case", CANCELLED: "neutral", REOPENED: "warning" };
 
@@ -140,8 +148,7 @@ function toChange(text) {
 }
 
 function holderChange({ action, from_name: from, to_name: to }) {
-  const agent = (name) => name ?? "Unknown agent";
-  return { ADDED: { to: IN_DEPOT }, ISSUED: { from: IN_DEPOT, to: agent(to) }, REASSIGNED: { from: agent(from), to: agent(to) }, RETURNED: { from: agent(from), to: IN_DEPOT }, REMOVED: { from: from ?? IN_DEPOT, to: "Off record" } }[action];
+  return { ADDED: { to: IN_DEPOT }, ISSUED: { from: IN_DEPOT, to: agentLabel(to) }, REASSIGNED: { from: agentLabel(from), to: agentLabel(to) }, RETURNED: { from: agentLabel(from), to: IN_DEPOT }, REMOVED: { from: from ?? IN_DEPOT, to: "Off record" } }[action];
 }
 
 const orderReason = (entry) => isPart(entry) && entry.reason?.match(/^(WO-\d+ · \w+) · (.*)$/);
@@ -171,7 +178,7 @@ export function toHistoryNote(entry) {
     text: logReason(entry) ?? details.join("\n"),
     meta: entry.reason ? details.join(" · ") : "",
     addedAt: entry.created_at,
-    author: entry.actor_name ?? "Unknown agent",
+    author: agentLabel(entry.actor_name),
     tone: ACTION_TONES[entry.action]
   };
 }
@@ -200,22 +207,23 @@ export const orderCode = ({ number }) => `WO-${String(number).padStart(3, "0")}`
 export const withCount = (name, count) => count > 1 ? `${name} ×${count}` : name;
 export const orderTitle = ({ item_name: name, units }) => withCount(name, units.length);
 export const describeOrder = (order) => `${orderCode(order)} · ${titleCase(order.kind)}`;
-export const describeRequest = (request) => `${titleCase(request.kind)} · ${request.requester_name ?? "Unnamed agent"}`;
-export const isPending = ({ status }) => status === "PENDING";
+export const requesterName = (request) => request.requester_name ?? "Unnamed agent";
+export const describeRequest = (request) => `${titleCase(request.kind)} · ${requesterName(request)}`;
 export const itemSearchFields = (item) => [item.name, item.serial, item.notes, item.minimum_rank, item.assignee_name, item.purchase_id, ...item.orders.map(describeOrder)];
 
-export const holderLabel = (item) => item.assigned_to ? item.assignee_name ?? "Unknown agent" : IN_DEPOT;
+export const holderLabel = (item) => item.assigned_to ? agentLabel(item.assignee_name) : IN_DEPOT;
 
-export const unitLabel = (item) => [item.serial ?? "No serial", ...item.orders.map(orderCode)].join(" · ");
+export const serialLabel = (item) => item.serial ?? "No serial";
+export const unitLabel = (item) => [serialLabel(item), ...item.orders.map(orderCode)].join(" · ");
 
 export const rankLimitLabel = (ranks, limit) => limit === ranks.at(-1) ? limit : `${limit} and above`;
 export const mayHold = (ranks, rank, { minimum_rank: limit }) => !limit || ranks.indexOf(rank) >= ranks.indexOf(limit);
 
 export const personOptions = (people) => people.map(({ user_id: value, agent_name: name, rank }) => ({ value, label: `${name} · ${rank}` }));
 
-const isRequestFor = (item) => (request) => isPending(request) && (request.kind === "ISSUE" ? modelKey(request.item_name) === modelKey(item.name) : request.item_id === item.id);
+const isRequestFor = (item) => (request) => request.status === "PENDING" && (request.kind === "ISSUE" ? modelKey(request.item_name) === modelKey(item.name) : request.item_id === item.id);
 
 export const prepareItems = (items, orders, requests) => items.map((item) => {
   const own = orders.filter((order) => order.units.some((unit) => unit.item_id === item.id));
-  return { ...item, orders: own.filter((order) => order.status === "OPEN"), service: own.find((order) => order.status === "COMPLETED"), requests: requests.filter(isRequestFor(item)) };
+  return { ...item, orders: own.filter(isOpen), service: own.find((order) => order.status === "COMPLETED"), requests: requests.filter(isRequestFor(item)) };
 }).sort((a, b) => compareText(a.category, b.category) || compareText(a.name, b.name) || compareText(a.serial, b.serial));

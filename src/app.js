@@ -1,5 +1,6 @@
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "./config.js";
-import { NODES, createAccess, loadAccess } from "./access.js";
+import { NODES, NO_ACCESS, loadAccess } from "./access.js";
+import { unwrap } from "./db.js";
 import { createAnnouncements } from "./announcements.js";
 import { createHome } from "./home.js";
 import { createDialog } from "./ui/dialog.js";
@@ -33,9 +34,10 @@ const homeViewEl = $("homeView");
 const nodeNavEl = $("nodeNav");
 const subNavEl = $("subNav");
 
-let access = createAccess(null);
+let access = NO_ACCESS;
 let supabaseClient;
 
+const rpc = (name, args) => unwrap(supabaseClient.rpc(name, args));
 const dialog = createDialog($("dialog"));
 const nodeContext = {
   subNavEl,
@@ -43,6 +45,7 @@ const nodeContext = {
   dialog,
   activeNodeNames: NODES.map((node) => node.label),
   getSupabaseClient: () => supabaseClient,
+  rpc,
   getAccess: () => access,
   can: (capability) => access.can(capability)
 };
@@ -84,12 +87,12 @@ function hideNodes(exceptId) {
 function clearTerminalData() {
   sessionGeneration += 1;
   nodeRenderRequestId += 1;
-  access = createAccess(null);
+  access = NO_ACCESS;
   loadedAt.clear();
   loading.clear();
   homeViewEl.hidden = true;
   hideNodes();
-  for (const { controller } of Object.values(nodes)) controller.reset?.();
+  for (const { controller } of Object.values(nodes)) controller.reset();
   announcements.reset();
   nodeNavEl.replaceChildren();
   subNavEl.replaceChildren();
@@ -200,12 +203,12 @@ async function activateSession(session) {
 
   let sessionAccess;
   try {
-    sessionAccess = await loadAccess(supabaseClient);
+    sessionAccess = await loadAccess(rpc);
   } catch (error) {
     if (requestId !== sessionRequestId) return;
     console.error(error);
-    if (verified) return;
-    return showAuthGate("Could not verify your personnel record. Try again or contact an administrator.");
+    const message = "Could not verify your personnel record. Try again or contact an administrator.";
+    return verified ? say(message) : showAuthGate(message);
   }
   if (requestId !== sessionRequestId || (verified && sessionAccess?.signature === access.signature)) return;
   if (verified) clearTerminalData();
@@ -222,7 +225,7 @@ async function activateSession(session) {
     return;
   }
 
-  if (!access.rank) return showAuthGate("Your agent name is on file. A rank has not been assigned yet; ranks are assigned by personnel with the COMMAND designation.");
+  if (!access.rank) return showAuthGate("Your agent name is on file. A rank has not been assigned yet; ranks are assigned by COMMAND flag holders.");
   if (!access.nodes.length) return showAuthGate("Your rank does not grant Terminal access. Contact an administrator.");
 
   authGateEl.hidden = true;
@@ -236,7 +239,6 @@ async function saveAgentName(event) {
   if (!access.can("profile.rename")) return say(READ_ONLY_RECORD);
   const agentName = agentNameInputEl.value.trim();
   const userId = activeUserId;
-  if (!userId) return;
   if (!agentName) {
     say("Enter an agent name before saving.");
     return agentNameInputEl.focus();
@@ -274,7 +276,7 @@ async function signInWithDiscord() {
   signInBtn.disabled = true;
   say("Redirecting to Discord…");
   const redirectTo = `${window.location.origin}${window.location.pathname}`;
-  const { error } = await supabaseClient.auth.signInWithOAuth({ provider: "discord", options: { redirectTo } });
+  const { error } = await supabaseClient.auth.signInWithOAuth({ provider: "custom:discord", options: { redirectTo } });
   if (error) {
     say(`Could not sign in with Discord. ${error.message}`);
     signInBtn.disabled = false;
@@ -282,9 +284,10 @@ async function signInWithDiscord() {
 }
 
 async function signOut() {
-  if (!supabaseClient) return;
   const { error } = await supabaseClient.auth.signOut();
-  if (error) say(`Could not disconnect. ${error.message}`);
+  if (!error) return;
+  if (terminalAppEl.hidden) return say(`Could not disconnect. ${error.message}`);
+  dialog.open({ kicker: "NCRP // SECURE ACCESS", title: "Disconnect", blocks: [{ type: "facts", items: [{ label: "Could not disconnect", value: error.message, wide: true }] }] });
 }
 
 async function init() {

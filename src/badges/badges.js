@@ -2,34 +2,24 @@ import { getRankIcon } from "./rank-icons.js";
 
 const PLACEHOLDER_PATTERN = /\[[^\[\]\r\n]+\]/g;
 const HTML_ESCAPE_ENTITIES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" };
-const ID_ATTRIBUTE = /\bid=(['"])([^'"]+)\1/g;
-const URL_REFERENCE = /url\(\s*(['"]?)#([^)'"\s]+)\1\s*\)/g;
+const ID_OR_REFERENCE = /\bid="|url\(#|href="#/g;
 const MANIFEST_URL = new URL("../../assets/badges/badges.json", import.meta.url).href;
 const fetchCache = new Map();
 let svgInstanceSequence = 0;
 
-function rewriteUrlReferences(text, idMap) {
-  return text.replace(URL_REFERENCE, (match, quote, id) => `url(${quote}#${idMap.get(id) ?? id}${quote})`);
-}
-
-export function renderBadgeSvg(svgText, values = {}) {
+function fillPlaceholders(svgText, values = {}) {
   return svgText.replace(PLACEHOLDER_PATTERN, (token) => {
     const value = String(values[token] ?? "");
     return value.replace(/[&<>"']/g, (character) => HTML_ESCAPE_ENTITIES[character]) || token;
   });
 }
 
-export function namespaceBadgeSvgIds(svgText) {
+function namespaceSvgIds(svgText) {
   const prefix = `badge-${++svgInstanceSequence}-`;
-  const idMap = new Map([...svgText.matchAll(ID_ATTRIBUTE)].map((match) => [match[2], `${prefix}${match[2]}`]));
-  if (!idMap.size) return svgText;
-
-  return rewriteUrlReferences(svgText.replace(ID_ATTRIBUTE, (match, quote, id) => `id=${quote}${idMap.get(id)}${quote}`), idMap)
-    .replace(/((?:xlink:)?href\s*=\s*['"])#([^'"]+)(['"])/g, (match, before, id, after) =>
-      `${before}#${idMap.get(id) ?? id}${after}`)
-    .replace(/\b(aria-labelledby|aria-describedby)\s*=\s*(['"])([^'"]+)\2/g, (match, attribute, quote, ids) =>
-      `${attribute}=${quote}${ids.split(/\s+/).map((id) => idMap.get(id) ?? id).join(" ")}${quote}`);
+  return svgText.replace(ID_OR_REFERENCE, (match) => `${match}${prefix}`);
 }
+
+export const renderBadgeSvg = (svgText, values) => fillPlaceholders(namespaceSvgIds(svgText), values);
 
 export function getBadgeFields(svgText) {
   return [...new Set(svgText.match(PLACEHOLDER_PATTERN) ?? [])];
@@ -55,7 +45,7 @@ function renderRankBadgeSvg(svgText, item) {
   const palette = RANK_PALETTES[item.iconId];
   if (!palette) throw new Error(`No color palette is configured for ${item.iconId}`);
   svgText = svgText.replaceAll("#RANK_ACCENT#", palette.accent).replaceAll("#RANK_HIGHLIGHT#", palette.highlight);
-  const namedSvg = renderBadgeSvg(svgText, { "[RANK NAME]": item.label });
+  const namedSvg = fillPlaceholders(svgText, { "[RANK NAME]": item.label });
   const iconSlot = '<g id="rankIconSlot"></g>';
   if (!namedSvg.includes(iconSlot)) throw new Error("The shared rank badge is missing its icon slot");
   return namedSvg.replace(iconSlot, getRankIcon(item.iconId));
@@ -89,7 +79,7 @@ export async function loadBadge(id) {
 export async function loadGatehouseSvg() {
   const gateway = new DOMParser().parseFromString((await loadBadge("gateway")).svgText, "image/svg+xml");
   const art = ["defs", "#tower-footing", "#watchtower-monolith", "#surveillance-beacon", "#mainframe-header"].map((selector) => gateway.querySelector(selector).outerHTML);
-  return namespaceBadgeSvgIds(`<svg viewBox="286 62 328 624" preserveAspectRatio="xMidYMax">${art.join("")}</svg>`);
+  return namespaceSvgIds(`<svg viewBox="286 62 328 624" preserveAspectRatio="xMidYMax">${art.join("")}</svg>`);
 }
 
 export async function loadBadgeEntries() {

@@ -1,16 +1,9 @@
+import { clipText } from "../../../src/rules/format.js";
+
 export const DISCORD_EMBED_COLOR = 0x00dbe8;
 export const FIELDS_PER_EMBED = 15;
 
-export function escapeDiscordText(value, maxLength = 120, useEllipsis = false) {
-  const clean = String(value ?? "")
-    .replace(/@/g, "＠")
-    .replace(/[\\`*_{}\[\]()<>#+\-.!|~]/g, "\\$&")
-    .replace(/[\r\n\t]+/g, " ")
-    .trim();
-
-  if (!useEllipsis || clean.length <= maxLength) return clean.slice(0, maxLength);
-  return `${clean.slice(0, Math.max(0, maxLength - 1)).trimEnd()}…`;
-}
+export const escapeDiscordText = (value, maxLength = 120) => clipText(String(value ?? "").replace(/@/g, "＠").replace(/[\\`*_{}\[\]()<>#+\-.!|~]/g, "\\$&").replace(/[\r\n\t]+/g, " ").trim(), Math.max(1, maxLength));
 
 export const continuedTitle = (title) => `${title} // CONTINUED`;
 

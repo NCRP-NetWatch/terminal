@@ -54,7 +54,7 @@ const nodes = Object.fromEntries(NODES.map((node) => {
   viewEl.querySelector(":scope > .node-title").textContent = node.label;
   return [node.id, { viewEl, controller: NODE_FACTORIES[node.id]({ ...nodeContext, viewEl }) }];
 }));
-const home = createHome({ viewEl: homeViewEl, getAccess: nodeContext.getAccess, getController: (nodeId) => nodes[nodeId].controller, openNode: (...target) => void renderNode(...target), loadNode: (nodeId) => void loadFloors(nodeId) });
+const home = createHome({ viewEl: homeViewEl, getAccess: nodeContext.getAccess, getController: (nodeId) => nodes[nodeId].controller, openNode: (...target) => void renderNode(...target), loadNode: (nodeId) => void loadHomeNode(nodeId) });
 const announcements = createAnnouncements({ ...nodeContext, rootEl: part(homeViewEl, "announcements") });
 const loadedAt = new Map();
 const loading = new Map();
@@ -117,13 +117,13 @@ function showHome() {
 }
 
 function refreshHome() {
-  for (const { id } of access.nodes) void loadFloors(id);
+  for (const { id } of access.nodes) void loadHomeNode(id);
   if (access.can("announcements.view") && !isFresh("announcements")) loadData("announcements", announcements).catch(console.error);
 }
 
 const isFresh = (id) => Date.now() - loadedAt.get(id) <= STALE_AFTER;
 
-async function loadFloors(nodeId) {
+async function loadHomeNode(nodeId) {
   const generation = sessionGeneration;
   if (loadedAt.has(nodeId)) home.update(nodeId);
   if (isFresh(nodeId) && !loading.has(nodeId)) return;

@@ -108,7 +108,6 @@ export function createDocumentsSection({ rootEl, dialog, getSupabaseClient, rpc,
       notice = LOADING;
       showCatalog();
     },
-    stats: () => [["On record", documents.length]],
     showError(message) {
       notice = message;
       showCatalog();

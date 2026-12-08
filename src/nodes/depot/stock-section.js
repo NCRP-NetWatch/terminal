@@ -154,7 +154,6 @@ export function createStockSection({ rootEl, dialog, data, rpc, canManage, getAc
     },
     settle,
     setStatus,
-    stats: () => stats(getRows()),
     getGroup: () => group,
     reset() {
       group = "";

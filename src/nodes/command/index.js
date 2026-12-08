@@ -1,7 +1,6 @@
 import { createSectionSwitcher } from "../../ui/navigation.js";
 import { button, fillDatalist, part, sectionsOf } from "../../ui/dom.js";
 import { RELOAD_FAILED, notifyDiscord, reloaded, unwrap } from "../../db.js";
-import { formatEddies } from "../../rules/format.js";
 import { aggregateBudgetRows, getOpenCommitments, toLedgerEntry, validateLedgerBatch } from "../../rules/budget.js";
 import { createBudgetView } from "./budget-view.js";
 import { createModifyBudget } from "./modify-budget.js";
@@ -10,9 +9,9 @@ import { createPurchaseForm } from "./purchase-form.js";
 import { createPurchaseRequests } from "./purchase-requests.js";
 
 const SECTIONS = [
-  { id: "personnel", icon: "personnel", label: "PERSONNEL ROSTER", capability: "personnel.view", stat: "On record" },
-  { id: "budget-ledger", icon: "budget-ledger", label: "BUDGET LEDGER", capability: "budget.view", stat: "Available Funds" },
-  { id: "budget-form", icon: "budget-form", label: "BUDGET FORM", capability: ["budget.request", "budget.manage"], stat: "Pending" },
+  { id: "personnel", icon: "personnel", label: "PERSONNEL ROSTER", capability: "personnel.view" },
+  { id: "budget-ledger", icon: "budget-ledger", label: "BUDGET LEDGER", capability: "budget.view" },
+  { id: "budget-form", icon: "budget-form", label: "BUDGET FORM", capability: ["budget.request", "budget.manage"] },
   { id: "modify-budget", icon: "modify-budget", label: "MODIFY BUDGET", capability: "budget.manage" }
 ];
 
@@ -36,11 +35,6 @@ export function createCommandNode({ viewEl, subNavEl, dialog, activeNodeNames, g
     items: SECTIONS,
     can,
     getCount: (id) => id === "budget-form" && isFinanceUser() ? purchaseRequests.getPending().length : 0,
-    getStats: (id) => ({
-      personnel: roster.stats,
-      "budget-ledger": () => [["Available Funds", formatEddies(budgetSummary.totalAvailable)]],
-      "budget-form": () => [["Pending", purchaseRequests.getPending().length]]
-    })[id](),
     onShow: (id) => id === "budget-ledger" && budgetView.render()
   });
 
@@ -167,7 +161,7 @@ export function createCommandNode({ viewEl, subNavEl, dialog, activeNodeNames, g
       modifyBudget.clear();
       switcher.reset();
     },
-    floors: switcher.floors,
+    pending: switcher.pending,
     show: (id) => switcher.show(subNavEl, id)
   };
 }

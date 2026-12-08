@@ -7,7 +7,7 @@ import { createWatchtowerDatabase } from "./database.js";
 
 const SECTIONS = [
   { id: "recorder", icon: "recorder", label: "TRACE RECORDER", capability: "watchtower.record" },
-  { id: "database", icon: "database", label: "TRACE DATABASE", capability: "watchtower.view", stat: "Targets" }
+  { id: "database", icon: "database", label: "TRACE DATABASE", capability: "watchtower.view" }
 ];
 const TONES = [["neutral", "Gray"], ["case", "Cyan"], ["warning", "Amber"], ["danger", "Red"]].map(([value, label]) => ({ value, label }));
 
@@ -110,7 +110,6 @@ export function createWatchtowerNode({ viewEl, subNavEl, dialog, getSupabaseClie
     sections,
     items: SECTIONS,
     can,
-    getStats: database.stats,
     onShow: (id) => id === "recorder" && recorder.ensureRows()
   });
 
@@ -123,7 +122,7 @@ export function createWatchtowerNode({ viewEl, subNavEl, dialog, getSupabaseClie
       recorder.clear();
       switcher.reset();
     },
-    floors: switcher.floors,
+    pending: switcher.pending,
     show: (id) => switcher.show(subNavEl, id)
   };
 }

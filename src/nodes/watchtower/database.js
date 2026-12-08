@@ -103,7 +103,6 @@ export function createWatchtowerDatabase({
       records = prepareTargets(data);
       updateSuggestions();
       renderRows();
-    },
-    stats: () => [["Targets", records.length]]
+    }
   };
 }

@@ -52,10 +52,12 @@ def remap(d, to):
 
 
 class B:
-    def __init__(self, cu, cv, s=0.96):
-        self.cu, self.cv, self.s = cu, cv, s
+    def __init__(self, cu, cv, s=0.96, mirror=False):
+        self.cu, self.cv, self.s, self.mirror = cu, cv, s, mirror
+        self.sx = -1 if mirror else 1
 
     def p(self, u, v, z=0):
+        u, v = (v, u) if self.mirror else (u, v)
         return at(u * self.s + self.cu, v * self.s + self.cv, z * self.s)
 
     def xy(self, u, v, z=0):
@@ -186,7 +188,7 @@ def command(b):
         windows(b, ((-14, 11), (-14, -11), 156, 163), ((-11, -14), (11, -14), 156, 163)),
         scan(deck),
         antenna(mast + f"M{n(wx)} {n(wy)}V{n(wy - 21)}", tip),
-        f'<g transform="translate({n(dx)} {n(dy - 6)}) rotate(-24) scale(0.96)"><path d="M0 7V0" stroke="{OUT}" stroke-width="5"/><ellipse rx="9" ry="4.4" fill="{BLUSH}" stroke="{OUT}" stroke-width="2.6"/><ellipse rx="4" ry="1.8" fill="{DEEP}"/></g>',
+        f'<g transform="translate({n(dx)} {n(dy - 6)}) rotate({-24 * b.sx}) scale(0.96)"><path d="M0 7V0" stroke="{OUT}" stroke-width="5"/><ellipse rx="9" ry="4.4" fill="{BLUSH}" stroke="{OUT}" stroke-width="2.6"/><ellipse rx="4" ry="1.8" fill="{DEEP}"/></g>',
     )
 
 
@@ -267,7 +269,7 @@ def schoolhouse(b):
 
 def watchtower(b):
     ox, oy = b.p(0, 0)
-    to = lambda x, y: (ox + (x - 450) * b.s, oy + (y - 609) * b.s)
+    to = lambda x, y: (ox + (x - 450) * b.s * b.sx, oy + (y - 609) * b.s)
     num = lambda el, key: float(el.get(key))
     size = lambda el, *keys: (num(el, key) * b.s for key in keys)
     monolith, beacon = find("watchtower-monolith"), find("surveillance-beacon")
@@ -419,26 +421,34 @@ def fountain(x, y, rx=56, rim=7, stand=10, lift=46, rise=28, k=0.128):
     return art, hidden, layer
 
 
-def ground(x, y):
-    return ((x - OX) + 2 * (OY - y)) / 2, (2 * (OY - y) - (x - OX)) / 2
-
-
-GU, LANE = 250, 8
+GU, LANE, WALK = 250, 8, 6
 G = B(GU, GU)
 REACH = PLAZA * G.s
-C, T = B(GU - 390, GU - 62), B(GU - 200, GU - 56, 0.5)
-D, S = B(GU - 74, GU - 210), B(GU - 62, GU - 390)
-NODES = [
-    ("command", C, command, (44, 44), (0, LANE)),
-    ("watchtower", T, watchtower, (68, 68), (0, -LANE)),
-    ("depot", D, depot, (58, 37), (-LANE, 0)),
-    ("schoolhouse", S, schoolhouse, (44, 44), (LANE, 0)),
-]
 HORIZON = at(GU + REACH, GU + REACH)[1] - 12
-CELL, FAR, WALL = 2 * REACH / 3, 2400, 320
-ROAD, EDGE = 2 * LANE, 40 - OX + GU + REACH
-LAMPS, TREES = (32, 96, 160, 224, 288), (12, 40, 68, 96, 206, 234, 262)
+CELL, FAR, WALL, FADE = 2 * REACH / 3, 2400, 320, 300
+ROAD, SLOTS = 2 * LANE, (180, 330, 480)
 FOUNTAIN, SQUARE = 41, 62
+
+
+def flip(side, point):
+    return point[::-1] if side else point
+
+
+def along(side, t, off=0):
+    return flip(side, (GU - REACH - t, GU + off))
+
+
+def site(node, draw, side, slot, size, s=0.96):
+    depth, span = (r * s for r in size)
+    return node, draw, side, slot, (depth, span), B(*along(side, SLOTS[slot], 2 - ROAD - WALK - depth), s, not side)
+
+
+NODES = [site(*plot) for plot in (
+    ("command", command, 0, 0, (44, 44)),
+    ("watchtower", watchtower, 0, 2, (68, 68), 0.5),
+    ("depot", depot, 1, 0, (58, 37)),
+    ("schoolhouse", schoolhouse, 1, 2, (44, 44)),
+)]
 
 
 def points(markup):
@@ -464,11 +474,11 @@ def convex(pts):
     return chain(pts) + chain(pts[::-1])
 
 
-def link(index, node, b, ru, rv, lane):
-    du, dv = lane
-    inset = min(ru, rv) * b.s - 8
-    turn = (GU + du if du else b.cu + inset, GU + dv if dv else b.cv + inset)
-    points = [(GU, GU), (GU + du, GU + dv), turn, (b.cu + inset, b.cv + inset), (b.cu, b.cv)]
+def link(index, node, side, slot, size, b):
+    mates = sorted(other for _, _, near, other, _, _ in NODES if near == side)
+    off = LANE * (2 * mates.index(slot) - len(mates) + 1) / max(len(mates) - 1, 1)
+    inset, (cu, cv) = min(size) - 8, flip(side, (b.cu, b.cv))
+    points = [flip(side, q) for q in ((GU, GU), (GU, GU + off), (cu + inset, GU + off), (cu + inset, cv + inset), (cu, cv))]
     corners = [at(*q) for q in points]
     travel = sum(math.dist(p, q) for p, q in zip(corners, corners[1:]))
     use = lambda attrs: f'<use href="#lane-{node}" {attrs}/>'
@@ -501,51 +511,47 @@ def band(points, half):
 
 
 def walks(lo, hi):
-    for _, b, _, _, _ in NODES:
-        start = tuple(min(max(c, lo), hi) for c in (b.cu, b.cv))
-        corner = (b.cu, start[1]) if b.cv > b.cu else (start[0], b.cv)
-        yield list(dict.fromkeys((start, corner, (b.cu, b.cv))))
+    for _, _, side, _, _, b in NODES:
+        start, (cu, cv) = flip(side, tuple(min(max(c, lo), hi) for c in (b.cu, b.cv))), flip(side, (b.cu, b.cv))
+        yield [flip(side, q) for q in dict.fromkeys((start, (cu, start[1]), (cu, cv)))]
 
 
-def along(side, t, off=0):
-    point = (GU - REACH - t, GU + off)
-    return point[::-1] if side else point
+def spots(off, steps, keep=lambda side, t: True):
+    return [(side, along(side, t, off)) for side in (0, 1) for t in steps if keep(side, t)]
 
 
-def spots(off, steps):
-    return [(side, along(side, t, off)) for side in (0, 1) for t in steps]
+def clear(side, t, margin=12):
+    return all(near != side or abs(t - SLOTS[slot]) > span + margin for _, _, near, slot, (_, span), _ in NODES)
 
 
 def glow(spot, rx):
     return ellipse(*at(*spot), rx, rx / 2, 'fill="url(#pool)"')
 
 
-def grounds(walk=6, mesh=CELL / 3, near=-450):
+def square(lo, hi):
+    return route((hi, hi), (lo, hi), (lo, lo), (hi, lo), close=True)
+
+
+def grounds(lamps, mesh=CELL / 3, near=-450):
     spans = [(along(side, 0), along(side, FAR)) for side in (0, 1)]
     lawn, q0, q1 = GU + REACH, FOUNTAIN - SQUARE, FOUNTAIN + SQUARE
     grass = "".join(route((near, t), (lawn, t)) + route((t, near), (t, lawn)) for t in (lawn - i * mesh for i in range(int((lawn - near) / mesh) + 1)))
-    square = lambda lo, hi: route((hi, hi), (lo, hi), (lo, lo), (hi, lo), close=True)
-    paved = [square(q0, q1), *(band(points, walk / 2) for points in walks(q0 + walk / 2, q1 - walk / 2)), *(band(span, ROAD + walk) for span in spans)]
+    paved = [square(q0, q1), *(band(points, WALK / 2) for points in walks(q0 + WALK / 2, q1 - WALK / 2)), *(band(span, ROAD + WALK) for span in spans)]
     return (
         path(square(near, lawn), 'fill="#0f3440" fill-opacity="0.55"'),
         path(grass, f'fill="none" stroke="{DIM}" stroke-opacity="0.3" vector-effect="non-scaling-stroke"'),
         stroke("".join(paved), DIM, 3),
         *(path(d, f'fill="{PAVE}"') for d in paved),
-        stroke(square(q0 + walk, q1 - walk), CYAN, 1.2, ' stroke-dasharray="6 4" opacity="0.35"'),
+        stroke(square(q0 + WALK, q1 - WALK), CYAN, 1.2, ' stroke-dasharray="6 4" opacity="0.35"'),
         glow((FOUNTAIN, FOUNTAIN), 110),
         path("".join(band(span, ROAD) for span in spans), f'fill="#0f1b2a" stroke="{DIM}" stroke-width="1.5"'),
         stroke("".join(route(*span) for span in spans), CYAN, 1.2, ' stroke-dasharray="9 11" opacity="0.3"'),
-        *(glow(spot, 26) for _, spot in spots(LANE, LAMPS)),
+        *(glow(spot, 26) for _, spot in spots(LANE, lamps)),
     )
 
 
 def fog(u, v):
-    return n(0.95 - 0.5 * min(max((u + v) / 560, 0), 1))
-
-
-def scenery():
-    items = [(spot, tree(B(*spot, 1))) for _, spot in spots(-ROAD - 10, TREES)] + [(spot, lamp(B(*spot, 1), side)) for side, spot in spots(ROAD + 4, LAMPS)]
-    return "".join(g(f'opacity="{fog(*spot)}"', *markup) for spot, markup in sorted(items, key=lambda item: -sum(item[0])))
+    return 0.95 - 0.5 * min(max((u + v) / 560, 0), 1)
 
 
 def lattice():
@@ -570,22 +576,27 @@ def mask(key, gradient, top, height):
     return f'<mask id="{key}" maskUnits="userSpaceOnUse" x="{OX - FAR}" y="{n(top)}" width="{2 * FAR}" height="{n(height)}"><rect x="{OX - FAR}" y="{n(top)}" width="{2 * FAR}" height="{n(height)}" fill="url(#{gradient})"/></mask>'
 
 
-links = [link(index, node, b, ru, rv, lane) for index, (node, b, _, (ru, rv), lane) in enumerate(NODES)]
-depth = lambda item: -(item[1].cu + item[1].cv)
-buildings = sorted(((node, b, "".join(draw(b))) for node, b, draw, _, _ in NODES), key=depth)
-environment = (
-    *(g('class="access-point" opacity="0.6" stroke-linejoin="round"', *access_point(B(*ground(x, y)))) for x, y in ((200, 395), (55, 470), (866, 482))),
-    g('class="data-wall" stroke-linejoin="round"', *data_wall((GU - REACH, GU + REACH), (EDGE, GU + REACH)), *data_wall((GU + REACH, GU - REACH), (GU + REACH, EDGE))),
-    g('class="scenery" stroke-linejoin="round"', scenery()),
-)
-basin, hidden, spring = fountain(*at(FOUNTAIN, FOUNTAIN))
-masses = sorted([('class="home"', G, "".join(gatehouse(G)))] + [(f'class="building" data-node="{node}"', b, markup) for node, b, markup in buildings], key=depth)
-art = "".join(environment) + g('class="basin" stroke-linejoin="round"', *basin) + "".join(g(f'{attrs} stroke-linejoin="round"', markup) for attrs, _, markup in masses)
-halos = "".join(halo(node, b, markup) for node, b, markup in buildings)
-xs, ys = zip(*points(art + "".join(group for _, group in links)))
+q0, q1 = FOUNTAIN - SQUARE, FOUNTAIN + SQUARE
+links = [link(index, node, side, slot, size, b) for index, (node, _, side, slot, size, b) in enumerate(NODES)]
+buildings = [(node, b, "".join(draw(b))) for node, draw, _, _, _, b in NODES]
+home = "".join(gatehouse(G))
+access = "".join(g('class="access-point" opacity="0.6" stroke-linejoin="round"', *access_point(B(*along(side, sum(SLOTS[:2]) / 2, REACH + 36)))) for side in (0, 1))
+core = access + home + "".join(markup for *_, markup in buildings) + "".join(group for _, group in links)
+xs, ys = zip(*points(core), *(at(u, v) for u in (q0, q1) for v in (q0, q1)))
 half = max(OX - min(xs), max(xs) - OX) + 6
 x, y = OX - half, math.floor(min(ys) - 6)
 w, h = 2 * half, math.ceil(max(ys) + 6) - y
+reach, edge = int(OX - REACH - x), x - FADE - OX + GU + REACH
+inside = lambda side, t, off: x + 12 <= at(*along(side, t, off))[0] <= x + w - 12
+lamps = [t for t in range(32, reach, 64) if inside(0, t, ROAD + 4)]
+scenery = [(spot, tree(B(*spot, 1))) for _, spot in spots(-ROAD - 10, range(12, reach, 28), lambda side, t: clear(side, t) and inside(side, t, -ROAD - 10))] + [(spot, lamp(B(*spot, 1), side)) for side, spot in spots(ROAD + 4, lamps)]
+basin, hidden, spring = fountain(*at(FOUNTAIN, FOUNTAIN))
+masses = [((GU, GU), g('class="home" stroke-linejoin="round"', home)), ((FOUNTAIN, FOUNTAIN), g('class="basin" stroke-linejoin="round"', *basin))]
+masses += [((b.cu, b.cv), g(f'class="building" data-node="{node}" stroke-linejoin="round"', markup)) for node, b, markup in buildings]
+masses += [(spot, g(f'opacity="{n(fog(*spot))}" stroke-linejoin="round"', *markup)) for spot, markup in scenery]
+walls = g('class="data-wall" mask="url(#reach)" stroke-linejoin="round"', *data_wall((GU - REACH, GU + REACH), (edge, GU + REACH)), *data_wall((GU + REACH, GU - REACH), (GU + REACH, edge)))
+art = access + walls + "".join(markup for _, markup in sorted(masses, key=lambda item: -sum(item[0])))
+halos = "".join(halo(node, b, markup) for node, b, markup in buildings)
 
 svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="{x} {y} {w} {h}" preserveAspectRatio="xMidYMax">
   <defs>
@@ -596,17 +607,18 @@ svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="{x} {y} {w} {h}" pres
     <linearGradient id="cone" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{CYAN}" stop-opacity="0.5"/><stop offset="1" stop-color="{IRIS}" stop-opacity="0.06"/></linearGradient>
     {hidden}
     <pattern id="nodeScan" width="900" height="20" patternUnits="userSpaceOnUse"><rect y="3" width="900" height="8" fill="#e5868c" opacity="0.28"/><path d="M0 2H900M0 12H900" stroke="#0f5a63" stroke-width="1.4" stroke-opacity="0.35"/></pattern>
-    <filter id="projection" filterUnits="userSpaceOnUse" x="{x}" y="{y}" width="{w}" height="{h}" color-interpolation-filters="sRGB"><feColorMatrix values="0.2126 0.7152 0.0722 0 0 0.2126 0.7152 0.0722 0 0 0.2126 0.7152 0.0722 0 0 0 0 0 1 0"/><feComponentTransfer><feFuncR type="linear" slope="1.1"/><feFuncG type="linear" slope="1.1"/><feFuncB type="linear" slope="1.1"/></feComponentTransfer><feColorMatrix values="0.393 0.769 0.189 0 0 0.349 0.686 0.168 0 0 0.272 0.534 0.131 0 0 0 0 0 1 0"/><feColorMatrix type="hueRotate" values="165"/><feColorMatrix type="saturate" values="4"/></filter>
+    <filter id="projection" filterUnits="userSpaceOnUse" x="{n(x - FADE)}" y="{y}" width="{n(w + 2 * FADE)}" height="{h + FADE}" color-interpolation-filters="sRGB"><feColorMatrix values="0.2126 0.7152 0.0722 0 0 0.2126 0.7152 0.0722 0 0 0.2126 0.7152 0.0722 0 0 0 0 0 1 0"/><feComponentTransfer><feFuncR type="linear" slope="1.1"/><feFuncG type="linear" slope="1.1"/><feFuncB type="linear" slope="1.1"/></feComponentTransfer><feColorMatrix values="0.393 0.769 0.189 0 0 0.349 0.686 0.168 0 0 0.272 0.534 0.131 0 0 0 0 0 1 0"/><feColorMatrix type="hueRotate" values="165"/><feColorMatrix type="saturate" values="4"/></filter>
     {bars("bars5", 5, 1)}{bars("bars23", 23, 9, 0.1)}{bars("bars37", 37, 14, 0.1)}
     {fade("linearGradient", f'id="sides" gradientUnits="userSpaceOnUse" x1="{OX - FAR}" y1="0" x2="{OX + FAR}" y2="0"', (0.27, 0), (0.41, 0.35), (0.467, 1), (0.533, 1), (0.59, 0.35), (0.73, 0))}
     {fade("linearGradient", f'id="rise" gradientUnits="userSpaceOnUse" x1="0" y1="{n(HORIZON - WALL)}" x2="0" y2="{n(HORIZON)}"', (0, 0), (1, 1))}
     {fade("radialGradient", f'id="glow" gradientUnits="userSpaceOnUse" cx="{OX}" cy="{n(HORIZON)}" r="1100" gradientTransform="matrix(1 0 0 0.55 0 {n(HORIZON * 0.45)})"', (0, 1), (0.4, 0.7), (1, 0))}
-    {mask("wallSides", "sides", HORIZON - WALL, WALL + 4)}{mask("wallRise", "rise", HORIZON - WALL, WALL + 4)}{mask("floor", "glow", HORIZON, FAR)}
+    {fade("linearGradient", f'id="outskirts" gradientUnits="userSpaceOnUse" x1="{n(x - FADE)}" y1="0" x2="{n(x + w + FADE)}" y2="0"', (0, 0), (round(FADE / (w + 2 * FADE), 3), 1), (round(1 - FADE / (w + 2 * FADE), 3), 1), (1, 0))}
+    {mask("wallSides", "sides", HORIZON - WALL, WALL + 4)}{mask("wallRise", "rise", HORIZON - WALL, WALL + 4)}{mask("floor", "glow", HORIZON, FAR)}{mask("reach", "outskirts", HORIZON - 40, FAR)}
     {"".join(lane for lane, _ in links)}
   </defs>
   {blackwall()}
   <g class="floor" mask="url(#floor)" fill="none" stroke="{DIM}" opacity="0.5">{path(lattice(), 'vector-effect="non-scaling-stroke"')}</g>
-  <g class="grounds" mask="url(#floor)">{"".join(grounds())}</g>
+  <g class="grounds" mask="url(#floor)">{"".join(grounds(lamps))}</g>
   <g class="links" fill="none" stroke-linecap="round" stroke-linejoin="round">{"".join(group for _, group in links)}</g>
   <g filter="url(#projection)">{art}</g>
   {spring}

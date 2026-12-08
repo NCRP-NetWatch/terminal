@@ -30,6 +30,7 @@ const agentNameFormEl = $("agentNameForm");
 const agentNameInputEl = $("agentNameInput");
 const saveAgentNameBtn = $("saveAgentName");
 const terminalAppEl = $("terminalApp");
+const fullscreenButtons = terminalAppEl.querySelectorAll(".fullscreen");
 const homeViewEl = $("homeView");
 const nodeNavEl = $("nodeNav");
 const subNavEl = $("subNav");
@@ -290,12 +291,23 @@ async function signOut() {
   dialog.open({ kicker: "NCRP // SECURE ACCESS", title: "Disconnect", blocks: [{ type: "facts", items: [{ label: "Could not disconnect", value: error.message, wide: true }] }] });
 }
 
+function syncFullscreen() {
+  for (const button of fullscreenButtons) Object.assign(button, { hidden: !document.fullscreenEnabled, ariaPressed: String(Boolean(document.fullscreenElement)) });
+}
+
+function toggleFullscreen() {
+  (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch((error) => console.error("Could not toggle full screen", error));
+}
+
 async function init() {
   if (!window.supabase?.createClient) return showAuthGate("The Supabase client could not be loaded. Refresh the page and try again.", { signOut: false });
 
   supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
   signInBtn.addEventListener("click", () => void signInWithDiscord());
   for (const signOutButton of [authSignOutBtn, ...terminalAppEl.querySelectorAll(".disconnect")]) signOutButton.addEventListener("click", () => void signOut());
+  for (const fullscreenButton of fullscreenButtons) fullscreenButton.addEventListener("click", toggleFullscreen);
+  document.addEventListener("fullscreenchange", syncFullscreen);
+  syncFullscreen();
   subNavEl.addEventListener("click", refreshIfStale);
   document.addEventListener("visibilitychange", refreshIfStale);
   agentNameFormEl.addEventListener("submit", (event) => void saveAgentName(event));

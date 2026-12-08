@@ -70,13 +70,17 @@ class B:
     def line(self, *points):
         return "M" + "L".join(self.xy(*q) for q in points)
 
+    def facing(self, west, south):
+        return (south, west) if self.mirror else (west, south)
+
     def wall(self, a, c, z0, z1):
         return self.poly((*a, z0), (*c, z0), (*c, z1), (*a, z1))
 
     def box(self, u0, u1, v0, v1, z0, z1):
+        left, right = self.facing(self.wall((u0, v1), (u0, v0), z0, z1), self.wall((u0, v0), (u1, v0), z0, z1))
         return {
-            "left": self.wall((u0, v1), (u0, v0), z0, z1),
-            "right": self.wall((u0, v0), (u1, v0), z0, z1),
+            "left": left,
+            "right": right,
             "top": self.poly((u0, v0, z1), (u1, v0, z1), (u1, v1, z1), (u0, v1, z1)),
             "hull": self.poly((u0, v1, z0), (u0, v0, z0), (u1, v0, z0), (u1, v0, z1), (u1, v1, z1), (u0, v1, z1)),
         }
@@ -108,16 +112,16 @@ def ellipse(x, y, rx, ry, attrs):
     return f'<ellipse cx="{n(x)}" cy="{n(y)}" rx="{n(rx)}" ry="{n(ry)}" {attrs}/>'
 
 
-def faces(*boxes):
-    return "".join(path(b["left"], 'fill="url(#nodeLit)"') + path(b["right"], 'fill="url(#nodeShade)"') + path(b["top"], f'fill="{BLUSH}"') for b in boxes)
+def faces(*boxes, top=BLUSH):
+    return "".join(path(b["left"], 'fill="url(#nodeLit)"') + path(b["right"], 'fill="url(#nodeShade)"') + path(b["top"], f'fill="{top}"') for b in boxes)
 
 
 def outline(d, edge=8):
     return stroke(d, OUT, edge)
 
 
-def solid(*boxes, edge=8):
-    return outline("".join(b["hull"] for b in boxes), edge) + g(f'stroke="{OUT}" stroke-width="2.6"', faces(*boxes))
+def solid(*boxes, edge=8, top=BLUSH):
+    return outline("".join(b["hull"] for b in boxes), edge) + g(f'stroke="{OUT}" stroke-width="2.6"', faces(*boxes, top=top))
 
 
 def scan(*boxes):
@@ -174,12 +178,16 @@ def command(b):
     mast, tip = b.mast(0, 0, 175, 64, [(26, 13), (42, 8)])
     wx, wy = b.p(12, -12, 170)
     dx, dy = b.p(-11, 7, 170)
+    (lit, lines), (shade, glints) = b.facing(
+        (face_l(16, 150), "".join(across_l(z) for z in bands) + b.line((-34, -26, 16), (-11, -3, 150)) + steps),
+        (face_r(16, 150), "".join(across_r(z) for z in bands) + b.line((-26, -34, 16), (-3, -11, 150)) + vents),
+    )
     return (
         footing(b, 44, 44),
         outline(hull),
-        g(f'stroke="{OUT}" stroke-width="2.6"', faces(pod), path(face_l(16, 150), 'fill="url(#nodeLit)"'), path(face_r(16, 150), 'fill="url(#nodeShade)"')),
-        dark("".join(across_l(z) for z in bands) + b.line((-34, -26, 16), (-11, -3, 150)) + steps),
-        bright("".join(across_r(z) for z in bands) + b.line((-26, -34, 16), (-3, -11, 150)) + vents),
+        g(f'stroke="{OUT}" stroke-width="2.6"', faces(pod), path(lit, 'fill="url(#nodeLit)"'), path(shade, 'fill="url(#nodeShade)"')),
+        dark(lines),
+        bright(glints),
         fill(sky + b.wall((-38, 10), (-38, -10), 0, 11)),
         bright(b.line((-r(121), r(121) - 4, 121), (-r(121), -r(121) + 2, 121)) + b.line((-r(121) + 2, -r(121), 121), (r(121) - 4, -r(121), 121)), 2.2, ' stroke-dasharray="4 3"'),
         stroke(frame, GLINT, 1.6),
@@ -208,25 +216,26 @@ def depot(b):
     seams = "".join(b.line((-46, v, 50), (-46, v, 108)) for v in (7, 14, 21))
     grille = "".join(b.line((-34, v, 116), (-34, v, 121)) for v in (12, 15, 18)) + b.line((-31, 9, 117.5), (-21, 9, 117.5))
     fan_x, fan_y = b.p(-26, 15, 123)
+    west, south = b.facing(dark, bright)
     return (
         footing(b, 58, 37),
         solid(slab),
         path("".join(b.wall((a, -30), (c, -30), 0, 26) for a, c in doors), f'fill="{OUT}" fill-opacity="0.55" stroke="{OUT}" stroke-width="2"'),
-        dark(ribs),
-        bright(slats + b.line((-50, -30, 39), (50, -30, 39))),
+        west(ribs),
+        south(slats + b.line((-50, -30, 39), (50, -30, 39))),
         stroke(b.line((-42, -30, 2), (-26, -30, 2)), CYAN, 2.4),
         scan(slab),
         solid(canopy, edge=4),
         solid(back), scan(back), solid(low), scan(low), solid(high),
-        bright(corrugation, 1.4),
-        dark(container_doors, 1.8),
+        south(corrugation, 1.4),
+        west(container_doors, 1.8),
         scan(high),
         solid(block),
         windows(b, ((-42, 0), (-16, 0), 92, 100), ((-42, 0), (-16, 0), 62, 68)),
-        dark(seams),
+        west(seams),
         scan(block),
         solid(plant, edge=5),
-        dark(grille, 1.6),
+        west(grille, 1.6),
         ellipse(fan_x, fan_y, 6.2, 3.1, f'fill="{DEEP}" stroke="{OUT}" stroke-width="1.6"'),
     )
 
@@ -282,12 +291,13 @@ def watchtower(b):
     iris, glint = beacon.findall("s:circle", NS)
     ex, ey = to(num(iris, "cx"), num(iris, "cy"))
     gx, gy = to(num(glint, "cx"), num(glint, "cy"))
+    (lit, lines), (shade, glints) = b.facing((lit + cap_lit, detail_dark), (shade + cap_shade, detail_bright))
     return (
         footing(b, 68, 68),
         outline(silhouette),
-        g(f'stroke="{OUT}" stroke-width="2.6"', path(lit + cap_lit, 'fill="url(#nodeLit)"'), path(shade + cap_shade, 'fill="url(#nodeShade)"'), path(cap_top, f'fill="{BLUSH}"')),
-        dark(detail_dark),
-        bright(detail_bright),
+        g(f'stroke="{OUT}" stroke-width="2.6"', path(lit, 'fill="url(#nodeLit)"'), path(shade, 'fill="url(#nodeShade)"'), path(cap_top, f'fill="{BLUSH}"')),
+        dark(lines),
+        bright(glints),
         path(silhouette, f'fill="url(#nodeScan)" stroke="{GLINT}" stroke-width="1.2" stroke-opacity="0.75"'),
         antenna(mast, to(num(tip, "cx"), num(tip, "cy"))),
         path(cone, 'fill="url(#cone)" opacity="0.7"'),
@@ -345,26 +355,43 @@ def access_point(b):
     )
 
 
-def lamp(b, side, height=36, reach=12):
-    arm = (-reach, 0, height) if side else (0, -reach, height)
+def lamp(side, spot, height=36, reach=12):
+    b, arm = B(*spot, 1), (-reach, 0, height) if side else (0, -reach, height)
     hx, hy = b.p(*arm)
-    return (
+    return spot, (
         cable(b.line((0, 0, 0), (0, 0, height), arm)),
         circle(hx, hy + 2, 9, 'fill="url(#lampGlow)"'),
         ellipse(hx, hy + 1.5, 4.6, 2.3, f'fill="#fff" stroke="{OUT}" stroke-width="1.4"'),
     )
 
 
-def tree(b, r=8, stem=12):
-    bx, by = b.p(0, 0)
-    x, y = b.p(0, 0, stem)
-    puffs = [(x - r * 0.62, y - r * 0.55, r * 0.72), (x + r * 0.62, y - r * 0.55, r * 0.72), (x, y - r * 1.25, r)]
-    return (
+def tree(spot, r=8, stem=12):
+    (bx, by), (x, y) = at(*spot), at(*spot, stem)
+    puffs = ((x - r * 0.62, y - r * 0.55, r * 0.72, "nodeLit"), (x + r * 0.62, y - r * 0.55, r * 0.72, "nodeShade"), (x, y - r * 1.25, r, "nodeLit"))
+    return spot, (
+        ellipse(bx + r * 0.35, by, r, r / 2, 'fill="#000" opacity="0.35"'),
         cable(f"M{n(bx)} {n(by)}V{n(y)}"),
-        *(circle(*p, f'fill="{OUT}" stroke="{OUT}" stroke-width="5"') for p in puffs),
-        *(circle(*p, f'fill="url(#{key})"') for p, key in zip(puffs, ("nodeLit", "nodeShade", "nodeLit"))),
-        *(circle(*p, 'fill="url(#nodeScan)" opacity="0.6"') for p in puffs),
+        g(f'fill="{OUT}" stroke="{OUT}" stroke-width="5"', *(circle(*p, "") for *p, _ in puffs)),
+        *(circle(*p, f'fill="url(#{key})"') for *p, key in puffs),
+        g('fill="url(#nodeScan)" opacity="0.6"', *(circle(*p, "") for *p, _ in puffs)),
     )
+
+
+def hedge(a, c, gap=3.5, chunk=6, r=4.5, rise=3):
+    count = max(1, round(math.dist(a, c) / gap))
+    spots = sorted((tuple(p + (q - p) * i / count for p, q in zip(a, c)) for i in range(count + 1)), key=lambda spot: -sum(spot))
+    beads = f' stroke-linecap="round" stroke-dasharray="0 {math.dist(at(*a), at(*c)) / count * 0.999:.3f}"'
+    rows = lambda part, *zs: "".join(route((*part[0], z), (*part[-1], z)) for z in zs)
+    parts = [spots[i:i + chunk + 1] for i in range(0, count, chunk)]
+    return [(spots[0], (stroke(rows(spots, 0), "#000", r, f' opacity="0.35" stroke-linecap="round" transform="translate({n(r * 0.35)} 0)"'), stroke(rows(spots, rise, rise + 2.5), OUT, 2 * r + 4, beads)))] + [
+        (part[len(part) // 2], stroke(rows(part, rise), "url(#nodeShade)", 2 * r, beads) + stroke(rows(part, rise + 2.5), "url(#nodeLit)", 2 * r, beads) + stroke(rows(part, rise, rise + 2.5), "url(#nodeScan)", 2 * r, beads + ' opacity="0.6"'))
+        for part in parts
+    ]
+
+
+def planter(spot, r=7, h=5):
+    box = B(*spot, 1).box(-r, r, -r, r, 0, h)
+    return [(spot, (solid(box, edge=4, top=LEDGE), scan(box))), tree(spot)]
 
 
 def data_wall(a, c, height=20, step=36):
@@ -427,7 +454,7 @@ REACH = PLAZA * G.s
 HORIZON = at(GU + REACH, GU + REACH)[1] - 12
 CELL, FAR, WALL, FADE = 2 * REACH / 3, 2400, 320, 300
 ROAD, SLOTS = 2 * LANE, (180, 330, 480)
-FOUNTAIN, SQUARE = 41, 62
+FOUNTAIN, SQUARE, RING, VERGE = 41, 62, 14, -ROAD - 10
 
 
 def flip(side, point):
@@ -438,15 +465,16 @@ def along(side, t, off=0):
     return flip(side, (GU - REACH - t, GU + off))
 
 
-def site(node, draw, side, slot, size, s=0.96):
-    depth, span = (r * s for r in size)
-    return node, draw, side, slot, (depth, span), B(*along(side, SLOTS[slot], 2 - ROAD - WALK - depth), s, not side)
+def site(node, draw, side, slot, size, s=0.96, front="u"):
+    mirror = (front == "u") != side
+    depth, span = (r * s for r in (size if mirror != side else size[::-1]))
+    return node, draw, side, slot, (depth, span), B(*along(side, SLOTS[slot], 2 - ROAD - WALK - depth), s, mirror)
 
 
 NODES = [site(*plot) for plot in (
     ("command", command, 0, 0, (44, 44)),
     ("watchtower", watchtower, 0, 2, (68, 68), 0.5),
-    ("depot", depot, 1, 0, (58, 37)),
+    ("depot", depot, 1, 0, (58, 37), 0.96, "v"),
     ("schoolhouse", schoolhouse, 1, 2, (44, 44)),
 )]
 
@@ -516,12 +544,24 @@ def walks(lo, hi):
         yield [flip(side, q) for q in dict.fromkeys((start, (cu, start[1]), (cu, cv)))]
 
 
-def spots(off, steps, keep=lambda side, t: True):
-    return [(side, along(side, t, off)) for side in (0, 1) for t in steps if keep(side, t)]
+def allee(lo, hi, gap=32, off=10):
+    rows = (flip(side, (u, hi - off)) for _, _, side, _, _, b in NODES for u in range(int(lo) - 30, int(flip(side, (b.cu, b.cv))[0]) + 14, -gap))
+    return [tree(spot, 7, 11) for spot in dict.fromkeys(rows)]
 
 
 def clear(side, t, margin=12):
     return all(near != side or abs(t - SLOTS[slot]) > span + margin for _, _, near, slot, (_, span), _ in NODES)
+
+
+def park(side, slot, half=30):
+    t, o = SLOTS[slot], 2 - ROAD - WALK - 42
+    rows = ((t - half, o + half, t + half, o + half), (t - half, o - half, t - half, o + half), (t + half, o - half, t + half, o + half))
+    return [mass for t0, o0, t1, o1 in rows for mass in hedge(along(side, t0, o0), along(side, t1, o1))] + [tree(along(side, t + dt, o + do), r, r + 4) for dt, do, r in ((-12, 6, 8), (13, 8, 7), (0, -12, 9))]
+
+
+def court(lo, hi, gap=18):
+    rows = (((lo, lo + gap), (lo, hi)), ((lo, hi), (hi - gap, hi)), ((lo + gap, lo), (hi, lo)), ((hi, lo), (hi, hi - gap)))
+    return [mass for a, c in rows for mass in hedge(a, c)] + [tree(((lo + hi) / 2,) * 2, 11, 16)]
 
 
 def glow(spot, rx):
@@ -534,19 +574,19 @@ def square(lo, hi):
 
 def grounds(lamps, mesh=CELL / 3, near=-450):
     spans = [(along(side, 0), along(side, FAR)) for side in (0, 1)]
-    lawn, q0, q1 = GU + REACH, FOUNTAIN - SQUARE, FOUNTAIN + SQUARE
+    lawn = GU + REACH
     grass = "".join(route((near, t), (lawn, t)) + route((t, near), (t, lawn)) for t in (lawn - i * mesh for i in range(int((lawn - near) / mesh) + 1)))
-    paved = [square(q0, q1), *(band(points, WALK / 2) for points in walks(q0 + WALK / 2, q1 - WALK / 2)), *(band(span, ROAD + WALK) for span in spans)]
+    paved = [square(q0, q1), square(c0, c1) + square(c0 + RING, c1 - RING), *(band(points, WALK / 2) for points in walks(q0 + WALK / 2, q1 - WALK / 2)), *(band(span, ROAD + WALK) for span in spans)]
     return (
         path(square(near, lawn), 'fill="#0f3440" fill-opacity="0.55"'),
         path(grass, f'fill="none" stroke="{DIM}" stroke-opacity="0.3" vector-effect="non-scaling-stroke"'),
         stroke("".join(paved), DIM, 3),
-        *(path(d, f'fill="{PAVE}"') for d in paved),
-        stroke(square(q0 + WALK, q1 - WALK), CYAN, 1.2, ' stroke-dasharray="6 4" opacity="0.35"'),
+        *(path(d, f'fill="{PAVE}" fill-rule="evenodd"') for d in paved),
+        stroke(square(q0 + WALK, q1 - WALK) + square(c0 + WALK, c1 - WALK), CYAN, 1.2, ' stroke-dasharray="6 4" opacity="0.35"'),
         glow((FOUNTAIN, FOUNTAIN), 110),
         path("".join(band(span, ROAD) for span in spans), f'fill="#0f1b2a" stroke="{DIM}" stroke-width="1.5"'),
         stroke("".join(route(*span) for span in spans), CYAN, 1.2, ' stroke-dasharray="9 11" opacity="0.3"'),
-        *(glow(spot, 26) for _, spot in spots(LANE, lamps)),
+        *(glow(along(side, t, LANE), 26) for side in (0, 1) for t in lamps),
     )
 
 
@@ -577,6 +617,7 @@ def mask(key, gradient, top, height):
 
 
 q0, q1 = FOUNTAIN - SQUARE, FOUNTAIN + SQUARE
+c0, c1 = q1 - 8, GU - REACH + 8
 links = [link(index, node, side, slot, size, b) for index, (node, _, side, slot, size, b) in enumerate(NODES)]
 buildings = [(node, b, "".join(draw(b))) for node, draw, _, _, _, b in NODES]
 home = "".join(gatehouse(G))
@@ -589,7 +630,11 @@ w, h = 2 * half, math.ceil(max(ys) + 6) - y
 reach, edge = int(OX - REACH - x), x - FADE - OX + GU + REACH
 inside = lambda side, t, off: x + 12 <= at(*along(side, t, off))[0] <= x + w - 12
 lamps = [t for t in range(32, reach, 64) if inside(0, t, ROAD + 4)]
-scenery = [(spot, tree(B(*spot, 1))) for _, spot in spots(-ROAD - 10, range(12, reach, 28), lambda side, t: clear(side, t) and inside(side, t, -ROAD - 10))] + [(spot, lamp(B(*spot, 1), side)) for side, spot in spots(ROAD + 4, lamps)]
+free = [(side, slot) for side in (0, 1) for slot in range(len(SLOTS)) if all((near, plot) != (side, slot) for _, _, near, plot, _, _ in NODES)]
+scenery = [tree(along(side, t, VERGE)) for side in (0, 1) for t in range(12, reach, 28) if clear(side, t) and inside(side, t, VERGE)]
+scenery += [lamp(side, along(side, t, ROAD + 4)) for side in (0, 1) for t in lamps]
+scenery += court(c0 + RING, c1 - RING) + [mass for spot in ((q0 + 10, q1 - 10), (q1 - 10, q0 + 10)) for mass in planter(spot)]
+scenery += [mass for plot in free for mass in park(*plot)] + allee(q0 + WALK / 2, q1 - WALK / 2)
 basin, hidden, spring = fountain(*at(FOUNTAIN, FOUNTAIN))
 masses = [((GU, GU), g('class="home" stroke-linejoin="round"', home)), ((FOUNTAIN, FOUNTAIN), g('class="basin" stroke-linejoin="round"', *basin))]
 masses += [((b.cu, b.cv), g(f'class="building" data-node="{node}" stroke-linejoin="round"', markup)) for node, b, markup in buildings]

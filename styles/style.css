@@ -190,6 +190,7 @@ button, .document-download { --notch: var(--notch-sm); background: var(--fill-id
 [data-icon] { display: inline-flex; align-items: center; gap: var(--sp-2); }
 button[data-icon] { justify-content: center; }
 [data-icon]::before { flex: 0 0 auto; width: var(--icon-size, 1.4em); aspect-ratio: 1; background: currentColor; mask: var(--icon) center / contain no-repeat; content: ""; }
+[data-icon="gatehouse"] { --icon: url("../assets/icons/gatehouse.svg"); }
 [data-icon="watchtower"] { --icon: url("../assets/icons/watchtower.svg"); }
 [data-icon="logistics"] { --icon: url("../assets/icons/logistics.svg"); }
 [data-icon="schoolhouse"] { --icon: url("../assets/icons/schoolhouse.svg"); }
@@ -404,13 +405,23 @@ h1.node-title::before { bottom: var(--sp-2); }
 @keyframes scan-in { from { clip-path: inset(0 0 100%); opacity: .2; } }
 @keyframes pulse { to { opacity: .25; } }
 @keyframes transmit { to { background-position: calc(100% + 80px) 0; } }
+@keyframes relay { to { stroke-dashoffset: var(--travel); } }
 
 #terminalApp:has(> #homeView:not([hidden])) > .terminal-header { display: none; }
 #homeView { display: grid; grid-template-rows: 1fr auto; }
 .gatehouse { --item-visual: clamp(260px, 34vh, 460px); grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: var(--sp-5); padding: var(--sp-4) var(--sp-6) 0; color: var(--text); }
-.gatehouse > .item-visual { align-self: stretch; width: 18vw; max-width: none; height: auto; min-height: var(--item-visual); animation: none; }
+.gatehouse > .item-visual { align-self: stretch; width: clamp(18vw, 36vw - 100px, 31vw); max-width: none; height: auto; min-height: var(--item-visual); animation: none; }
 .gatehouse > .item-visual::before { position: absolute; inset: 0 -50vw 37%; z-index: -1; background: linear-gradient(var(--danger), var(--danger)) bottom / 100% 1px no-repeat, repeating-linear-gradient(90deg, var(--danger) 0 1px, transparent 1px 5px), repeating-linear-gradient(90deg, var(--danger-tint) 0 9px, transparent 9px 23px), repeating-linear-gradient(90deg, var(--danger-tint) 0 14px, transparent 14px 37px); mask: linear-gradient(90deg, transparent, rgb(0 0 0 / 35%) 38%, var(--black) 45% 55%, rgb(0 0 0 / 35%) 62%, transparent), linear-gradient(transparent, var(--black)); mask-composite: intersect; opacity: .7; animation: pulse 4s ease-in-out infinite alternate; content: ""; }
-.gatehouse > .item-visual svg { position: absolute; inset: 0; width: 100%; height: 100%; filter: grayscale(1) brightness(1.1) sepia(1) hue-rotate(165deg) saturate(4); animation: scan-in 400ms ease-out; }
+.gatehouse > .item-visual svg { position: absolute; inset: 0; width: 100%; height: 100%; animation: scan-in 400ms ease-out; }
+.gatehouse .link { color: var(--tone, var(--blue-dim)); transition: color 120ms ease; }
+.gatehouse .link[data-lit] { color: var(--tone, var(--blue-hi)); }
+.gatehouse .link[data-locked] { color: var(--line); }
+.gatehouse .link[data-locked] .core { stroke-dasharray: 3 5; }
+.gatehouse .link .mark { transition: opacity 120ms ease; }
+.gatehouse .link[data-lit] .mark { opacity: 1; }
+.gatehouse .link[data-lit] .pulse { animation: relay 500ms ease-out; }
+.gatehouse .link[data-busy] .pulse { animation: relay 900ms linear infinite reverse; }
+.gatehouse [data-locked]:not(.link) { opacity: .4; }
 .gatehouse > .credential { justify-self: stretch; padding-bottom: var(--sp-6); }
 .bulletin { display: flex; flex-direction: column; align-self: stretch; justify-self: stretch; gap: var(--sp-3); padding-bottom: var(--sp-3); contain: size; }
 .bulletin > section { display: flex; flex: 1; flex-direction: column; gap: var(--sp-2); min-height: 0; }
@@ -603,7 +614,7 @@ h1.node-title::before { bottom: var(--sp-2); }
 @media (forced-colors: active) {
   :root { --notch-lg: 0px; --notch-sm: 0px; }
   :is(button, a, input, select, textarea):focus-visible { outline: 2px solid Highlight; outline-offset: -2px; }
-  [data-icon]::before, .pip, .gauge, .shaft::before { forced-color-adjust: none; }
+  [data-icon]::before, .pip, .gauge, .shaft::before, .gatehouse svg { forced-color-adjust: none; }
   .terminal-header, #terminalApp > section, .auth-panel, .notes-dialog { border: 1px solid CanvasText; clip-path: none; &::before { display: none; } }
   .document-page :is(h2, h3, h4, h5, h6) { color: LinkText; }
 }

@@ -33,6 +33,16 @@ export function createHome({ viewEl, getAccess, getController, openNode, loadNod
 
   async function renderGatehouse() {
     if (!gatehouseEl.childElementCount) gatehouseEl.innerHTML = await loadGatehouseSvg();
+    syncProjection();
+  }
+
+  function syncProjection() {
+    for (const sceneEl of gatehouseEl.querySelectorAll("[data-node]")) {
+      const shaft = shafts.get(sceneEl.dataset.node)?.shaft;
+      const states = { locked: !shaft, busy: shaft?.ariaBusy === "true", lit: Boolean(shaft?.matches(":has(:hover, :focus-visible)")) };
+      for (const [state, on] of Object.entries(states)) sceneEl.toggleAttribute(`data-${state}`, on);
+      toned(sceneEl, shaft?.dataset.tone);
+    }
   }
 
   function renderFloor(node, { id, icon, label }) {
@@ -61,18 +71,19 @@ export function createHome({ viewEl, getAccess, getController, openNode, loadNod
     for (const node of [shaft, noticeEl]) toned(node, text && tone);
   }
 
-  const setBusy = (nodeId, busy) => { shafts.get(nodeId).shaft.ariaBusy = String(busy); };
+  const setBusy = (nodeId, busy) => { shafts.get(nodeId).shaft.ariaBusy = String(busy); syncProjection(); };
 
   window.setInterval(() => { if (!viewEl.hidden) tick(); }, 1000);
+  for (const type of ["pointerover", "pointerout", "focusin", "focusout"]) shaftsEl.addEventListener(type, () => requestAnimationFrame(syncProjection));
 
   return {
     show() {
       const access = getAccess();
       tick();
       renderCredential(access);
-      Promise.all([renderBadge(access), renderGatehouse()]).catch((error) => console.error("Could not load the home badge", error));
       shafts.clear();
       shaftsEl.replaceChildren(...access.nodes.map(renderShaft));
+      Promise.all([renderBadge(access), renderGatehouse()]).catch((error) => console.error("Could not load the home badge or projection", error));
       viewEl.hidden = false;
     },
     load: (nodeId) => setBusy(nodeId, true),

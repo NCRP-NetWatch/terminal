@@ -4,6 +4,7 @@ const PLACEHOLDER_PATTERN = /\[[^\[\]\r\n]+\]/g;
 const HTML_ESCAPE_ENTITIES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" };
 const ID_OR_REFERENCE = /\bid="|url\(#|href="#/g;
 const MANIFEST_URL = new URL("../../assets/badges/badges.json", import.meta.url).href;
+const GATEHOUSE_URL = new URL("../../assets/brand/gatehouse.svg", import.meta.url).href;
 const fetchCache = new Map();
 let svgInstanceSequence = 0;
 
@@ -76,11 +77,7 @@ export async function loadBadge(id) {
   return { ...item, svgText: item.iconId ? renderRankBadgeSvg(template, item) : template };
 }
 
-export async function loadGatehouseSvg() {
-  const gateway = new DOMParser().parseFromString((await loadBadge("gateway")).svgText, "image/svg+xml");
-  const art = ["defs", "#tower-footing", "#watchtower-monolith", "#surveillance-beacon", "#mainframe-header"].map((selector) => gateway.querySelector(selector).outerHTML);
-  return namespaceSvgIds(`<svg viewBox="286 62 328 624" preserveAspectRatio="xMidYMax">${art.join("")}</svg>`);
-}
+export const loadGatehouseSvg = async () => namespaceSvgIds(await fetchText(GATEHOUSE_URL));
 
 export async function loadBadgeEntries() {
   return Promise.all((await loadManifest()).map(({ id }) => loadBadge(id)));

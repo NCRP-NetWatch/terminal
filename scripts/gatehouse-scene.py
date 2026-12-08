@@ -355,26 +355,66 @@ def access_point(b):
     )
 
 
-def lamp(side, spot, height=36, reach=12):
-    b, arm = B(*spot, 1), (-reach, 0, height) if side else (0, -reach, height)
-    hx, hy = b.p(*arm)
+def lamp(spot, height=36, arm=(0, 0), r=4.6):
+    b = B(*spot, 1)
+    hx, hy = b.p(*arm, height)
     return spot, (
-        cable(b.line((0, 0, 0), (0, 0, height), arm)),
-        circle(hx, hy + 2, 9, 'fill="url(#lampGlow)"'),
-        ellipse(hx, hy + 1.5, 4.6, 2.3, f'fill="#fff" stroke="{OUT}" stroke-width="1.4"'),
+        cable(b.line((0, 0, 0), (0, 0, height), (*arm, height))),
+        circle(hx, hy + r * 0.43, r * 2, 'fill="url(#lampGlow)"'),
+        ellipse(hx, hy + r / 3, r, r / 2, f'fill="#fff" stroke="{OUT}" stroke-width="1.4"'),
     )
+
+
+def shadow(x, y, r):
+    return ellipse(x + r * 0.35, y, r, r / 2, 'fill="#000" opacity="0.35"')
 
 
 def tree(spot, r=8, stem=12):
     (bx, by), (x, y) = at(*spot), at(*spot, stem)
     puffs = ((x - r * 0.62, y - r * 0.55, r * 0.72, "nodeLit"), (x + r * 0.62, y - r * 0.55, r * 0.72, "nodeShade"), (x, y - r * 1.25, r, "nodeLit"))
     return spot, (
-        ellipse(bx + r * 0.35, by, r, r / 2, 'fill="#000" opacity="0.35"'),
+        shadow(bx, by, r),
         cable(f"M{n(bx)} {n(by)}V{n(y)}"),
         g(f'fill="{OUT}" stroke="{OUT}" stroke-width="5"', *(circle(*p, "") for *p, _ in puffs)),
         *(circle(*p, f'fill="url(#{key})"') for *p, key in puffs),
         g('fill="url(#nodeScan)" opacity="0.6"', *(circle(*p, "") for *p, _ in puffs)),
     )
+
+
+def palm(spot, height=38, r=17, lean=4):
+    (bx, by), (x, y) = at(*spot), at(*spot, height)
+    x += lean
+
+    def frond(dx, dy, lift, w=2.6):
+        cx, cy, k = x + dx / 2, y - lift, w / math.hypot(dx, dy)
+        return f"M{n(x)} {n(y)}Q{n(cx - dy * k)} {n(cy + dx * k)} {n(x + dx)} {n(y + dy)}Q{n(cx + dy * k)} {n(cy - dx * k)} {n(x)} {n(y)}Z"
+    lit, shade = ("".join(frond(k * dx, dy, lift) for dx, dy, lift in ((r * 0.5, -7, 9), (r, 6, 9), (r * 0.6, 12, 5))) for k in (-1, 1))
+    return spot, (
+        shadow(bx + lean, by, r * 0.7),
+        cable(f"M{n(bx)} {n(by)}Q{n(bx)} {n((by + y) / 2)} {n(x)} {n(y)}"),
+        outline(lit + shade, 4),
+        path(shade, 'fill="url(#nodeShade)"'),
+        path(lit, 'fill="url(#nodeLit)"'),
+    )
+
+
+def cypress(spot, h=30, r=6):
+    (bx, by), (x, y) = at(*spot), at(*spot, 3)
+    left, right = (f"M{n(x)} {n(y - h)}C{n(x + k * r)} {n(y - h * 0.6)} {n(x + k * r * 1.5)} {n(y - 2)} {n(x)} {n(y)}Z" for k in (-1, 1))
+    return spot, (
+        shadow(bx, by, r),
+        cable(f"M{n(bx)} {n(by)}V{n(y)}"),
+        outline(left + right, 5),
+        path(left, 'fill="url(#nodeLit)"'),
+        path(right, 'fill="url(#nodeShade)"'),
+        path(left + right, 'fill="url(#nodeScan)" opacity="0.6"'),
+    )
+
+
+def tuft(spot, h=10):
+    x, y = at(*spot)
+    blades = "".join(f"M{n(x)} {n(y)}Q{n(x + dx * 0.2)} {n(y - h * 0.6)} {n(x + dx)} {n(y - h + abs(dx) * 0.5)}" for dx in (-6, -3, 0, 3, 6))
+    return spot, (stroke(blades, OUT, 3, ' stroke-linecap="round"'), stroke(blades, "url(#nodeLit)", 1.2, ' stroke-linecap="round"'))
 
 
 def hedge(a, c, gap=3.5, chunk=6, r=4.5, rise=3):
@@ -389,9 +429,50 @@ def hedge(a, c, gap=3.5, chunk=6, r=4.5, rise=3):
     ]
 
 
-def planter(spot, r=7, h=5):
-    box = B(*spot, 1).box(-r, r, -r, r, 0, h)
-    return [(spot, (solid(box, edge=4, top=LEDGE), scan(box))), tree(spot)]
+def shrub(spot, r=5):
+    return tree(spot, r, r * 0.4)
+
+
+def plinth(spot, ru, rv, h, mirror=False):
+    box = B(*spot, 1, mirror).box(-ru, ru, -rv, rv, 0, h)
+    return spot, (solid(box, edge=4, top=LEDGE), scan(box))
+
+
+def planter(spot, r=7):
+    return [plinth(spot, r, r, 5), tree(spot)]
+
+
+def bench(side, spot, across=False):
+    return plinth(spot, 6, 1.6, 3, side != across)
+
+
+def bollard(spot):
+    return lamp(spot, 9, r=2.8)
+
+
+def lot(side, t0, t1, o0, o1):
+    (u0, v0), (u1, v1) = along(side, t1, o0), along(side, t0, o1)
+    return u0, u1, v0, v1
+
+
+def water(side, t0, t1, o0, o1, rim=3):
+    u0, u1, v0, v1 = lot(side, t0, t1, o0, o1)
+    b, um, vm = B(0, 0, 1), (u0 + u1) / 2, (v0 + v1) / 2
+    sheet = b.poly(*((u, v, rim) for u, v in ((u0 + 2, v0 + 2), (u1 - 2, v0 + 2), (u1 - 2, v1 - 2), (u0 + 2, v1 - 2))))
+    a, c = ((u0 + 8, vm), (u1 - 8, vm)) if u1 - u0 > v1 - v0 else ((um, v0 + 8), (um, v1 - 8))
+    return (u1, v1), (
+        solid(b.box(u0, u1, v0, v1, 0, rim), edge=4, top=LEDGE),
+        path(sheet, f'fill="{DEEP}"'),
+        path(sheet, f'fill="{CYAN}" fill-opacity="0.2"'),
+        path(sheet, 'fill="url(#nodeScan)" opacity="0.5"'),
+        stroke(route((*a, rim), (*c, rim)), GLINT, 1.2, ' stroke-dasharray="10 6" opacity="0.6"'),
+    )
+
+
+def bed(side, t0, t1, o, gap=14, half=4):
+    u0, u1, v0, v1 = lot(side, t0, t1, o - half, o + half)
+    box = B(0, 0, 1).box(u0, u1, v0, v1, 0, 1.5)
+    return [((u1, v1), (solid(box, edge=3, top=DEEP), scan(box))), *((tuft if k % 2 else bollard)(along(side, t, o)) for k, t in enumerate(range(t0 + gap // 2, t1 - 4, gap))), cypress(along(side, t1 + 8, o))]
 
 
 def data_wall(a, c, height=20, step=36):
@@ -454,7 +535,8 @@ REACH = PLAZA * G.s
 HORIZON = at(GU + REACH, GU + REACH)[1] - 12
 CELL, FAR, WALL, FADE = 2 * REACH / 3, 2400, 320, 300
 ROAD, SLOTS = 2 * LANE, (180, 330, 480)
-FOUNTAIN, SQUARE, RING, VERGE = 41, 62, 14, -ROAD - 10
+CURB = 2 - ROAD - WALK
+FOUNTAIN, SQUARE, RING, VERGE, PARK = 41, 62, 14, -ROAD - 10, CURB - 42
 
 
 def flip(side, point):
@@ -468,7 +550,7 @@ def along(side, t, off=0):
 def site(node, draw, side, slot, size, s=0.96, front="u"):
     mirror = (front == "u") != side
     depth, span = (r * s for r in (size if mirror != side else size[::-1]))
-    return node, draw, side, slot, (depth, span), B(*along(side, SLOTS[slot], 2 - ROAD - WALK - depth), s, mirror)
+    return node, draw, side, slot, (depth, span), B(*along(side, SLOTS[slot], CURB - depth), s, mirror)
 
 
 NODES = [site(*plot) for plot in (
@@ -477,6 +559,8 @@ NODES = [site(*plot) for plot in (
     ("depot", depot, 1, 0, (58, 37), 0.96, "v"),
     ("schoolhouse", schoolhouse, 1, 2, (44, 44)),
 )]
+FREE = [(side, SLOTS[slot]) for side in (0, 1) for slot in range(len(SLOTS)) if all((near, plot) != (side, slot) for _, _, near, plot, _, _ in NODES)]
+STOPS = [(side, (b.cu, b.cv)) for _, _, side, _, _, b in NODES] + [(side, along(side, t, PARK - 12)) for side, t in FREE]
 
 
 def points(markup):
@@ -539,24 +623,39 @@ def band(points, half):
 
 
 def walks(lo, hi):
-    for _, _, side, _, _, b in NODES:
-        start, (cu, cv) = flip(side, tuple(min(max(c, lo), hi) for c in (b.cu, b.cv))), flip(side, (b.cu, b.cv))
+    for side, spot in STOPS:
+        start, (cu, cv) = flip(side, tuple(min(max(c, lo), hi) for c in spot)), flip(side, spot)
         yield [flip(side, q) for q in dict.fromkeys((start, (cu, start[1]), (cu, cv)))]
 
 
-def allee(lo, hi, gap=32, off=10):
-    rows = (flip(side, (u, hi - off)) for _, _, side, _, _, b in NODES for u in range(int(lo) - 30, int(flip(side, (b.cu, b.cv))[0]) + 14, -gap))
-    return [tree(spot, 7, 11) for spot in dict.fromkeys(rows)]
+def edging(lo, hi, off=10):
+    for side in (0, 1):
+        far = min((flip(side, spot)[0] for near, spot in STOPS if near == side), default=lo) + 14
+        if far < lo - 30:
+            yield from bed(side, int(GU - REACH - lo) + 24, int(GU - REACH - far), hi - GU - off)
 
 
 def clear(side, t, margin=12):
     return all(near != side or abs(t - SLOTS[slot]) > span + margin for _, _, near, slot, (_, span), _ in NODES)
 
 
-def park(side, slot, half=30):
-    t, o = SLOTS[slot], 2 - ROAD - WALK - 42
+def garden(side, t, o=PARK, half=30):
     rows = ((t - half, o + half, t + half, o + half), (t - half, o - half, t - half, o + half), (t + half, o - half, t + half, o + half))
-    return [mass for t0, o0, t1, o1 in rows for mass in hedge(along(side, t0, o0), along(side, t1, o1))] + [tree(along(side, t + dt, o + do), r, r + 4) for dt, do, r in ((-12, 6, 8), (13, 8, 7), (0, -12, 9))]
+    return [mass for t0, o0, t1, o1 in rows for mass in hedge(along(side, t0, o0), along(side, t1, o1))] + [
+        tree(along(side, t, o + 14), 10, 14),
+        *(bench(side, along(side, t + dt, o - 2), True) for dt in (-12, 12)),
+        *(shrub(along(side, t + dt, o + 20)) for dt in (-20, 20)),
+        *(cypress(along(side, t + dt, o - half - 4)) for dt in (-10, 10)),
+    ]
+
+
+def pond(side, t, o=PARK):
+    return [
+        water(side, t - 26, t + 26, o - 9, o + 9),
+        *(cypress(along(side, t + dt, o)) for dt in (-34, 34)),
+        *(bench(side, along(side, t + dt, o - 16)) for dt in (-14, 14)),
+        *(shrub(along(side, t + dt, o + 16)) for dt in (-20, 20)),
+    ]
 
 
 def court(lo, hi, gap=18):
@@ -630,11 +729,10 @@ w, h = 2 * half, math.ceil(max(ys) + 6) - y
 reach, edge = int(OX - REACH - x), x - FADE - OX + GU + REACH
 inside = lambda side, t, off: x + 12 <= at(*along(side, t, off))[0] <= x + w - 12
 lamps = [t for t in range(32, reach, 64) if inside(0, t, ROAD + 4)]
-free = [(side, slot) for side in (0, 1) for slot in range(len(SLOTS)) if all((near, plot) != (side, slot) for _, _, near, plot, _, _ in NODES)]
-scenery = [tree(along(side, t, VERGE)) for side in (0, 1) for t in range(12, reach, 28) if clear(side, t) and inside(side, t, VERGE)]
-scenery += [lamp(side, along(side, t, ROAD + 4)) for side in (0, 1) for t in lamps]
+scenery = [(shrub if i % 2 else palm)(along(side, t, VERGE)) for side in (0, 1) for i, t in enumerate(range(40, reach, 28)) if clear(side, t) and inside(side, t, VERGE)]
+scenery += [lamp(along(side, t, ROAD + 4), 36, flip(side, (0, -12))) for side in (0, 1) for t in lamps]
 scenery += court(c0 + RING, c1 - RING) + [mass for spot in ((q0 + 10, q1 - 10), (q1 - 10, q0 + 10)) for mass in planter(spot)]
-scenery += [mass for plot in free for mass in park(*plot)] + allee(q0 + WALK / 2, q1 - WALK / 2)
+scenery += [mass for index, (side, t) in enumerate(FREE) for mass in (garden, pond)[index % 2](side, t)] + [*edging(q0 + WALK / 2, q1 - WALK / 2)]
 basin, hidden, spring = fountain(*at(FOUNTAIN, FOUNTAIN))
 masses = [((GU, GU), g('class="home" stroke-linejoin="round"', home)), ((FOUNTAIN, FOUNTAIN), g('class="basin" stroke-linejoin="round"', *basin))]
 masses += [((b.cu, b.cv), g(f'class="building" data-node="{node}" stroke-linejoin="round"', markup)) for node, b, markup in buildings]

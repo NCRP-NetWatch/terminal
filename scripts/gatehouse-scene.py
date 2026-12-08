@@ -433,44 +433,17 @@ def shrub(spot, r=5):
     return tree(spot, r, r * 0.4)
 
 
-def plinth(spot, ru, rv, h, mirror=False):
-    box = B(*spot, 1, mirror).box(-ru, ru, -rv, rv, 0, h)
-    return spot, (solid(box, edge=4, top=LEDGE), scan(box))
-
-
 def planter(spot, r=7):
-    return [plinth(spot, r, r, 5), tree(spot)]
-
-
-def bench(side, spot, across=False):
-    return plinth(spot, 6, 1.6, 3, side != across)
+    box = B(*spot, 1).box(-r, r, -r, r, 0, 5)
+    return [(spot, (solid(box, edge=4, top=LEDGE), scan(box))), tree(spot)]
 
 
 def bollard(spot):
     return lamp(spot, 9, r=2.8)
 
 
-def lot(side, t0, t1, o0, o1):
-    (u0, v0), (u1, v1) = along(side, t1, o0), along(side, t0, o1)
-    return u0, u1, v0, v1
-
-
-def water(side, t0, t1, o0, o1, rim=3):
-    u0, u1, v0, v1 = lot(side, t0, t1, o0, o1)
-    b, um, vm = B(0, 0, 1), (u0 + u1) / 2, (v0 + v1) / 2
-    sheet = b.poly(*((u, v, rim) for u, v in ((u0 + 2, v0 + 2), (u1 - 2, v0 + 2), (u1 - 2, v1 - 2), (u0 + 2, v1 - 2))))
-    a, c = ((u0 + 8, vm), (u1 - 8, vm)) if u1 - u0 > v1 - v0 else ((um, v0 + 8), (um, v1 - 8))
-    return (u1, v1), (
-        solid(b.box(u0, u1, v0, v1, 0, rim), edge=4, top=LEDGE),
-        path(sheet, f'fill="{DEEP}"'),
-        path(sheet, f'fill="{CYAN}" fill-opacity="0.2"'),
-        path(sheet, 'fill="url(#nodeScan)" opacity="0.5"'),
-        stroke(route((*a, rim), (*c, rim)), GLINT, 1.2, ' stroke-dasharray="10 6" opacity="0.6"'),
-    )
-
-
 def bed(side, t0, t1, o, gap=14, half=4):
-    u0, u1, v0, v1 = lot(side, t0, t1, o - half, o + half)
+    (u0, v0), (u1, v1) = along(side, t1, o - half), along(side, t0, o + half)
     box = B(0, 0, 1).box(u0, u1, v0, v1, 0, 1.5)
     return [((u1, v1), (solid(box, edge=3, top=DEEP), scan(box))), *((tuft if k % 2 else bollard)(along(side, t, o)) for k, t in enumerate(range(t0 + gap // 2, t1 - 4, gap))), cypress(along(side, t1 + 8, o))]
 
@@ -536,7 +509,7 @@ HORIZON = at(GU + REACH, GU + REACH)[1] - 12
 CELL, FAR, WALL, FADE = 2 * REACH / 3, 2400, 320, 300
 ROAD, SLOTS = 2 * LANE, (180, 330, 480)
 CURB = 2 - ROAD - WALK
-FOUNTAIN, SQUARE, RING, VERGE, PARK = 41, 62, 14, -ROAD - 10, CURB - 42
+FOUNTAIN, SQUARE, RING, VERGE = 41, 62, 14, -ROAD - 10
 
 
 def flip(side, point):
@@ -559,8 +532,6 @@ NODES = [site(*plot) for plot in (
     ("depot", depot, 1, 0, (58, 37), 0.96, "v"),
     ("schoolhouse", schoolhouse, 1, 2, (44, 44)),
 )]
-FREE = [(side, SLOTS[slot]) for side in (0, 1) for slot in range(len(SLOTS)) if all((near, plot) != (side, slot) for _, _, near, plot, _, _ in NODES)]
-STOPS = [(side, (b.cu, b.cv)) for _, _, side, _, _, b in NODES] + [(side, along(side, t, PARK - 12)) for side, t in FREE]
 
 
 def points(markup):
@@ -623,39 +594,20 @@ def band(points, half):
 
 
 def walks(lo, hi):
-    for side, spot in STOPS:
-        start, (cu, cv) = flip(side, tuple(min(max(c, lo), hi) for c in spot)), flip(side, spot)
+    for _, _, side, _, _, b in NODES:
+        start, (cu, cv) = flip(side, tuple(min(max(c, lo), hi) for c in (b.cu, b.cv))), flip(side, (b.cu, b.cv))
         yield [flip(side, q) for q in dict.fromkeys((start, (cu, start[1]), (cu, cv)))]
 
 
 def edging(lo, hi, off=10):
     for side in (0, 1):
-        far = min((flip(side, spot)[0] for near, spot in STOPS if near == side), default=lo) + 14
+        far = min((flip(side, (b.cu, b.cv))[0] for _, _, near, _, _, b in NODES if near == side), default=lo) + 14
         if far < lo - 30:
             yield from bed(side, int(GU - REACH - lo) + 24, int(GU - REACH - far), hi - GU - off)
 
 
 def clear(side, t, margin=12):
     return all(near != side or abs(t - SLOTS[slot]) > span + margin for _, _, near, slot, (_, span), _ in NODES)
-
-
-def garden(side, t, o=PARK, half=30):
-    rows = ((t - half, o + half, t + half, o + half), (t - half, o - half, t - half, o + half), (t + half, o - half, t + half, o + half))
-    return [mass for t0, o0, t1, o1 in rows for mass in hedge(along(side, t0, o0), along(side, t1, o1))] + [
-        tree(along(side, t, o + 14), 10, 14),
-        *(bench(side, along(side, t + dt, o - 2), True) for dt in (-12, 12)),
-        *(shrub(along(side, t + dt, o + 20)) for dt in (-20, 20)),
-        *(cypress(along(side, t + dt, o - half - 4)) for dt in (-10, 10)),
-    ]
-
-
-def pond(side, t, o=PARK):
-    return [
-        water(side, t - 26, t + 26, o - 9, o + 9),
-        *(cypress(along(side, t + dt, o)) for dt in (-34, 34)),
-        *(bench(side, along(side, t + dt, o - 16)) for dt in (-14, 14)),
-        *(shrub(along(side, t + dt, o + 16)) for dt in (-20, 20)),
-    ]
 
 
 def court(lo, hi, gap=18):
@@ -732,7 +684,7 @@ lamps = [t for t in range(32, reach, 64) if inside(0, t, ROAD + 4)]
 scenery = [(shrub if i % 2 else palm)(along(side, t, VERGE)) for side in (0, 1) for i, t in enumerate(range(40, reach, 28)) if clear(side, t) and inside(side, t, VERGE)]
 scenery += [lamp(along(side, t, ROAD + 4), 36, flip(side, (0, -12))) for side in (0, 1) for t in lamps]
 scenery += court(c0 + RING, c1 - RING) + [mass for spot in ((q0 + 10, q1 - 10), (q1 - 10, q0 + 10)) for mass in planter(spot)]
-scenery += [mass for index, (side, t) in enumerate(FREE) for mass in (garden, pond)[index % 2](side, t)] + [*edging(q0 + WALK / 2, q1 - WALK / 2)]
+scenery += edging(q0 + WALK / 2, q1 - WALK / 2)
 basin, hidden, spring = fountain(*at(FOUNTAIN, FOUNTAIN))
 masses = [((GU, GU), g('class="home" stroke-linejoin="round"', home)), ((FOUNTAIN, FOUNTAIN), g('class="basin" stroke-linejoin="round"', *basin))]
 masses += [((b.cu, b.cv), g(f'class="building" data-node="{node}" stroke-linejoin="round"', markup)) for node, b, markup in buildings]

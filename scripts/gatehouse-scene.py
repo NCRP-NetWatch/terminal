@@ -8,7 +8,7 @@ OX, OY = 450, 620
 OUT, DIM, PAVE, RED, LEDGE = "#2a0407", "#2570d4", "#1d3a52", "#f75049", "#2f7f88"
 CYAN, TEAL, STEEL, GLINT, BLUSH, DEEP, BULB, IRIS = "#8ff0f7", "#5fdbe6", "#7cc3cb", "#eafafb", "#f0d3d7", "#14525b", "#f6dfe0", "#27dfee"
 NS = {"s": "http://www.w3.org/2000/svg"}
-BADGES = [ET.parse(ROOT / f"assets/badges/{name}.svg").getroot() for name in ("gateway", "rank-badge")]
+BADGES = [ET.parse(ROOT / f"assets/badges/{name}.svg").getroot() for name in ("gatehouse", "rank-badge")]
 
 
 def find(key):

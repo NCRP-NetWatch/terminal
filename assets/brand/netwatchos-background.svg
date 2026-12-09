@@ -29,8 +29,8 @@
     <g id="terminalTextStream1">
       <text x="0" y="15">SRC: NETWATCH-REG-02 [NCFO] // REGISTRY_SECTOR_09</text>
       <text x="0" y="32">WALL: BLACKWALL-GATEHOUSE-ALPHA [SEATED_ACTIVE]</text>
-      <text x="0" y="49">MONOLITH: GATEHOUSE_PROJECTION_02 [LIVE_FEED]</text>
-      <text x="0" y="66">NODES: NODE-01-WATCHTOWER | NODE-02-DEPOT | NODE-03-SCHOOLHOUSE</text>
+      <text x="0" y="49">VIEW: GATEHOUSE_PROJECTION_02 [LIVE_FEED]</text>
+      <text x="0" y="66">NODES: NODE-0X-COMMAND | NODE-01-WATCHTOWER | NODE-02-DEPOT | NODE-03-SCHOOLHOUSE</text>
       <text x="0" y="83">02:004 PKT_01 NCFO -&gt; NC-NET_GRID PROTO=0x91(TOPO_ANCHOR)</text>
       <text x="0" y="100">[GATEHOUSE_ONLINE]: Local gatehouse spire seated on NC-NET;</text>
       <text x="0" y="117">optic sweep active across Watchtower, Depot, and Schoolhouse relays.</text>
@@ -52,7 +52,7 @@
       <text x="0" y="389">DAEMON_SIG: 424c 4143 4b57 414c 4c5f 4441 454d 4f4e  |BLACKWALL_DAEMON|</text>
       <text x="0" y="406">PROT_CONF: _ACTIVE_DEFENSE_VECTOR_99_STABLE</text>
       <text x="0" y="423">KERNEL_THREAD_Q: ACTIVE_TASKS=1024 PRIORITY=HIGH</text>
-      <text x="0" y="440">NETWATCH_GATEWAY_NODE: ALPHA_9_LISTENING</text>
+      <text x="0" y="440">NETWATCH_GATEHOUSE_NODE: ALPHA_9_LISTENING</text>
       <text x="0" y="457">STATUS_FLAGS: 0xF4A21109 [SECURE_LOCKED]</text>
       <text x="0" y="474">BUFFER_INSPECT: QUEUE_DEPTH_ZERO_OVERFLOW_NIL</text>
       <text x="0" y="491">NET_PACKET_VERIFY: HASH_CHECK_SUM_OK_0x99C2</text>
@@ -72,7 +72,7 @@
       <text x="0" y="729">SYS_DIAGNOSTIC: ALL_SUBSYSTEMS_NOMINAL</text>
       <text x="0" y="746">ICE_WALL_DAEMON: LISTENING_PORT_4E54</text>
       <text x="0" y="763">BUFFER_FLUSH_STATE: IDLE_READY_STATE</text>
-      <text x="0" y="780">GATEWAY_PROJECTION_02: SCAN_VECTOR_STABLE</text>
+      <text x="0" y="780">GATEHOUSE_PROJECTION_02: SCAN_VECTOR_STABLE</text>
       <text x="0" y="797">SUBNET_NODE_SYNC: 0x4E54_OK</text>
       <text x="0" y="814">NODE_01_WATCHTOWER: PING_ACK_NCFO</text>
       <text x="0" y="831">NODE_02_DEPOT: SUPPLY_SYNC_ACTIVE</text>
@@ -85,7 +85,7 @@
     <g id="terminalTextStream2">
       <text x="0" y="15">01001110 01000101 01010100 01010111 01000001 01010100</text>
       <text x="0" y="32">02:510 CMD_06 [REALM = CORP_AP_SWEEP // AUTH = NCFO_FIELD]</text>
-      <text x="0" y="49">BLACKWALL_GATEWAY_ALPHA_ACTIVE_DEFENSE_ENGAGED</text>
+      <text x="0" y="49">BLACKWALL_GATEHOUSE_ALPHA_ACTIVE_DEFENSE_ENGAGED</text>
       <text x="0" y="80">[APPOLLICING_ACTIVE]: Corporate access points across sector under</text>
       <text x="0" y="97">live NCFO surveillance. Bloodhound traces armed across relays.</text>
       <text x="0" y="114">ROUTING_TABLE: NODE_01_WATCHTOWER [SYNC]</text>
@@ -100,7 +100,7 @@
       <text x="0" y="351">DAEMON_THREAD_POOL: 64_ACTIVE_WORKERS</text>
       <text x="0" y="382">MEMORY_ALLOC: 0x7F800000 TO 0x9F80FFFF [OK]</text>
       <text x="0" y="413">FIREWALL_RULE_SET: DENY_ALL_INCOMING_UNKNOWN</text>
-      <text x="0" y="444">GATEWAY_ALPHA_LISTENING_PORT: 0x4E54</text>
+      <text x="0" y="444">GATEHOUSE_ALPHA_LISTENING_PORT: 0x4E54</text>
       <text x="0" y="475">BLACKWALL_DAEMON_HEARTBEAT: ACK_RECEIVED</text>
       <text x="0" y="506">SEC_CORE_OVERRIDE_PIN: ******** [LOCKED]</text>
       <text x="0" y="537">SUBNET_MASK: 255.255.255.0 (NC-NET)</text>
@@ -120,7 +120,7 @@
     <g id="terminalTextStream3">
       <text x="0" y="15">01001110 01000101 01010100 01010111 01000001 01010100</text>
       <text x="0" y="32">02:510 CMD_06 [REALM = CORP_AP_SWEEP // AUTH = NCFO_FIELD]</text>
-      <text x="0" y="49">BLACKWALL_GATEWAY_ALPHA_ACTIVE_DEFENSE_ENGAGED</text>
+      <text x="0" y="49">BLACKWALL_GATEHOUSE_ALPHA_ACTIVE_DEFENSE_ENGAGED</text>
       <text x="0" y="80">[APPOLLICING_ACTIVE]: Corporate access points across sector under</text>
       <text x="0" y="97">live NCFO surveillance. Bloodhound traces armed across relays.</text>
       <text x="0" y="114">ROUTING_TABLE: NODE_01_WATCHTOWER [SYNC]</text>
@@ -135,7 +135,7 @@
       <text x="0" y="351">DAEMON_THREAD_POOL: 64_ACTIVE_WORKERS</text>
       <text x="0" y="382">MEMORY_ALLOC: 0x7F800000 TO 0x9F80FFFF [OK]</text>
       <text x="0" y="413">FIREWALL_RULE_SET: DENY_ALL_INCOMING_UNKNOWN</text>
-      <text x="0" y="444">GATEWAY_ALPHA_LISTENING_PORT: 0x4E54</text>
+      <text x="0" y="444">GATEHOUSE_ALPHA_LISTENING_PORT: 0x4E54</text>
       <text x="0" y="475">BLACKWALL_DAEMON_HEARTBEAT: ACK_RECEIVED</text>
       <text x="0" y="506">SEC_CORE_OVERRIDE_PIN: ******** [LOCKED]</text>
       <text x="0" y="537">SUBNET_MASK: 255.255.255.0 (NC-NET)</text>
@@ -154,10 +154,10 @@
     </g>
     <g id="terminalTextStream4">
       <text x="0" y="15">02.944 ALRT_07 VECTOR=AP_FILE_THEFT SRC=[MASKED]</text>
-      <text x="0" y="32">[UOF]: Prosecution matrix for unauthorized file pulls at monitored AP.</text>
-      <text x="0" y="49">Strike_01 -&gt; issue warning</text>
-      <text x="0" y="66">Strike_02 -&gt; fine [200-100k ed]</text>
-      <text x="0" y="83">Strike_03 -&gt; audit chair</text>
+      <text x="0" y="32">[SANCTIONS]: Matrix for unauthorized file pulls at monitored AP.</text>
+      <text x="0" y="49">Confirmed trace -&gt; warning | fine [200-100k ed]</text>
+      <text x="0" y="66">Confirmed trace -&gt; arrest [1-1440 min]</text>
+      <text x="0" y="83">Agent selects; no sanction applies automatically.</text>
       <text x="0" y="100">pre-Krash/NWND -&gt; investigate -&gt; confiscate</text>
       <text x="0" y="117">BW/AI -&gt; terminate</text>
       <text x="0" y="134">GATEHOUSE_DEDICATED_HEURISTIC_CONTROLLER</text>
@@ -165,7 +165,7 @@
       <text x="0" y="168">All Net signatures now indexed.</text>
       <text x="0" y="185">Investigations launching for hostile, high profile trace queues.</text>
       <text x="0" y="202">Attacks on NetWatch priority. Now WATCHING.</text>
-      <text x="0" y="219">&gt;&gt; KERNEL_INIT: netwatch.blackwall.gateway.alpha(0x01)</text>
+      <text x="0" y="219">&gt;&gt; KERNEL_INIT: netwatch.blackwall.gatehouse.alpha(0x01)</text>
       <text x="0" y="236">&gt;&gt; ALLOCATING SECURE MEMORY BUFFER... [SUCCESS]</text>
       <text x="0" y="253">&gt;&gt; BYPASSING ICE_WALL_01 [0x4E54 // 7K39 // 0x9F2A]</text>
       <text x="0" y="270">&gt;&gt; WARNING: ANOMALOUS ROGUE AI SIGNATURE DETECTED IN SECTOR 7</text>
@@ -173,7 +173,7 @@
       <text x="0" y="304">0x8F900100: caca 1134 55ff aa00 7712 bb90 dead beef  |...4U...w.......|</text>
       <text x="0" y="321">&gt;&gt; THREAT_ANALYSIS: SUB-ROUTINE COMPROMISED [0x1102]</text>
       <text x="0" y="338">0x8F900120: 0100 0001 0101 0100 0101 0101 0100 0011  |...A...T...U...C|</text>
-      <text x="0" y="355">&gt;&gt; COUNTER_MEASURE: DEPLOYING ICE_ICE_BREAKERS...</text>
+      <text x="0" y="355">&gt;&gt; COUNTER_MEASURE: DEPLOYING BLACK_ICE...</text>
       <text x="0" y="372">0x8F900140: 453f 205b 5452 5545 5d20 3a3a 2053 4543  |E? [TRUE] :: SEC|</text>
       <text x="0" y="389">&gt;&gt; ALERT: DATA_CORRUPTION_INDEX_RISING_FAST</text>
       <text x="0" y="406">0x8F900160: 99c2 3f78 6c27 3k71 5809 7u4m 4e54 0x9f  |..?xl'3k715809u4mNT.|</text>
@@ -243,6 +243,6 @@
     <rect x="25" y="1005" width="1870" height="50" fill="#03070c" fill-opacity="0.9" stroke="#00f2fe" stroke-width="1.2" opacity="0.4" />
     <path d="M 25 1030 L 25 1055 L 50 1055" fill="none" stroke="#ff1c3b" stroke-width="3" />
     <path d="M 1895 1030 L 1895 1055 L 1870 1055" fill="none" stroke="#ff1c3b" stroke-width="3" />
-    <text x="45" y="1036" fill="#00f2fe" font-family="'Courier New', Courier, monospace" font-size="11" opacity="0.48" letter-spacing="2">NETWATCH OS v9.42 // GATEWAY_PROJECTION_02 // BLACKWALL_HEURISTIC_CONTROLLER // STATUS: WATCHING</text>
+    <text x="45" y="1036" fill="#00f2fe" font-family="'Courier New', Courier, monospace" font-size="11" opacity="0.48" letter-spacing="2">NETWATCH OS v9.42 // GATEHOUSE_PROJECTION_02 // BLACKWALL_HEURISTIC_CONTROLLER // STATUS: WATCHING</text>
   </g>
 </svg>

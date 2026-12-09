@@ -409,7 +409,6 @@ h1.node-title::before { bottom: var(--sp-2); }
 @keyframes relay { to { stroke-dashoffset: var(--travel); } }
 @keyframes index { 45%, to { stroke-dashoffset: var(--travel); } }
 @keyframes ripple { from { scale: .3; } to { opacity: 0; } }
-@keyframes bob { to { translate: 0 -3px; } }
 
 #terminalApp:has(> #homeView:not([hidden])) { height: calc(100vh - 2 * var(--page-pad)); }
 #terminalApp:has(> #homeView:not([hidden])) > .terminal-header { display: none; }
@@ -436,9 +435,7 @@ h1.node-title::before { bottom: var(--sp-2); }
 .gatehouse .lock { scale: 1.08; transition: opacity 160ms ease, scale 160ms ease; }
 .gatehouse [data-lit] > .lock { opacity: 1; scale: 1; }
 .gatehouse .ripple { animation: ripple 3s linear calc(var(--lag) * -1s) infinite; }
-.gatehouse .jet { animation: relay 240ms linear infinite; }
-.gatehouse .emblem { animation: bob 3s ease-in-out infinite alternate; }
-.markers { position: absolute; inset: 0; display: flex; align-items: end; justify-content: center; gap: var(--sp-3); padding: var(--sp-6); pointer-events: none; }
+.gatehouse .jet { animation: relay 240ms linear infinite; }.markers { position: absolute; inset: 0; display: flex; align-items: end; justify-content: center; gap: var(--sp-3); padding: var(--sp-6); pointer-events: none; }
 .marker { --beam: calc(clamp(12px, var(--scale) * 28px, 32px) + var(--lift, 0px)); display: grid; justify-items: center; gap: var(--sp-1); font-size: clamp(13px, var(--scale) * 23px, 22px); pointer-events: auto; animation: scan-in 400ms ease-out; }
 .marker[data-anchored] { position: absolute; top: calc(var(--y) - var(--beam)); left: calc(var(--x) + var(--shift, 0px)); width: max-content; translate: -50% -100%; }
 .marker[data-anchored]::before, .marker[data-anchored]::after { position: absolute; left: calc(50% - var(--shift, 0px)); background: var(--tone, var(--blue)); content: ""; }

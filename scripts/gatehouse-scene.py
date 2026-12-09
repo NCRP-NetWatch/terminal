@@ -417,18 +417,6 @@ def tuft(spot, h=10):
     return spot, (stroke(blades, OUT, 3, ' stroke-linecap="round"'), stroke(blades, "url(#nodeLit)", 1.2, ' stroke-linecap="round"'))
 
 
-def hedge(a, c, gap=3.5, chunk=6, r=4.5, rise=3):
-    count = max(1, round(math.dist(a, c) / gap))
-    spots = sorted((tuple(p + (q - p) * i / count for p, q in zip(a, c)) for i in range(count + 1)), key=lambda spot: -sum(spot))
-    beads = f' stroke-linecap="round" stroke-dasharray="0 {math.dist(at(*a), at(*c)) / count * 0.999:.3f}"'
-    rows = lambda part, *zs: "".join(route((*part[0], z), (*part[-1], z)) for z in zs)
-    parts = [spots[i:i + chunk + 1] for i in range(0, count, chunk)]
-    return [(spots[0], (stroke(rows(spots, 0), "#000", r, f' opacity="0.35" stroke-linecap="round" transform="translate({n(r * 0.35)} 0)"'), stroke(rows(spots, rise, rise + 2.5), OUT, 2 * r + 4, beads)))] + [
-        (part[len(part) // 2], stroke(rows(part, rise), "url(#nodeShade)", 2 * r, beads) + stroke(rows(part, rise + 2.5), "url(#nodeLit)", 2 * r, beads) + stroke(rows(part, rise, rise + 2.5), "url(#nodeScan)", 2 * r, beads + ' opacity="0.6"'))
-        for part in parts
-    ]
-
-
 def shrub(spot, r=5):
     return tree(spot, r, r * 0.4)
 
@@ -462,44 +450,71 @@ def data_wall(a, c, height=20, step=36):
     )
 
 
-def drum(x, y, rx, h):
-    def shape(side, top=None):
-        return ellipse(x, y, rx, rx / 2, side) + f'<rect x="{n(x - rx)}" y="{n(y - h)}" width="{n(2 * rx)}" height="{n(h)}" {side}/>' + ellipse(x, y - h, rx, rx / 2, top or side)
-    return shape
+def octagon(cu, cv, r, z=0):
+    return [(cu + r * math.cos(a), cv + r * math.sin(a), z) for a in (math.radians(22.5 + 45 * i) for i in range(8))]
 
 
-def cast(shape, side, top, edge=6):
-    return shape(f'fill="{OUT}" stroke="{OUT}" stroke-width="{edge}"') + shape(f'fill="{side}"', f'fill="{top}" stroke="{OUT}" stroke-width="2.6"')
+def tier(cu, cv, r, z0, z1, top=BLUSH, edge=6):
+    lo, hi = octagon(cu, cv, r, z0), octagon(cu, cv, r, z1)
+    hull = route(*hi[6:], *hi[:4], *lo[3:7], close=True)
+    faces = zip((route(lo[i], lo[i + 1], hi[i + 1], hi[i], close=True) for i in (3, 4, 5)), ("url(#nodeLit)", LEDGE, "url(#nodeShade)"))
+    return hull, outline(hull, edge) + g(f'stroke="{OUT}" stroke-width="2.6"', *(path(d, f'fill="{fill}"') for d, fill in faces), path(route(*hi, close=True), f'fill="{top}"'))
 
 
-def fountain(x, y, rx=56, rim=7, stand=10, lift=46, rise=28, k=0.128):
-    pool, wy = rx - 7, y - rim + 1
-    plinth, top = drum(x, wy, 11, stand), wy - stand
-    ring = lambda r, t: (x + r * pool * math.cos(t), wy + r * pool / 2 * math.sin(t))
-    arcs = [(math.sin(t) > 0, ring(0.92, t), ring(0.3, t)) for t in (math.radians(15 + 30 * i) for i in range(12))]
-    spray = lambda front: "".join(f"M{n(sx)} {n(sy)}Q{n((sx + ex) / 2)} {n((sy + ey) / 2 - rise)} {n(ex)} {n(ey)}" for side, (sx, sy), (ex, ey) in arcs if side == front)
-    jets = lambda front: g('fill="none" style="--travel: -8"', stroke(spray(front), CYAN, 1, ' opacity="0.35"'), stroke(spray(front), GLINT, 1.6, ' class="jet" stroke-linecap="round" stroke-dasharray="2 6"'))
-    globe = find("shield-globe").find("s:circle", NS)
-    cx, cy, r = (float(globe.get(key)) for key in ("cx", "cy", "r"))
+def burst(cu, cv, r0, r1, rays, z=0):
+    return "".join(route(*((cu + s * math.cos(a), cv + s * math.sin(a), z) for s in (r0, r1))) for a in (2 * math.pi * i / rays for i in range(rays)))
+
+
+def sheet(cu, cv, r, z):
+    d = route(*octagon(cu, cv, r, z), close=True)
+    return path(d, f'fill="{DEEP}"') + path(d, f'fill="{CYAN}" fill-opacity="0.2"') + path(d, 'fill="url(#nodeScan)" opacity="0.5"')
+
+
+def fountain(cu, cv, pool=37, rise=10, crown=45, needle=64):
+    stem = [tier(cu, cv, r, z0, z1, edge=4) for r, z0, z1 in ((12, rise, rise + 4), (9, rise + 4, rise + 8), (5, rise + 8, crown - 6), (8, crown - 6, crown - 4), (16, crown - 4, crown), (4, crown, crown + 5))]
+    lo, hi = (octagon(cu, cv, 5, z) for z in (rise + 8, crown - 6))
+    flutes = "".join(route(*(tuple((a + b) / 2 for a, b in zip(ring[i], ring[i + 1])) for ring in (lo, hi))) for i in (3, 4, 5))
+    (x, y), (tx, ty) = at(cu, cv, crown + 5), at(cu, cv, needle)
+    mast, parts = f"M{n(x)} {n(y)}V{n(ty)}", [markup for _, markup in stem]
     art = (
-        cast(drum(x, y, rx, rim), DEEP, LEDGE),
-        ellipse(x, wy, pool, pool / 2, f'fill="{CYAN}" fill-opacity="0.2"'),
-        ellipse(x, wy, pool, pool / 2, 'fill="url(#nodeScan)" opacity="0.5"'),
-        cast(plinth, DEEP, BLUSH, 5),
-        ellipse(x, top, 5, 2.5, f'fill="{IRIS}" stroke="{OUT}" stroke-width="1.4"'),
+        *(markup for _, markup in (tier(cu, cv, 47, 0, 3, LEDGE), tier(cu, cv, 42, 3, rise))),
+        sheet(cu, cv, pool, rise),
+        stroke(burst(cu, cv, 15, pool - 4, 16, rise), CYAN, 1.2, ' opacity="0.22"'),
+        *parts[:3],
+        dark(flutes, 1.2),
+        *parts[3:5],
+        sheet(cu, cv, 12, crown),
+        parts[5],
+        antenna(mast, (tx, ty - 2), 3),
     )
-    silhouette = plinth('fill="#000" stroke="#000" stroke-width="5"')
-    hidden = f'<mask id="plinth"><rect x="{n(x - rx)}" y="{n(wy - 2 * rise)}" width="{2 * rx}" height="{n(rx + 2 * rise)}" fill="#fff"/>{silhouette}</mask>'
-    emblem = g(f'class="emblem" transform="translate({n(x - cx * k)} {n(top - lift - cy * k)}) scale({k})"',
-        circle(cx, cy, r, f'fill="{CYAN}" fill-opacity="0.08" stroke="{CYAN}" stroke-width="8"'),
-        stroke(find("globe-wires").get("d"), CYAN, 5, ' opacity="0.4"'),
-        path(find("shield-shape").get("d"), f'fill="{CYAN}" fill-opacity="0.55" fill-rule="evenodd" stroke="{GLINT}" stroke-width="5"'),
-        stroke(find("shield-mark").find("s:path", NS).get("d"), DEEP, 3.6),
-    )
-    beam = path(f"M{n(x - 2.5)} {n(top)}L{n(x + 2.5)} {n(top)}L{n(x + r * k)} {n(top - lift)}L{n(x - r * k)} {n(top - lift)}Z", 'fill="url(#cone)"')
-    ripples = "".join(ellipse(x, wy, pool * 0.85, pool * 0.425, f'class="ripple" style="--lag: {i}" vector-effect="non-scaling-stroke"') for i in range(3))
-    layer = g('class="fountain"', g('mask="url(#plinth)"', g(f'fill="none" stroke="{CYAN}" stroke-width="1.2" opacity="0.7"', ripples), jets(False)), beam, emblem, jets(True))
+    spokes = [(math.cos(a), math.sin(a)) for a in (math.radians(22.5 + 45 * i) for i in range(8))]
+    arc = lambda c, s: "M{} {}Q{} {} {} {}".format(*map(n, (*at(cu + 16 * c, cv + 16 * s, crown), *at(cu + 30 * c, cv + 30 * s, crown + 12), *at(cu + 33 * c, cv + 33 * s, rise))))
+    spray = lambda front: "".join(arc(c, s) for c, s in spokes if (c + s < 0) == front)
+    jets = lambda front: g('fill="none" style="--travel: -8"', stroke(spray(front), CYAN, 1, ' opacity="0.35"'), stroke(spray(front), GLINT, 1.6, ' class="jet" stroke-linecap="round" stroke-dasharray="2 6"'))
+    (wx, wy), r = at(cu, cv, rise), pool * 0.85 * math.sqrt(2)
+    silhouette = path("".join(hull for hull, _ in stem), 'fill="#000" stroke="#000" stroke-width="4"') + stroke(mast, "#000", 7)
+    hidden = f'<mask id="spout"><rect x="{n(wx - 2 * r)}" y="{n(ty - 20)}" width="{n(4 * r)}" height="{n(wy - ty + 2 * r)}" fill="#fff"/>{silhouette}</mask>'
+    ripples = "".join(ellipse(wx, wy, r, r / 2, f'class="ripple" style="--lag: {i}" vector-effect="non-scaling-stroke"') for i in range(3))
+    layer = g('class="fountain"', g('mask="url(#spout)"', g(f'fill="none" stroke="{CYAN}" stroke-width="1.2" opacity="0.7"', ripples), jets(False)), jets(True))
     return art, hidden, layer
+
+
+def seal(cu, cv, r=44, k=0.14, rays=48):
+    (x, y), q = at(cu, cv), math.sqrt(2)
+    globe = find("shield-globe").find("s:circle", NS)
+    gx, gy, gr = (float(globe.get(key)) for key in ("cx", "cy", "r"))
+    rings = "".join(ellipse(x, y, s * q, s / q, "") for s in (r, r - 3, r - 12))
+    return g('stroke-linejoin="round"',
+        ellipse(x, y, r * q, r / q, f'fill="{DEEP}" fill-opacity="0.45"'),
+        g(f'fill="none" stroke="{CYAN}" stroke-width="1.2" opacity="0.55"', rings),
+        stroke(burst(cu, cv, r - 11, r - 4, rays), CYAN, 1.2, ' opacity="0.35"'),
+        g(f'transform="matrix({k} 0 0 {k / 2} {n(x - gx * k)} {n(y - gy * k / 2)})"',
+            circle(gx, gy, gr, f'fill="{CYAN}" fill-opacity="0.06" stroke="{CYAN}" stroke-width="10" stroke-opacity="0.5"'),
+            stroke(find("globe-wires").get("d"), CYAN, 8, ' opacity="0.3"'),
+            path(find("shield-shape").get("d"), f'fill="{CYAN}" fill-opacity="0.35" fill-rule="evenodd" stroke="{GLINT}" stroke-width="9"'),
+            stroke(find("shield-mark").find("s:path", NS).get("d"), GLINT, 6, ' opacity="0.6"'),
+        ),
+    )
 
 
 GU, LANE, WALK = 250, 8, 6
@@ -509,7 +524,7 @@ HORIZON = at(GU + REACH, GU + REACH)[1] - 12
 CELL, FAR, WALL, FADE = 2 * REACH / 3, 2400, 320, 300
 ROAD, SLOTS = 2 * LANE, (180, 330, 480)
 CURB = 2 - ROAD - WALK
-FOUNTAIN, SQUARE, RING, VERGE = 41, 62, 14, -ROAD - 10
+FOUNTAIN, SQUARE, VERGE = 41, 62, -ROAD - 10
 
 
 def flip(side, point):
@@ -610,11 +625,6 @@ def clear(side, t, margin=12):
     return all(near != side or abs(t - SLOTS[slot]) > span + margin for _, _, near, slot, (_, span), _ in NODES)
 
 
-def court(lo, hi, gap=18):
-    rows = (((lo, lo + gap), (lo, hi)), ((lo, hi), (hi - gap, hi)), ((lo + gap, lo), (hi, lo)), ((hi, lo), (hi, hi - gap)))
-    return [mass for a, c in rows for mass in hedge(a, c)] + [tree(((lo + hi) / 2,) * 2, 11, 16)]
-
-
 def glow(spot, rx):
     return ellipse(*at(*spot), rx, rx / 2, 'fill="url(#pool)"')
 
@@ -627,13 +637,14 @@ def grounds(lamps, mesh=CELL / 3, near=-450):
     spans = [(along(side, 0), along(side, FAR)) for side in (0, 1)]
     lawn = GU + REACH
     grass = "".join(route((near, t), (lawn, t)) + route((t, near), (t, lawn)) for t in (lawn - i * mesh for i in range(int((lawn - near) / mesh) + 1)))
-    paved = [square(q0, q1), square(c0, c1) + square(c0 + RING, c1 - RING), *(band(points, WALK / 2) for points in walks(q0 + WALK / 2, q1 - WALK / 2)), *(band(span, ROAD + WALK) for span in spans)]
+    paved = [square(q0, q1), square(c0, c1), *(band(points, WALK / 2) for points in walks(q0 + WALK / 2, q1 - WALK / 2)), *(band(span, ROAD + WALK) for span in spans)]
     return (
         path(square(near, lawn), 'fill="#0f3440" fill-opacity="0.55"'),
         path(grass, f'fill="none" stroke="{DIM}" stroke-opacity="0.3" vector-effect="non-scaling-stroke"'),
         stroke("".join(paved), DIM, 3),
         *(path(d, f'fill="{PAVE}" fill-rule="evenodd"') for d in paved),
         stroke(square(q0 + WALK, q1 - WALK) + square(c0 + WALK, c1 - WALK), CYAN, 1.2, ' stroke-dasharray="6 4" opacity="0.35"'),
+        seal(*((c0 + c1) / 2,) * 2),
         glow((FOUNTAIN, FOUNTAIN), 110),
         path("".join(band(span, ROAD) for span in spans), f'fill="#0f1b2a" stroke="{DIM}" stroke-width="1.5"'),
         stroke("".join(route(*span) for span in spans), CYAN, 1.2, ' stroke-dasharray="9 11" opacity="0.3"'),
@@ -683,9 +694,8 @@ inside = lambda side, t, off: x + 12 <= at(*along(side, t, off))[0] <= x + w - 1
 lamps = [t for t in range(32, reach, 64) if inside(0, t, ROAD + 4)]
 scenery = [(shrub if i % 2 else palm)(along(side, t, VERGE)) for side in (0, 1) for i, t in enumerate(range(40, reach, 28)) if clear(side, t) and inside(side, t, VERGE)]
 scenery += [lamp(along(side, t, ROAD + 4), 36, flip(side, (0, -12))) for side in (0, 1) for t in lamps]
-scenery += court(c0 + RING, c1 - RING) + [mass for spot in ((q0 + 10, q1 - 10), (q1 - 10, q0 + 10)) for mass in planter(spot)]
-scenery += edging(q0 + WALK / 2, q1 - WALK / 2)
-basin, hidden, spring = fountain(*at(FOUNTAIN, FOUNTAIN))
+scenery += [mass for spot in ((q0 + 10, q1 - 10), (q1 - 10, q0 + 10)) for mass in planter(spot)] + [*edging(q0 + WALK / 2, q1 - WALK / 2)]
+basin, hidden, spring = fountain(FOUNTAIN, FOUNTAIN)
 masses = [((GU, GU), g('class="home" stroke-linejoin="round"', home)), ((FOUNTAIN, FOUNTAIN), g('class="basin" stroke-linejoin="round"', *basin))]
 masses += [((b.cu, b.cv), g(f'class="building" data-node="{node}" stroke-linejoin="round"', markup)) for node, b, markup in buildings]
 masses += [(spot, g(f'opacity="{n(fog(*spot))}" stroke-linejoin="round"', *markup)) for spot, markup in scenery]

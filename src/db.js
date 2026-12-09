@@ -10,13 +10,6 @@ export const reloadIfRefused = (load) => (error) => {
 };
 
 export const RELOAD_FAILED = "Saved, but the Terminal could not reload. Refresh the page to see the change.";
-export const reloaded = (load) => load().then(() => true, console.error);
+export const reloaded = async (...loads) => (await Promise.all(loads.filter(Boolean).map((load) => load().then(() => true, console.error)))).every(Boolean);
 
 export const rowsIf = async (allowed, query) => allowed ? await query() ?? [] : [];
-export const notified = (sent) => `Discord notification ${sent ? "sent." : "could not be sent."}`;
-
-export async function notifyDiscord(client, name, body) {
-  const { error } = await client.functions.invoke(name, { body });
-  if (error) console.error(`${name} failed`, error);
-  return !error;
-}

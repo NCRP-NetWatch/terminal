@@ -14,7 +14,7 @@ const NO_DEPOSIT_MESSAGE = "Choose a fund with an initial deposit.";
 const NO_HOLD_MESSAGE = "Choose an open hold.";
 const OVER_AVAILABLE_MESSAGE = "Amount exceeds the fund's available balance.";
 
-export function createPurchaseForm({ rootEl, activeNodeNames, rpc, isFinanceUser, getLedgerRows, getFunds, getOpenCommitments, postLedgerEntries, notifyPosted, reloadPurchaseRequests }) {
+export function createPurchaseForm({ rootEl, activeNodeNames, rpc, isFinanceUser, getLedgerRows, getFunds, getOpenCommitments, postLedgerEntries, reloadBudget, reloadPurchaseRequests }) {
   const form = part(rootEl, "budget-form");
   const { budget_action: actionInput, fund_code: fundInput, division: nodeInput, object_code: objectInput, open_purchase: openPurchaseInput, amount: amountInput, reason: reasonInput } = form.elements;
   const newPurchaseFields = part(form, "new-purchase-fields");
@@ -118,9 +118,8 @@ export function createPurchaseForm({ rootEl, activeNodeNames, rpc, isFinanceUser
     }
     resetForm();
     const approved = result.final_status === "APPROVED";
-    const notice = approved ? await notifyPosted(result.posted_ledger_entry_id) : "";
-    if (!await reloaded(reloadPurchaseRequests)) return RELOAD_FAILED;
-    return approved ? `Budget request ${purchaseId} approved and posted automatically.${notice}` : `Budget request ${purchaseId} submitted for FINANCE approval.`;
+    if (!await reloaded(reloadPurchaseRequests, approved && reloadBudget)) return RELOAD_FAILED;
+    return approved ? `Budget request ${purchaseId} approved and posted automatically.` :`Budget request ${purchaseId} submitted for FINANCE approval.`;
   }
 
   function buildFinanceEntry(action, amount, reason) {

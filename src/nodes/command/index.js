@@ -1,6 +1,6 @@
 import { createSectionSwitcher } from "../../ui/navigation.js";
-import { button, fillDatalist, part, sectionsOf, writeTo } from "../../ui/dom.js";
-import { RELOAD_FAILED, notified, notifyDiscord, reloaded, unwrap } from "../../db.js";
+import { fillDatalist, part, sectionsOf, writeTo } from "../../ui/dom.js";
+import { RELOAD_FAILED, reloaded, unwrap } from "../../db.js";
 import { aggregateBudgetRows, getOpenCommitments, toLedgerEntry, validateLedgerBatch } from "../../rules/budget.js";
 import { createBudgetView } from "./budget-view.js";
 import { createModifyBudget } from "./modify-budget.js";
@@ -29,7 +29,6 @@ export function createCommandNode({ viewEl, subNavEl, dialog, activeNodeNames, g
   const isFinanceUser = () => can("budget.manage");
   const getFunds = () => can("budget.view") ? budgetSummary.rows.filter((row) => row.status !== "NO INITIAL DEPOSIT") : fundDirectory;
   const getAgentName = (userId) => agentNames.get(userId) || (userId === getAccess().userId ? getAccess().agentName : undefined);
-  const notifyBudget = (ledgerIds) => notifyDiscord(getSupabaseClient(), "command-budget-discord-notify", { ledger_ids: ledgerIds });
   const switcher = createSectionSwitcher({
     sections,
     items: SECTIONS,
@@ -72,30 +71,13 @@ export function createCommandNode({ viewEl, subNavEl, dialog, activeNodeNames, g
 
   const loadBudget = () => can("budget.view") ? loadLedger() : loadFunds();
 
-  async function notifyPosted(ledgerId) {
-    if (!ledgerId) return "";
-    const sent = await notifyBudget([ledgerId]);
-    const fresh = await reloaded(loadBudget);
-    return `${sent ? "" : ` ${notified(sent)}`}${fresh ? "" : ` ${RELOAD_FAILED}`}`;
-  }
-
-  function reportNotification(messageElement, ledgerIds, successText, sent) {
-    messageElement.textContent = `${successText} ${notified(sent)}`;
-    if (sent) return;
-    const retry = button("Retry notification", async () => {
-      retry.disabled = true;
-      reportNotification(messageElement, ledgerIds, successText, await notifyBudget(ledgerIds));
-    });
-    messageElement.append(" ", retry);
-  }
-
   async function postLedgerEntries(entries, messageElement, submitButton, successText, afterPost) {
     const say = writeTo(messageElement);
     if (!isFinanceUser()) return say("FINANCE authority is required to modify the budget.");
     const validation = validateLedgerBatch(entries, ledgerRows, activeNodeNames);
     if (!validation.valid) return say(validation.errors.join(" "));
 
-    const batch = validation.entries.map((entry) => ({ id: crypto.randomUUID(), ...toLedgerEntry(entry), recorded_by: getAccess().userId }));
+    const batch = validation.entries.map((entry) => ({ ...toLedgerEntry(entry), recorded_by: getAccess().userId }));
     submitButton.disabled = true;
     say("Posting…");
     try {
@@ -107,8 +89,7 @@ export function createCommandNode({ viewEl, subNavEl, dialog, activeNodeNames, g
     const fresh = await reloaded(loadLedger);
     afterPost();
     submitButton.disabled = false;
-    const ledgerIds = batch.map((entry) => entry.id);
-    reportNotification(messageElement, ledgerIds, fresh ? successText : RELOAD_FAILED, await notifyBudget(ledgerIds));
+    say(fresh ? successText : RELOAD_FAILED);
   }
 
   const roster = createPersonnelRoster({ rootEl: sections.personnel, dialog, getSupabaseClient, rpc, getAccess });
@@ -129,7 +110,7 @@ export function createCommandNode({ viewEl, subNavEl, dialog, activeNodeNames, g
     getAgentName,
     getUserId: () => getAccess().userId,
     isFinanceUser,
-    notifyPosted,
+    reloadBudget: loadBudget,
     onLoad: () => { if (!viewEl.hidden) switcher.show(subNavEl); }
   });
   const purchaseForm = createPurchaseForm({
@@ -141,7 +122,7 @@ export function createCommandNode({ viewEl, subNavEl, dialog, activeNodeNames, g
     getFunds,
     getOpenCommitments: () => openCommitments,
     postLedgerEntries,
-    notifyPosted,
+    reloadBudget: loadBudget,
     reloadPurchaseRequests: purchaseRequests.load
   });
 

@@ -1,6 +1,6 @@
 import { button, cell, element, flagTags, keyList, linkButton, part, writeTo } from "../../ui/dom.js";
 import { createControl } from "../../ui/fields.js";
-import { RELOAD_FAILED, notified, notifyDiscord, reloaded } from "../../db.js";
+import { RELOAD_FAILED, reloaded } from "../../db.js";
 import { agentLabel, asOptions, formatList, plural } from "../../rules/format.js";
 
 const EMPTY_FLAG = "—";
@@ -17,7 +17,6 @@ export function createPersonnelRoster({ rootEl, dialog, getSupabaseClient, rpc, 
   const nameOf = (userId) => roster.find((person) => person.user_id === userId)?.agent_name;
   const displayName = (person) => person.agent_name || "Unnamed agent";
   const assignableFlags = (person) => person.flags.filter((flag) => getAccess().assignableFlags.includes(flag));
-  const notifyAccessChange = (logId) => notifyDiscord(getSupabaseClient(), "access-change-discord-notify", { log_id: logId });
   const renderFlags = (flags) => cell(flags.length ? flagTags(flags) : EMPTY_FLAG);
 
   function rankSelect(person) {
@@ -93,16 +92,15 @@ export function createPersonnelRoster({ rootEl, dialog, getSupabaseClient, rpc, 
     const saved = [];
     let failure;
     try {
-      for (const [name, args, label] of changes) saved.push({ label, logId: (await rpc(name, args))?.log_id });
+      for (const [name, args, label] of changes) await rpc(name, args).then(() => saved.push(label));
     } catch (error) {
       if (!saved.length) throw error;
       failure = error;
     }
     dialog.close();
     const fresh = await reloaded(load);
-    const sent = (await Promise.all(saved.map(({ logId }) => notifyAccessChange(logId)))).every(Boolean);
-    const summary = saved.map(({ label }) => label).join(" and ");
-    setStatus(`${summary[0].toUpperCase()}${summary.slice(1)} for ${displayName({ agent_name: name || person.agent_name })}. ${notified(sent)}${failure ? ` Could not save the rest: ${failure.message}` : ""}${fresh ? "" : ` ${RELOAD_FAILED}`}`);
+    const summary = saved.join(" and ");
+    setStatus(`${summary[0].toUpperCase()}${summary.slice(1)} for ${displayName({ agent_name: name || person.agent_name })}.${failure ? ` Could not save the rest: ${failure.message}` : ""}${fresh ? "" : ` ${RELOAD_FAILED}`}`);
   }
 
   async function saveRank(person, select, saveButton) {
@@ -122,10 +120,9 @@ export function createPersonnelRoster({ rootEl, dialog, getSupabaseClient, rpc, 
       return setStatus(`Could not update the rank. ${error.message ?? "Try again."}`);
     }
     const fresh = await reloaded(load);
-    const sent = await notifyAccessChange(data?.log_id);
     const holdings = [[data?.armory_items, "issued item"], [data?.work_orders, "open work order"], [data?.armory_requests, "pending depot request"], [data?.pending_requests, "pending budget request"]].filter(([count]) => count > 0).map(([count, label]) => plural(count, label));
     const reminder = holdings.length ? ` ${displayName(person)} still has ${formatList(holdings)}${newRank ? " the new rank does not allow" : ""}.` : "";
-    setStatus(`Rank ${newRank ? "updated" : "cleared"}. ${notified(sent)}${reminder}${fresh ? "" : ` ${RELOAD_FAILED}`}`);
+    setStatus(`Rank ${newRank ? "updated" : "cleared"}.${reminder}${fresh ? "" : ` ${RELOAD_FAILED}`}`);
   }
 
   return {

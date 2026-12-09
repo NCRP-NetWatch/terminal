@@ -166,7 +166,7 @@ export function logChanges(entry) {
   ];
 }
 
-const describeShift = ({ from, to }) => from === undefined ? to : `${from} → ${to}`;
+export const describeShift = ({ from, to }) => from === undefined ? to : `${from} → ${to}`;
 
 export function toHistoryNote(entry) {
   const changes = logChanges(entry);

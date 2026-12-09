@@ -1,10 +1,4 @@
 project_id = "ncrpnetwatch-terminal"
 
-[functions.watchtower-discord-notify]
+[functions.discord-notify]
 verify_jwt = false
-
-[functions.access-change-discord-notify]
-verify_jwt = true
-
-[functions.command-budget-discord-notify]
-verify_jwt = true

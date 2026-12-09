@@ -7,7 +7,7 @@ import { formatCents } from "../../rules/format.js";
 const ACTION_NAMES = { ENCUMBRANCE: "Hold funds", PURCHASE: "Record paid purchase" };
 const NOTE_FIELD = { name: "review_note", maxLength: 500, placeholder: "Optional review note" };
 
-export function createPurchaseRequests({ bodyEl, messageEl, getSupabaseClient, rpc, getAgentName, getUserId, isFinanceUser, notifyPosted, onLoad }) {
+export function createPurchaseRequests({ bodyEl, messageEl, getSupabaseClient, rpc, getAgentName, getUserId, isFinanceUser, reloadBudget, onLoad }) {
   let pending = [];
   const say = writeTo(messageEl);
 
@@ -61,9 +61,8 @@ export function createPurchaseRequests({ bodyEl, messageEl, getSupabaseClient, r
       decisionButton.disabled = false;
       return say(`Could not ${approved ? "approve" : "reject"} the budget request. ${error.message || "Try again."}`);
     }
-    const notice = approved ? await notifyPosted(result.posted_ledger_entry_id) : "";
-    if (!await reloaded(load)) return say(RELOAD_FAILED);
-    say(approved ? `Budget request ${request.purchase_id} approved and posted.${notice}` : `Budget request ${request.purchase_id} rejected.`);
+    if (!await reloaded(load, approved && reloadBudget)) return say(RELOAD_FAILED);
+    say(approved ? `Budget request ${request.purchase_id} approved and posted.` :`Budget request ${request.purchase_id} rejected.`);
   }
 
   async function withdrawRequest(request, withdrawButton) {

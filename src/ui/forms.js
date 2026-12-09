@@ -1,4 +1,4 @@
-import { element } from "./dom.js";
+import { element, writeTo } from "./dom.js";
 import { createControl } from "./fields.js";
 
 function renderField(field) {
@@ -47,7 +47,7 @@ export function renderForm(block) {
   const form = element("form", "entry-form");
   const message = element("p", "status-line");
   message.setAttribute("role", "status");
-  const say = (text) => { message.textContent = text; };
+  const say = writeTo(message);
   const submit = element("button", "button-primary", block.submitLabel);
   submit.type = "submit";
   const fields = element("div", "field-grid");

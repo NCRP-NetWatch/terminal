@@ -1,5 +1,5 @@
 import { renderNavButtons } from "../../ui/navigation.js";
-import { countStrip, element, linkButton, part, stage } from "../../ui/dom.js";
+import { countStrip, element, linkButton, part, stage, writeTo } from "../../ui/dom.js";
 import { setOptions } from "../../ui/fields.js";
 import { RELOAD_FAILED, reloadIfRefused, reloaded } from "../../db.js";
 import { filterStock, toHistoryNote } from "../../rules/armory.js";
@@ -50,7 +50,7 @@ export function createStockSection({ rootEl, dialog, data, rpc, canManage, getAc
   const kicker = rootEl.querySelector(".kicker").textContent;
   let group = "";
 
-  const setStatus = (message) => { statusEl.textContent = message; };
+  const setStatus = writeTo(statusEl);
 
   function focusSelected(index = -1) {
     const entry = [...rootEl.querySelectorAll('[aria-pressed="true"]')].at(index);

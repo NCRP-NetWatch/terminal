@@ -1,8 +1,8 @@
-import { cell, compose, countStrip, element, keyList, noteRow, part, rowGroup, toned } from "../../ui/dom.js";
+import { cell, columnsOf, compose, countStrip, element, keyList, noteRow, part, rowGroup, toned } from "../../ui/dom.js";
 import { getWorldDateLabel, getWorldTimeLabel } from "../../rules/dates.js";
-import { plural } from "../../rules/format.js";
+import { agentLabel, plural } from "../../rules/format.js";
 import { setOptions } from "../../ui/fields.js";
-import { ACTION_TONES, LOG_VIEWS, agentLabel, categoryName, describeOrder, filterLog, logChanges, logReason, mergeLog, withCount, withSerial } from "../../rules/armory.js";
+import { ACTION_TONES, LOG_VIEWS, categoryName, describeOrder, filterLog, logChanges, logReason, mergeLog, withCount, withSerial } from "../../rules/armory.js";
 import { itemLink, ledgerItem, orderLink } from "./item-fields.js";
 
 const STATS = [["Added", "ADDED"], ["Issued", "ISSUED"], ["Returned", "RETURNED"], ["Removed", "REMOVED"]];
@@ -41,7 +41,7 @@ export function createLogSection({ rootEl, data, openItem, openOrder }) {
   function render() {
     const shown = filterLog(data.log, searchEl.value, viewEl.value);
     const days = Map.groupBy(shown, (entry) => getWorldDateLabel(entry.created_at));
-    const columns = tableEl.tHead.rows[0].cells.length;
+    const columns = columnsOf(tableEl);
     const groups = [...days].map(([label, entries]) => rowGroup({ label, count: plural(entries.length, "change"), columns }, mergeLog(entries).map(logRow)));
     const empty = compose("tbody", "", noteRow(data.notice || (data.log.length ? "No changes match this view." : "No changes recorded."), columns));
     countStrip([["Changes", shown.length], ...STATS.map(([label, action]) => [label, shown.filter((entry) => entry.action === action).length])], part(rootEl, "stats"));

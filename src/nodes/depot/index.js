@@ -1,6 +1,7 @@
 import { createSectionSwitcher } from "../../ui/navigation.js";
 import { fillDatalist, part, sectionsOf } from "../../ui/dom.js";
 import { isPending } from "../../ui/requests.js";
+import { rowsIf } from "../../db.js";
 import { ARMORY_CATEGORIES, ITEM_VIEWS, isVehicle, itemSearchFields, itemStats, prepareItems } from "../../rules/armory.js";
 import { createGarageSection } from "./garage-section.js";
 import { createLogSection } from "./log-section.js";
@@ -55,7 +56,7 @@ export function createDepotNode({ viewEl, subNavEl, dialog, rpc, getAccess, can 
 
   async function load() {
     const id = ++loadId;
-    const list = async (name, allowed = true) => allowed ? await rpc(name) ?? [] : [];
+    const list = (name, allowed = true) => rowsIf(allowed, () => rpc(name));
     const [items, parts, orders, requests, purchases, assignees, log] = await Promise.all([
       list("armory_items"),
       list("armory_parts"),

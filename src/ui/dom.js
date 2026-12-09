@@ -28,15 +28,19 @@ export function cell(content, className) {
   return element("td", className, content);
 }
 
+export const writeTo = (node) => (text) => { node.textContent = text; };
+export const columnsOf = (table) => table.tHead.rows[0].cells.length;
 export const noteRow = (text, columns) => element("tr", "", Object.assign(cell(text), { colSpan: columns }));
-export const fillRows = (bodyEl, rows, emptyText) => bodyEl.replaceChildren(...(rows.length ? rows : [noteRow(emptyText, bodyEl.closest("table").tHead.rows[0].cells.length)]));
+export const fillRows = (bodyEl, rows, emptyText) => bodyEl.replaceChildren(...(rows.length ? rows : [noteRow(emptyText, columnsOf(bodyEl.closest("table")))]));
 
-export function rowGroup({ label, count, icon, columns }, rows) {
-  const bar = element("div", "group-head", label);
-  if (icon) bar.dataset.icon = icon;
-  bar.append(element("span", "data-label", count));
-  return compose("tbody", "", element("tr", "", Object.assign(element("th", "", bar), { colSpan: columns, scope: "rowgroup" })), ...rows);
+export function groupHead({ label, count, icon }, tag = "div") {
+  const head = element(tag, "group-head", label);
+  if (icon) head.dataset.icon = icon;
+  head.append(element("span", "data-label", count));
+  return head;
 }
+
+export const rowGroup = ({ columns, ...group }, rows) => compose("tbody", "", element("tr", "", Object.assign(element("th", "", groupHead(group)), { colSpan: columns, scope: "rowgroup" })), ...rows);
 
 export function toned(node, tone) {
   if (tone) node.dataset.tone = tone;
@@ -112,9 +116,8 @@ export function stage({ title, meta, code, visual, variant }) {
 
 export const actionBar = (actions) => actions.length ? [compose("div", "action-bar", ...actions.map(([text, onClick]) => button(text, onClick)))] : [];
 
-export function card({ icon, label, title, description, action, onClick }) {
+export function card({ label, title, description, action, onClick }) {
   const node = button("", onClick, "node-card");
-  if (icon) node.append(itemVisual({ icon }));
   if (label) node.append(element("span", "node-card-label", label));
   node.append(element("strong", "node-card-title", title));
   if (description) node.append(element("span", "node-card-description", description));

@@ -1,8 +1,8 @@
-import { element, part } from "../../ui/dom.js";
+import { element, part, writeTo } from "../../ui/dom.js";
 import { createEntryTable } from "../../ui/fields.js";
 import { getWorldFiscalYear } from "../../rules/dates.js";
 import { plural } from "../../rules/format.js";
-import { MAX_LEDGER_BATCH } from "../../rules/budget.js";
+import { MAX_LEDGER_BATCH, nodeOptions } from "../../rules/budget.js";
 
 const ENTRY_TYPES = [
   { value: "INITIAL_DEPOSIT", label: "Initial deposit", guidance: "Starts this fund's budget and cash balance under the chosen NODE." },
@@ -15,7 +15,7 @@ const entryColumns = (fundListId, activeNodeNames) => [
   {
     fields: [
       { name: "entry_type", type: "select", label: "Budget Action", className: "field-compact", options: [{ value: "", label: "Choose budget action" }, ...ENTRY_TYPES] },
-      { name: "division", type: "select", label: "NODE", className: "field-compact", hidden: true, options: [{ value: "", label: "Choose NODE" }, ...activeNodeNames.map((node) => ({ value: node, label: node }))] }
+      { name: "division", type: "select", label: "NODE", className: "field-compact", hidden: true, options: nodeOptions(activeNodeNames) }
     ]
   },
   { name: "amount", type: "number", label: "Amount", step: "0.01", min: "0", inputMode: "decimal" },
@@ -43,6 +43,7 @@ function attachEntryGuidance({ inputs }) {
 export function createModifyBudget({ rootEl, activeNodeNames, postLedgerEntries }) {
   const form = part(rootEl, "ledger-entry-form");
   const message = part(rootEl, "ledger-entry-message");
+  const say = writeTo(message);
   const table = createEntryTable({
     bodyEl: part(rootEl, "ledger-entry-rows"),
     columns: entryColumns(part(rootEl, "fund-suggestions").id, activeNodeNames),
@@ -58,10 +59,7 @@ export function createModifyBudget({ rootEl, activeNodeNames, postLedgerEntries 
     const entries = table.rows()
       .map(({ values }, index) => ({ ...values, row: index + 1 }))
       .filter((entry) => ["fund_code", "entry_type", "amount", "memo"].some((key) => entry[key]));
-    if (!entries.length) {
-      message.textContent = "Add at least one entry.";
-      return;
-    }
+    if (!entries.length) return say("Add at least one entry.");
     await postLedgerEntries(entries, message, part(rootEl, "ledger-submit"), `${plural(entries.length, "entry", "entries")} posted.`, table.reset);
   }
 

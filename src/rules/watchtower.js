@@ -1,4 +1,4 @@
-import { formatCount, formatEddies, normalizeCode, plural } from "./format.js";
+import { asOptions, formatCount, formatEddies, normalizeCode, plural } from "./format.js";
 
 const CASE_KIND_LIST = ["CASE_OPENED", "CASE_CLOSED", "FINDING", "EVIDENCE", "PURSUIT", "ASSOCIATE", "SANCTION"];
 export const NOTE_KINDS = Object.freeze(Object.fromEntries(["NOTE", "TRACE", "EDIT", ...CASE_KIND_LIST].map((kind) => [kind, kind])));
@@ -56,7 +56,7 @@ export function createStatusRegistry(rows = []) {
     get,
     toneOf: (code) => get(code)?.tone,
     defaultCode: list.find((status) => status.is_default)?.code ?? "",
-    options: () => list.map((status) => ({ value: status.code, label: status.code }))
+    options: () => asOptions(list.map((status) => status.code))
   };
 }
 

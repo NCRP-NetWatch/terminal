@@ -9,6 +9,8 @@ export const clipText = (text, length) => text.length > length ? `${text.slice(0
 export const foldText = (value) => String(value ?? "").trim().toLowerCase();
 export const titleCase = (code) => `${code[0]}${code.slice(1).toLowerCase()}`;
 export const slugOf = (value) => foldText(value).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+export const asOptions = (values) => values.map((value) => ({ value, label: value }));
+export const agentLabel = (name) => name || "Unknown agent";
 
 export function textMatcher(query) {
   const needle = foldText(query);

@@ -1,4 +1,4 @@
-import { button, cell, compose, element, linkButton, noteRow, part, rowGroup, toned } from "../../ui/dom.js";
+import { button, cell, columnsOf, compose, element, linkButton, noteRow, part, rowGroup, toned } from "../../ui/dom.js";
 import { renderForm, showField } from "../../ui/forms.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
 import { foldText, formatCount, plural } from "../../rules/format.js";
@@ -68,7 +68,7 @@ export function createPartsSection(context) {
   intakeEl.append(intakeForm);
 
   function ledgerBody({ icon, label, rows }) {
-    const columns = listEl.tHead.rows[0].cells.length - !canManage();
+    const columns = columnsOf(listEl) - !canManage();
     return rowGroup({ label, icon, count: plural(rows.length, "kind"), columns }, rows.length ? rows.map(ledgerRow) : [noteRow(`No ${label.toLowerCase()} recorded.`, columns)]);
   }
 

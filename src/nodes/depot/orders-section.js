@@ -1,7 +1,7 @@
-import { actionBar, button, compose, element, part, readout, stage, tagList, toned } from "../../ui/dom.js";
+import { actionBar, button, compose, element, groupHead, part, readout, stage, tagList, toned } from "../../ui/dom.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
-import { formatCount } from "../../rules/format.js";
-import { ORDER_KINDS, ORDER_VIEWS, agentLabel, holderLabel, isBuild, isOpen, modelKey, modelUnits, orderCode, orderTitle, serialLabel, withCount, withSerial } from "../../rules/armory.js";
+import { agentLabel, formatCount } from "../../rules/format.js";
+import { ORDER_KINDS, ORDER_VIEWS, holderLabel, isBuild, isOpen, modelKey, modelUnits, orderCode, orderTitle, serialLabel, withCount, withSerial } from "../../rules/armory.js";
 import { itemArgs, itemFields, itemLink, pip, placeOf, thumbnail } from "./item-fields.js";
 import { openOrderForm, orderArgs, orderFields } from "./order-form.js";
 import { createPicker, createStockSection, orEmpty, wholeNumber } from "./stock-section.js";
@@ -36,12 +36,7 @@ export function createOrdersSection(context) {
     draw(shown, emptyText) {
       const byKind = ORDER_KINDS.map((kind) => [kind, shown.filter((order) => order.kind === kind.id)]).filter(([, rows]) => rows.length);
       const entries = orders.draw(byKind.flatMap(([, rows]) => rows), orderEntry);
-      listEl.replaceChildren(...orEmpty(byKind.map(([kind, rows]) => {
-        const head = element("h3", "group-head", kind.label);
-        head.dataset.icon = kind.icon;
-        head.append(element("span", "data-label", rows.length));
-        return compose("div", "pick-list", head, ...entries.splice(0, rows.length));
-      }), emptyText));
+      listEl.replaceChildren(...orEmpty(byKind.map(([kind, rows]) => compose("div", "pick-list", groupHead({ ...kind, count: rows.length }, "h3"), ...entries.splice(0, rows.length))), emptyText));
     },
     onAdd: () => openOrderForm({ section, data, rpc, onOpened: orders.select })
   });

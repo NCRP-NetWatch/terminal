@@ -1,4 +1,4 @@
-import { compareText, normalizeCode } from "./format.js";
+import { asOptions, compareText, normalizeCode } from "./format.js";
 
 const ENTRY_TYPES = new Set(["INITIAL_DEPOSIT", "ACTUAL", "DEPOSIT", "ENCUMBRANCE", "LIQUIDATION", "PURCHASE", "CREDIT"]);
 const PURCHASE_ACTIONS = new Set(["ENCUMBRANCE", "LIQUIDATION", "PURCHASE", "CREDIT"]);
@@ -7,6 +7,7 @@ const dollars = (amount) => amount / 100;
 const INITIAL_DEPOSIT_MARKER = "[INITIAL DEPOSIT]";
 export const OBJECT_CODES = Object.freeze(["EQUIPMENT", "MEDIA", "SERVICES", "VEHICLES", "WEAPONS", "OTHER"]);
 export const MAX_LEDGER_BATCH = 30;
+export const nodeOptions = (names) => [{ value: "", label: "Choose NODE" }, ...asOptions(names)];
 
 function isInitialDeposit(row) {
   return row.entry_type === "APPROPRIATION" && normalizeCode(row.memo).startsWith(INITIAL_DEPOSIT_MARKER);

@@ -1,5 +1,5 @@
 import { cell, countStrip, element, linkButton, part, statusCell, toned } from "../../ui/dom.js";
-import { formatCents, formatList, plural, sortByControl, textMatcher } from "../../rules/format.js";
+import { agentLabel, formatCents, formatList, plural, sortByControl, textMatcher } from "../../rules/format.js";
 import { filterBudgetSummary, getAuditTrail, getEntryLabel, getReferenceLabel, ledgerMemo } from "../../rules/budget.js";
 
 const BUDGET_TONES = {
@@ -26,7 +26,7 @@ export function createBudgetView({ rootEl, dialog, getLedgerRows, getBudgetSumma
       title: `${getEntryLabel(row)} — ${formatCents(row.amount)}`,
       text: ledgerMemo(row) || "No reason recorded.",
       addedAt: row.created_at,
-      author: row.recorded_by ? getAgentName(row.recorded_by) || "Unknown agent" : "SYSTEM",
+      author: row.recorded_by ? agentLabel(getAgentName(row.recorded_by)) : "SYSTEM",
       meta: [`FY ${row.fiscal_year}`, location, reference, records.length && `Paid for ${formatList(records)}`].filter(Boolean).join(" · ")
     };
   }

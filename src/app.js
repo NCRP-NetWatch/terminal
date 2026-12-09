@@ -4,7 +4,7 @@ import { unwrap } from "./db.js";
 import { createAnnouncements } from "./announcements.js";
 import { createHome } from "./home.js";
 import { createDialog } from "./ui/dialog.js";
-import { part } from "./ui/dom.js";
+import { part, writeTo } from "./ui/dom.js";
 import { renderNavButtons } from "./ui/navigation.js";
 import { createCommandNode } from "./nodes/command/index.js";
 import { createDepotNode } from "./nodes/depot/index.js";
@@ -65,7 +65,7 @@ let sessionRequestId = 0;
 let nodeRenderRequestId = 0;
 let sessionGeneration = 0;
 
-const say = (text) => { authMessageEl.textContent = text; };
+const say = writeTo(authMessageEl);
 
 function showAuthGate(message, { signIn = false, signOut = !signIn, agentNameForm = false } = {}) {
   terminalAppEl.hidden = true;

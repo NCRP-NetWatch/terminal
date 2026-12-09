@@ -1,12 +1,11 @@
-import { button, cell, element, flagTags, keyList, linkButton, part } from "../../ui/dom.js";
+import { button, cell, element, flagTags, keyList, linkButton, part, writeTo } from "../../ui/dom.js";
 import { createControl } from "../../ui/fields.js";
-import { RELOAD_FAILED, notifyDiscord, reloaded } from "../../db.js";
-import { formatList, plural } from "../../rules/format.js";
+import { RELOAD_FAILED, notified, notifyDiscord, reloaded } from "../../db.js";
+import { agentLabel, asOptions, formatList, plural } from "../../rules/format.js";
 
 const EMPTY_FLAG = "—";
 const CHANGES = { RANK: { title: "RANK CHANGE", empty: "Unassigned" }, FLAGS: { title: "FLAG CHANGE", empty: EMPTY_FLAG }, NAME: { title: "NAME CHANGE", empty: EMPTY_FLAG } };
 const sameFlags = (a, b) => [...a].sort().join() === [...b].sort().join();
-const notified = (sent) => `Discord notification ${sent ? "sent." : "could not be sent."}`;
 
 export function createPersonnelRoster({ rootEl, dialog, getSupabaseClient, rpc, getAccess }) {
   const bodyEl = part(rootEl, "roster-body");
@@ -14,7 +13,7 @@ export function createPersonnelRoster({ rootEl, dialog, getSupabaseClient, rpc, 
   const legendEl = part(rootEl, "flag-legend");
   let roster = [];
 
-  const setStatus = (message) => { statusEl.textContent = message; };
+  const setStatus = writeTo(statusEl);
   const nameOf = (userId) => roster.find((person) => person.user_id === userId)?.agent_name;
   const displayName = (person) => person.agent_name || "Unnamed agent";
   const assignableFlags = (person) => person.flags.filter((flag) => getAccess().assignableFlags.includes(flag));
@@ -22,7 +21,7 @@ export function createPersonnelRoster({ rootEl, dialog, getSupabaseClient, rpc, 
   const renderFlags = (flags) => cell(flags.length ? flagTags(flags) : EMPTY_FLAG);
 
   function rankSelect(person) {
-    const options = [...getAccess().assignableRanks.map((rank) => ({ value: rank, label: rank })), { value: "", label: "Unassigned" }];
+    const options = [...asOptions(getAccess().assignableRanks), { value: "", label: "Unassigned" }];
     const field = { name: "rank", type: "select", className: "field-compact", options, value: person.rank ?? "" };
     return createControl(field, { label: `Rank for ${displayName(person)}` });
   }
@@ -63,7 +62,7 @@ export function createPersonnelRoster({ rootEl, dialog, getSupabaseClient, rpc, 
     if (error) return setStatus(`Could not load access history. ${error.message}`);
     const fields = [
       ...(person.can_rename ? [{ name: "agent_name", label: "Agent name", maxLength: 40, value: person.agent_name ?? "", required: true }] : []),
-      ...(person.can_set_flags ? [{ name: "flags", label: "Flags", type: "checkboxes", value: assignableFlags(person), options: getAccess().assignableFlags.map((flag) => ({ value: flag, label: flag })) }] : [])
+      ...(person.can_set_flags ? [{ name: "flags", label: "Flags", type: "checkboxes", value: assignableFlags(person), options: asOptions(getAccess().assignableFlags) }] : [])
     ];
     const history = {
       type: "notes",
@@ -72,7 +71,7 @@ export function createPersonnelRoster({ rootEl, dialog, getSupabaseClient, rpc, 
         title: CHANGES[entry.change].title,
         text: [entry.old_value, entry.new_value].map((value) => value || CHANGES[entry.change].empty).join(" → "),
         addedAt: entry.created_at,
-        author: entry.actor_id ? (nameOf(entry.actor_id) || "Unknown agent") : "Database (manual edit)"
+        author: entry.actor_id ? agentLabel(nameOf(entry.actor_id)) : "Database (manual edit)"
       }))
     };
     dialog.open({

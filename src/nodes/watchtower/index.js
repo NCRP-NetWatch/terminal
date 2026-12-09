@@ -1,6 +1,6 @@
 import { createSectionSwitcher } from "../../ui/navigation.js";
 import { keyList, linkButton, part, sectionsOf } from "../../ui/dom.js";
-import { RELOAD_FAILED, reloaded, unwrap } from "../../db.js";
+import { RELOAD_FAILED, reloadIfRefused, reloaded, rowsIf, unwrap } from "../../db.js";
 import { createStatusRegistry } from "../../rules/watchtower.js";
 import { createTraceRecorder } from "./recorder.js";
 import { createWatchtowerDatabase } from "./database.js";
@@ -22,8 +22,6 @@ export function createWatchtowerNode({ viewEl, subNavEl, dialog, getSupabaseClie
   let loadId = 0;
   let statuses = createStatusRegistry();
   const canControl = () => can("watchtower.control");
-
-  const select = async (enabled, query) => enabled ? await query() ?? [] : [];
 
   function setStatuses(rows) {
     statuses = createStatusRegistry(rows);
@@ -55,10 +53,10 @@ export function createWatchtowerNode({ viewEl, subNavEl, dialog, getSupabaseClie
   async function load() {
     const id = ++loadId;
     const [statusRows, rows] = await Promise.all([
-      select(can("watchtower.view") || can("watchtower.record"), () => unwrap(getSupabaseClient()
+      rowsIf(can("watchtower.view") || can("watchtower.record"), () => unwrap(getSupabaseClient()
         .from("watchtower_statuses")
         .select("code, tone, description, notice, sort_order, is_default"))),
-      select(can("watchtower.view"), () => rpc("watchtower_targets"))
+      rowsIf(can("watchtower.view"), () => rpc("watchtower_targets"))
     ]);
     if (id !== loadId) return;
     setStatuses(statusRows);
@@ -68,7 +66,7 @@ export function createWatchtowerNode({ viewEl, subNavEl, dialog, getSupabaseClie
   }
 
   async function runRpc(name, args) {
-    await rpc(name, args);
+    await rpc(name, args).catch(reloadIfRefused(load));
     if (!await reloaded(load)) return RELOAD_FAILED;
   }
 

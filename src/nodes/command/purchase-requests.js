@@ -1,4 +1,4 @@
-import { button, cell, element, fillRows } from "../../ui/dom.js";
+import { button, cell, element, fillRows, writeTo } from "../../ui/dom.js";
 import { createControl } from "../../ui/fields.js";
 import { decisionCell, isPending, reviewCell, submittedCell } from "../../ui/requests.js";
 import { RELOAD_FAILED, reloaded, unwrap } from "../../db.js";
@@ -9,7 +9,7 @@ const NOTE_FIELD = { name: "review_note", maxLength: 500, placeholder: "Optional
 
 export function createPurchaseRequests({ bodyEl, messageEl, getSupabaseClient, rpc, getAgentName, getUserId, isFinanceUser, notifyPosted, onLoad }) {
   let pending = [];
-  const say = (text) => { messageEl.textContent = text; };
+  const say = writeTo(messageEl);
 
   function renderRequest(request) {
     const row = element("tr");

@@ -1,4 +1,4 @@
-import { compareText, foldText, slugOf, textMatcher, titleCase } from "./format.js";
+import { agentLabel, compareText, foldText, slugOf, textMatcher, titleCase } from "./format.js";
 
 export const ARMORY_CATEGORIES = [
   { id: "ARMOR", icon: "armor", label: "ARMOR" },
@@ -131,8 +131,6 @@ export const LOG_VIEWS = [
   { value: "parts", label: "Parts", match: isPart },
   { value: "orders", label: "Work orders", match: isOrderEntry }
 ];
-
-export const agentLabel = (name) => name ?? "Unknown agent";
 
 export const ACTION_TONES = { ADDED: "case", EDITED: "neutral", ISSUED: "case", RETURNED: "neutral", REASSIGNED: "warning", REMOVED: "danger", RECEIVED: "case", USED: "neutral", OPENED: "warning", COMPLETED: "case", CANCELLED: "neutral", REOPENED: "warning" };
 

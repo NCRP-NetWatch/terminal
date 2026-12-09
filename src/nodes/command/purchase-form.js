@@ -1,10 +1,10 @@
-import { fillDatalist, keyList, part } from "../../ui/dom.js";
+import { fillDatalist, keyList, part, writeTo } from "../../ui/dom.js";
 import { setOptions } from "../../ui/fields.js";
 import { showField } from "../../ui/forms.js";
 import { RELOAD_FAILED, reloaded } from "../../db.js";
 import { getWorldFiscalYear } from "../../rules/dates.js";
 import { compareText, formatCents, normalizeCode } from "../../rules/format.js";
-import { OBJECT_CODES, getReferenceLabel } from "../../rules/budget.js";
+import { OBJECT_CODES, getReferenceLabel, nodeOptions } from "../../rules/budget.js";
 
 const REQUEST_ACTIONS = ["commit", "payNow"];
 const OPEN_PURCHASE_ACTIONS = ["pay", "cancel"];
@@ -26,7 +26,7 @@ export function createPurchaseForm({ rootEl, activeNodeNames, rpc, isFinanceUser
 
   keyList(part(rootEl, "object-code-key"), OBJECT_CODES.map((term) => ({ term })));
 
-  const say = (text) => { message.textContent = text; };
+  const say = writeTo(message);
   const getOpenPurchase = (rowId) => getOpenCommitments().find((purchase) => purchase.id === rowId);
   const getFund = (fundCode) => getFunds().find((fund) => fund.fund_code === normalizeCode(fundCode));
   const exceedsNote = (exceeds) => exceeds ? " · Amount exceeds balance" : "";
@@ -71,7 +71,7 @@ export function createPurchaseForm({ rootEl, activeNodeNames, rpc, isFinanceUser
     const used = getLedgerRows().map((row) => row.object_code).filter((value) => value && !OBJECT_CODES.includes(value)).sort(compareText);
     fillDatalist(objectSuggestions, [...new Set([...OBJECT_CODES, ...used])]);
     fundSuggestions.replaceChildren(...getFunds().map((fund) => new Option(`${fund.fund_code} · ${fund.node || "NODE unassigned"}`, fund.fund_code)));
-    setOptions(nodeInput, [{ value: "", label: "Choose NODE" }, ...activeNodeNames.map((node) => ({ value: node, label: node }))]);
+    setOptions(nodeInput, nodeOptions(activeNodeNames));
     setOptions(openPurchaseInput, [{ value: "", label: "Choose open hold" }, ...getOpenCommitments().map((purchase) => ({
       value: purchase.id,
       label: `${purchase.ref_id} · ${purchase.fund_code} · ${purchase.division || "NODE"} / ${purchase.object_code || "OBJCODE"} · Open ${formatCents(purchase.open_amount)}`

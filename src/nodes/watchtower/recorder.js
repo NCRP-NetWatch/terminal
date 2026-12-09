@@ -1,4 +1,4 @@
-import { element, part, toned } from "../../ui/dom.js";
+import { element, part, toned, writeTo } from "../../ui/dom.js";
 import { createEntryTable, setOptions } from "../../ui/fields.js";
 import { foldText, plural } from "../../rules/format.js";
 import { MAX_TRACE_BATCH, NOTE_MAX_LENGTH, SANCTION_OPTIONS, SANCTION_VALUES, TARGET_FIELDS, readSanctionValues, validateSanction } from "../../rules/watchtower.js";
@@ -42,8 +42,7 @@ function describeResults(results) {
 export function createTraceRecorder({ rootEl, findRecord, getStatuses, canLookup, onSubmitTraceBatch }) {
   const recorderFormEl = part(rootEl, "recorder-form");
   const submitBatchBtn = part(rootEl, "submit");
-  const recorderMessageEl = part(rootEl, "recorder-message");
-  const say = (text) => { recorderMessageEl.textContent = text; };
+  const say = writeTo(part(rootEl, "recorder-message"));
   const statusOptions = () => [{ value: "", label: "—" }, ...getStatuses().options()];
 
   function describeTarget(name, chosenStatus) {

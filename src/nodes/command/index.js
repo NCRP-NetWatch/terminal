@@ -1,6 +1,6 @@
 import { createSectionSwitcher } from "../../ui/navigation.js";
-import { button, fillDatalist, part, sectionsOf } from "../../ui/dom.js";
-import { RELOAD_FAILED, notifyDiscord, reloaded, unwrap } from "../../db.js";
+import { button, fillDatalist, part, sectionsOf, writeTo } from "../../ui/dom.js";
+import { RELOAD_FAILED, notified, notifyDiscord, reloaded, unwrap } from "../../db.js";
 import { aggregateBudgetRows, getOpenCommitments, toLedgerEntry, validateLedgerBatch } from "../../rules/budget.js";
 import { createBudgetView } from "./budget-view.js";
 import { createModifyBudget } from "./modify-budget.js";
@@ -74,23 +74,23 @@ export function createCommandNode({ viewEl, subNavEl, dialog, activeNodeNames, g
 
   async function notifyPosted(ledgerId) {
     if (!ledgerId) return "";
-    const notified = await notifyBudget([ledgerId]);
+    const sent = await notifyBudget([ledgerId]);
     const fresh = await reloaded(loadBudget);
-    return `${notified ? "" : " Discord notification could not be sent."}${fresh ? "" : ` ${RELOAD_FAILED}`}`;
+    return `${sent ? "" : ` ${notified(sent)}`}${fresh ? "" : ` ${RELOAD_FAILED}`}`;
   }
 
   function reportNotification(messageElement, ledgerIds, successText, sent) {
-    messageElement.textContent = `${successText} Discord notification ${sent ? "sent." : "could not be sent. "}`;
+    messageElement.textContent = `${successText} ${notified(sent)}`;
     if (sent) return;
     const retry = button("Retry notification", async () => {
       retry.disabled = true;
       reportNotification(messageElement, ledgerIds, successText, await notifyBudget(ledgerIds));
     });
-    messageElement.append(retry);
+    messageElement.append(" ", retry);
   }
 
   async function postLedgerEntries(entries, messageElement, submitButton, successText, afterPost) {
-    const say = (text) => { messageElement.textContent = text; };
+    const say = writeTo(messageElement);
     if (!isFinanceUser()) return say("FINANCE authority is required to modify the budget.");
     const validation = validateLedgerBatch(entries, ledgerRows, activeNodeNames);
     if (!validation.valid) return say(validation.errors.join(" "));

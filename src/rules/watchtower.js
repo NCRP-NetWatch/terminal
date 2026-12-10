@@ -1,16 +1,17 @@
-import { asOptions, formatCount, formatEddies, normalizeCode, plural } from "./format.js";
+import { asOptions, choices, formatCount, formatEddies, normalizeCode, plural, recordCode, sumOf } from "./format.js";
 
 const CASE_KIND_LIST = ["CASE_OPENED", "CASE_CLOSED", "FINDING", "EVIDENCE", "PURSUIT", "ASSOCIATE", "SANCTION"];
 export const NOTE_KINDS = Object.freeze(Object.fromEntries(["NOTE", "TRACE", "EDIT", ...CASE_KIND_LIST].map((kind) => [kind, kind])));
 export const CASE_KINDS = new Set(CASE_KIND_LIST);
+export const MEMBER_ROLE = "MEMBER";
 
 const BARE_TRACE = /^Trace recorded \(\+\d+\)\.?$/i;
 
-function normalizeNotes(value) {
+export function normalizeNotes(value, kinds = NOTE_KINDS) {
   return (Array.isArray(value) ? value : [])
     .filter((note) => typeof note === "object" && note !== null)
     .map((note) => ({
-      kind: NOTE_KINDS[note.kind] ? note.kind : NOTE_KINDS.NOTE,
+      kind: kinds[note.kind] ? note.kind : NOTE_KINDS.NOTE,
       text: String(note.text ?? "").trim(),
       author: note.author ?? "",
       addedAt: note.addedAt ?? "",
@@ -24,7 +25,7 @@ export function isLogNote(note) {
 }
 
 const caseNumberOf = (note) => Number(note.details.case) || null;
-export const caseCode = (number) => `CASE-${String(number).padStart(3, "0")}`;
+export const caseCode = (number) => recordCode("CASE", number);
 export const caseCodeOf = (note) => caseNumberOf(note) ? caseCode(caseNumberOf(note)) : "";
 
 export function getCases(notes) {
@@ -42,13 +43,25 @@ export function getCases(notes) {
 
 export const caseState = (item) => `${caseCode(item.number)} ${item.open ? "open" : "closed"}`;
 
-export const prepareTargets = (rows) => rows.map((row) => {
+export const prepareTargets = (rows, codes) => rows.map((row) => {
   const notes = normalizeNotes(row.notes);
-  return { ...row, notes, openCases: getCases(notes).filter((item) => item.open), written: notes.filter((note) => !CASE_KINDS.has(note.kind) && !isLogNote(note)) };
+  return { ...row, notes, roleLabel: codes.label("role", row.role) ?? "", traceNotes: notes.filter((note) => note.kind === NOTE_KINDS.TRACE), openCases: getCases(notes).filter((item) => item.open), written: notes.filter((note) => !CASE_KINDS.has(note.kind) && !isLogNote(note)) };
 });
 
+const bySortOrder = (a, b) => a.sort_order - b.sort_order;
+
+export function createCodeBook(rows = []) {
+  const sets = new Map();
+  for (const { category, code, label, tone, sort_order } of [...rows].sort(bySortOrder)) {
+    if (!sets.has(category)) sets.set(category, new Map());
+    sets.get(category).set(code, { value: code, label, tone, order: sort_order });
+  }
+  const get = (category, code) => sets.get(category)?.get(code);
+  return { get, label: (category, code) => get(category, code)?.label, list: (category) => [...sets.get(category)?.values() ?? []] };
+}
+
 export function createStatusRegistry(rows = []) {
-  const list = [...rows].sort((a, b) => a.sort_order - b.sort_order);
+  const list = [...rows].sort(bySortOrder);
   const byCode = new Map(list.map((status) => [status.code, status]));
   const get = (code) => byCode.get(normalizeCode(code));
   return {
@@ -61,7 +74,7 @@ export function createStatusRegistry(rows = []) {
 }
 
 const SANCTIONS = Object.freeze({ WARNING: "Warning", FINE: "Fine", ARREST: "Arrest" });
-export const SANCTION_OPTIONS = Object.entries(SANCTIONS).map(([value, label]) => ({ value, label }));
+export const SANCTION_OPTIONS = choices(Object.entries(SANCTIONS));
 const rangeField = (name, label, placeholder, min, max, format) => ({ name, label: `${label} (${format(min)}–${format(max)})`, type: "number", inputMode: "numeric", min, max, step: 1, placeholder });
 export const SANCTION_VALUES = Object.freeze([
   { sanction: "FINE", total: "Fines assessed", describe: formatEddies, field: rangeField("amount", "Fine", "€$ amount", 200, 100000, formatEddies) },
@@ -70,11 +83,15 @@ export const SANCTION_VALUES = Object.freeze([
 export const MAX_TRACE_BATCH = 30;
 export const NOTE_MAX_LENGTH = 1000;
 
+export const reportedAffiliation = (note) => note.details.affiliation ?? "";
+
 export const TARGET_FIELDS = Object.freeze({
   name: Object.freeze({ name: "name", label: "Name", maxLength: 100, list: "watchtowerTargetSuggestions" }),
   affiliation: Object.freeze({ name: "affiliation", label: "Affiliation", maxLength: 120, list: "watchtowerAffiliationSuggestions" }),
+  role: Object.freeze({ name: "role", label: "Group role", type: "select" }),
   status: Object.freeze({ name: "status", label: "Status", type: "select" })
 });
+export const noteField = (label, options) => ({ name: "text", label, type: "textarea", maxLength: NOTE_MAX_LENGTH, ...options });
 
 const valueOf = (sanction) => SANCTION_VALUES.find((entry) => entry.sanction === sanction);
 
@@ -86,7 +103,7 @@ export function describeSanction(sanction, details) {
 
 export const sanctionTotals = (notes) => SANCTION_VALUES.map(({ sanction, total, describe, field }) => {
   const matching = notes.filter((note) => note.details.sanction === sanction);
-  const sum = matching.reduce((all, note) => all + (Number(note.details[field.name]) || 0), 0);
+  const sum = sumOf(matching, (note) => Number(note.details[field.name]) || 0);
   return { label: total, value: sum ? describe(sum) : "—", meta: matching.length ? plural(matching.length, SANCTIONS[sanction].toLowerCase()) : "" };
 });
 

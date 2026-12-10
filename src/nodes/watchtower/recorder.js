@@ -1,7 +1,7 @@
 import { element, part, toned, writeTo } from "../../ui/dom.js";
 import { createEntryTable, setOptions } from "../../ui/fields.js";
 import { foldText, plural } from "../../rules/format.js";
-import { MAX_TRACE_BATCH, NOTE_MAX_LENGTH, SANCTION_OPTIONS, SANCTION_VALUES, TARGET_FIELDS, readSanctionValues, validateSanction } from "../../rules/watchtower.js";
+import { MAX_TRACE_BATCH, SANCTION_OPTIONS, SANCTION_VALUES, TARGET_FIELDS, noteField, readSanctionValues, validateSanction } from "../../rules/watchtower.js";
 
 const INITIAL_ROW_COUNT = 10;
 const DETAIL_FIELDS = ["affiliation", "status"];
@@ -22,7 +22,7 @@ function buildColumns(statusOptions) {
         ...SANCTION_VALUES.map(({ field }) => ({ ...field, hidden: true }))
       ]
     },
-    { name: "note", label: "Notes and sanction reason", type: "textarea", rows: 1, maxLength: NOTE_MAX_LENGTH }
+    noteField("Notes and sanction reason", { name: "note", rows: 1 })
   ];
 }
 
@@ -58,6 +58,7 @@ export function createTraceRecorder({ rootEl, findRecord, getStatuses, canLookup
     return {
       text: [
         record.status,
+        record.role && `${record.roleLabel}, ${record.affiliation}`,
         plural(record.traces, "prior trace"),
         openCases ? `${plural(openCases, "CASE", "CASES")} OPEN` : "",
         status?.notice

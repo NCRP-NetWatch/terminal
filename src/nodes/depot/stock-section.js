@@ -1,5 +1,5 @@
-import { renderNavButtons } from "../../ui/navigation.js";
-import { countStrip, element, linkButton, part, stage, writeTo } from "../../ui/dom.js";
+import { focusPressed, renderNavButtons } from "../../ui/navigation.js";
+import { countStrip, linkButton, part, writeTo } from "../../ui/dom.js";
 import { setOptions } from "../../ui/fields.js";
 import { RELOAD_FAILED, reloadIfRefused, reloaded } from "../../db.js";
 import { filterStock, toHistoryNote } from "../../rules/armory.js";
@@ -7,38 +7,11 @@ import { filterStock, toHistoryNote } from "../../rules/armory.js";
 const REASON_FIELD = { name: "reason", label: "Reason", type: "textarea", maxLength: 500, required: true };
 
 export const toOptions = (entries) => entries.map(({ id, label }) => ({ value: id, label }));
-export const orEmpty = (nodes, text) => nodes.length ? nodes : [stage({ visual: element("p", "intro", text), variant: "plan" })];
 
 export function wholeNumber(value, minimum = 1) {
   const number = Number(value);
   if (!Number.isInteger(number) || number < minimum) throw new Error(`Enter a whole quantity of at least ${minimum}.`);
   return number;
-}
-
-export function createPicker({ keyOf, onPick }) {
-  let selected;
-  let entries = [];
-  const mark = () => entries.forEach(({ key, node }) => node.setAttribute("aria-pressed", String(key === selected)));
-
-  return {
-    select: (key) => { selected = key; },
-    draw(rows, renderEntry) {
-      const current = rows.find((row) => keyOf(row) === selected) ?? rows[0];
-      selected = current && keyOf(current);
-      entries = rows.map((row) => {
-        const entry = { key: keyOf(row), node: renderEntry(row) };
-        entry.node.addEventListener("click", () => {
-          selected = entry.key;
-          mark();
-          onPick(row);
-        });
-        return entry;
-      });
-      mark();
-      onPick(current);
-      return entries.map(({ node }) => node);
-    }
-  };
 }
 
 export function createStockSection({ rootEl, dialog, data, rpc, canManage, getAccess, refresh, noun, intros, all, groups, views, search, searchFields, getRows, stats, draw, onAdd }) {
@@ -52,11 +25,7 @@ export function createStockSection({ rootEl, dialog, data, rpc, canManage, getAc
 
   const setStatus = writeTo(statusEl);
 
-  function focusSelected(index = -1) {
-    const entry = [...rootEl.querySelectorAll('[aria-pressed="true"]')].at(index);
-    entry?.scrollIntoView({ block: "nearest" });
-    entry?.focus({ preventScroll: true });
-  }
+  const focusSelected = (index) => focusPressed(rootEl, index);
 
   const settle = async (message) => setStatus(await reloaded(refresh) ? message : RELOAD_FAILED);
 

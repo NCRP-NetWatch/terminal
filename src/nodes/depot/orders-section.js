@@ -1,10 +1,11 @@
-import { actionBar, button, compose, element, groupHead, part, readout, stage, tagList, toned } from "../../ui/dom.js";
+import { actionBar, button, compose, element, groupHead, listOr, orEmpty, part, readout, stage, tagList, toned } from "../../ui/dom.js";
+import { createPicker } from "../../ui/navigation.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
 import { agentLabel, formatCount } from "../../rules/format.js";
 import { ORDER_KINDS, ORDER_VIEWS, holderLabel, isBuild, isOpen, modelKey, modelUnits, orderCode, orderTitle, serialLabel, withCount, withSerial } from "../../rules/armory.js";
 import { itemArgs, itemFields, itemLink, pip, placeOf, thumbnail } from "./item-fields.js";
 import { openOrderForm, orderArgs, orderFields } from "./order-form.js";
-import { createPicker, createStockSection, orEmpty, wholeNumber } from "./stock-section.js";
+import { createStockSection, wholeNumber } from "./stock-section.js";
 
 const STATUS = {
   OPEN: { label: "Open", tone: "warning" },
@@ -74,7 +75,7 @@ export function createOrdersSection(context) {
         compose("div", "",
           ...block("WORK", element("p", "note-text", order.details)),
           ...(several && item ? block("UNITS", compose("ul", "component-list", ...order.units.map(unit))) : []),
-          ...block("PARTS ON THIS ORDER", order.parts.length ? compose("ul", "component-list", ...order.parts.map(component)) : element("p", "form-note", "No parts added.")),
+          ...block("PARTS ON THIS ORDER", listOr(order.parts, (parts) => compose("ul", "component-list", ...parts.map(component)), "No parts added.")),
           ...(open ? [] : block(outcome.toUpperCase(), element("p", "note-text", order.outcome)))
         ),
         compose("div", "stack",

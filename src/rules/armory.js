@@ -1,4 +1,4 @@
-import { agentLabel, compareText, foldText, slugOf, textMatcher, titleCase } from "./format.js";
+import { agentLabel, compareText, foldText, recordCode, slugOf, textMatcher, titleCase } from "./format.js";
 
 export const ARMORY_CATEGORIES = [
   { id: "ARMOR", icon: "armor", label: "ARMOR" },
@@ -201,7 +201,7 @@ export function filterLog(entries, query, view) {
 }
 
 export const withSerial = (text, serial) => serial ? `${text} · SN ${serial}` : text;
-export const orderCode = ({ number }) => `WO-${String(number).padStart(3, "0")}`;
+export const orderCode = ({ number }) => recordCode("WO", number);
 export const withCount = (name, count) => count > 1 ? `${name} ×${count}` : name;
 export const orderTitle = ({ item_name: name, units }) => withCount(name, units.length);
 export const describeOrder = (order) => `${orderCode(order)} · ${titleCase(order.kind)}`;

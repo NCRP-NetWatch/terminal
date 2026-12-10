@@ -1,11 +1,11 @@
-import { button, cell, columnsOf, compose, element, linkButton, noteRow, part, rowGroup, toned } from "../../ui/dom.js";
+import { button, cell, columnsOf, compose, element, linkButton, noteRow, orEmpty, part, rowGroup, toned } from "../../ui/dom.js";
 import { renderForm, showField } from "../../ui/forms.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
 import { foldText, formatCount, plural } from "../../rules/format.js";
 import { PART_CATEGORIES, PART_VIEWS, shortfall } from "../../rules/armory.js";
 import { setOptions } from "../../ui/fields.js";
 import { NOTES_FIELD, ledgerItem, purchaseField } from "./item-fields.js";
-import { createStockSection, orEmpty, toOptions, wholeNumber } from "./stock-section.js";
+import { createStockSection, toOptions, wholeNumber } from "./stock-section.js";
 
 const CATEGORY_FIELD = { name: "category", label: "Category", type: "select", options: toOptions(PART_CATEGORIES) };
 const NAME_FIELD = { name: "name", label: "Part", maxLength: 80, required: true };

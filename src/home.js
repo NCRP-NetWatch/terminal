@@ -1,6 +1,7 @@
 import { getRankTone, loadBadge, loadGatehouseSvg, renderBadgeSvg } from "./badges/badges.js";
 import { button, card, compose, flagTags, part, toned } from "./ui/dom.js";
 import { getWorldDateLabel, getWorldTimeLabel } from "./rules/dates.js";
+import { sumOf } from "./rules/format.js";
 
 const GAP = 6;
 const moved = (rect, dx, lift) => new DOMRect(rect.x + dx, rect.y - lift, rect.width, rect.height);
@@ -135,7 +136,7 @@ export function createHome({ viewEl, getAccess, getController, openNode, loadNod
     load: (nodeId) => setBusy(nodeId, true),
     update(nodeId) {
       const pending = getController(nodeId).pending();
-      const waiting = pending.reduce((total, { count }) => total + count, 0);
+      const waiting = sumOf(pending, ({ count }) => count);
       settle(nodeId, waiting ? `${waiting} pending` : "", "warning", () => openNode(nodeId, pending[0].id));
     },
     fail(nodeId) {

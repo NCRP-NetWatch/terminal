@@ -1,5 +1,5 @@
 import { getWorldStampPresentation } from "../rules/dates.js";
-import { actionBar, button, element, linkButton, part, statList, tagList, toned } from "./dom.js";
+import { actionBar, button, compose, element, linkButton, part, statList, tagList, toned } from "./dom.js";
 import { renderForm } from "./forms.js";
 
 function renderNote(note) {
@@ -23,12 +23,10 @@ function renderNote(note) {
   return item;
 }
 
+export const notesList = (notes, emptyText) => compose("ol", "notes-list", ...(notes.length ? notes.map(renderNote) : [element("li", "", emptyText)]));
+
 const BLOCK_RENDERERS = {
-  notes(block) {
-    const list = element("ol", "notes-list");
-    list.append(...(block.notes.length ? block.notes.map(renderNote) : [element("li", "", block.emptyText)]));
-    return list;
-  },
+  notes: (block) => notesList(block.notes, block.emptyText),
   facts(block) {
     const list = element("dl", "notes-facts");
     for (const item of block.items) {
@@ -154,5 +152,11 @@ export function createDialog(dialogEl) {
   dialogEl.addEventListener("click", (event) => { if (event.target === dialogEl && pressedOutside && !edited) close(); });
   window.addEventListener("beforeunload", (event) => { if (edited) event.preventDefault(); });
 
-  return { open, close };
+  const form = ({ run, ...block }) => ({ type: "form", ...block, onSubmit: async (values) => {
+    const notice = await run(values);
+    if (!notice) close();
+    return notice;
+  } });
+
+  return { open, close, form };
 }

@@ -1,7 +1,7 @@
 import { showField } from "../../ui/forms.js";
 import { getWorldDateLabel as dateLabel } from "../../rules/dates.js";
 import { foldText, titleCase } from "../../rules/format.js";
-import { CASE_KINDS, NOTE_KINDS, NOTE_MAX_LENGTH, SANCTION_OPTIONS, SANCTION_VALUES, TARGET_FIELDS, caseCode, caseCodeOf, caseState, describeSanction, getCases, isLogNote, readSanctionValues, sanctionTotals, validateSanction } from "../../rules/watchtower.js";
+import { CASE_KINDS, MEMBER_ROLE, NOTE_KINDS, SANCTION_OPTIONS, SANCTION_VALUES, TARGET_FIELDS, caseCode, caseCodeOf, caseState, describeSanction, getCases, isLogNote, noteField, readSanctionValues, reportedAffiliation, sanctionTotals, validateSanction } from "../../rules/watchtower.js";
 
 const CASE_GROUNDS = Object.freeze([
   { value: "ATTACK", label: "Attack on NetWatch personnel or infrastructure" },
@@ -55,12 +55,12 @@ function toTimelineNote(note) {
   return {
     ...note,
     title: kindLabel(note.kind),
-    meta: caseCodeOf(note),
+    meta: caseCodeOf(note) || (reportedAffiliation(note) && `Reported affiliation: ${reportedAffiliation(note)}`),
     tone: note.kind === NOTE_KINDS.SANCTION ? "warning" : CASE_KINDS.has(note.kind) ? "case" : isLogNote(note) ? "log" : undefined
   };
 }
 
-const fileLink = (record, onOpen, kind = "target file") => record ? { onOpen: () => onOpen(record), openLabel: `Open ${kind} for ${record.name}` } : {};
+export const fileLink = (record, onOpen, kind = "target file") => record ? { onOpen: () => onOpen(record), openLabel: `Open ${kind} for ${record.name}` } : {};
 
 function buildLogEntryTab(openCases, investigate, actions) {
   const caseOpen = investigate && openCases.length > 0;
@@ -69,14 +69,14 @@ function buildLogEntryTab(openCases, investigate, actions) {
     fields: [
       ...(investigate ? [{ name: "kind", label: "Entry type", type: "select", value: kinds[0].value, options: kinds }] : []),
       ...(caseOpen ? [caseField(openCases)] : []),
-      { name: "text", label: investigate ? "Entry" : "Note", type: "textarea", maxLength: NOTE_MAX_LENGTH, required: true }
+      noteField(investigate ? "Entry" : "Note", { required: true })
     ],
     onChange: caseOpen ? (values, form) => showField(form, "case", values.kind !== NOTE_KINDS.NOTE) : undefined,
     onSubmit: ({ kind = NOTE_KINDS.NOTE, text, ...values }) => actions.onAddEntry(kind, text, kind === NOTE_KINDS.NOTE ? null : caseDetails(values))
   });
 }
 
-function buildInvestigationTabs(row, { can, statuses, actions }) {
+function buildInvestigationTabs(row, { can, statuses, roles, actions }) {
   const { openCases } = row;
   const canManageCase = can("watchtower.lead");
   const canControl = can("watchtower.control");
@@ -85,7 +85,7 @@ function buildInvestigationTabs(row, { can, statuses, actions }) {
     fields: [
       { name: "sanction", label: "Sanction", type: "select", options: SANCTION_OPTIONS },
       ...SANCTION_VALUES.map(({ field }) => field),
-      { name: "text", label: "Reason", type: "textarea", rows: 2, maxLength: NOTE_MAX_LENGTH, required: true }
+      noteField("Reason", { rows: 2, required: true })
     ],
     onChange: (values, form) => {
       for (const { sanction, field } of SANCTION_VALUES) showField(form, field.name, values.sanction === sanction);
@@ -109,7 +109,7 @@ function buildInvestigationTabs(row, { can, statuses, actions }) {
           value: "false",
           options: [{ value: "false", label: "Unverified lead" }, { value: "true", label: "Confirmed involvement" }]
         },
-        { name: "text", label: "Context", type: "textarea", rows: 2, maxLength: NOTE_MAX_LENGTH }
+        noteField("Context", { rows: 2 })
       ],
       onSubmit: ({ name, confirmed, text, ...values }) => actions.onAddEntry(NOTE_KINDS.ASSOCIATE, text, { ...caseDetails(values), name, confirmed: confirmed === "true" })
     }));
@@ -117,7 +117,7 @@ function buildInvestigationTabs(row, { can, statuses, actions }) {
 
   if (canManageCase && openCases.length) {
     tabs.push(formTab("close", "Close case", "Close case", {
-      fields: [caseField(openCases), { name: "text", label: "Final disposition", type: "textarea", maxLength: NOTE_MAX_LENGTH, required: true }],
+      fields: [caseField(openCases), noteField("Final disposition", { required: true })],
       onSubmit: ({ text, ...values }) => actions.onAddEntry(NOTE_KINDS.CASE_CLOSED, text, caseDetails(values))
     }));
   }
@@ -126,7 +126,7 @@ function buildInvestigationTabs(row, { can, statuses, actions }) {
     tabs.push(formTab("open", "Open case", "Open case", {
       fields: [
         { name: "grounds", label: "Grounds (SOP D.2)", type: "checkboxes", options: CASE_GROUNDS, required: true },
-        { name: "text", label: "Originating trace and summary", type: "textarea", maxLength: NOTE_MAX_LENGTH, required: true }
+        noteField("Originating trace and summary", { required: true })
       ],
       onSubmit: ({ grounds, text }) => actions.onAddEntry(NOTE_KINDS.CASE_OPENED, text, { grounds })
     }));
@@ -138,6 +138,7 @@ function buildInvestigationTabs(row, { can, statuses, actions }) {
       fields: [
         { ...TARGET_FIELDS.name, value: row.name, required: true },
         { ...TARGET_FIELDS.affiliation, value: row.affiliation },
+        { ...TARGET_FIELDS.role, value: row.role ?? MEMBER_ROLE, options: roles },
         { ...TARGET_FIELDS.status, value: row.status, options: statuses.options(), required: true },
         ...(canControl ? [{ name: "traces", label: "Times traced", type: "number", min: 0, max: 9999, step: 1, value: String(row.traces), required: true }] : [])
       ],
@@ -168,17 +169,17 @@ function buildCaseBlock(item) {
   };
 }
 
-export function buildTargetFileView(row, { can, statuses, findTarget, linkedCases, actions }) {
-  const { notes, openCases } = row;
+export function buildTargetFileView(row, { can, statuses, roles, findTarget, linkedCases, affiliation, actions }) {
+  const { notes, openCases, traceNotes } = row;
   const investigate = can("watchtower.investigate");
   const statusTone = statuses.toneOf(row.status);
-  const traces = notes.filter((note) => note.kind === NOTE_KINDS.TRACE);
 
   const profile = [
     { label: "Status", value: row.status, tone: statusTone },
-    { label: "Affiliation", value: row.affiliation || "—" },
-    { label: "First trace", value: dateLabel(traces[0]?.addedAt, "—") },
-    { label: "Last trace", value: dateLabel(traces.at(-1)?.addedAt, "—") }
+    { label: "Affiliation", value: affiliation || "—" },
+    ...(row.role ? [{ label: "Group role", value: row.roleLabel }] : []),
+    { label: "First trace", value: dateLabel(traceNotes[0]?.addedAt, "—") },
+    { label: "Last trace", value: dateLabel(traceNotes.at(-1)?.addedAt, "—") }
   ];
   const tags = [{ label: row.status, tone: statusTone ?? "neutral" }];
   const stats = [
@@ -230,7 +231,7 @@ export function buildTargetFileView(row, { can, statuses, findTarget, linkedCase
       }] : []),
       ...(cases.length ? [...cases].sort(caseOrder).map(buildCaseBlock) : [NO_CASE_BLOCK])
     );
-    tabs.push(...buildInvestigationTabs(row, { can, statuses, actions }));
+    tabs.push(...buildInvestigationTabs(row, { can, statuses, roles, actions }));
   }
 
   blocks.push({

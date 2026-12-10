@@ -1,4 +1,4 @@
-import { asOptions, compareText, normalizeCode } from "./format.js";
+import { asOptions, compareText, normalizeCode, sumOf } from "./format.js";
 
 const ENTRY_TYPES = new Set(["INITIAL_DEPOSIT", "ACTUAL", "DEPOSIT", "ENCUMBRANCE", "LIQUIDATION", "PURCHASE", "CREDIT"]);
 const PURCHASE_ACTIONS = new Set(["ENCUMBRANCE", "LIQUIDATION", "PURCHASE", "CREDIT"]);
@@ -67,7 +67,7 @@ function fundStatus(availableCents, heldRatio) {
 
 function summarizeFund([fund, history]) {
   const openCommitments = getOpenCommitments(history);
-  const heldCents = openCommitments.reduce((sum, item) => sum + cents(item.open_amount), 0);
+  const heldCents = sumOf(openCommitments, (item) => cents(item.open_amount));
   const initialIndex = history.findIndex(isInitialDeposit);
   const ownerNode = String(history[initialIndex]?.division ?? "").trim();
   const nodes = ownerNode ? [ownerNode] : [...new Set(openCommitments.map((item) => String(item.division ?? "").trim()).filter(Boolean))].sort(compareText);
@@ -173,7 +173,7 @@ export function validateLedgerBatch(entries, existing, activeNodeNames) {
       state.cash = amount;
       return;
     }
-    const encumbered = [...state.commitments.values()].reduce((sum, value) => sum + value, 0);
+    const encumbered = sumOf([...state.commitments.values()], Number);
     const available = state.cash - encumbered;
     const openAmount = state.commitments.get(key) || 0;
     const heldAmountApplied = type === "PURCHASE" ? Math.min(amount, openAmount) : 0;

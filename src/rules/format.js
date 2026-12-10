@@ -10,6 +10,9 @@ export const foldText = (value) => String(value ?? "").trim().toLowerCase();
 export const titleCase = (code) => `${code[0]}${code.slice(1).toLowerCase()}`;
 export const slugOf = (value) => foldText(value).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 export const asOptions = (values) => values.map((value) => ({ value, label: value }));
+export const choices = (entries) => entries.map(([value, label, tone]) => ({ value, label, tone }));
+export const recordCode = (prefix, number) => `${prefix}-${String(number).padStart(3, "0")}`;
+export const sumOf = (rows, valueOf) => rows.reduce((total, row) => total + valueOf(row), 0);
 export const agentLabel = (name) => name || "Unknown agent";
 
 export function textMatcher(query) {

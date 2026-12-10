@@ -1,8 +1,9 @@
-import { actionBar, button, compose, element, part, toned } from "../../ui/dom.js";
+import { actionBar, button, compose, element, orEmpty, part, slot } from "../../ui/dom.js";
+import { createPicker } from "../../ui/navigation.js";
 import { groupModels, holderLabel, modelKey, orderCode, serialLabel, stockTone } from "../../rules/armory.js";
 import { createItemActions } from "./item-actions.js";
 import { pip, thumbnail } from "./item-fields.js";
-import { createPicker, createStockSection, orEmpty } from "./stock-section.js";
+import { createStockSection } from "./stock-section.js";
 
 export function createRacksSection(context) {
   const { rootEl, getRows } = context;
@@ -27,17 +28,15 @@ export function createRacksSection(context) {
   };
   const actions = createItemActions({ ...context, section, onSaved: select });
 
-  function modelSlot(model) {
-    const slot = toned(button("", null, "slot"), stockTone(model));
-    slot.setAttribute("aria-label", `${model.name}, ${model.available} of ${model.units.length} in depot`);
-    slot.append(
-      element("strong", "", model.name),
-      thumbnail(model.name, model.category),
-      compose("span", "pips", ...model.units.map(pip)),
-      compose("span", "slot-count", element("b", "", model.available), `/${model.units.length}`)
-    );
-    return slot;
-  }
+  const modelSlot = (model) => slot({
+    title: model.name,
+    label: `${model.name}, ${model.available} of ${model.units.length} in depot`,
+    tone: stockTone(model),
+    visual: thumbnail(model.name, model.category),
+    detail: compose("span", "pips", ...model.units.map(pip)),
+    count: model.available,
+    total: `/${model.units.length}`
+  });
 
   function unitEntry(item) {
     const entry = button("", null, "pick");

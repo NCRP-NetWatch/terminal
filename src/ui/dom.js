@@ -48,7 +48,7 @@ export function toned(node, tone) {
   return node;
 }
 
-export const statusCell = (text, tone) => toned(cell(text, tone && "status-tone"), tone);
+export const statusCell = (label, tone) => cell(tag({ label, tone }));
 
 export function statList(stats, list = element("dl", "stat-strip")) {
   list.replaceChildren(...stats.map((stat) => {
@@ -75,13 +75,17 @@ export function keyList(list, items) {
 
 export const readout = (items) => keyList(element("dl", "readout"), items);
 
-export function tagList(tags) {
-  const list = element("ul", "tag-list");
-  list.append(...tags.map(({ label, tone }) => toned(element("li", "tag", label), tone)));
-  return list;
+export function tag({ label, tone, visual, onClick, ariaLabel }, tagName = "span") {
+  const node = onClick ? button("", onClick, "tag") : element(tagName, "tag");
+  node.append(...[visual, label].filter(Boolean));
+  if (ariaLabel) node.setAttribute("aria-label", ariaLabel);
+  return toned(node, tone);
 }
 
-export const flagTags = (flags) => tagList(flags.map((label) => ({ label, tone: "case" })));
+export const tagList = (tags) => compose("ul", "tag-list", ...tags.map((spec) => tag(spec, "li")));
+
+export const flagSpec = (label) => ({ label, tone: "case" });
+export const flagTags = (flags) => tagList(flags.map(flagSpec));
 
 export function button(text, onClick, className = "") {
   const node = element("button", className, text);
@@ -114,7 +118,17 @@ export function stage({ title, meta, code, visual, variant }) {
   return node;
 }
 
-export const actionBar = (actions) => actions.length ? [compose("div", "action-bar", ...actions.map(([text, onClick]) => button(text, onClick)))] : [];
+export const orEmpty = (nodes, text) => nodes.length ? nodes : [stage({ visual: element("p", "intro", text), variant: "plan" })];
+export const listOr = (rows, draw, emptyText) => rows.length ? draw(rows) : element("p", "form-note", emptyText);
+
+export function slot({ title, label, tone, visual, detail, count, total }) {
+  const node = toned(button("", null, "slot"), tone);
+  node.setAttribute("aria-label", label);
+  node.append(element("strong", "", title), visual, detail, compose("span", "slot-count", element("b", "", count), total));
+  return node;
+}
+
+export const actionBar =(actions) => actions.length ? [compose("div", "action-bar", ...actions.map(([text, onClick]) => button(text, onClick)))] : [];
 
 export function card({ label, title, description, action, onClick }) {
   const node = button("", onClick, "node-card");

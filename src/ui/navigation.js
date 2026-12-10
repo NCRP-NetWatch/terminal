@@ -18,6 +18,38 @@ export function renderNavButtons(navEl, items, { activeId, onSelect }) {
   }));
 }
 
+export function focusPressed(root, index = -1) {
+  const entry = [...root.querySelectorAll('[aria-pressed="true"]')].at(index);
+  entry?.scrollIntoView({ block: "nearest" });
+  entry?.focus({ preventScroll: true });
+}
+
+export function createPicker({ keyOf, onPick }) {
+  let selected;
+  let entries = [];
+  const mark = () => entries.forEach(({ key, node }) => node.setAttribute("aria-pressed", String(key === selected)));
+
+  return {
+    select: (key) => { selected = key; },
+    draw(rows, renderEntry) {
+      const current = rows.find((row) => keyOf(row) === selected) ?? rows[0];
+      selected = current && keyOf(current);
+      entries = rows.map((row) => {
+        const entry = { key: keyOf(row), node: renderEntry(row) };
+        entry.node.addEventListener("click", () => {
+          selected = entry.key;
+          mark();
+          onPick(row);
+        });
+        return entry;
+      });
+      mark();
+      onPick(current);
+      return entries.map(({ node }) => node);
+    }
+  };
+}
+
 export function createSectionSwitcher({ sections, items, can, getCount = () => 0, onShow }) {
   let active;
   const available = () => items.filter((item) => [item.capability].flat().some(can)).sort((a, b) => compareText(a.label, b.label));

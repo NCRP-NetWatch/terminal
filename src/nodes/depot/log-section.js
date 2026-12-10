@@ -1,4 +1,4 @@
-import { cell, columnsOf, compose, countStrip, element, keyList, noteRow, part, rowGroup, toned } from "../../ui/dom.js";
+import { cell, columnsOf, compose, countStrip, element, keyList, noteRow, part, rowGroup, statusCell, toned } from "../../ui/dom.js";
 import { getWorldDateLabel, getWorldTimeLabel } from "../../rules/dates.js";
 import { agentLabel, plural } from "../../rules/format.js";
 import { setOptions } from "../../ui/fields.js";
@@ -30,7 +30,7 @@ export function createLogSection({ rootEl, data, openItem, openOrder }) {
     time.dateTime = entry.created_at;
     return compose("tr", "",
       toned(cell(time, "log-time"), tone),
-      cell(toned(element("span", "tag", entry.action), tone)),
+      statusCell(entry.action, tone),
       ledgerItem(entry.item_name, entry.item_category, itemLink(item, withCount(entry.item_name, entry.units), openItem), withSerial(categoryName(entry.item_category), entry.serials.join(", "))),
       cell(keyList(element("dl", "change-list"), logChanges(entry).map(changeLine))),
       cell(logReason(entry) ?? ""),

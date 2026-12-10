@@ -76,6 +76,27 @@
 
     <section id="watchtowerView" hidden>
       <h1 class="node-title" data-code="RTE_03 // TRACE_ENGINE // ICE=NWSPEC"></h1>
+      <section data-section="groups" hidden aria-labelledby="gangIntelTitle">
+        <div class="section-head">
+          <div class="section-head-title">
+            <p class="kicker">WATCHTOWER // INTELLIGENCE</p>
+            <h2 id="gangIntelTitle" class="node-title">GANG INTELLIGENCE</h2>
+          </div>
+          <p class="intro" data-part="intro"></p>
+        </div>
+        <datalist id="watchtowerDistrictSuggestions" data-part="district-suggestions"></datalist>
+        <div class="filter-bar">
+          <input class="field-search" data-part="search" name="group_search" type="search" autocomplete="off" aria-label="Search gang intelligence" placeholder="Search group, district, member, or location…" />
+          <label>Show <select class="field-compact" data-part="view" name="group_view" autocomplete="off"></select></label>
+          <button class="button-primary" type="button" data-part="add" hidden>Add group</button>
+        </div>
+        <div class="stat-row">
+          <dl class="stat-strip" data-part="stats" aria-live="polite"></dl>
+          <p class="status-line" data-part="status" role="status"></p>
+        </div>
+        <nav class="emblem-rail" data-part="list" aria-label="Groups on file"></nav>
+        <div class="journal dossier" data-part="detail" hidden></div>
+      </section>
       <section data-section="recorder" hidden aria-labelledby="traceRecorderTitle">
         <div class="section-head">
           <div class="section-head-title">

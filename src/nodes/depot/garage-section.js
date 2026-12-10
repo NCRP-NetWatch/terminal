@@ -1,8 +1,9 @@
-import { actionBar, button, compose, element, part, stage, toned } from "../../ui/dom.js";
+import { actionBar, button, compose, element, orEmpty, part, stage, toned } from "../../ui/dom.js";
+import { createPicker } from "../../ui/navigation.js";
 import { holderLabel, unitTone } from "../../rules/armory.js";
 import { createItemActions } from "./item-actions.js";
 import { thumbnail } from "./item-fields.js";
-import { createPicker, createStockSection, orEmpty } from "./stock-section.js";
+import { createStockSection } from "./stock-section.js";
 
 const CAPTION_LENGTH = 60;
 

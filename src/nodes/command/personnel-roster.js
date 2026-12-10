@@ -1,4 +1,4 @@
-import { button, cell, element, flagTags, keyList, linkButton, part, writeTo } from "../../ui/dom.js";
+import { button, cell, element, flagSpec, flagTags, keyList, linkButton, part, tag, writeTo } from "../../ui/dom.js";
 import { createControl } from "../../ui/fields.js";
 import { RELOAD_FAILED, reloaded } from "../../db.js";
 import { agentLabel, asOptions, formatList, plural } from "../../rules/format.js";
@@ -46,7 +46,7 @@ export function createPersonnelRoster({ rootEl, dialog, getSupabaseClient, rpc, 
   async function load() {
     setStatus("Loading personnel…");
     roster = await rpc("access_roster");
-    keyList(legendEl, getAccess().flagCatalog.map((item) => ({ term: item.flag, description: item.description })));
+    keyList(legendEl, getAccess().flagCatalog.map((item) => ({ term: tag(flagSpec(item.flag)), description: item.description })));
     render();
     setStatus(`${plural(roster.length, "personnel record")} loaded.`);
   }

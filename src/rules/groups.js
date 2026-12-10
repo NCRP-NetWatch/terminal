@@ -2,7 +2,7 @@ import { compareText, foldText, recordCode, slugOf, sumOf } from "./format.js";
 import { MEMBER_ROLE, normalizeNotes, reportedAffiliation } from "./watchtower.js";
 
 const LOG_ENTRIES = { LOCATION: "Location", LOCATION_CLEARED: "Location cleared", RELATION: "Relation", EDIT: "Record edit" };
-const EMBLEMS = new Set(["6th-street", "aldecaldos", "maelstrom", "the-mox", "tyger-claws", "valentinos", "voodoo-boys", "wraiths"]);
+const EMBLEMS = new Set(["6th-street", "aldecaldos", "animals", "maelstrom", "the-mox", "tyger-claws", "valentinos", "voodoo-boys", "wraiths"]);
 
 export const groupKey = (value) => foldText(value).replace(/[\s?]+$/, "");
 export const groupCode = (id) => recordCode("GRP", id);

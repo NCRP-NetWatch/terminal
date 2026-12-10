@@ -595,6 +595,7 @@ h1.node-title::before { bottom: var(--sp-2); }
 [data-tone="log"] { --tone: var(--line); --tone-ink: var(--muted); --tone-tint: var(--tint-faint); }
 [data-tone="6th-street"] { --tone: #a11b2f; --tone-ink: #feba05; --tone-tint: #34335b; --tone-face: Stencil, Impact, sans-serif; }
 [data-tone="aldecaldos"] { --tone: #994d32; --tone-ink: #cf8c32; --tone-tint: #4d1012; --tone-face: Rockwell, "Roboto Slab", serif; }
+[data-tone="animals"] { --tone: #c48b0b; --tone-ink: #faf9f9; --tone-tint: #030202; --tone-face: "Agency FB", Bahnschrift, sans-serif; }
 [data-tone="maelstrom"] { --tone: #9b0909; --tone-ink: #e3dcd9; --tone-tint: #101e30; --tone-face: Consolas, "Courier New", monospace; }
 [data-tone="the-mox"] { --tone: #e1497c; --tone-ink: #5bb3ba; --tone-tint: color-mix(in srgb, #5bb3ba 12%, var(--black)); --tone-face: "Old English Text MT", "UnifrakturMaguntia", serif; --tone-case: none; }
 [data-tone="tyger-claws"] { --tone: #a5519a; --tone-ink: #4db5eb; --tone-tint: color-mix(in srgb, #a5519a 18%, var(--black)); }

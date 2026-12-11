@@ -5,7 +5,7 @@ import { getWorldDateLabel } from "../../rules/dates.js";
 import { slugOf } from "../../rules/format.js";
 import { renderMarkdown } from "./markdown.js";
 
-const READERS = [{ value: "", label: "Everyone with SCHOOLHOUSE access" }, { value: "documents.command", label: "COMMAND flag holders only" }];
+const READERS = [{ value: "", label: "Everyone with ACADEMY access" }, { value: "documents.command", label: "COMMAND flag holders only" }];
 const LOADING = "Loading documents…";
 const updatedLabel = (doc) => `Updated ${getWorldDateLabel(doc.updated_at)}`;
 
@@ -52,7 +52,7 @@ export function createDocumentsSection({ rootEl, dialog, getSupabaseClient, rpc,
   }
 
   function openForm(title, form) {
-    dialog.open({ kicker: "SCHOOLHOUSE // ARCHIVE", title, blocks: [{ type: "form", ...form }] });
+    dialog.open({ kicker: "ACADEMY // ARCHIVE", title, blocks: [{ type: "form", ...form }] });
   }
 
   function openEditor(doc) {
@@ -69,7 +69,7 @@ export function createDocumentsSection({ rootEl, dialog, getSupabaseClient, rpc,
     });
   }
 
-  const openRemove = (doc) => openForm(doc.title, removalForm("document", "SCHOOLHOUSE", () => change("schoolhouse_document_remove", { p_id: doc.id, p_seen: doc.updated_at })));
+  const openRemove = (doc) => openForm(doc.title, removalForm("document", "ACADEMY", () => change("schoolhouse_document_remove", { p_id: doc.id, p_seen: doc.updated_at })));
 
   function drawDocument(doc) {
     closeDocument();

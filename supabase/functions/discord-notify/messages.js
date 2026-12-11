@@ -102,7 +102,7 @@ const DOCUMENT_EVENTS = { published: "PUBLISHED", updated: "UPDATED", withdrew: 
 function documentEmbed(row) {
   const [before, after] = { insert: [null, row], update: [row._old, row], delete: [row, null] }[row._op];
   const verb = isPublic(before) ? (isPublic(after) ? "updated" : "withdrew") : "published";
-  return embed(`SCHOOLHOUSE // DOCUMENT ${DOCUMENT_EVENTS[verb]}`, `${actor(row)} ${verb} ${bold(row.title)}.`, after?.description ? { fields: [field("Summary", text(after.description, 300))] } : {});
+  return embed(`ACADEMY // DOCUMENT ${DOCUMENT_EVENTS[verb]}`, `${actor(row)} ${verb} ${bold(row.title)}.`, after?.description ? { fields: [field("Summary", text(after.description, 300))] } : {});
 }
 
 const CHANNELS = {

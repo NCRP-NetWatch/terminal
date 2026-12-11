@@ -240,7 +240,7 @@ def depot(b):
     )
 
 
-def schoolhouse(b):
+def academy(b):
     R, H = 37, 166
     cage = b.box(-R, R, -R, R, 0, H)
     ped = b.box(-16, 16, -16, 16, 0, 6)
@@ -350,7 +350,7 @@ def abyss(b):
     pit = f'<clipPath id="wellMouth"><path d="{mouth(b)}"/></clipPath>'
     return pit, g('class="well"',
         g('class="blackwall" clip-path="url(#wellMouth)"', ellipse(x, y + 5 * b.s, RIM * 1.25 * b.s, RIM * 0.72 * b.s, 'fill="url(#abyss)"')),
-        g('fill="none" style="--travel: -8"', stroke(tether, GLINT, 1.6, ' class="jet" stroke-linecap="round" stroke-dasharray="2 6"')),
+        g('fill="none" style="--travel: -8"', stroke(tether, GLINT, 1.6, ' class="tether" stroke-linecap="round" stroke-dasharray="2 6"')),
     )
 
 
@@ -555,11 +555,11 @@ NODES = [site(*plot) for plot in (
     ("command", command, 0, 0, (44, 44)),
     ("watchtower", watchtower, 0, 2, (68, 68), 0.5),
     ("depot", depot, 1, 0, (58, 37), 0.96, "v"),
-    ("schoolhouse", schoolhouse, 1, 2, (44, 44)),
+    ("academy", academy, 1, 2, (44, 44)),
 )]
 WELL = B(WELLSPOT, WELLSPOT, 1)
 SUBNODES = [("wellhouse", wellhouse, "watchtower", WELL)]
-HOST = {node: (side, slot) for node, _, side, slot, _, _ in NODES}
+HOST = {node: (side, b) for node, _, side, _, _, b in NODES}
 SITES = [(node, draw, side, b) for node, draw, side, _, _, b in NODES] + [(node, draw, HOST[host][0], b) for node, draw, host, b in SUBNODES]
 
 
@@ -591,18 +591,32 @@ def offset(side, slot):
     return LANE * (2 * mates.index(slot) - len(mates) + 1) / max(len(mates) - 1, 1)
 
 
-def link(index, node, side, off, corner, b):
+def lane(side, off, inset, b):
     cu, cv = flip(side, (b.cu, b.cv))
-    ku, kv = corner(cu, cv)
-    points = [flip(side, q) for q in ((GU, GU), (GU, GU + off), (ku, GU + off), (ku, kv), (cu, cv))]
+    return [flip(side, q) for q in ((GU, GU), (GU, GU + off), (cu + inset, GU + off), (cu + inset, cv + inset), (cu, cv))]
+
+
+def walkway(side, b):
+    lo, hi = q0 + WALK / 2, q1 - WALK / 2
+    start, (cu, cv) = flip(side, tuple(min(max(c, lo), hi) for c in (b.cu, b.cv))), flip(side, (b.cu, b.cv))
+    return [flip(side, q) for q in dict.fromkeys((start, (cu, start[1]), (cu, cv)))]
+
+
+def branch(side, host, b):
+    out = walkway(side, host)[::-1]
+    (_, sv), (wu, wv) = flip(side, out[-1]), flip(side, (b.cu, b.cv))
+    return [*out, flip(side, (wu, sv)), flip(side, (wu, wv))]
+
+
+def link(index, node, points, own=None):
     corners = [at(*q) for q in points]
     travel = sum(math.dist(p, q) for p, q in zip(corners, corners[1:]))
-    use = lambda attrs: f'<use href="#lane-{node}" {attrs}/>'
+    use = lambda key, attrs: f'<use href="#{key}-{node}" {attrs}/>'
     return (
-        f'<path id="lane-{node}" d="{route(*points)}"/>',
+        f'<path id="lane-{node}" d="{route(*points)}"/>' + (f'<path id="own-{node}" d="{route(*own)}"/>' if own else ""),
         g(f'class="link" data-node="{node}" color="{DIM}" style="--travel: -{n(travel)}; --lag: {index}"',
-            use('class="core" stroke="currentColor" stroke-width="3"'),
-            use('class="pulse" stroke="#fff" stroke-width="3" stroke-linecap="butt" stroke-dasharray="24 9999" stroke-dashoffset="24"'),
+            use("own" if own else "lane", 'class="core" stroke="currentColor" stroke-width="3"'),
+            use("lane", 'class="pulse" stroke="#fff" stroke-width="3" stroke-linecap="butt" stroke-dasharray="24 9999" stroke-dashoffset="24"'),
         ),
     )
 
@@ -626,11 +640,9 @@ def band(points, half):
     return route(*left, *right[::-1], close=True)
 
 
-def walks(lo, hi):
+def walks():
     for _, _, side, b in SITES:
-        start, (cu, cv) = flip(side, tuple(min(max(c, lo), hi) for c in (b.cu, b.cv))), flip(side, (b.cu, b.cv))
-        points = [flip(side, q) for q in dict.fromkeys((start, (cu, start[1]), (cu, cv)))]
-        if len(points) > 1:
+        if len(points := walkway(side, b)) > 1:
             yield points
 
 
@@ -657,7 +669,7 @@ def grounds(lamps, mesh=CELL / 3, near=-450):
     spans = [(along(side, 0), along(side, FAR)) for side in (0, 1)]
     lawn = GU + REACH
     grass = "".join(route((near, t), (lawn, t)) + route((t, near), (t, lawn)) for t in (lawn - i * mesh for i in range(int((lawn - near) / mesh) + 1)))
-    paved = [square(q0, q1), square(c0, c1), *(band(points, WALK / 2) for points in walks(q0 + WALK / 2, q1 - WALK / 2)), *(band(span, ROAD + WALK) for span in spans)]
+    paved = [square(q0, q1), square(c0, c1), *(band(points, WALK / 2) for points in walks()), *(band(span, ROAD + WALK) for span in spans)]
     return (
         path(square(near, lawn), 'fill="#0f3440" fill-opacity="0.55"'),
         path(grass, f'fill="none" stroke="{DIM}" stroke-opacity="0.3" vector-effect="non-scaling-stroke"'),
@@ -700,8 +712,9 @@ def mask(key, gradient, top, height):
 
 q0, q1 = WELLSPOT - SQUARE, WELLSPOT + SQUARE
 c0, c1 = q1 - 8, GU - REACH + 8
-links = [link(index, node, side, offset(side, slot), lambda cu, cv, inset=min(size) - 8: (cu + inset, cv + inset), b) for index, (node, _, side, slot, size, b) in enumerate(NODES)]
-links += [link(len(NODES) + index, node, HOST[host][0], offset(*HOST[host]), lambda cu, cv: (along(0, sum(SLOTS[:2]) / 2)[0], cv), b) for index, (node, _, host, b) in enumerate(SUBNODES)]
+LANES = {node: lane(side, offset(side, slot), min(size) - 8, b) for node, _, side, slot, size, b in NODES}
+links = [link(index, node, points) for index, (node, points) in enumerate(LANES.items())]
+links += [link(len(NODES) + index, node, [*LANES[host], *own[1:]], own) for index, (node, host, own) in enumerate((node, host, branch(*HOST[host], b)) for node, _, host, b in SUBNODES)]
 buildings = [(node, b, "".join(draw(b))) for node, draw, _, b in SITES]
 pit, well = abyss(WELL)
 home = "".join(gatehouse(G))

@@ -193,7 +193,7 @@ button[data-icon] { justify-content: center; }
 [data-icon="gatehouse"] { --icon: url("../assets/icons/gatehouse.svg"); }
 [data-icon="watchtower"] { --icon: url("../assets/icons/watchtower.svg"); }
 [data-icon="logistics"] { --icon: url("../assets/icons/logistics.svg"); }
-[data-icon="schoolhouse"] { --icon: url("../assets/icons/schoolhouse.svg"); }
+[data-icon="academy"] { --icon: url("../assets/icons/academy.svg"); }
 [data-icon="command"] { --icon: url("../assets/icons/command.svg"); }
 [data-icon="recorder"] { --icon: url("../assets/icons/recorder.svg"); }
 [data-icon="database"] { --icon: url("../assets/icons/database.svg"); }
@@ -446,7 +446,7 @@ h1.node-title::before { bottom: var(--sp-2); }
 .gatehouse .halo[data-locked] { display: none; }
 .gatehouse .lock { transform-box: fill-box; transform-origin: center; scale: 1.08; transition: opacity 160ms ease, scale 160ms ease; }
 .gatehouse [data-lit] > .lock { opacity: 1; scale: 1; }
-.gatehouse .jet { animation: relay 240ms linear infinite; }
+.gatehouse .tether { animation: relay 1.6s linear infinite; }
 .markers { position: absolute; inset: 0; display: flex; align-items: end; justify-content: center; gap: var(--sp-3); padding: var(--sp-6); pointer-events: none; }
 .marker { --beam: calc(clamp(12px, var(--scale) * 28px, 32px) + var(--lift, 0px)); display: grid; justify-items: center; gap: var(--sp-1); font-size: clamp(13px, var(--scale) * 23px, 22px); pointer-events: auto; animation: scan-in 400ms ease-out; }
 .marker[data-anchored] { position: absolute; top: calc(var(--y) - var(--beam)); left: calc(var(--x) + var(--shift, 0px)); width: max-content; translate: -50% -100%; }

@@ -9,7 +9,7 @@ const SECTIONS = [
   { id: "instruction", icon: "instruction", label: "PROBATIONARY AGENT INSTRUCTION", capability: "instruction.view" }
 ];
 
-export function createSchoolhouseNode({ viewEl, subNavEl, badgeNavEl, dialog, getSupabaseClient, rpc, can, clearance, text }) {
+export function createAcademyNode({ viewEl, subNavEl, badgeNavEl, dialog, getSupabaseClient, rpc, can, clearance, text }) {
   const sections = sectionsOf(viewEl);
   const badges = createBadgeSection({ rootEl: sections.badges, badgeNavEl, canExport: () => can("badges.export") });
   const documents = createDocumentsSection({ rootEl: sections.documents, dialog, getSupabaseClient, rpc, canManage: () => can("documents.manage"), clearance });
@@ -24,7 +24,7 @@ export function createSchoolhouseNode({ viewEl, subNavEl, badgeNavEl, dialog, ge
       controllers[id]?.show();
     }
   });
-  const showTopics = () => part(sections.instruction, "topics").replaceChildren(...text("schoolhouse.instruction.topics").split("\n").filter(Boolean).map((topic) => element("li", "note-title", topic)));
+  const showTopics = () => part(sections.instruction, "topics").replaceChildren(...text("academy.instruction.topics").split("\n").filter(Boolean).map((topic) => element("li", "note-title", topic)));
 
   return {
     load: () => {

@@ -130,7 +130,7 @@ def depot():
     return svg(body)
 
 
-def schoolhouse():
+def academy():
     b = I(24, 36.5, 0.17)
     R, H = 37, 166
     cage = b.box(-R, R, -R, R, 0, H)
@@ -192,5 +192,5 @@ def wellhouse():
     return svg(body)
 
 
-for name, build in (("watchtower", watchtower), ("command", command), ("logistics", depot), ("schoolhouse", schoolhouse), ("gatehouse", gatehouse), ("wellhouse", wellhouse)):
+for name, build in (("watchtower", watchtower), ("command", command), ("logistics", depot), ("academy", academy), ("gatehouse", gatehouse), ("wellhouse", wellhouse)):
     open(OUT / f"{name}.svg", "w", encoding="utf-8", newline="\n").write(build())

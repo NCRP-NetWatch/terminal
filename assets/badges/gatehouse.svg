@@ -178,7 +178,7 @@
     <g font-size="13.4" font-weight="800" fill="#340d11" letter-spacing="1">
       <text x="70" y="749">NODE-01-WATCHTOWER</text>
       <text x="70" y="797">NODE-02-DEPOT</text>
-      <text x="70" y="845">NODE-03-SCHOOLHOUSE</text>
+      <text x="70" y="845">NODE-03-ACADEMY</text>
       <text x="830" y="749" text-anchor="end">NODE-04-OFFLINE</text>
       <text x="830" y="797" text-anchor="end">NODE-05-OFFLINE</text>
       <text x="830" y="845" text-anchor="end">NODE-06-OFFLINE</text>

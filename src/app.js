@@ -6,16 +6,16 @@ import { createHome } from "./home.js";
 import { createDialog } from "./ui/dialog.js";
 import { part, writeTo } from "./ui/dom.js";
 import { renderNavButtons } from "./ui/navigation.js";
+import { createAcademyNode } from "./nodes/academy/index.js";
 import { createCommandNode } from "./nodes/command/index.js";
 import { createDepotNode } from "./nodes/depot/index.js";
-import { createSchoolhouseNode } from "./nodes/schoolhouse/index.js";
 import { createWatchtowerNode } from "./nodes/watchtower/index.js";
 
 const NODE_FACTORIES = {
   command: createCommandNode,
   watchtower: createWatchtowerNode,
   depot: createDepotNode,
-  schoolhouse: createSchoolhouseNode
+  academy: createAcademyNode
 };
 
 const STALE_AFTER = 60_000;

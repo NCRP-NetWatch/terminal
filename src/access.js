@@ -3,7 +3,7 @@ export const NODES = [
   { id: "watchtower", icon: "watchtower", code: "NODE-01", title: "WATCHTOWER" },
   { id: "wellhouse", icon: "wellhouse", code: "NODE-01A", title: "WELLHOUSE", parent: "watchtower" },
   { id: "depot", icon: "logistics", code: "NODE-02", title: "DEPOT" },
-  { id: "schoolhouse", icon: "schoolhouse", code: "NODE-03", title: "SCHOOLHOUSE" }
+  { id: "academy", icon: "academy", code: "NODE-03", title: "ACADEMY" }
 ].map((node) => ({ ...node, label: `${node.code}-${node.title}` }));
 
 export const hostOf = (id) => NODES.find((node) => node.id === id)?.parent ?? id;

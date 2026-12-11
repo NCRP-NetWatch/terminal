@@ -1,4 +1,4 @@
-import { button, showOnly } from "./dom.js";
+import { button, classify, showOnly, strictest } from "./dom.js";
 import { compareText } from "../rules/format.js";
 
 const mark = (node, active) => {
@@ -50,14 +50,17 @@ export function createPicker({ keyOf, onPick }) {
   };
 }
 
-export function createSectionSwitcher({ sections, items, can, getCount = () => 0, onShow }) {
+export function createSectionSwitcher({ sections, items, can, clearance, getCount = () => 0, onShow }) {
   let active;
-  const available = () => items.filter((item) => [item.capability].flat().some(can)).sort((a, b) => compareText(a.label, b.label));
+  const held = (item) => [item.capability].flat().filter(can);
+  const available = () => items.filter((item) => held(item).length).sort((a, b) => compareText(a.label, b.label));
 
   function select(id) {
     const options = available();
-    active = options.some((item) => item.id === id) ? id : options[0]?.id;
+    const item = options.find((option) => option.id === id) ?? options[0];
+    active = item?.id;
     showOnly(sections, active);
+    if (item) classify(sections[active], strictest(held(item).map(clearance)));
     onShow(active);
   }
 

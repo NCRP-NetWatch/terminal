@@ -1,4 +1,4 @@
-import { actionBar, button, card, cell, compose, countStrip, element, fillDatalist, fillRows, itemVisual, linkButton, listOr, orEmpty, part, readout, slot, stage, statusCell, tag, tagList, toned, writeTo } from "../../ui/dom.js";
+import { actionBar, button, card, cell, compose, countStrip, element, fillDatalist, fillRows, itemVisual, linkButton, listOr, orEmpty, part, portion, readout, slot, stage, statusCell, tag, tagList, toned, writeTo } from "../../ui/dom.js";
 import { createPicker, focusPressed } from "../../ui/navigation.js";
 import { setOptions } from "../../ui/fields.js";
 import { notesList } from "../../ui/dialog.js";
@@ -16,7 +16,7 @@ const MEMBER_COLUMNS = ["Name", "Role", "Status", "Times Traced", "Last Trace"];
 const groupEmblem = (group) => itemVisual({ image: group.emblem, icon: "groups" });
 export const gangTag = (group, label, onClick) => tag({ label, tone: group.emblemKey, visual: groupEmblem(group), onClick, ariaLabel: `Open gang intelligence for ${group.name}` });
 
-export function createGangIntel({ rootEl, dialog, can, text, getStatuses, getCodes, openTarget, targetLink, findTarget, updateTarget, write }) {
+export function createGangIntel({ rootEl, dialog, can, clearance, text, getStatuses, getCodes, openTarget, targetLink, findTarget, updateTarget, write }) {
   const kicker = rootEl.querySelector(".kicker").textContent;
   const listOf = (category) => getCodes().list(category);
   const choice = (category, code) => getCodes().get(category, code) ?? { label: code };
@@ -168,7 +168,7 @@ export function createGangIntel({ rootEl, dialog, can, text, getStatuses, getCod
           { term: "Members on file", description: formatCount(group.members.length) },
           { term: "Times traced", description: formatCount(group.traced.length) },
           { term: "Last traced", description: getWorldDateLabel(group.traced[0]?.note.addedAt, "—") },
-          ...(investigate ? [{ term: "Open cases", description: formatCount(group.openCases) }] : [])
+          ...(investigate ? [{ term: portion("Open cases", clearance("watchtower.investigate")), description: formatCount(group.openCases) }] : [])
         ]),
         group.aliases.length > 0 && element("p", "form-note", `Also filed as ${formatList(group.aliases)}.`),
         ...actionBar(investigate ? [["Edit", () => openGroupForm(group)], ...(can("watchtower.control") ? [["Remove", () => openRemove(group)]] : [])] : []),
@@ -199,7 +199,7 @@ export function createGangIntel({ rootEl, dialog, can, text, getStatuses, getCod
     const totals = groupTotals(groups);
     part(rootEl, "intro").textContent = text(investigate ? "watchtower.groups.manage" : "watchtower.groups");
     addEl.hidden = !investigate;
-    countStrip([["Groups", groups.length], ["Members on file", totals.members], ["Locations", totals.locations], ...(investigate ? [["Open cases", totals.openCases]] : [])], part(rootEl, "stats"));
+    countStrip([["Groups", groups.length], ["Members on file", totals.members], ["Locations", totals.locations], ...(investigate ? [[portion("Open cases", clearance("watchtower.investigate")), totals.openCases]] : [])], part(rootEl, "stats"));
     listEl.replaceChildren(...orEmpty(picker.draw(shown, railEntry), notice || (groups.length ? "No groups match this view." : "No groups recorded.")));
   }
 

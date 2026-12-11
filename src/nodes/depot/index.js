@@ -23,7 +23,7 @@ const SECTIONS = [
 ];
 const EMPTY = { items: [], parts: [], orders: [], requests: [], purchases: [], ranks: [], control: false, assignees: [], log: [], daemons: [], codex: createCodex(), notice: "Loading the depot…" };
 
-export function createDepotNode({ viewEl, subNavEl, dialog, rpc, getAccess, can, text }) {
+export function createDepotNode({ viewEl, subNavEl, dialog, rpc, getAccess, can, clearance, text }) {
   const sections = sectionsOf(viewEl);
   const data = { ...EMPTY };
   const suggestions = { items: part(viewEl, "item-suggestions"), parts: part(viewEl, "part-suggestions") };
@@ -103,7 +103,7 @@ export function createDepotNode({ viewEl, subNavEl, dialog, rpc, getAccess, can,
   const switcher = createSectionSwitcher({
     sections,
     items: SECTIONS,
-    can,
+    can, clearance,
     getCount: (id) => id === "requests" && canManage() ? data.requests.filter(isPending).length : 0,
     onShow: (id) => controllers[id]?.render()
   });

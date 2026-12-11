@@ -1,4 +1,4 @@
-import { actionBar, button, cell, compose, element, meter, part, readout, rowGroup, tagList, writeTo } from "../../ui/dom.js";
+import { actionBar, button, cell, classify, compose, element, meter, part, portion, readout, rowGroup, strictest, tagList, writeTo } from "../../ui/dom.js";
 import { createPicker, focusPressed, renderNavButtons } from "../../ui/navigation.js";
 import { RELOAD_FAILED, reloadIfRefused, reloaded } from "../../db.js";
 import { formatCount, titleCase } from "../../rules/format.js";
@@ -7,7 +7,7 @@ import { codexFields, createCodex, groupsOf, headOf, loadCodex, scaleOf, specOf,
 const LOADING = "Loading the codex…";
 const LONG = new Set(["textarea", "names"]);
 
-export function createCodexSection({ rootEl, dialog, rpc, can, text }) {
+export function createCodexSection({ rootEl, dialog, rpc, can, clearance, text }) {
   const navEl = part(rootEl, "groups");
   const headEl = part(rootEl, "head");
   const listEl = part(rootEl, "list");
@@ -34,17 +34,19 @@ export function createCodexSection({ rootEl, dialog, rpc, can, text }) {
     ...(codex.kind(field.ref)?.label ? { onClick: () => { show(field.ref, name); focusPressed(listEl); }, ariaLabel: `Open ${name} in the codex` } : {})
   }))) : element("span", "data-label", "None");
   const shown = (kind, field, entry) => field.type === "number" ? meter(entry[field.key], scaleOf(kind, field)) : field.type === "names" ? links(field, entry[field.key]) : valueLabel(codex, field, entry);
-  const block = (field, holder) => [element("h4", "block-heading", field.label), field.type === "names" ? links(field, holder[field.key]) : element("p", "note-text", holder[field.key] || "—")];
+  const labelOf = (field) => portion(field.label, clearance(field.required_capability));
+  const linked = (field) => codex.kind(field.ref).fields.filter((spec) => spec.type === "textarea");
+  const block = (field, holder) => [element("h4", "block-heading", labelOf(field)), field.type === "names" ? links(field, holder[field.key]) : element("p", "note-text", holder[field.key] || "—")];
   const columnCell = (kind, field, entry) => field?.type === "number" ? cell(formatCount(entry[field.key]), "ledger-count") : cell(field ? shown(kind, field, entry) : "");
 
   function detail(kind, entry) {
     const brief = kind.fields.filter((field) => !field.head && !LONG.has(field.type));
     const expanded = kind.fields.filter((field) => field.type === "ref").flatMap((field) => {
       const target = codex.entry(field.ref, entry[field.key]);
-      return target ? codex.kind(field.ref).fields.filter((spec) => spec.type === "textarea").map((spec) => block(spec, target)) : [];
+      return target ? linked(field).map((spec) => block(spec, target)) : [];
     });
     return [
-      ...(brief.length ? [readout(brief.map((field) => ({ term: field.label, description: shown(kind, field, entry) })))] : []),
+      ...(brief.length ? [readout(brief.map((field) => ({ term: labelOf(field), description: shown(kind, field, entry) })))] : []),
       ...[...kind.fields.filter((field) => LONG.has(field.type)), ...kind.backs].map((field) => block(field, entry)),
       ...expanded
     ].flat();
@@ -103,7 +105,8 @@ export function createCodexSection({ rootEl, dialog, rpc, can, text }) {
     const kind = current();
     part(rootEl, "intro").textContent = ["schoolhouse.codex", "schoolhouse.codex.manage"].map(text).filter(Boolean).join(" ");
     renderNavButtons(navEl, views().map(({ kind: id, label, entries }) => ({ id, label: `${label} (${formatCount(entries.length)})` })), { activeId: kind?.kind, onSelect: (id) => show(id) });
-    const columns = kind ? [titleCase(kind.noun), ...kind.columns.map((key) => specOf(kind, key)?.label ?? key)] : [];
+    const columns = kind ? [titleCase(kind.noun), ...kind.columns.map((key) => specOf(kind, key) ? labelOf(specOf(kind, key)) : key)] : [];
+    classify(rootEl, strictest(kind ? [...kind.fields, ...kind.fields.filter((field) => field.type === "ref" && codex.kind(field.ref)).flatMap(linked)].map((field) => clearance(field.required_capability)) : []));
     headEl.replaceChildren(compose("tr", "", ...columns.map((label) => Object.assign(element("th", "", label), { scope: "col" }))));
     const groups = kind ? groupsOf(codex, kind) : [];
     const picks = picker.draw(groups.flatMap(({ rows }) => rows), pickEntry);

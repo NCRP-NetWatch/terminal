@@ -1,5 +1,5 @@
 import { NOTE_KINDS, caseCodeOf, caseState } from "../../rules/watchtower.js";
-import { cell, compose, countStrip, element, fillDatalist, linkButton, part, statusCell, toned } from "../../ui/dom.js";
+import { cell, compose, countStrip, element, fillDatalist, linkButton, part, portion, statusCell, toned } from "../../ui/dom.js";
 import { compareText, foldText, sortByControl, sumOf, textMatcher } from "../../rules/format.js";
 import { buildTargetFileView } from "./case-file.js";
 import { gangTag } from "./groups.js";
@@ -11,6 +11,7 @@ export function createWatchtowerDatabase({
   getStatuses,
   getCodes,
   can,
+  clearance,
   findGroup,
   onOpenGroup,
   onAddNote,
@@ -53,6 +54,7 @@ export function createWatchtowerDatabase({
   function openTarget(row) {
     dialog.open(buildTargetFileView(row, {
       can,
+      clearance,
       statuses: getStatuses(),
       roles: getCodes().list("role"),
       findTarget: findByName,
@@ -80,7 +82,7 @@ export function createWatchtowerDatabase({
       valueOf: { status: (row) => getStatuses().get(row.status)?.sort_order },
       tiebreak: (a, b) => compareText(a.name, b.name)
     });
-    countStrip([["Targets", records.length], ["Shown", rows.length], ...(canInvestigate() ? [["Open cases", sumOf(records, (row) => row.openCases.length)]] : [])], totalsEl);
+    countStrip([["Targets", records.length], ["Shown", rows.length], ...(canInvestigate() ? [[portion("Open cases", clearance("watchtower.investigate")), sumOf(records, (row) => row.openCases.length)]] : [])], totalsEl);
 
     bodyEl.replaceChildren(...rows.map((row) => {
       const tone = getStatuses().toneOf(row.status);

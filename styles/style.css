@@ -321,7 +321,9 @@ h1.node-title::before { bottom: var(--sp-2); }
 
 .section-head { display: grid; grid-template-columns: minmax(0, .85fr) minmax(240px, 1.15fr); align-items: center; gap: var(--sp-2) var(--sp-4); margin: 0 0 var(--sp-4); padding: 0 0 var(--sp-3); border-bottom: 1px solid var(--rule); }
 .section-head > .intro { justify-self: end; max-width: var(--measure); }
-.section-head-title { display: grid; justify-items: start; gap: var(--sp-1); min-width: 0; }
+.section-head-title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-3); min-width: 0; }
+.section-head-title > :not(.kicker, .tag) { flex-basis: 100%; }
+.section-head-title > .tag { margin-block: calc(-1 * var(--sp-0) - 1px); white-space: nowrap; }
 
 .card-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-3); }
 .node-card { display: grid; align-content: start; gap: var(--sp-2); min-width: 0; min-height: 126px; padding: var(--sp-4); }

@@ -49,6 +49,7 @@ const nodeContext = {
   rpc,
   getAccess: () => access,
   can: (capability) => access.can(capability),
+  clearance: (capability) => access.clearance(capability),
   text: (key, values) => access.text(key, values)
 };
 const showTexts = () => document.querySelectorAll("[data-text]").forEach((el) => { el.textContent = access.text(el.dataset.text); });

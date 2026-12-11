@@ -1,5 +1,5 @@
 import { getWorldStampPresentation } from "../rules/dates.js";
-import { actionBar, button, compose, element, linkButton, part, statList, tagList, toned } from "./dom.js";
+import { actionBar, button, classify, compose, element, linkButton, part, statList, tagList, toned } from "./dom.js";
 import { renderForm } from "./forms.js";
 
 function renderNote(note) {
@@ -116,6 +116,7 @@ export function createDialog(dialogEl) {
   function open(view) {
     kickerEl.textContent = view.kicker ?? "";
     titleEl.textContent = view.title ?? "";
+    classify(dialogEl, view.clearance);
     const viewKey = `${view.kicker ?? ""}\n${view.title ?? ""}`;
     if (viewKey !== lastView || !dialogEl.open) state.tabs.clear();
     lastView = viewKey;

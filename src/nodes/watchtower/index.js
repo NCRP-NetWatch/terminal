@@ -18,7 +18,7 @@ const SECTIONS = [
 ];
 const TONES = choices([["neutral", "Gray"], ["case", "Cyan"], ["warning", "Amber"], ["danger", "Red"]]);
 
-export function createWatchtowerNode({ viewEl, subNavEl, dialog, getSupabaseClient, rpc, getAccess, can, text }) {
+export function createWatchtowerNode({ viewEl, subNavEl, dialog, getSupabaseClient, rpc, getAccess, can, clearance, text }) {
   const sections = sectionsOf(viewEl);
   const statusKeyEls = viewEl.querySelectorAll('[data-part="status-key"]');
   const suggestionLists = {
@@ -112,6 +112,7 @@ export function createWatchtowerNode({ viewEl, subNavEl, dialog, getSupabaseClie
     getStatuses: () => statuses,
     getCodes,
     can,
+    clearance,
     findGroup: (affiliation) => intel.groupFor(affiliation),
     onOpenGroup: openGroup,
     onAddNote: (row, text, kind, details) => runRpc("watchtower_add_note", {
@@ -127,6 +128,7 @@ export function createWatchtowerNode({ viewEl, subNavEl, dialog, getSupabaseClie
     rootEl: sections.groups,
     dialog,
     can,
+    clearance,
     text,
     getStatuses: () => statuses,
     getCodes,
@@ -149,7 +151,7 @@ export function createWatchtowerNode({ viewEl, subNavEl, dialog, getSupabaseClie
   const switcher = createSectionSwitcher({
     sections,
     items: SECTIONS,
-    can,
+    can, clearance,
     onShow: (id) => (id === "groups" ? intel.render : recorders[id]?.ensureRows)?.()
   });
 

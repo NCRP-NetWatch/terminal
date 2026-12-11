@@ -169,7 +169,7 @@ function buildCaseBlock(item) {
   };
 }
 
-export function buildTargetFileView(row, { can, statuses, roles, findTarget, linkedCases, affiliation, actions }) {
+export function buildTargetFileView(row, { can, clearance, statuses, roles, findTarget, linkedCases, affiliation, actions }) {
   const { notes, openCases, traceNotes } = row;
   const investigate = can("watchtower.investigate");
   const statusTone = statuses.toneOf(row.status);
@@ -246,6 +246,7 @@ export function buildTargetFileView(row, { can, statuses, roles, findTarget, lin
   return {
     kicker: investigate ? "WATCHTOWER // INVESTIGATIONS // CASE FILE" : "WATCHTOWER // TARGET FILE",
     title: row.name,
+    clearance: clearance(investigate ? "watchtower.investigate" : "watchtower.view"),
     layout: "dossier",
     tags,
     stats,

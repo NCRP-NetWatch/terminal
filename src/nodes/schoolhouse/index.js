@@ -11,17 +11,17 @@ const SECTIONS = [
   { id: "instruction", icon: "instruction", label: "PROBATIONARY AGENT INSTRUCTION", capability: "instruction.view" }
 ];
 
-export function createSchoolhouseNode({ viewEl, subNavEl, badgeNavEl, dialog, getSupabaseClient, rpc, can, text }) {
+export function createSchoolhouseNode({ viewEl, subNavEl, badgeNavEl, dialog, getSupabaseClient, rpc, can, clearance, text }) {
   const sections = sectionsOf(viewEl);
   const badges = createBadgeSection({ rootEl: sections.badges, badgeNavEl, canExport: () => can("badges.export") });
-  const documents = createDocumentsSection({ rootEl: sections.documents, dialog, getSupabaseClient, rpc, canManage: () => can("documents.manage") });
-  const codex = createCodexSection({ rootEl: sections.codex, dialog, rpc, can, text });
+  const documents = createDocumentsSection({ rootEl: sections.documents, dialog, getSupabaseClient, rpc, canManage: () => can("documents.manage"), clearance });
+  const codex = createCodexSection({ rootEl: sections.codex, dialog, rpc, can, clearance, text });
   const controllers = { badges, codex, documents };
   const hide = () => Object.values(controllers).forEach((controller) => controller.hide());
   const switcher = createSectionSwitcher({
     sections,
     items: SECTIONS,
-    can,
+    can, clearance,
     onShow: (id) => {
       hide();
       controllers[id]?.show();

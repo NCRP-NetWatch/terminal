@@ -15,7 +15,7 @@ const SECTIONS = [
   { id: "modify-budget", icon: "modify-budget", label: "MODIFY BUDGET", capability: "budget.manage" }
 ];
 
-export function createCommandNode({ viewEl, subNavEl, dialog, activeNodeNames, getSupabaseClient, rpc, getAccess, can }) {
+export function createCommandNode({ viewEl, subNavEl, dialog, activeNodeNames, getSupabaseClient, rpc, getAccess, can, clearance }) {
   const sections = sectionsOf(viewEl);
   const budgetFormEl = sections["budget-form"];
   const fundListEl = part(sections["modify-budget"], "fund-suggestions");
@@ -32,7 +32,7 @@ export function createCommandNode({ viewEl, subNavEl, dialog, activeNodeNames, g
   const switcher = createSectionSwitcher({
     sections,
     items: SECTIONS,
-    can,
+    can, clearance,
     getCount: (id) => id === "budget-form" && isFinanceUser() ? purchaseRequests.getPending().length : 0,
     onShow: (id) => id === "budget-ledger" && budgetView.render()
   });

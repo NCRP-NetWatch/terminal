@@ -82,7 +82,17 @@ export function tag({ label, tone, visual, onClick, ariaLabel }, tagName = "span
   return toned(node, tone);
 }
 
-export const tagList = (tags) => compose("ul", "tag-list", ...tags.map((spec) => tag(spec, "li")));
+export const strictest = (specs) => specs.filter(Boolean).sort((a, b) => b.level - a.level)[0] ?? null;
+export const marking = (spec, label = spec.marking) => Object.assign(tag({ label, tone: spec.tone }), { title: `${spec.marking}: ${spec.audience}` });
+export const portion = (label, spec) => spec ? compose("span", "", marking(spec, spec.code), " ", label) : label;
+
+export function classify(rootEl, spec) {
+  const kickerEl = rootEl.querySelector(".kicker");
+  if (kickerEl.nextElementSibling?.matches(".tag")) kickerEl.nextElementSibling.remove();
+  if (spec) kickerEl.after(marking(spec));
+}
+
+export const tagList =(tags) => compose("ul", "tag-list", ...tags.map((spec) => tag(spec, "li")));
 
 export const flagSpec = (label) => ({ label, tone: "case" });
 export const flagTags = (flags) => tagList(flags.map(flagSpec));

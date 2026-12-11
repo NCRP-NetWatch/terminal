@@ -1,4 +1,4 @@
-import { button, card, compose, element, part } from "../../ui/dom.js";
+import { button, card, classify, compose, element, marking, part } from "../../ui/dom.js";
 import { removalForm } from "../../ui/forms.js";
 import { RELOAD_FAILED, reloadIfRefused, reloaded, unwrap } from "../../db.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
@@ -9,7 +9,7 @@ const READERS = [{ value: "", label: "Everyone with SCHOOLHOUSE access" }, { val
 const LOADING = "Loading documents…";
 const updatedLabel = (doc) => `Updated ${getWorldDateLabel(doc.updated_at)}`;
 
-export function createDocumentsSection({ rootEl, dialog, getSupabaseClient, rpc, canManage }) {
+export function createDocumentsSection({ rootEl, dialog, getSupabaseClient, rpc, canManage, clearance }) {
   const contentEl = part(rootEl, "documents");
   let documents = [];
   let notice = LOADING;
@@ -17,7 +17,10 @@ export function createDocumentsSection({ rootEl, dialog, getSupabaseClient, rpc,
   let activeDownloadUrl;
   let loadId = 0;
 
+  const markOf = (doc) => clearance(doc.required_capability);
+
   function closeDocument() {
+    classify(rootEl, null);
     if (activeDownloadUrl) URL.revokeObjectURL(activeDownloadUrl);
     activeDownloadUrl = undefined;
     openId = undefined;
@@ -30,7 +33,7 @@ export function createDocumentsSection({ rootEl, dialog, getSupabaseClient, rpc,
 
     const catalog = element("div", "card-grid");
     catalog.append(...documents.map((doc) => card({
-      label: [updatedLabel(doc), doc.required_capability && "COMMAND only"].filter(Boolean).join(" · "),
+      label: markOf(doc) ? compose("span", "", marking(markOf(doc)), " ", updatedLabel(doc)) : updatedLabel(doc),
       title: doc.title,
       description: doc.description ?? "Official field office document",
       action: "OPEN DOCUMENT →",
@@ -71,6 +74,7 @@ export function createDocumentsSection({ rootEl, dialog, getSupabaseClient, rpc,
   function drawDocument(doc) {
     closeDocument();
     openId = doc.id;
+    classify(rootEl, markOf(doc));
     activeDownloadUrl = URL.createObjectURL(new Blob([doc.body], { type: "text/markdown;charset=utf-8" }));
     const download = element("a", "document-download", "DOWNLOAD DOCUMENT");
     download.dataset.icon = "download";

@@ -5,14 +5,10 @@ import { notesList } from "../../ui/dialog.js";
 import { removalForm } from "../../ui/forms.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
 import { formatCount, formatList, plural, textMatcher } from "../../rules/format.js";
-import { MEMBER_ROLE, TARGET_FIELDS, noteField, reportedAffiliation } from "../../rules/watchtower.js";
+import { MEMBER_ROLE, TARGET_FIELDS, noteField, traceMeta } from "../../rules/watchtower.js";
 import { groupCode, groupFor, groupSearchFields, groupTotals, prepareGroups } from "../../rules/groups.js";
 import { fileLink } from "./case-file.js";
 
-const INTROS = {
-  manage: "One file per gang or group. Target files whose affiliation names a group, or one of its other names, are its members; a trailing ? marks an unverified affiliation. Roles are kept on each target file, and every trace reporting the group is linked here.",
-  view: "Gangs and groups on file: turf, threat, key figures, members, known locations, and recent traces. INVESTIGATIONS flag holders keep these files."
-};
 const RECENT_TRACES = 10;
 const LOADING = "Loading gang intelligence…";
 const NOT_ASSESSED = { label: "Not assessed", tone: "neutral" };
@@ -20,7 +16,7 @@ const MEMBER_COLUMNS = ["Name", "Role", "Status", "Times Traced", "Last Trace"];
 const groupEmblem = (group) => itemVisual({ image: group.emblem, icon: "groups" });
 export const gangTag = (group, label, onClick) => tag({ label, tone: group.emblemKey, visual: groupEmblem(group), onClick, ariaLabel: `Open gang intelligence for ${group.name}` });
 
-export function createGangIntel({ rootEl, dialog, can, getStatuses, getCodes, openTarget, targetLink, findTarget, updateTarget, write }) {
+export function createGangIntel({ rootEl, dialog, can, text, getStatuses, getCodes, openTarget, targetLink, findTarget, updateTarget, write }) {
   const kicker = rootEl.querySelector(".kicker").textContent;
   const listOf = (category) => getCodes().list(category);
   const choice = (category, code) => getCodes().get(category, code) ?? { label: code };
@@ -143,7 +139,7 @@ export function createGangIntel({ rootEl, dialog, can, getStatuses, getCodes, op
     title: record.name,
     ...fileLink(record, openTarget),
     tone: getStatuses().toneOf(record.status),
-    meta: [reportedAffiliation(note) && `Reported affiliation: ${reportedAffiliation(note)}`, !member && `Filed affiliation: ${record.affiliation || "—"}`].filter(Boolean).join(" · ")
+    meta: [traceMeta(note), !member && `Filed affiliation: ${record.affiliation || "—"}`].filter(Boolean).join(" · ")
   });
 
   function membersTable(group) {
@@ -201,7 +197,7 @@ export function createGangIntel({ rootEl, dialog, can, getStatuses, getCodes, op
     const matches = textMatcher(searchEl.value);
     const shown = groups.filter((group) => (!viewEl.value || group.kind === viewEl.value) && matches(groupSearchFields(group, getCodes())));
     const totals = groupTotals(groups);
-    part(rootEl, "intro").textContent = investigate ? INTROS.manage : INTROS.view;
+    part(rootEl, "intro").textContent = text(investigate ? "watchtower.groups.manage" : "watchtower.groups");
     addEl.hidden = !investigate;
     countStrip([["Groups", groups.length], ["Members on file", totals.members], ["Locations", totals.locations], ...(investigate ? [["Open cases", totals.openCases]] : [])], part(rootEl, "stats"));
     listEl.replaceChildren(...orEmpty(picker.draw(shown, railEntry), notice || (groups.length ? "No groups match this view." : "No groups recorded.")));

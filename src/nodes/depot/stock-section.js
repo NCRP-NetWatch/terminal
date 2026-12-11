@@ -14,7 +14,7 @@ export function wholeNumber(value, minimum = 1) {
   return number;
 }
 
-export function createStockSection({ rootEl, dialog, data, rpc, canManage, getAccess, refresh, noun, intros, all, groups, views, search, searchFields, getRows, stats, draw, onAdd }) {
+export function createStockSection({ rootEl, dialog, data, rpc, canManage, getAccess, text, refresh, noun, all, groups, groupOf, views, search, searchFields, getRows, stats, draw, onAdd }) {
   const navEl = part(rootEl, "groups");
   const searchEl = part(rootEl, "search");
   const viewEl = part(rootEl, "view");
@@ -80,17 +80,17 @@ export function createStockSection({ rootEl, dialog, data, rpc, canManage, getAc
   };
 
   function renderBody() {
-    draw(filterStock(viewRows(), { group, query: searchEl.value, searchFields }), data.notice || `No ${noun} ${getRows().length ? "match this view" : "recorded"}.`);
+    draw(filterStock(viewRows(), { group, groupOf, query: searchEl.value, searchFields }), data.notice || `No ${noun} ${getRows().length ? "match this view" : "recorded"}.`);
   }
 
   function render() {
     const rows = viewRows();
-    const count = (id) => rows.filter((row) => !id || row.category === id).length;
-    part(rootEl, "intro").textContent = canManage() ? intros.manage : intros.view;
+    const count = (id) => filterStock(rows, { group: id, groupOf }).length;
+    part(rootEl, "intro").textContent = text(`depot.${rootEl.dataset.section}${canManage() ? ".manage" : ""}`);
     if (addEl) addEl.hidden = !canManage();
     countStrip(stats(getRows()), part(rootEl, "stats"));
     if (navEl) {
-      renderNavButtons(navEl, [{ id: "", ...all }, ...groups].map((entry) => ({ ...entry, label: `${entry.label} (${count(entry.id)})` })), {
+      renderNavButtons(navEl, [{ id: "", ...all }, ...(typeof groups === "function" ? groups() : groups)].map((entry) => ({ ...entry, label: `${entry.label} (${count(entry.id)})` })), {
         activeId: group,
         onSelect: (id) => {
           group = id;

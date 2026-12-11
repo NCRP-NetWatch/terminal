@@ -128,6 +128,15 @@ export function slot({ title, label, tone, visual, detail, count, total }) {
   return node;
 }
 
+export function gauge(value, max) {
+  const node = element("span", "gauge");
+  node.style.setProperty("--fill", `${max ? Math.min(value / max, 1) * 100 : 0}%`);
+  node.dataset.empty = String(!max);
+  return node;
+}
+
+export const meter = (value, max) => compose("span", "meter", gauge(value, max), element("b", "", String(value)));
+
 export const actionBar =(actions) => actions.length ? [compose("div", "action-bar", ...actions.map(([text, onClick]) => button(text, onClick)))] : [];
 
 export function card({ label, title, description, action, onClick }) {

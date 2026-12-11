@@ -1,7 +1,7 @@
 import { showField } from "../../ui/forms.js";
 import { getWorldDateLabel as dateLabel } from "../../rules/dates.js";
 import { foldText, titleCase } from "../../rules/format.js";
-import { CASE_KINDS, MEMBER_ROLE, NOTE_KINDS, SANCTION_OPTIONS, SANCTION_VALUES, TARGET_FIELDS, caseCode, caseCodeOf, caseState, describeSanction, getCases, isLogNote, noteField, readSanctionValues, reportedAffiliation, sanctionTotals, validateSanction } from "../../rules/watchtower.js";
+import { CASE_KINDS, MEMBER_ROLE, NOTE_KINDS, SANCTION_OPTIONS, SANCTION_VALUES, TARGET_FIELDS, caseCode, caseCodeOf, caseState, describeSanction, getCases, isLogNote, noteField, readSanctionValues, sanctionTotals, traceMeta, validateSanction } from "../../rules/watchtower.js";
 
 const CASE_GROUNDS = Object.freeze([
   { value: "ATTACK", label: "Attack on NetWatch personnel or infrastructure" },
@@ -55,7 +55,7 @@ function toTimelineNote(note) {
   return {
     ...note,
     title: kindLabel(note.kind),
-    meta: caseCodeOf(note) || (reportedAffiliation(note) && `Reported affiliation: ${reportedAffiliation(note)}`),
+    meta: caseCodeOf(note) || traceMeta(note),
     tone: note.kind === NOTE_KINDS.SANCTION ? "warning" : CASE_KINDS.has(note.kind) ? "case" : isLogNote(note) ? "log" : undefined
   };
 }

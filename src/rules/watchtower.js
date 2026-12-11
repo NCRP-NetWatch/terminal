@@ -43,8 +43,10 @@ export function getCases(notes) {
 
 export const caseState = (item) => `${caseCode(item.number)} ${item.open ? "open" : "closed"}`;
 
+const traceRoute = (codes, { method, relay }) => method ? [codes.label("method", method) ?? method, relay && `via ${relay}`].filter(Boolean).join(" ") : "";
+
 export const prepareTargets = (rows, codes) => rows.map((row) => {
-  const notes = normalizeNotes(row.notes);
+  const notes = normalizeNotes(row.notes).map((note) => ({ ...note, route: traceRoute(codes, note.details) }));
   return { ...row, notes, roleLabel: codes.label("role", row.role) ?? "", traceNotes: notes.filter((note) => note.kind === NOTE_KINDS.TRACE), openCases: getCases(notes).filter((item) => item.open), written: notes.filter((note) => !CASE_KINDS.has(note.kind) && !isLogNote(note)) };
 });
 
@@ -73,7 +75,8 @@ export function createStatusRegistry(rows = []) {
   };
 }
 
-const SANCTIONS = Object.freeze({ WARNING: "Warning", FINE: "Fine", ARREST: "Arrest" });
+const SANCTIONS = Object.freeze({ WARNING: "Warning", FINE: "Fine", ARREST: "Arrest", ZAP: "Zap", FLATLINE: "Flatline" });
+const DIVE_SANCTIONS = Object.freeze(["ZAP", "FLATLINE"]);
 export const SANCTION_OPTIONS = choices(Object.entries(SANCTIONS));
 const rangeField = (name, label, placeholder, min, max, format) => ({ name, label: `${label} (${format(min)}–${format(max)})`, type: "number", inputMode: "numeric", min, max, step: 1, placeholder });
 export const SANCTION_VALUES = Object.freeze([
@@ -85,6 +88,9 @@ export const NOTE_MAX_LENGTH = 1000;
 
 export const reportedAffiliation = (note) => note.details.affiliation ?? "";
 
+export const DEEP_DIVE = "DEEP_DIVE";
+export const traceMeta = (note) => [reportedAffiliation(note) && `Reported affiliation: ${reportedAffiliation(note)}`, note.route].filter(Boolean).join(" · ");
+
 export const TARGET_FIELDS = Object.freeze({
   name: Object.freeze({ name: "name", label: "Name", maxLength: 100, list: "watchtowerTargetSuggestions" }),
   affiliation: Object.freeze({ name: "affiliation", label: "Affiliation", maxLength: 120, list: "watchtowerAffiliationSuggestions" }),
@@ -94,6 +100,11 @@ export const TARGET_FIELDS = Object.freeze({
 export const noteField = (label, options) => ({ name: "text", label, type: "textarea", maxLength: NOTE_MAX_LENGTH, ...options });
 
 const valueOf = (sanction) => SANCTION_VALUES.find((entry) => entry.sanction === sanction);
+
+export function sanctionsFor(method) {
+  const options = SANCTION_OPTIONS.filter(({ value }) => DIVE_SANCTIONS.includes(value) === (method === DEEP_DIVE));
+  return { options, values: SANCTION_VALUES.filter(({ sanction }) => options.some(({ value }) => value === sanction)) };
+}
 
 export function describeSanction(sanction, details) {
   const { describe, field } = valueOf(sanction) ?? {};

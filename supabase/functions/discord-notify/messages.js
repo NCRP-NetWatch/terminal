@@ -37,11 +37,12 @@ function traceEmbeds(rows, at) {
   const fields = records.map((record, index) => {
     const hasNote = Boolean(String(record.note ?? "").trim());
     const sanction = sanctionOf(record);
-    const detailsBudget = Math.max(0, perRecordBudget - FIXED_VALUE_LENGTH - (hasNote ? "\nN: ".length : 0) - (sanction ? `\nX: ${sanction}`.length : 0));
+    const route = record.relay ? `R: via ${text(record.relay, 60)}` : "";
+    const detailsBudget = Math.max(0, perRecordBudget - FIXED_VALUE_LENGTH - (hasNote ? "\nN: ".length : 0) - (sanction ? `\nX: ${sanction}`.length : 0) - (route ? `\n${route}`.length : 0));
     const status = text(record.status, Math.min(40, Math.floor(detailsBudget * 0.3)));
     const affiliation = text(record.affiliation, Math.min(60, Math.floor((detailsBudget - status.length) * 0.45)));
     const note = hasNote ? text(record.note, Math.max(0, detailsBudget - status.length - affiliation.length)) : "";
-    const value = [`S: ${status}`, `A: ${affiliation}`, ...(sanction ? [`X: ${sanction}`] : []), ...(note ? [`N: ${note}`] : []), DIVIDER].join("\n").slice(0, perRecordBudget);
+    const value = [`S: ${status}`, `A: ${affiliation}`, ...(route ? [route] : []), ...(sanction ? [`X: ${sanction}`] : []), ...(note ? [`N: ${note}`] : []), DIVIDER].join("\n").slice(0, perRecordBudget);
     return { name: fieldNames[index], value };
   });
   return chunkFieldEmbeds({ title: TRACE_TITLE, description, fields });

@@ -1,23 +1,26 @@
 import { createSectionSwitcher } from "../../ui/navigation.js";
 import { keyList, part, sectionsOf, tag } from "../../ui/dom.js";
 import { RELOAD_FAILED, reloadIfRefused, reloaded, rowsIf, unwrap } from "../../db.js";
-import { createCodeBook, createStatusRegistry, prepareTargets } from "../../rules/watchtower.js";
+import { DEEP_DIVE, createCodeBook, createStatusRegistry, prepareTargets } from "../../rules/watchtower.js";
+import { createCodex, loadCodex } from "../../rules/codex.js";
 import { choices } from "../../rules/format.js";
 import { createTraceRecorder } from "./recorder.js";
 import { createWatchtowerDatabase } from "./database.js";
 import { createGangIntel } from "./groups.js";
+import { createBreachLog } from "./breaches.js";
 
 const SECTIONS = [
+  { id: "blackwall", icon: "blackwall", label: "BLACKWALL BREACHES", capability: "watchtower.record" },
+  { id: "deep-dive", icon: "deep-dive", label: "DEEP DIVE RECORDER", capability: "watchtower.record" },
   { id: "groups", icon: "groups", label: "GANG INTELLIGENCE", capability: "watchtower.view" },
   { id: "recorder", icon: "recorder", label: "TRACE RECORDER", capability: "watchtower.record" },
   { id: "database", icon: "database", label: "TRACE DATABASE", capability: "watchtower.view" }
 ];
 const TONES = choices([["neutral", "Gray"], ["case", "Cyan"], ["warning", "Amber"], ["danger", "Red"]]);
 
-export function createWatchtowerNode({ viewEl, subNavEl, dialog, getSupabaseClient, rpc, can }) {
+export function createWatchtowerNode({ viewEl, subNavEl, dialog, getSupabaseClient, rpc, getAccess, can, text }) {
   const sections = sectionsOf(viewEl);
-  const statusKeyEl = part(viewEl, "status-key");
-  const defaultStatusEl = part(viewEl, "default-status");
+  const statusKeyEls = viewEl.querySelectorAll('[data-part="status-key"]');
   const suggestionLists = {
     name: part(viewEl, "name-suggestions"),
     affiliation: part(viewEl, "affiliation-suggestions")
@@ -25,12 +28,14 @@ export function createWatchtowerNode({ viewEl, subNavEl, dialog, getSupabaseClie
   let loadId = 0;
   let statuses = createStatusRegistry();
   let codes = createCodeBook();
+  let codex = createCodex();
   const getCodes = () => codes;
+  const getCodex = () => codex;
   const canControl = () => can("watchtower.control");
 
   function setStatuses(rows) {
     statuses = createStatusRegistry(rows);
-    keyList(statusKeyEl, statuses.list.map((status) => ({ term: tag({ label: status.code, tone: status.tone, ...(canControl() && { onClick: () => openStatus(status), ariaLabel: `Edit ${status.code}` }) }), description: status.description })));
+    for (const list of statusKeyEls) keyList(list, statuses.list.map((status) => ({ term: tag({ label: status.code, tone: status.tone, ...(canControl() && { onClick: () => openStatus(status), ariaLabel: `Edit ${status.code}` }) }), description: status.description })));
   }
 
   function openStatus({ code, description, notice, tone }) {
@@ -52,19 +57,25 @@ export function createWatchtowerNode({ viewEl, subNavEl, dialog, getSupabaseClie
 
   async function load() {
     const id = ++loadId;
-    const [statusRows, codeRows, rows, groupRows] = await Promise.all([
+    const [statusRows, codeRows, rows, groupRows, breachRows, agentRows, nextCodex] = await Promise.all([
       ...[["watchtower_statuses", "code, tone, description, notice, sort_order, is_default"], ["watchtower_codes", "category, code, label, tone, sort_order"]]
         .map(([name, columns]) => rowsIf(can("watchtower.view") || can("watchtower.record"), () => unwrap(getSupabaseClient().from(name).select(columns)))),
-      ...["watchtower_targets", "watchtower_groups"].map((name) => rowsIf(can("watchtower.view"), () => rpc(name)))
+      ...["watchtower_targets", "watchtower_groups"].map((name) => rowsIf(can("watchtower.view"), () => rpc(name))),
+      ...["watchtower_breaches", "watchtower_agents"].map((name) => rowsIf(can("watchtower.record"), () => rpc(name))),
+      loadCodex(rpc, can("codex.view"))
     ]);
     if (id !== loadId) return;
     codes = createCodeBook(codeRows);
+    codex = nextCodex;
     const targets = prepareTargets(rows, codes);
     setStatuses(statusRows);
-    defaultStatusEl.textContent = statuses.defaultCode || "the default status";
     intel.setData(groupRows, targets);
     database.setData(targets, { affiliation: intel.names() });
-    recorder.refresh();
+    breaches.setData(breachRows, agentRows);
+    for (const [id, recorder] of Object.entries(recorders)) {
+      part(sections[id], "intro").textContent = text(`watchtower.${id}`, { status: statuses.defaultCode || "the default status" });
+      recorder.refresh();
+    }
   }
 
   async function runRpc(name, args, onResult = () => {}) {
@@ -116,6 +127,7 @@ export function createWatchtowerNode({ viewEl, subNavEl, dialog, getSupabaseClie
     rootEl: sections.groups,
     dialog,
     can,
+    text,
     getStatuses: () => statuses,
     getCodes,
     openTarget: database.openTarget,
@@ -124,18 +136,21 @@ export function createWatchtowerNode({ viewEl, subNavEl, dialog, getSupabaseClie
     updateTarget,
     write: runRpc
   });
-  const recorder = createTraceRecorder({
-    rootEl: sections.recorder,
+  const recorders = Object.fromEntries([["recorder", null], ["deep-dive", DEEP_DIVE]].map(([id, method]) => [id, createTraceRecorder({
+    rootEl: sections[id],
+    method,
     findRecord: database.findByName,
     getStatuses: () => statuses,
+    getCodex,
     canLookup: () => can("watchtower.view"),
     onSubmitTraceBatch: submitTraceBatch
-  });
+  })]));
+  const breaches = createBreachLog({ rootEl: sections.blackwall, dialog, can, text, getCodes, getCodex, getUserId: () => getAccess().userId, write: runRpc });
   const switcher = createSectionSwitcher({
     sections,
     items: SECTIONS,
     can,
-    onShow: (id) => ({ groups: intel.render, recorder: recorder.ensureRows })[id]?.()
+    onShow: (id) => (id === "groups" ? intel.render : recorders[id]?.ensureRows)?.()
   });
 
   return {
@@ -144,9 +159,11 @@ export function createWatchtowerNode({ viewEl, subNavEl, dialog, getSupabaseClie
       loadId += 1;
       setStatuses();
       codes = createCodeBook();
+      codex = createCodex();
       database.setData([]);
+      breaches.reset();
       intel.reset();
-      recorder.clear();
+      for (const recorder of Object.values(recorders)) recorder.clear();
       switcher.reset();
     },
     pending: switcher.pending,

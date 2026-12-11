@@ -7,7 +7,7 @@ export const formatCount = (value) => (Number(value) || 0).toLocaleString("en-US
 export const formatList = (values) => new Intl.ListFormat("en").format(values);
 export const clipText = (text, length) => text.length > length ? `${text.slice(0, length - 1).trimEnd()}…` : text;
 export const foldText = (value) => String(value ?? "").trim().toLowerCase();
-export const titleCase = (code) => `${code[0]}${code.slice(1).toLowerCase()}`;
+export const titleCase = (code) => `${code[0].toUpperCase()}${code.slice(1).toLowerCase()}`;
 export const slugOf = (value) => foldText(value).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 export const asOptions = (values) => values.map((value) => ({ value, label: value }));
 export const choices = (entries) => entries.map(([value, label, tone]) => ({ value, label, tone }));

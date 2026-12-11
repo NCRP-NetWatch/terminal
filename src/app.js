@@ -48,8 +48,10 @@ const nodeContext = {
   getSupabaseClient: () => supabaseClient,
   rpc,
   getAccess: () => access,
-  can: (capability) => access.can(capability)
+  can: (capability) => access.can(capability),
+  text: (key, values) => access.text(key, values)
 };
+const showTexts = () => document.querySelectorAll("[data-text]").forEach((el) => { el.textContent = access.text(el.dataset.text); });
 const nodes = Object.fromEntries(NODES.map((node) => {
   const viewEl = $(`${node.id}View`);
   viewEl.querySelector(":scope > .node-title").textContent = node.label;
@@ -89,6 +91,7 @@ function clearTerminalData() {
   sessionGeneration += 1;
   nodeRenderRequestId += 1;
   access = NO_ACCESS;
+  showTexts();
   loadedAt.clear();
   loading.clear();
   homeViewEl.hidden = true;
@@ -217,6 +220,7 @@ async function activateSession(session) {
   if (!sessionAccess) return showAuthGate("Your personnel record was not found. Contact an administrator.");
 
   access = sessionAccess;
+  showTexts();
 
   if (!access.agentName) {
     if (!access.can("profile.rename")) return showAuthGate(READ_ONLY_RECORD);

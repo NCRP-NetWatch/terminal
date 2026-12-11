@@ -76,6 +76,26 @@
 
     <section id="watchtowerView" hidden>
       <h1 class="node-title" data-code="RTE_03 // TRACE_ENGINE // ICE=NWSPEC"></h1>
+      <section data-section="blackwall" hidden aria-labelledby="blackwallTitle">
+        <div class="section-head">
+          <div class="section-head-title">
+            <p class="kicker">WATCHTOWER // BLACKWALL</p>
+            <h2 id="blackwallTitle" class="node-title">BLACKWALL BREACHES</h2>
+          </div>
+          <p class="intro" data-text="watchtower.blackwall"></p>
+        </div>
+        <div class="filter-bar">
+          <input class="field-search" data-part="search" name="breach_search" type="search" autocomplete="off" aria-label="Search breaches" placeholder="Search relay, agent, or notes…" />
+          <label>Show <select class="field-compact" data-part="view" name="breach_view" autocomplete="off"></select></label>
+          <button class="button-primary" type="button" data-part="add">Record breach</button>
+        </div>
+        <div class="stat-row"><dl class="stat-strip" data-part="stats" aria-live="polite"></dl></div>
+        <div class="table-wrap">
+          <table class="ledger" aria-label="Blackwall breaches" data-part="list">
+            <thead><tr><th class="ledger-fit" scope="col">Time</th><th class="ledger-fit" scope="col">Breach</th><th class="ledger-fit" scope="col">Outcome</th><th class="ledger-main" scope="col">Relay</th><th class="ledger-main" scope="col">Agents on the Wall</th><th scope="col">Notes</th><th class="ledger-fit" scope="col">Recorded By</th></tr></thead>
+          </table>
+        </div>
+      </section>
       <section data-section="groups" hidden aria-labelledby="gangIntelTitle">
         <div class="section-head">
           <div class="section-head-title">
@@ -103,7 +123,7 @@
             <p class="kicker">WATCHTOWER // FIELD INTAKE</p>
             <h2 id="traceRecorderTitle" class="node-title">TRACE RECORDER</h2>
           </div>
-          <p class="intro">One trace per row; blank rows are ignored. Known targets fill in their file and show its status under the name. Leave Status as — to keep it; new targets are filed as <span data-part="default-status">the default status</span>. A sanction needs its reason in Notes, a fine its amount, and an arrest its duration.</p>
+          <p class="intro" data-part="intro"></p>
         </div>
         <div class="split-layout">
           <form class="panel" data-part="recorder-form">
@@ -133,13 +153,47 @@
         </div>
       </section>
 
+      <section data-section="deep-dive" hidden aria-labelledby="deepDiveRecorderTitle">
+        <div class="section-head">
+          <div class="section-head-title">
+            <p class="kicker">WATCHTOWER // DEEP DIVE INTAKE</p>
+            <h2 id="deepDiveRecorderTitle" class="node-title">DEEP DIVE RECORDER</h2>
+          </div>
+          <p class="intro" data-part="intro"></p>
+        </div>
+        <div class="split-layout">
+          <form class="panel" data-part="recorder-form">
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th scope="col">Name</th><th scope="col">Affiliation</th><th scope="col">Status</th><th scope="col">Relay Flagged At</th><th scope="col">Sanction</th><th scope="col">Notes / Reason</th></tr></thead>
+                <tbody data-part="recorder-rows"></tbody>
+              </table>
+            </div>
+            <div class="form-actions">
+              <span class="data-label" data-part="row-count" aria-live="polite"></span>
+              <div class="button-row">
+                <button type="button" data-part="clear-rows">Clear rows</button>
+                <button type="button" data-part="add-row">Add row</button>
+                <button class="button-primary" type="submit" data-part="submit">Submit deep dive traces</button>
+              </div>
+            </div>
+            <p class="status-line" data-part="recorder-message" role="status"></p>
+          </form>
+
+          <aside class="panel" aria-labelledby="deepDiveStatusKeyTitle">
+            <h3 id="deepDiveStatusKeyTitle" class="block-heading">STATUS KEY</h3>
+            <dl data-part="status-key"></dl>
+          </aside>
+        </div>
+      </section>
+
       <section data-section="database" hidden aria-labelledby="traceDatabaseTitle">
         <div class="section-head">
           <div class="section-head-title">
             <p class="kicker">WATCHTOWER // RECORDS</p>
             <h2 id="traceDatabaseTitle" class="node-title">TRACE DATABASE</h2>
           </div>
-          <p class="intro">Choose a name to open its file. Targets marked * have notes on record.</p>
+          <p class="intro" data-text="watchtower.database"></p>
         </div>
         <div class="filter-bar">
           <input class="field-search" data-part="search" name="trace_search" type="search" autocomplete="off" aria-label="Search trace database" placeholder="Search name, affiliation, status, or notes…" />
@@ -191,13 +245,37 @@
           <aside class="dock"><div class="panel stack" data-part="detail"></div></aside>
         </div>
       </section>
+      <section data-section="daemons" hidden aria-labelledby="daemonsTitle">
+        <div class="section-head">
+          <div class="section-head-title">
+            <p class="kicker">DEPOT // DAEMONS</p>
+            <h2 id="daemonsTitle" class="node-title">DAEMONS</h2>
+          </div>
+          <p class="intro" data-part="intro"></p>
+        </div>
+        <div class="filter-bar">
+          <nav class="sub-nav" data-part="groups" aria-label="Filter daemons by type"></nav>
+          <input class="field-search" data-part="search" type="search" autocomplete="off" />
+          <label>Show <select class="field-compact" data-part="view" autocomplete="off"></select></label>
+          <button type="button" data-part="register" hidden>Register personal daemon</button>
+          <button class="button-primary" type="button" data-part="add" hidden>Add daemon</button>
+        </div>
+        <div class="stat-row">
+          <dl class="stat-strip" data-part="stats" aria-live="polite"></dl>
+          <p class="status-line" data-part="status" role="status"></p>
+        </div>
+        <div class="split-layout inspect-layout">
+          <div class="table-wrap"><table class="ledger" aria-label="Daemon roster" data-part="list"><thead data-part="head"></thead></table></div>
+          <aside class="dock"><div class="panel stack" data-part="detail" hidden></div></aside>
+        </div>
+      </section>
       <section data-section="depot-log" hidden aria-labelledby="depotLogTitle">
         <div class="section-head">
           <div class="section-head-title">
             <p class="kicker">DEPOT // RECORDS</p>
             <h2 id="depotLogTitle" class="node-title">DEPOT LOG</h2>
           </div>
-          <p class="intro">Every item, vehicle, part, and work order change, newest first (latest 500). Search by item, serial, work order, agent, action, or reason to trace a history.</p>
+          <p class="intro" data-text="depot.log"></p>
         </div>
         <div class="filter-bar">
           <input class="field-search" data-part="search" name="depot_log_search" type="search" autocomplete="off" aria-label="Search depot log" placeholder="Search item, serial, agent, action, or reason…" />
@@ -324,6 +402,25 @@
           </section>
         </div>
       </section>
+      <section data-section="codex" hidden aria-labelledby="deepDiveCodexTitle">
+        <div class="section-head">
+          <div class="section-head-title">
+            <p class="kicker">SCHOOLHOUSE // CODEX</p>
+            <h2 id="deepDiveCodexTitle" class="node-title">DEEP DIVE CODEX</h2>
+          </div>
+          <p class="intro" data-part="intro"></p>
+        </div>
+        <div class="filter-bar">
+          <nav class="sub-nav" data-part="groups" aria-label="Codex views"></nav>
+          <p class="status-line" data-part="status" role="status"></p>
+        </div>
+        <div class="split-layout inspect-layout">
+          <div class="table-wrap">
+            <table class="ledger" aria-label="Deep dive codex" data-part="list"><thead data-part="head"></thead></table>
+          </div>
+          <aside class="dock"><div class="panel stack" data-part="detail"></div></aside>
+        </div>
+      </section>
       <section data-section="documents" hidden aria-labelledby="documentsTitle">
         <div class="section-head">
           <div class="section-head-title">
@@ -339,7 +436,7 @@
             <p class="kicker">SCHOOLHOUSE // TRAINING</p>
             <h2 id="instructionTitle" class="node-title">PROBATIONARY AGENT INSTRUCTION</h2>
           </div>
-          <p class="intro">Training takes place in an isolated environment. Live trace data and active investigation files are prohibited here. Probationary Agents are recommended to complete the instruction below before assisting assigned personnel under supervision.</p>
+          <p class="intro" data-text="schoolhouse.instruction"></p>
         </div>
         <ol class="notes-list" data-part="topics"></ol>
       </section>
@@ -354,7 +451,7 @@
             <p class="kicker">COMMAND // PERSONNEL AUTHORITY</p>
             <h2 id="personnelRosterTitle" class="node-title">PERSONNEL ROSTER</h2>
           </div>
-          <p class="intro">Rank, flag, and name changes are announced on Discord. Choosing Unassigned clears a rank and removes Terminal access. Choose an agent to see their access history and change any flags you may assign.</p>
+          <p class="intro" data-text="command.personnel"></p>
         </div>
         <p class="status-line" data-part="roster-status" role="status"></p>
         <div class="split-layout">

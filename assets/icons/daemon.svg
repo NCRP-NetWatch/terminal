@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none" stroke="#000" stroke-linejoin="round">
+  <polyline points="3,9 3,3 9,3" stroke-width="1.4" />
+  <polyline points="45,39 45,45 39,45" stroke-width="1.4" />
+  <polygon points="24,5 37,12.5 37,27.5 24,35 11,27.5 11,12.5" fill="#000" fill-opacity="0.15" stroke-width="1.4" />
+  <polygon points="24,5 37,12.5 24,20 11,12.5" fill="#000" fill-opacity="0.3" stroke="none" />
+  <line x1="24" y1="20" x2="24" y2="35" stroke-width="0.7" opacity="0.6" />
+  <path d="M15.5,20 Q24,12.5 32.5,20 Q24,27.5 15.5,20 Z" fill="#000" fill-opacity="0.5" stroke-width="1.1" />
+  <circle cx="24" cy="20" r="2.4" fill="#000" stroke="none" />
+  <polyline points="14.5,29.5 9,35 9,42" stroke-width="1" stroke-dasharray="1.8 1.2" />
+  <polyline points="33.5,29.5 39,35 39,39" stroke-width="1" />
+  <line x1="24" y1="35" x2="24" y2="42.5" stroke-width="1" />
+  <g fill="#000" stroke="none">
+    <rect x="8" y="42" width="2" height="2" />
+    <circle cx="24" cy="43.5" r="1.4" />
+    <rect x="38" y="38.5" width="2" height="2" opacity="0.55" />
+  </g>
+  <g stroke-width="0.6" opacity="0.55">
+    <line x1="39" y1="4" x2="45" y2="4" />
+    <line x1="41" y1="6.5" x2="45" y2="6.5" />
+    <line x1="3" y1="38" x2="6" y2="38" />
+  </g>
+</svg>

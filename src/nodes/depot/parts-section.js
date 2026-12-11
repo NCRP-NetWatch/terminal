@@ -1,4 +1,4 @@
-import { button, cell, columnsOf, compose, element, linkButton, noteRow, orEmpty, part, rowGroup, toned } from "../../ui/dom.js";
+import { button, cell, columnsOf, compose, element, gauge, linkButton, noteRow, orEmpty, part, rowGroup, toned } from "../../ui/dom.js";
 import { renderForm, showField } from "../../ui/forms.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
 import { foldText, formatCount, plural } from "../../rules/format.js";
@@ -78,11 +78,7 @@ export function createPartsSection(context) {
     const name = canManage() ? linkButton(entry.name, `History of ${entry.name}`, () => void section.openHistory(entry.name, entry.id)) : entry.name;
     const stock = cell(element("b", "", formatCount(entry.quantity)), "ledger-count");
     if (entry.minimum) stock.append(element("small", "", need ? `Need ${formatCount(need)}` : `Minimum ${formatCount(entry.minimum)}`));
-    const onHand = entry.quantity + entry.on_orders;
-    const gauge = element("span", "gauge");
-    gauge.style.setProperty("--fill", `${onHand ? entry.quantity / onHand * 100 : 0}%`);
-    gauge.dataset.empty = String(!onHand);
-    row.append(ledgerItem(entry.name, entry.category, name, entry.notes), cell(gauge), stock, cell(element("span", "", formatCount(entry.on_orders)), "ledger-count"), cell(getWorldDateLabel(entry.updated_at, "—")));
+    row.append(ledgerItem(entry.name, entry.category, name, entry.notes), cell(gauge(entry.quantity, entry.quantity + entry.on_orders)), stock, cell(element("span", "", formatCount(entry.on_orders)), "ledger-count"), cell(getWorldDateLabel(entry.updated_at, "—")));
     if (canManage()) {
       const choices = [["Receive", openReceive], ...(entry.quantity ? [["Use", openUse]] : []), ["Edit", openEdit], ...(data.control ? [["Remove", openRemove]] : [])];
       row.append(cell(compose("div", "button-row", ...choices.map(([text, open]) => button(text, () => open(entry))))));

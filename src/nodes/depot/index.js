@@ -2,7 +2,9 @@ import { createSectionSwitcher } from "../../ui/navigation.js";
 import { fillDatalist, part, sectionsOf } from "../../ui/dom.js";
 import { isPending } from "../../ui/requests.js";
 import { rowsIf } from "../../db.js";
-import { ARMORY_CATEGORIES, ITEM_VIEWS, isVehicle, itemSearchFields, itemStats, prepareItems } from "../../rules/armory.js";
+import { ITEM_VIEWS, categoriesOf, itemSearchFields, itemStats, prepareItems, sectionOf } from "../../rules/armory.js";
+import { createCodex, loadCodex } from "../../rules/codex.js";
+import { createDaemonsSection } from "./daemons-section.js";
 import { createGarageSection } from "./garage-section.js";
 import { createLogSection } from "./log-section.js";
 import { createOrdersSection } from "./orders-section.js";
@@ -12,37 +14,16 @@ import { createRequestsSection } from "./requests-section.js";
 
 const SECTIONS = [
   { id: "armory", icon: "armory", label: "ARMORY", capability: "armory.view" },
+  { id: "daemons", icon: "daemon", label: "DAEMONS", capability: "armory.view" },
   { id: "depot-log", icon: "depot-log", label: "DEPOT LOG", capability: "armory.manage" },
   { id: "garage", icon: "vehicle", label: "GARAGE", capability: "armory.view" },
   { id: "parts", icon: "parts", label: "PARTS", capability: "armory.view" },
   { id: "requests", icon: "requests", label: "REQUESTS", capability: ["armory.request", "armory.manage"] },
   { id: "workshop", icon: "workshop", label: "WORKSHOP", capability: "armory.view" }
 ];
-const INTROS = {
-  armory: {
-    manage: "One slot per model, one mark per physical item. Issuing, returning, reassigning, and removing need a reason; every change is recorded in the depot log.",
-    view: "Armor, equipment, and weapons on record and who holds them. NCFO personnel can request an item or its repair; DEPOT flag holders review requests and issue items."
-  },
-  garage: {
-    manage: "One entry per vehicle. Issuing, returning, reassigning, and removing need a reason; every change is recorded in the depot log.",
-    view: "Vehicles on record and who holds them. NCFO personnel can request a vehicle or its repair; DEPOT flag holders review requests and issue vehicles."
-  },
-  parts: {
-    manage: "Receiving a part already on record adds to its stock. Receiving needs a source, and using, removing, or recounting needs a reason. Choose a part to see its history.",
-    view: "Components, scrap, and vehicle segments in stock and on open work orders. DEPOT flag holders receive and use stock."
-  },
-  requests: {
-    manage: "Requests from agents without the DEPOT flag. Approving one issues the item or opens its work order; issuing the item or opening a repair order from its record approves the request too.",
-    view: "Your requests for items and repairs. Send one from an item's record in Armory or Garage; DEPOT flag holders review it here."
-  },
-  workshop: {
-    manage: "Open an order to build, modify, or repair one or more units of a model, then add its parts from stock. A completed build is added to Armory or Garage.",
-    view: "Work orders to build, modify, or repair items and vehicles. DEPOT flag holders open and close orders."
-  }
-};
-const EMPTY = { items: [], parts: [], orders: [], requests: [], purchases: [], ranks: [], control: false, assignees: [], log: [], notice: "Loading the depot…" };
+const EMPTY = { items: [], parts: [], orders: [], requests: [], purchases: [], ranks: [], control: false, assignees: [], log: [], daemons: [], codex: createCodex(), notice: "Loading the depot…" };
 
-export function createDepotNode({ viewEl, subNavEl, dialog, rpc, getAccess, can }) {
+export function createDepotNode({ viewEl, subNavEl, dialog, rpc, getAccess, can, text }) {
   const sections = sectionsOf(viewEl);
   const data = { ...EMPTY };
   const suggestions = { items: part(viewEl, "item-suggestions"), parts: part(viewEl, "part-suggestions") };
@@ -51,23 +32,26 @@ export function createDepotNode({ viewEl, subNavEl, dialog, rpc, getAccess, can 
 
   function setData(next) {
     Object.assign(data, next);
-    for (const [key, listEl] of Object.entries(suggestions)) fillDatalist(listEl, [...new Set(data[key].map((row) => row.name))]);
+    const codexNames = categoriesOf("daemons").flatMap(({ codex }) => data.codex.entries(codex));
+    for (const [key, listEl] of Object.entries(suggestions)) fillDatalist(listEl, [...new Set([...data[key], ...(key === "items" ? codexNames : [])].map((row) => row.name))]);
   }
 
   async function load() {
     const id = ++loadId;
     const list = (name, allowed = true) => rowsIf(allowed, () => rpc(name));
-    const [items, parts, orders, requests, purchases, assignees, log] = await Promise.all([
+    const [items, parts, orders, requests, purchases, assignees, log, daemons, codex] = await Promise.all([
       list("armory_items"),
       list("armory_parts"),
       list("armory_orders"),
       list("armory_requests", canManage() || can("armory.request")),
       list("armory_purchases", canManage() || can("budget.view")),
       list("armory_assignees", canManage()),
-      list("armory_log", canManage())
+      list("armory_log", canManage()),
+      list("armory_daemons"),
+      loadCodex(rpc, can("codex.view"))
     ]);
     if (id !== loadId) return;
-    setData({ items: prepareItems(items, orders, requests), parts, orders, requests, purchases, ranks: getAccess().ncfoRanks, control: can("armory.control"), assignees, log, notice: "" });
+    setData({ items: prepareItems(items, orders, requests), parts, orders, requests, purchases, ranks: getAccess().ncfoRanks, control: can("armory.control"), assignees, log, daemons, codex, notice: "" });
   }
 
   async function refresh() {
@@ -86,15 +70,16 @@ export function createDepotNode({ viewEl, subNavEl, dialog, rpc, getAccess, can 
 
   const contextFor = (id) => ({
     rootEl: sections[id],
-    intros: INTROS[id],
     dialog,
     data,
     rpc,
+    text,
     refresh,
     canManage,
     canRequest: () => can("armory.request") && !canManage(),
+    canRig: () => can("armory.rig"),
     getAccess,
-    openItem: (item) => reveal(isVehicle(item.category) ? "garage" : "armory", item),
+    openItem: (item) => reveal(sectionOf(item.category), item),
     openOrder: (order) => reveal("workshop", order),
     openRequest: (request) => reveal("requests", request)
   });
@@ -107,9 +92,10 @@ export function createDepotNode({ viewEl, subNavEl, dialog, rpc, getAccess, can 
     stats: (items) => itemStats(items, getAccess().userId)
   });
   const controllers = {
-    armory: createRacksSection(itemContext("armory", ARMORY_CATEGORIES.filter((entry) => !isVehicle(entry.id)))),
+    armory: createRacksSection(itemContext("armory", categoriesOf("armory"))),
+    daemons: createDaemonsSection({ ...contextFor("daemons"), groups: categoriesOf("daemons") }),
     "depot-log": createLogSection(contextFor("depot-log")),
-    garage: createGarageSection(itemContext("garage", ARMORY_CATEGORIES.filter((entry) => isVehicle(entry.id)))),
+    garage: createGarageSection(itemContext("garage", categoriesOf("garage"))),
     parts: createPartsSection(contextFor("parts")),
     requests: createRequestsSection(contextFor("requests")),
     workshop: createOrdersSection(contextFor("workshop"))

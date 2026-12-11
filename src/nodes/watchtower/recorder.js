@@ -1,25 +1,27 @@
 import { element, part, toned, writeTo } from "../../ui/dom.js";
 import { createEntryTable, setOptions } from "../../ui/fields.js";
 import { foldText, plural } from "../../rules/format.js";
-import { MAX_TRACE_BATCH, SANCTION_OPTIONS, SANCTION_VALUES, TARGET_FIELDS, noteField, readSanctionValues, validateSanction } from "../../rules/watchtower.js";
+import { MAX_TRACE_BATCH, TARGET_FIELDS, noteField, readSanctionValues, sanctionsFor, validateSanction } from "../../rules/watchtower.js";
+import { codexOptions } from "../../rules/codex.js";
 
 const INITIAL_ROW_COUNT = 10;
 const DETAIL_FIELDS = ["affiliation", "status"];
 
-function buildColumns(statusOptions) {
+function buildColumns(options, sanctions) {
   return [
     TARGET_FIELDS.name,
     TARGET_FIELDS.affiliation,
-    { ...TARGET_FIELDS.status, options: statusOptions },
+    { ...TARGET_FIELDS.status, options: options.status },
+    ...(options.relay ? [{ name: "relay", label: "Relay flagged at", type: "select", options: options.relay }] : []),
     {
       fields: [
         {
           name: "sanction",
           label: "Sanction",
           type: "select",
-          options: [{ value: "", label: "None" }, ...SANCTION_OPTIONS]
+          options: [{ value: "", label: "None" }, ...sanctions.options]
         },
-        ...SANCTION_VALUES.map(({ field }) => ({ ...field, hidden: true }))
+        ...sanctions.values.map(({ field }) => ({ ...field, hidden: true }))
       ]
     },
     noteField("Notes and sanction reason", { name: "note", rows: 1 })
@@ -39,11 +41,15 @@ function describeResults(results) {
   return lines;
 }
 
-export function createTraceRecorder({ rootEl, findRecord, getStatuses, canLookup, onSubmitTraceBatch }) {
+export function createTraceRecorder({ rootEl, method = null, findRecord, getStatuses, getCodex, canLookup, onSubmitTraceBatch }) {
   const recorderFormEl = part(rootEl, "recorder-form");
   const submitBatchBtn = part(rootEl, "submit");
   const say = writeTo(part(rootEl, "recorder-message"));
-  const statusOptions = () => [{ value: "", label: "—" }, ...getStatuses().options()];
+  const options = {
+    status: () => [{ value: "", label: "—" }, ...getStatuses().options()],
+    ...(method && { relay: () => codexOptions(getCodex(), "relay") })
+  };
+  const sanctions = sanctionsFor(method);
 
   function describeTarget(name, chosenStatus) {
     if (!name || !canLookup()) return { text: "" };
@@ -70,10 +76,11 @@ export function createTraceRecorder({ rootEl, findRecord, getStatuses, canLookup
   function refreshRows(rows = table.rows()) {
     const firstRows = new Map();
     rows.forEach(({ inputs, values, contextEl }, index) => {
-      for (const { sanction, field } of SANCTION_VALUES) {
+      for (const { sanction, field } of sanctions.values) {
         const chosen = inputs.sanction.value === sanction;
         Object.assign(inputs[field.name], { hidden: !chosen, disabled: !chosen, required: chosen });
       }
+      if (inputs.relay) inputs.relay.required = Boolean(values.name);
 
       const key = foldText(values.name);
       const repeat = key && firstRows.has(key) ? `Same target as row ${firstRows.get(key)}` : "";
@@ -107,7 +114,7 @@ export function createTraceRecorder({ rootEl, findRecord, getStatuses, canLookup
 
   const table = createEntryTable({
     bodyEl: part(rootEl, "recorder-rows"),
-    columns: buildColumns(statusOptions),
+    columns: buildColumns(options, sanctions),
     addButton: part(rootEl, "add-row"),
     countEl: part(rootEl, "row-count"),
     maxRows: MAX_TRACE_BATCH,
@@ -127,7 +134,7 @@ export function createTraceRecorder({ rootEl, findRecord, getStatuses, canLookup
     const entries = [];
     for (const [index, { inputs, values }] of rows.entries()) {
       const row = index + 1;
-      if (!values.name && (values.affiliation || values.status || values.note || values.sanction)) {
+      if (!values.name && (values.affiliation || values.status || values.note || values.sanction || values.relay)) {
         inputs.name.focus();
         return { error: `Row ${row}: add a name to every row that has other information, or clear that row.` };
       }
@@ -140,8 +147,10 @@ export function createTraceRecorder({ rootEl, findRecord, getStatuses, canLookup
       entries.push({
         row,
         ...values,
+        method,
         sanction: values.sanction || null,
-        ...readSanctionValues(values)
+        ...readSanctionValues(values),
+        relay: values.relay || null
       });
     }
     if (!entries.length) {
@@ -183,8 +192,8 @@ export function createTraceRecorder({ rootEl, findRecord, getStatuses, canLookup
       say("");
     },
     refresh() {
-      const options = statusOptions();
-      for (const { inputs } of table.rows()) setOptions(inputs.status, options);
+      const lists = Object.entries(options).map(([name, list]) => [name, list()]);
+      for (const { inputs } of table.rows()) for (const [name, list] of lists) setOptions(inputs[name], list);
       refreshRows();
     }
   };

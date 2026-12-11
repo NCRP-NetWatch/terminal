@@ -1,10 +1,11 @@
 import { agentLabel, compareText, foldText, recordCode, slugOf, textMatcher, titleCase } from "./format.js";
 
 export const ARMORY_CATEGORIES = [
-  { id: "ARMOR", icon: "armor", label: "ARMOR" },
-  { id: "EQUIPMENT", icon: "equipment", label: "EQUIPMENT" },
-  { id: "VEHICLE", icon: "vehicle", label: "VEHICLES" },
-  { id: "WEAPON", icon: "weapon", label: "WEAPONS" }
+  { id: "ARMOR", icon: "armor", label: "ARMOR", section: "armory" },
+  { id: "DAEMON", icon: "daemon", label: "DAEMONS", section: "daemons", codex: "daemon" },
+  { id: "EQUIPMENT", icon: "equipment", label: "EQUIPMENT", section: "armory" },
+  { id: "VEHICLE", icon: "vehicle", label: "VEHICLES", section: "garage" },
+  { id: "WEAPON", icon: "weapon", label: "WEAPONS", section: "armory" }
 ];
 
 const ARMORY_IMAGES = new Set([
@@ -40,7 +41,8 @@ export const PART_CATEGORIES = [
 const CATEGORIES = new Map([...ARMORY_CATEGORIES, ...PART_CATEGORIES].map((category) => [category.id, category]));
 export const categoryName = (id) => CATEGORIES.get(id)?.name ?? id;
 export const categoryIcon = (id) => CATEGORIES.get(id)?.icon ?? "armory";
-export const isVehicle = (category) => category === "VEHICLE";
+export const sectionOf = (category) => CATEGORIES.get(category)?.section ?? "armory";
+export const categoriesOf = (section) => ARMORY_CATEGORIES.filter((category) => category.section === section);
 
 export const ORDER_KINDS = [
   { id: "BUILD", icon: "build", label: "BUILD" },
@@ -84,9 +86,9 @@ export const REQUEST_VIEWS = [
   ...["PENDING", "APPROVED", "REJECTED", "WITHDRAWN"].map((status) => ({ value: status.toLowerCase(), label: titleCase(status), match: (request) => request.status === status }))
 ];
 
-export function filterStock(rows, { group, query, searchFields }) {
+export function filterStock(rows, { group, groupOf = (row) => row.category, query = "", searchFields = () => [] }) {
   const matches = textMatcher(query);
-  return rows.filter((row) => (!group || row.category === group) && matches(searchFields(row)));
+  return rows.filter((row) => (!group || groupOf(row) === group) && matches(searchFields(row)));
 }
 
 export const unitState = (item) => item.orders.length ? "workshop" : item.assigned_to ? "issued" : "available";
@@ -110,6 +112,24 @@ export function groupModels(items, shown) {
   })).filter((model) => model.shown.length);
 }
 
+export const DAEMON_VIEWS = [
+  ANY,
+  { value: "available", label: IN_DEPOT, match: (row) => row.item && !row.holder },
+  { value: "issued", label: "Issued", match: (row) => Boolean(row.item && row.holder) },
+  { value: "personal", label: "Personal", match: (row) => !row.item },
+  { value: "mine", label: "Yours", match: (row, userId) => row.holder === userId }
+];
+
+export const viewStats = (views, rows, userId) => [["On record", rows.length], ...views.filter((view) => view !== ANY).map(({ label, match }) => [label, rows.filter((row) => match(row, userId)).length])];
+
+export function daemonRows(items, daemons) {
+  const info = new Map(daemons.filter((entry) => entry.item_id).map((entry) => [entry.item_id, entry]));
+  return [
+    ...items.filter((item) => sectionOf(item.category) === "daemons").map((item) => ({ key: item.id, item, type: item.name, nickname: info.get(item.id)?.nickname ?? null, level: info.get(item.id)?.level ?? null, holder: item.assigned_to ?? null, holderName: holderLabel(item) })),
+    ...daemons.filter((entry) => entry.owner).map((entry) => ({ key: entry.id, personal: entry, type: entry.type, nickname: entry.nickname, level: entry.level, holder: entry.owner, holderName: agentLabel(entry.owner_name) }))
+  ];
+}
+
 export function itemStats(items, userId) {
   const issued = items.filter((item) => item.assigned_to);
   return [
@@ -124,10 +144,13 @@ const isOrderText = (text) => /^WO-\d/.test(text ?? "");
 const isOrderEntry = ({ changes, reason }) => isOrderText(changes) || isOrderText(reason);
 const isPart = ({ item_category: category }) => PART_CATEGORIES.some(({ id }) => id === category);
 
+const inSection = (section) => (entry) => !isPart(entry) && sectionOf(entry.item_category) === section;
+
 export const LOG_VIEWS = [
   ANY,
-  { value: "armory", label: "Armory", match: (entry) => !isPart(entry) && !isVehicle(entry.item_category) },
-  { value: "garage", label: "Garage", match: (entry) => isVehicle(entry.item_category) },
+  { value: "armory", label: "Armory", match: inSection("armory") },
+  { value: "daemons", label: "Daemons", match: inSection("daemons") },
+  { value: "garage", label: "Garage", match: inSection("garage") },
   { value: "parts", label: "Parts", match: isPart },
   { value: "orders", label: "Work orders", match: isOrderEntry }
 ];

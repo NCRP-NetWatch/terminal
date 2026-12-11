@@ -1,15 +1,21 @@
 import { cell, compose, element, itemVisual, linkButton } from "../../ui/dom.js";
-import { clipText } from "../../rules/format.js";
-import { ARMORY_CATEGORIES, armoryImageOf, categoryIcon, describeOrder, isVehicle, modelKey, rankLimitLabel, unitState, withSerial } from "../../rules/armory.js";
+import { clipText, titleCase } from "../../rules/format.js";
+import { ARMORY_CATEGORIES, armoryImageOf, categoryIcon, describeOrder, modelKey, rankLimitLabel, sectionOf, unitState, withSerial } from "../../rules/armory.js";
+import { codexOptions } from "../../rules/codex.js";
 import { toOptions } from "./stock-section.js";
 
 const NONE = { value: "", label: "None" };
+const PLACES = { armory: "the Armory", daemons: "Daemons", garage: "the Garage" };
 export const NOTES_FIELD = { name: "notes", label: "Notes", type: "textarea", rows: 2, maxLength: 500 };
 
 export const purchaseField = (purchases) => ({ name: "purchase_id", label: "Purchase ID", type: "select", options: [NONE, ...purchases.map(({ purchase_id: value, memo }) => ({ value, label: clipText(`${value} · ${memo}`, 64) }))] });
 
-export const itemFields = ({ ranks, purchases, control }, item, categories = ARMORY_CATEGORIES) => [
-  { name: "name", label: "Item", list: "depotItemSuggestions", maxLength: 80, required: true, wide: true },
+const nameField = (codex, kind) => kind
+  ? { name: "name", label: titleCase(codex.kind(kind)?.noun ?? "Item"), type: "select", options: codexOptions(codex, kind), required: true, wide: true }
+  : { name: "name", label: "Item", list: "depotItemSuggestions", maxLength: 80, required: true, wide: true };
+
+export const itemFields = ({ ranks, purchases, control, codex }, item, categories = ARMORY_CATEGORIES) => [
+  nameField(codex, categories.length === 1 && categories[0].codex),
   ...(categories.length > 1 ? [{ name: "category", label: "Category", type: "select", options: toOptions(categories) }] : []),
   { name: "serial", label: "Serial", maxLength: 40 },
   ...(control ? [{ name: "minimum_rank", label: "Rank limit", type: "select", options: [NONE, ...ranks.slice(1).map((value) => ({ value, label: rankLimitLabel(ranks, value) }))] }] : []),
@@ -23,7 +29,7 @@ export const thumbnail = (name, category) => itemVisual({ image: armoryImageOf(n
 export const itemLink = (item, label, openItem) => item ? linkButton(label, `Open the record for ${withSerial(item.name, item.serial)}`, () => openItem(item)) : label;
 export const ledgerItem = (name, category, label, detail) => cell(compose("div", "ledger-item", thumbnail(name, category), compose("div", "ledger-name", element("strong", "", label), detail && element("small", "", detail))));
 export const orderLink = (order, openOrder) => linkButton(describeOrder(order), `Open ${describeOrder(order)}`, () => openOrder(order));
-export const placeOf = (category) => isVehicle(category) ? "the Garage" : "the Armory";
+export const placeOf = (category) => PLACES[sectionOf(category)];
 
 export function pip(item) {
   const node = element("i", "pip");

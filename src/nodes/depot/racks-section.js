@@ -1,4 +1,4 @@
-import { actionBar, button, compose, element, orEmpty, part, slot } from "../../ui/dom.js";
+import { actionBar, compose, element, orEmpty, part, pick, slot } from "../../ui/dom.js";
 import { createPicker } from "../../ui/navigation.js";
 import { groupModels, holderLabel, modelKey, orderCode, serialLabel, stockTone } from "../../rules/armory.js";
 import { createItemActions } from "./item-actions.js";
@@ -38,11 +38,7 @@ export function createRacksSection(context) {
     total: `/${model.units.length}`
   });
 
-  function unitEntry(item) {
-    const entry = button("", null, "pick");
-    entry.append(pip(item), element("strong", "", serialLabel(item)), element("span", "data-label", [holderLabel(item), ...item.orders.map(orderCode)].join(" · ")));
-    return entry;
-  }
+  const unitEntry = (item) => pick(serialLabel(item), [holderLabel(item), ...item.orders.map(orderCode)].join(" · "), pip(item));
 
   function renderModel(model) {
     detailEl.hidden = !model;

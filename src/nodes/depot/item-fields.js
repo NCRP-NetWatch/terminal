@@ -1,6 +1,6 @@
 import { cell, compose, element, itemVisual, linkButton } from "../../ui/dom.js";
 import { clipText, titleCase } from "../../rules/format.js";
-import { ARMORY_CATEGORIES, armoryImageOf, categoryIcon, describeOrder, modelKey, rankLimitLabel, sectionOf, unitState, withSerial } from "../../rules/armory.js";
+import { ARMORY_CATEGORIES, categoryIcon, itemImageOf, describeOrder, modelKey, rankLimitLabel, sectionOf, unitState, withSerial } from "../../rules/armory.js";
 import { codexOptions } from "../../rules/codex.js";
 import { toOptions } from "./stock-section.js";
 
@@ -25,7 +25,7 @@ export const itemFields = ({ ranks, purchases, control, codex }, item, categorie
 
 export const itemArgs = (values) => ({ p_category: values.category, p_name: values.name, p_notes: values.notes, p_minimum_rank: values.minimum_rank, p_purchase_id: values.purchase_id });
 
-export const thumbnail = (name, category) => itemVisual({ image: armoryImageOf(name), icon: categoryIcon(category) });
+export const thumbnail = (name, category) => itemVisual({ image: itemImageOf(name, category), icon: categoryIcon(category) });
 export const itemLink = (item, label, openItem) => item ? linkButton(label, `Open the record for ${withSerial(item.name, item.serial)}`, () => openItem(item)) : label;
 export const ledgerItem = (name, category, label, detail) => cell(compose("div", "ledger-item", thumbnail(name, category), compose("div", "ledger-name", element("strong", "", label), detail && element("small", "", detail))));
 export const orderLink = (order, openOrder) => linkButton(describeOrder(order), `Open ${describeOrder(order)}`, () => openOrder(order));

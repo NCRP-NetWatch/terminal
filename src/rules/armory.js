@@ -1,4 +1,5 @@
 import { agentLabel, compareText, foldText, recordCode, slugOf, textMatcher, titleCase } from "./format.js";
+import { codexImageOf } from "./codex.js";
 
 export const ARMORY_CATEGORIES = [
   { id: "ARMOR", icon: "armor", label: "ARMOR", section: "armory" },
@@ -27,7 +28,9 @@ const ARMORY_IMAGES = new Set([
   "tsunami-rasetsu"
 ]);
 
-export function armoryImageOf(name) {
+export function itemImageOf(name, category) {
+  const codex = CATEGORIES.get(category)?.codex;
+  if (codex) return codexImageOf(codex, name);
   const file = slugOf(name);
   return ARMORY_IMAGES.has(file) ? `./assets/armory/${file}.webp` : undefined;
 }
@@ -112,13 +115,14 @@ export function groupModels(items, shown) {
   })).filter((model) => model.shown.length);
 }
 
-export const DAEMON_VIEWS = [
-  ANY,
-  { value: "available", label: IN_DEPOT, match: (row) => row.item && !row.holder },
-  { value: "issued", label: "Issued", match: (row) => Boolean(row.item && row.holder) },
-  { value: "personal", label: "Personal", match: (row) => !row.item },
-  { value: "mine", label: "Yours", match: (row, userId) => row.holder === userId }
-];
+const DAEMON_VIEW = {
+  available: { value: "available", label: IN_DEPOT, match: (row) => row.item && !row.holder },
+  issued: { value: "issued", label: "Issued", match: (row) => Boolean(row.item && row.holder) },
+  personal: { value: "personal", label: "Personal", match: (row) => !row.item },
+  mine: { value: "mine", label: "Yours", match: (row, userId) => row.holder === userId }
+};
+export const DEPOT_DAEMON_VIEWS = [ANY, DAEMON_VIEW.available, DAEMON_VIEW.issued, DAEMON_VIEW.mine];
+export const RIG_VIEWS = [ANY, DAEMON_VIEW.issued, DAEMON_VIEW.personal, DAEMON_VIEW.mine];
 
 export const viewStats = (views, rows, userId) => [["On record", rows.length], ...views.filter((view) => view !== ANY).map(({ label, match }) => [label, rows.filter((row) => match(row, userId)).length])];
 

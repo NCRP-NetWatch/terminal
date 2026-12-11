@@ -3,7 +3,7 @@ export function part(root, name) {
 }
 
 export function sectionsOf(root) {
-  return Object.fromEntries([...root.querySelectorAll("[data-section]")].map((el) => [el.dataset.section, el]));
+  return Object.fromEntries([...root.querySelectorAll(":scope > [data-section]")].map((el) => [el.dataset.section, el]));
 }
 
 export function showOnly(sections, activeId) {
@@ -32,6 +32,8 @@ export const writeTo = (node) => (text) => { node.textContent = text; };
 export const columnsOf = (table) => table.tHead.rows[0].cells.length;
 export const noteRow = (text, columns) => element("tr", "", Object.assign(cell(text), { colSpan: columns }));
 export const fillRows = (bodyEl, rows, emptyText) => bodyEl.replaceChildren(...(rows.length ? rows : [noteRow(emptyText, columnsOf(bodyEl.closest("table")))]));
+export const fillGroups = (tableEl, groups, emptyText) => tableEl.replaceChildren(tableEl.tHead, ...(groups.length ? groups : [compose("tbody", "", noteRow(emptyText, columnsOf(tableEl)))]));
+export const headRow = (labels) => compose("tr", "", ...labels.map((label) => Object.assign(element("th", "", label), { scope: "col" })));
 
 export function groupHead({ label, count, icon }, tag = "div") {
   const head = element(tag, "group-head", label);
@@ -92,7 +94,8 @@ export function classify(rootEl, spec) {
   if (spec) kickerEl.after(marking(spec));
 }
 
-export const tagList =(tags) => compose("ul", "tag-list", ...tags.map((spec) => tag(spec, "li")));
+export const tagList = (tags) => compose("ul", "tag-list", ...tags.map((spec) => tag(spec, "li")));
+export const tagsOr = (tags, emptyText = "None") => tags.length ? tagList(tags) : element("span", "data-label", emptyText);
 
 export const flagSpec = (label) => ({ label, tone: "case" });
 export const flagTags = (flags) => tagList(flags.map(flagSpec));
@@ -128,13 +131,20 @@ export function stage({ title, meta, code, visual, variant }) {
   return node;
 }
 
-export const orEmpty = (nodes, text) => nodes.length ? nodes : [stage({ visual: element("p", "intro", text), variant: "plan" })];
+export const portrait = (image) => image ? [stage({ visual: itemVisual({ image }), variant: "art" })] : [];
+export const orEmpty =(nodes, text) => nodes.length ? nodes : [stage({ visual: element("p", "intro", text), variant: "plan" })];
 export const listOr = (rows, draw, emptyText) => rows.length ? draw(rows) : element("p", "form-note", emptyText);
 
 export function slot({ title, label, tone, visual, detail, count, total }) {
   const node = toned(button("", null, "slot"), tone);
   node.setAttribute("aria-label", label);
   node.append(element("strong", "", title), visual, detail, compose("span", "slot-count", element("b", "", count), total));
+  return node;
+}
+
+export function pick(title, detail, lead) {
+  const node = button("", null, "pick");
+  node.append(...[lead, element("strong", "", title), element("span", "data-label", detail)].filter(Boolean));
   return node;
 }
 
@@ -147,7 +157,7 @@ export function gauge(value, max) {
 
 export const meter = (value, max) => compose("span", "meter", gauge(value, max), element("b", "", String(value)));
 
-export const actionBar =(actions) => actions.length ? [compose("div", "action-bar", ...actions.map(([text, onClick]) => button(text, onClick)))] : [];
+export const actionBar = (actions) => actions.length ? [compose("div", "action-bar", ...actions.map(([text, onClick]) => button(text, onClick)))] : [];
 
 export function card({ label, title, description, action, onClick }) {
   const node = button("", onClick, "node-card");

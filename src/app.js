@@ -1,5 +1,5 @@
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "./config.js";
-import { NODES, NO_ACCESS, loadAccess } from "./access.js";
+import { NODES, NO_ACCESS, hostOf, loadAccess } from "./access.js";
 import { unwrap } from "./db.js";
 import { createAnnouncements } from "./announcements.js";
 import { createHome } from "./home.js";
@@ -34,6 +34,8 @@ const fullscreenButtons = terminalAppEl.querySelectorAll(".fullscreen");
 const homeViewEl = $("homeView");
 const nodeNavEl = $("nodeNav");
 const subNavEl = $("subNav");
+const subnodeNavEl = $("subnodeNav");
+const HOSTS = NODES.filter((node) => !node.parent);
 
 let access = NO_ACCESS;
 let supabaseClient;
@@ -42,9 +44,10 @@ const rpc = (name, args) => unwrap(supabaseClient.rpc(name, args));
 const dialog = createDialog($("dialog"));
 const nodeContext = {
   subNavEl,
+  subnodeNavEl,
   badgeNavEl: $("badgeNav"),
   dialog,
-  activeNodeNames: NODES.map((node) => node.label),
+  activeNodeNames: HOSTS.map((node) => node.label),
   getSupabaseClient: () => supabaseClient,
   rpc,
   getAccess: () => access,
@@ -53,12 +56,14 @@ const nodeContext = {
   text: (key, values) => access.text(key, values)
 };
 const showTexts = () => document.querySelectorAll("[data-text]").forEach((el) => { el.textContent = access.text(el.dataset.text); });
-const nodes = Object.fromEntries(NODES.map((node) => {
+for (const node of NODES) $(`${node.id}View`).querySelector(":scope > .node-title").textContent = node.label;
+const nodes = Object.fromEntries(HOSTS.map((node) => {
   const viewEl = $(`${node.id}View`);
-  viewEl.querySelector(":scope > .node-title").textContent = node.label;
-  return [node.id, { viewEl, controller: NODE_FACTORIES[node.id]({ ...nodeContext, viewEl }) }];
+  const subnodes = NODES.filter((child) => child.parent === node.id).map(({ id, icon, label }) => ({ id, icon, label, capability: `node.${id}`, node: id }));
+  return [node.id, { viewEl, controller: NODE_FACTORIES[node.id]({ ...nodeContext, viewEl, subnodes }) }];
 }));
-const home = createHome({ viewEl: homeViewEl, getAccess: nodeContext.getAccess, getController: (nodeId) => nodes[nodeId].controller, openNode: (...target) => void renderNode(...target), loadNode: (nodeId) => void loadHomeNode(nodeId) });
+const controllerOf = (nodeId) => nodeId === hostOf(nodeId) ? nodes[nodeId].controller : nodes[hostOf(nodeId)].controller.subnodes[nodeId];
+const home = createHome({ viewEl: homeViewEl, getAccess: nodeContext.getAccess, getController: controllerOf, openNode: (...target) => void renderNode(...target), loadNode: (nodeId) => void loadHomeNode(nodeId) });
 const announcements = createAnnouncements({ ...nodeContext, rootEl: part(homeViewEl, "announcements") });
 const loadedAt = new Map();
 const loading = new Map();
@@ -99,12 +104,11 @@ function clearTerminalData() {
   hideNodes();
   for (const { controller } of Object.values(nodes)) controller.reset();
   announcements.reset();
-  nodeNavEl.replaceChildren();
-  subNavEl.replaceChildren();
+  for (const navEl of [nodeNavEl, subNavEl, subnodeNavEl]) navEl.replaceChildren();
 }
 
 function renderNodeNav(activeId) {
-  renderNavButtons(nodeNavEl, [{ id: "home", label: "HOME", icon: "gatehouse" }, ...access.nodes], {
+  renderNavButtons(nodeNavEl, [{ id: "home", label: "HOME", icon: "gatehouse" }, ...access.nodes.filter((node) => !node.parent)], {
     activeId,
     onSelect: (nodeId) => nodeId === "home" ? showHome() : void renderNode(nodeId)
   });
@@ -115,7 +119,7 @@ function showHome() {
   nodeRenderRequestId += 1;
   activeNodeId = "home";
   hideNodes();
-  subNavEl.replaceChildren();
+  for (const navEl of [subNavEl, subnodeNavEl]) navEl.replaceChildren();
   home.show();
   announcements.render();
   refreshHome();
@@ -130,11 +134,12 @@ const isFresh = (id) => Date.now() - loadedAt.get(id) <= STALE_AFTER;
 
 async function loadHomeNode(nodeId) {
   const generation = sessionGeneration;
-  if (loadedAt.has(nodeId)) home.update(nodeId);
-  if (isFresh(nodeId) && !loading.has(nodeId)) return;
+  const hostId = hostOf(nodeId);
+  if (loadedAt.has(hostId)) home.update(nodeId);
+  if (isFresh(hostId) && !loading.has(hostId)) return;
   home.load(nodeId);
   try {
-    await loadData(nodeId);
+    await loadData(hostId);
     if (generation === sessionGeneration) home.update(nodeId);
   } catch (error) {
     console.error(error);
@@ -166,18 +171,19 @@ async function renderNode(nodeId, sectionId) {
   if (!access.nodes.some((node) => node.id === nodeId)) return;
 
   const requestId = ++nodeRenderRequestId;
-  const { viewEl, controller } = nodes[nodeId];
-  activeNodeId = nodeId;
+  const hostId = hostOf(nodeId);
+  const { viewEl, controller } = nodes[hostId];
+  activeNodeId = hostId;
   homeViewEl.hidden = true;
-  renderNodeNav(nodeId);
-  hideNodes(nodeId);
+  renderNodeNav(hostId);
+  hideNodes(hostId);
 
   viewEl.hidden = false;
-  controller.show(sectionId);
-  if (loadedAt.has(nodeId)) return refreshIfStale();
+  controller.show(...(hostId === nodeId ? [sectionId] : [nodeId, sectionId]));
+  if (loadedAt.has(hostId)) return refreshIfStale();
 
   try {
-    await loadData(nodeId);
+    await loadData(hostId);
     if (requestId !== nodeRenderRequestId) return;
     controller.show();
   } catch (error) {

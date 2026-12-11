@@ -62,7 +62,7 @@ export function createPurchaseRequests({ bodyEl, messageEl, getSupabaseClient, r
       return say(`Could not ${approved ? "approve" : "reject"} the budget request. ${error.message || "Try again."}`);
     }
     if (!await reloaded(load, approved && reloadBudget)) return say(RELOAD_FAILED);
-    say(approved ? `Budget request ${request.purchase_id} approved and posted.` :`Budget request ${request.purchase_id} rejected.`);
+    say(approved ? `Budget request ${request.purchase_id} approved and posted.` : `Budget request ${request.purchase_id} rejected.`);
   }
 
   async function withdrawRequest(request, withdrawButton) {

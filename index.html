@@ -42,6 +42,7 @@
           <nav id="subNav" class="sub-nav" aria-label="Node sections"></nav>
         </div>
         <div class="terminal-subsubsection-row">
+          <nav id="subnodeNav" class="sub-nav" aria-label="Subnode sections"></nav>
           <nav id="badgeNav" class="badge-nav" aria-label="Badges" hidden></nav>
         </div>
       </div>
@@ -76,26 +77,8 @@
 
     <section id="watchtowerView" hidden>
       <h1 class="node-title" data-code="RTE_03 // TRACE_ENGINE // ICE=NWSPEC"></h1>
-      <section data-section="blackwall" hidden aria-labelledby="blackwallTitle">
-        <div class="section-head">
-          <div class="section-head-title">
-            <p class="kicker">WATCHTOWER // BLACKWALL</p>
-            <h2 id="blackwallTitle" class="node-title">BLACKWALL BREACHES</h2>
-          </div>
-          <p class="intro" data-text="watchtower.blackwall"></p>
-        </div>
-        <div class="filter-bar">
-          <input class="field-search" data-part="search" name="breach_search" type="search" autocomplete="off" aria-label="Search breaches" placeholder="Search relay, agent, or notes…" />
-          <label>Show <select class="field-compact" data-part="view" name="breach_view" autocomplete="off"></select></label>
-          <button class="button-primary" type="button" data-part="add">Record breach</button>
-        </div>
-        <div class="stat-row"><dl class="stat-strip" data-part="stats" aria-live="polite"></dl></div>
-        <div class="table-wrap">
-          <table class="ledger" aria-label="Blackwall breaches" data-part="list">
-            <thead><tr><th class="ledger-fit" scope="col">Time</th><th class="ledger-fit" scope="col">Breach</th><th class="ledger-fit" scope="col">Outcome</th><th class="ledger-main" scope="col">Relay</th><th class="ledger-main" scope="col">Agents on the Wall</th><th scope="col">Notes</th><th class="ledger-fit" scope="col">Recorded By</th></tr></thead>
-          </table>
-        </div>
-      </section>
+      <datalist id="watchtowerTargetSuggestions" data-part="name-suggestions"></datalist>
+      <datalist id="watchtowerAffiliationSuggestions" data-part="affiliation-suggestions"></datalist>
       <section data-section="groups" hidden aria-labelledby="gangIntelTitle">
         <div class="section-head">
           <div class="section-head-title">
@@ -127,8 +110,6 @@
         </div>
         <div class="split-layout">
           <form class="panel" data-part="recorder-form">
-            <datalist id="watchtowerTargetSuggestions" data-part="name-suggestions"></datalist>
-            <datalist id="watchtowerAffiliationSuggestions" data-part="affiliation-suggestions"></datalist>
             <div class="table-wrap">
               <table>
                 <thead><tr><th scope="col">Name</th><th scope="col">Affiliation</th><th scope="col">Status</th><th scope="col">Sanction</th><th scope="col">Notes / Reason</th></tr></thead>
@@ -148,40 +129,6 @@
 
           <aside class="panel" aria-labelledby="watchtowerStatusKeyTitle">
             <h3 id="watchtowerStatusKeyTitle" class="block-heading">STATUS KEY</h3>
-            <dl data-part="status-key"></dl>
-          </aside>
-        </div>
-      </section>
-
-      <section data-section="deep-dive" hidden aria-labelledby="deepDiveRecorderTitle">
-        <div class="section-head">
-          <div class="section-head-title">
-            <p class="kicker">WATCHTOWER // DEEP DIVE INTAKE</p>
-            <h2 id="deepDiveRecorderTitle" class="node-title">DEEP DIVE RECORDER</h2>
-          </div>
-          <p class="intro" data-part="intro"></p>
-        </div>
-        <div class="split-layout">
-          <form class="panel" data-part="recorder-form">
-            <div class="table-wrap">
-              <table>
-                <thead><tr><th scope="col">Name</th><th scope="col">Affiliation</th><th scope="col">Status</th><th scope="col">Relay Flagged At</th><th scope="col">Sanction</th><th scope="col">Notes / Reason</th></tr></thead>
-                <tbody data-part="recorder-rows"></tbody>
-              </table>
-            </div>
-            <div class="form-actions">
-              <span class="data-label" data-part="row-count" aria-live="polite"></span>
-              <div class="button-row">
-                <button type="button" data-part="clear-rows">Clear rows</button>
-                <button type="button" data-part="add-row">Add row</button>
-                <button class="button-primary" type="submit" data-part="submit">Submit deep dive traces</button>
-              </div>
-            </div>
-            <p class="status-line" data-part="recorder-message" role="status"></p>
-          </form>
-
-          <aside class="panel" aria-labelledby="deepDiveStatusKeyTitle">
-            <h3 id="deepDiveStatusKeyTitle" class="block-heading">STATUS KEY</h3>
             <dl data-part="status-key"></dl>
           </aside>
         </div>
@@ -215,6 +162,107 @@
             <tbody data-part="body"></tbody>
           </table>
         </div>
+      </section>
+
+      <section id="wellhouseView" class="wellhouse" data-section="wellhouse" data-subnode hidden>
+        <h1 class="node-title" data-code="RTE_03A // COOLANT_WELL // TETHER=LIVE"></h1>
+        <section data-section="blackwall" data-depth="4" hidden aria-labelledby="blackwallTitle">
+          <div class="section-head">
+            <div class="section-head-title">
+              <p class="kicker">WELLHOUSE // THE WALL</p>
+              <h2 id="blackwallTitle" class="node-title">BLACKWALL BREACHES</h2>
+            </div>
+            <p class="intro" data-text="wellhouse.blackwall"></p>
+          </div>
+          <div class="filter-bar">
+            <input class="field-search" data-part="search" name="breach_search" type="search" autocomplete="off" aria-label="Search breaches" placeholder="Search relay, agent, or notes…" />
+            <label>Show <select class="field-compact" data-part="view" name="breach_view" autocomplete="off"></select></label>
+            <button class="button-primary" type="button" data-part="add">Record breach</button>
+          </div>
+          <div class="stat-row"><dl class="stat-strip" data-part="stats" aria-live="polite"></dl></div>
+          <div class="table-wrap">
+            <table class="ledger" aria-label="Blackwall breaches" data-part="list">
+              <thead><tr><th class="ledger-fit" scope="col">Time</th><th class="ledger-fit" scope="col">Breach</th><th class="ledger-fit" scope="col">Outcome</th><th class="ledger-main" scope="col">Relay</th><th class="ledger-main" scope="col">Agents on the Wall</th><th scope="col">Notes</th><th class="ledger-fit" scope="col">Recorded By</th></tr></thead>
+            </table>
+          </div>
+        </section>
+        <section data-section="codex" data-depth="1" hidden aria-labelledby="deepDiveCodexTitle">
+          <div class="section-head">
+            <div class="section-head-title">
+              <p class="kicker">WELLHOUSE // CODEX</p>
+              <h2 id="deepDiveCodexTitle" class="node-title">DEEP DIVE CODEX</h2>
+            </div>
+            <p class="intro" data-part="intro"></p>
+          </div>
+          <div class="filter-bar">
+            <nav class="sub-nav" data-part="groups" aria-label="Codex views"></nav>
+            <input class="field-search" data-part="search" name="codex_search" type="search" autocomplete="off" aria-label="Search the codex" />
+            <button class="button-primary" type="button" data-part="add" hidden></button>
+          </div>
+          <div class="stat-row"><p class="status-line" data-part="status" role="status"></p></div>
+          <div class="split-layout inspect-layout">
+            <div class="table-wrap">
+              <table class="ledger" aria-label="Deep dive codex" data-part="list"><thead data-part="head"></thead></table>
+            </div>
+            <aside class="dock"><div class="panel stack" data-part="detail"></div></aside>
+          </div>
+        </section>
+        <section data-section="daemons" data-depth="2" hidden aria-labelledby="rigTitle">
+          <div class="section-head">
+            <div class="section-head-title">
+              <p class="kicker">WELLHOUSE // RIG</p>
+              <h2 id="rigTitle" class="node-title">DAEMONS</h2>
+            </div>
+            <p class="intro" data-part="intro"></p>
+          </div>
+          <div class="filter-bar">
+            <nav class="sub-nav" data-part="groups" aria-label="Filter daemons by type"></nav>
+            <input class="field-search" data-part="search" type="search" autocomplete="off" />
+            <label>Show <select class="field-compact" data-part="view" autocomplete="off"></select></label>
+            <button class="button-primary" type="button" data-part="register" hidden>Register personal daemon</button>
+          </div>
+          <div class="stat-row">
+            <dl class="stat-strip" data-part="stats" aria-live="polite"></dl>
+            <p class="status-line" data-part="status" role="status"></p>
+          </div>
+          <div class="split-layout inspect-layout">
+            <div class="table-wrap"><table class="ledger" aria-label="Daemons agents carry" data-part="list"><thead data-part="head"></thead></table></div>
+            <aside class="dock"><div class="panel stack" data-part="detail" hidden></div></aside>
+          </div>
+        </section>
+        <section data-section="deep-dive" data-depth="3" hidden aria-labelledby="deepDiveRecorderTitle">
+          <div class="section-head">
+            <div class="section-head-title">
+              <p class="kicker">WELLHOUSE // DIVE INTAKE</p>
+              <h2 id="deepDiveRecorderTitle" class="node-title">DEEP DIVE RECORDER</h2>
+            </div>
+            <p class="intro" data-part="intro"></p>
+          </div>
+          <div class="split-layout">
+            <form class="panel" data-part="recorder-form">
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th scope="col">Name</th><th scope="col">Affiliation</th><th scope="col">Status</th><th scope="col">Relay Flagged At</th><th scope="col">Sanction</th><th scope="col">Notes / Reason</th></tr></thead>
+                  <tbody data-part="recorder-rows"></tbody>
+                </table>
+              </div>
+              <div class="form-actions">
+                <span class="data-label" data-part="row-count" aria-live="polite"></span>
+                <div class="button-row">
+                  <button type="button" data-part="clear-rows">Clear rows</button>
+                  <button type="button" data-part="add-row">Add row</button>
+                  <button class="button-primary" type="submit" data-part="submit">Submit deep dive traces</button>
+                </div>
+              </div>
+              <p class="status-line" data-part="recorder-message" role="status"></p>
+            </form>
+            <aside class="panel" aria-labelledby="deepDiveStatusKeyTitle">
+              <h3 id="deepDiveStatusKeyTitle" class="block-heading">STATUS KEY</h3>
+              <dl data-part="status-key"></dl>
+            </aside>
+          </div>
+        </section>
+        <div class="blackwall" aria-hidden="true"></div>
       </section>
     </section>
 
@@ -257,7 +305,6 @@
           <nav class="sub-nav" data-part="groups" aria-label="Filter daemons by type"></nav>
           <input class="field-search" data-part="search" type="search" autocomplete="off" />
           <label>Show <select class="field-compact" data-part="view" autocomplete="off"></select></label>
-          <button type="button" data-part="register" hidden>Register personal daemon</button>
           <button class="button-primary" type="button" data-part="add" hidden>Add daemon</button>
         </div>
         <div class="stat-row">
@@ -400,25 +447,6 @@
             <div class="field-grid" data-part="badge-fields"></div>
             <button class="button-primary" type="button" data-part="download" data-icon="download">Download badge</button>
           </section>
-        </div>
-      </section>
-      <section data-section="codex" hidden aria-labelledby="deepDiveCodexTitle">
-        <div class="section-head">
-          <div class="section-head-title">
-            <p class="kicker">SCHOOLHOUSE // CODEX</p>
-            <h2 id="deepDiveCodexTitle" class="node-title">DEEP DIVE CODEX</h2>
-          </div>
-          <p class="intro" data-part="intro"></p>
-        </div>
-        <div class="filter-bar">
-          <nav class="sub-nav" data-part="groups" aria-label="Codex views"></nav>
-          <p class="status-line" data-part="status" role="status"></p>
-        </div>
-        <div class="split-layout inspect-layout">
-          <div class="table-wrap">
-            <table class="ledger" aria-label="Deep dive codex" data-part="list"><thead data-part="head"></thead></table>
-          </div>
-          <aside class="dock"><div class="panel stack" data-part="detail"></div></aside>
         </div>
       </section>
       <section data-section="documents" hidden aria-labelledby="documentsTitle">

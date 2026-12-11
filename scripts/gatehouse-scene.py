@@ -1,4 +1,4 @@
-﻿import math, re
+import math, re
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -310,6 +310,50 @@ def watchtower(b):
     )
 
 
+RIM, CURB_TOP, PYLON, BEAM, HUB = 20, 10, 27, 60, 70
+
+
+def mouth(b, r=RIM, z=CURB_TOP):
+    return route(*octagon(b.cu, b.cv, r * b.s, z * b.s), close=True)
+
+
+def wellhouse(b):
+    s, cu, cv = b.s, b.cu, b.cv
+    ring = lambda r, z0, z1, top=BLUSH: tier(cu, cv, r * s, z0 * s, z1 * s, top, 5)[1]
+    pylons = [[b.box(u - w, u + w, v - w, v + w, z0, z1) for w, z0, z1 in ((6, 3, 12), (4, 12, BEAM - 3), (5.5, BEAM - 3, BEAM + 3))] for u, v in ((-PYLON, PYLON), (PYLON, -PYLON))]
+    beam = b.line((-PYLON, PYLON, BEAM), (PYLON, -PYLON, BEAM))
+    tether = b.line((0, 0, HUB - 8), (0, 0, CURB_TOP + 1))
+    (wx, wy), r = b.p(0, 0, HUB), 8 * s
+    spokes = "".join(f"M{n(wx - r * math.cos(a))} {n(wy - r * math.sin(a))}L{n(wx + r * math.cos(a))} {n(wy + r * math.sin(a))}" for a in (math.radians(d) for d in (0, 60, 120)))
+    return (
+        ring(44, 0, 3, LEDGE),
+        ring(36, 3, CURB_TOP),
+        stroke(burst(cu, cv, (RIM + 2) * s, 33 * s, 24, CURB_TOP * s), "#0f4a52", 1.2),
+        path(mouth(b), f'fill="{OUT}" stroke="{OUT}" stroke-width="2.6"'),
+        g('clip-path="url(#wellMouth)"', stroke("".join(mouth(b, r, z) for r, z in ((16, 2), (12, -6), (8, -14))), CYAN, 1, ' opacity="0.45"')),
+        stroke(mouth(b, RIM + 0.8), GLINT, 1.2, ' opacity="0.75"'),
+        *(solid(*boxes, edge=5) + scan(*boxes) for boxes in pylons),
+        bright("".join(b.line((u, v, z), toward((u, v), (0, 0), 3.6) + (z,)) for u, v in ((-PYLON, PYLON), (PYLON, -PYLON)) for z in (24, 36)), 1.4),
+        outline(beam, 10) + stroke(beam, BLUSH, 5) + dark(beam, 1),
+        outline(tether, 4) + stroke(tether, STEEL, 1.6),
+        circle(wx, wy, r, f'fill="{DEEP}" stroke="{OUT}" stroke-width="3.4"'),
+        stroke(spokes, STEEL, 1.2),
+        circle(wx, wy, r - 1.8, f'fill="none" stroke="{CYAN}" stroke-width="1"'),
+        circle(wx, wy, 2, f'fill="{BLUSH}" stroke="{OUT}" stroke-width="1.2"'),
+        antenna(b.line((0, 0, HUB + r / s), (0, 0, HUB + 24)), b.p(0, 0, HUB + 25), 3),
+    )
+
+
+def abyss(b):
+    x, y = b.p(0, 0, CURB_TOP)
+    tether = b.line((0, 0, HUB - 8), (0, 0, CURB_TOP + 1))
+    pit = f'<clipPath id="wellMouth"><path d="{mouth(b)}"/></clipPath>'
+    return pit, g('class="well"',
+        g('class="blackwall" clip-path="url(#wellMouth)"', ellipse(x, y + 5 * b.s, RIM * 1.25 * b.s, RIM * 0.72 * b.s, 'fill="url(#abyss)"')),
+        g('fill="none" style="--travel: -8"', stroke(tether, GLINT, 1.6, ' class="jet" stroke-linecap="round" stroke-dasharray="2 6"')),
+    )
+
+
 PLAZA = 56
 
 
@@ -465,40 +509,6 @@ def burst(cu, cv, r0, r1, rays, z=0):
     return "".join(route(*((cu + s * math.cos(a), cv + s * math.sin(a), z) for s in (r0, r1))) for a in (2 * math.pi * i / rays for i in range(rays)))
 
 
-def sheet(cu, cv, r, z):
-    d = route(*octagon(cu, cv, r, z), close=True)
-    return path(d, f'fill="{DEEP}"') + path(d, f'fill="{CYAN}" fill-opacity="0.2"') + path(d, 'fill="url(#nodeScan)" opacity="0.5"')
-
-
-def fountain(cu, cv, pool=37, rise=10, crown=45, needle=64):
-    stem = [tier(cu, cv, r, z0, z1, edge=4) for r, z0, z1 in ((12, rise, rise + 4), (9, rise + 4, rise + 8), (5, rise + 8, crown - 6), (8, crown - 6, crown - 4), (16, crown - 4, crown), (4, crown, crown + 5))]
-    lo, hi = (octagon(cu, cv, 5, z) for z in (rise + 8, crown - 6))
-    flutes = "".join(route(*(tuple((a + b) / 2 for a, b in zip(ring[i], ring[i + 1])) for ring in (lo, hi))) for i in (3, 4, 5))
-    (x, y), (tx, ty) = at(cu, cv, crown + 5), at(cu, cv, needle)
-    mast, parts = f"M{n(x)} {n(y)}V{n(ty)}", [markup for _, markup in stem]
-    art = (
-        *(markup for _, markup in (tier(cu, cv, 47, 0, 3, LEDGE), tier(cu, cv, 42, 3, rise))),
-        sheet(cu, cv, pool, rise),
-        stroke(burst(cu, cv, 15, pool - 4, 16, rise), CYAN, 1.2, ' opacity="0.22"'),
-        *parts[:3],
-        dark(flutes, 1.2),
-        *parts[3:5],
-        sheet(cu, cv, 12, crown),
-        parts[5],
-        antenna(mast, (tx, ty - 2), 3),
-    )
-    spokes = [(math.cos(a), math.sin(a)) for a in (math.radians(22.5 + 45 * i) for i in range(8))]
-    arc = lambda c, s: "M{} {}Q{} {} {} {}".format(*map(n, (*at(cu + 16 * c, cv + 16 * s, crown), *at(cu + 30 * c, cv + 30 * s, crown + 12), *at(cu + 33 * c, cv + 33 * s, rise))))
-    spray = lambda front: "".join(arc(c, s) for c, s in spokes if (c + s < 0) == front)
-    jets = lambda front: g('fill="none" style="--travel: -8"', stroke(spray(front), CYAN, 1, ' opacity="0.35"'), stroke(spray(front), GLINT, 1.6, ' class="jet" stroke-linecap="round" stroke-dasharray="2 6"'))
-    (wx, wy), r = at(cu, cv, rise), pool * 0.85 * math.sqrt(2)
-    silhouette = path("".join(hull for hull, _ in stem), 'fill="#000" stroke="#000" stroke-width="4"') + stroke(mast, "#000", 7)
-    hidden = f'<mask id="spout"><rect x="{n(wx - 2 * r)}" y="{n(ty - 20)}" width="{n(4 * r)}" height="{n(wy - ty + 2 * r)}" fill="#fff"/>{silhouette}</mask>'
-    ripples = "".join(ellipse(wx, wy, r, r / 2, f'class="ripple" style="--lag: {i}" vector-effect="non-scaling-stroke"') for i in range(3))
-    layer = g('class="fountain"', g('mask="url(#spout)"', g(f'fill="none" stroke="{CYAN}" stroke-width="1.2" opacity="0.7"', ripples), jets(False)), jets(True))
-    return art, hidden, layer
-
-
 def seal(cu, cv, r=44, k=0.14, rays=48):
     (x, y), q = at(cu, cv), math.sqrt(2)
     globe = find("shield-globe").find("s:circle", NS)
@@ -524,7 +534,7 @@ HORIZON = at(GU + REACH, GU + REACH)[1] - 12
 CELL, FAR, WALL, FADE = 2 * REACH / 3, 2400, 320, 300
 ROAD, SLOTS = 2 * LANE, (180, 330, 480)
 CURB = 2 - ROAD - WALK
-FOUNTAIN, SQUARE, VERGE = 41, 62, -ROAD - 10
+WELLSPOT, SQUARE, VERGE = 41, 62, -ROAD - 10
 
 
 def flip(side, point):
@@ -547,6 +557,10 @@ NODES = [site(*plot) for plot in (
     ("depot", depot, 1, 0, (58, 37), 0.96, "v"),
     ("schoolhouse", schoolhouse, 1, 2, (44, 44)),
 )]
+WELL = B(WELLSPOT, WELLSPOT, 1)
+SUBNODES = [("wellhouse", wellhouse, "watchtower", WELL)]
+HOST = {node: (side, slot) for node, _, side, slot, _, _ in NODES}
+SITES = [(node, draw, side, b) for node, draw, side, _, _, b in NODES] + [(node, draw, HOST[host][0], b) for node, draw, host, b in SUBNODES]
 
 
 def points(markup):
@@ -572,11 +586,15 @@ def convex(pts):
     return chain(pts) + chain(pts[::-1])
 
 
-def link(index, node, side, slot, size, b):
+def offset(side, slot):
     mates = sorted(other for _, _, near, other, _, _ in NODES if near == side)
-    off = LANE * (2 * mates.index(slot) - len(mates) + 1) / max(len(mates) - 1, 1)
-    inset, (cu, cv) = min(size) - 8, flip(side, (b.cu, b.cv))
-    points = [flip(side, q) for q in ((GU, GU), (GU, GU + off), (cu + inset, GU + off), (cu + inset, cv + inset), (cu, cv))]
+    return LANE * (2 * mates.index(slot) - len(mates) + 1) / max(len(mates) - 1, 1)
+
+
+def link(index, node, side, off, corner, b):
+    cu, cv = flip(side, (b.cu, b.cv))
+    ku, kv = corner(cu, cv)
+    points = [flip(side, q) for q in ((GU, GU), (GU, GU + off), (ku, GU + off), (ku, kv), (cu, cv))]
     corners = [at(*q) for q in points]
     travel = sum(math.dist(p, q) for p, q in zip(corners, corners[1:]))
     use = lambda attrs: f'<use href="#lane-{node}" {attrs}/>'
@@ -609,9 +627,11 @@ def band(points, half):
 
 
 def walks(lo, hi):
-    for _, _, side, _, _, b in NODES:
+    for _, _, side, b in SITES:
         start, (cu, cv) = flip(side, tuple(min(max(c, lo), hi) for c in (b.cu, b.cv))), flip(side, (b.cu, b.cv))
-        yield [flip(side, q) for q in dict.fromkeys((start, (cu, start[1]), (cu, cv)))]
+        points = [flip(side, q) for q in dict.fromkeys((start, (cu, start[1]), (cu, cv)))]
+        if len(points) > 1:
+            yield points
 
 
 def edging(lo, hi, off=10):
@@ -645,7 +665,7 @@ def grounds(lamps, mesh=CELL / 3, near=-450):
         *(path(d, f'fill="{PAVE}" fill-rule="evenodd"') for d in paved),
         stroke(square(q0 + WALK, q1 - WALK) + square(c0 + WALK, c1 - WALK), CYAN, 1.2, ' stroke-dasharray="6 4" opacity="0.35"'),
         seal(*((c0 + c1) / 2,) * 2),
-        glow((FOUNTAIN, FOUNTAIN), 110),
+        glow((WELLSPOT, WELLSPOT), 110),
         path("".join(band(span, ROAD) for span in spans), f'fill="#0f1b2a" stroke="{DIM}" stroke-width="1.5"'),
         stroke("".join(route(*span) for span in spans), CYAN, 1.2, ' stroke-dasharray="9 11" opacity="0.3"'),
         *(glow(along(side, t, LANE), 26) for side in (0, 1) for t in lamps),
@@ -678,10 +698,12 @@ def mask(key, gradient, top, height):
     return f'<mask id="{key}" maskUnits="userSpaceOnUse" x="{OX - FAR}" y="{n(top)}" width="{2 * FAR}" height="{n(height)}"><rect x="{OX - FAR}" y="{n(top)}" width="{2 * FAR}" height="{n(height)}" fill="url(#{gradient})"/></mask>'
 
 
-q0, q1 = FOUNTAIN - SQUARE, FOUNTAIN + SQUARE
+q0, q1 = WELLSPOT - SQUARE, WELLSPOT + SQUARE
 c0, c1 = q1 - 8, GU - REACH + 8
-links = [link(index, node, side, slot, size, b) for index, (node, _, side, slot, size, b) in enumerate(NODES)]
-buildings = [(node, b, "".join(draw(b))) for node, draw, _, _, _, b in NODES]
+links = [link(index, node, side, offset(side, slot), lambda cu, cv, inset=min(size) - 8: (cu + inset, cv + inset), b) for index, (node, _, side, slot, size, b) in enumerate(NODES)]
+links += [link(len(NODES) + index, node, HOST[host][0], offset(*HOST[host]), lambda cu, cv: (along(0, sum(SLOTS[:2]) / 2)[0], cv), b) for index, (node, _, host, b) in enumerate(SUBNODES)]
+buildings = [(node, b, "".join(draw(b))) for node, draw, _, b in SITES]
+pit, well = abyss(WELL)
 home = "".join(gatehouse(G))
 access = "".join(g('class="access-point" opacity="0.6" stroke-linejoin="round"', *access_point(B(*along(side, sum(SLOTS[:2]) / 2, REACH + 36)))) for side in (0, 1))
 core = access + home + "".join(markup for *_, markup in buildings) + "".join(group for _, group in links)
@@ -695,8 +717,7 @@ lamps = [t for t in range(32, reach, 64) if inside(0, t, ROAD + 4)]
 scenery = [(shrub if i % 2 else palm)(along(side, t, VERGE)) for side in (0, 1) for i, t in enumerate(range(40, reach, 28)) if clear(side, t) and inside(side, t, VERGE)]
 scenery += [lamp(along(side, t, ROAD + 4), 36, flip(side, (0, -12))) for side in (0, 1) for t in lamps]
 scenery += [mass for spot in ((q0 + 10, q1 - 10), (q1 - 10, q0 + 10)) for mass in planter(spot)] + [*edging(q0 + WALK / 2, q1 - WALK / 2)]
-basin, hidden, spring = fountain(FOUNTAIN, FOUNTAIN)
-masses = [((GU, GU), g('class="home" stroke-linejoin="round"', home)), ((FOUNTAIN, FOUNTAIN), g('class="basin" stroke-linejoin="round"', *basin))]
+masses = [((GU, GU), g('class="home" stroke-linejoin="round"', home))]
 masses += [((b.cu, b.cv), g(f'class="building" data-node="{node}" stroke-linejoin="round"', markup)) for node, b, markup in buildings]
 masses += [(spot, g(f'opacity="{n(fog(*spot))}" stroke-linejoin="round"', *markup)) for spot, markup in scenery]
 walls = g('class="data-wall" mask="url(#reach)" stroke-linejoin="round"', *data_wall((GU - REACH, GU + REACH), (edge, GU + REACH)), *data_wall((GU + REACH, GU - REACH), (GU + REACH, edge)))
@@ -710,7 +731,8 @@ svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="{x} {y} {w} {h}" pres
     <radialGradient id="pool"><stop offset="0" stop-color="#5fb8ff" stop-opacity="0.45"/><stop offset="1" stop-color="#5fb8ff" stop-opacity="0"/></radialGradient>
     <radialGradient id="lampGlow"><stop offset="0" stop-color="#fff" stop-opacity="0.8"/><stop offset="1" stop-color="{CYAN}" stop-opacity="0"/></radialGradient>
     <linearGradient id="cone" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{CYAN}" stop-opacity="0.5"/><stop offset="1" stop-color="{IRIS}" stop-opacity="0.06"/></linearGradient>
-    {hidden}
+    <radialGradient id="abyss"><stop offset="0" stop-color="{RED}" stop-opacity="0.95"/><stop offset="0.55" stop-color="{RED}" stop-opacity="0.4"/><stop offset="1" stop-color="{RED}" stop-opacity="0"/></radialGradient>
+    {pit}
     <pattern id="nodeScan" width="900" height="20" patternUnits="userSpaceOnUse"><rect y="3" width="900" height="8" fill="#e5868c" opacity="0.28"/><path d="M0 2H900M0 12H900" stroke="#0f5a63" stroke-width="1.4" stroke-opacity="0.35"/></pattern>
     <filter id="projection" filterUnits="userSpaceOnUse" x="{n(x - FADE)}" y="{y}" width="{n(w + 2 * FADE)}" height="{h + FADE}" color-interpolation-filters="sRGB"><feColorMatrix values="0.2126 0.7152 0.0722 0 0 0.2126 0.7152 0.0722 0 0 0.2126 0.7152 0.0722 0 0 0 0 0 1 0"/><feComponentTransfer><feFuncR type="linear" slope="1.1"/><feFuncG type="linear" slope="1.1"/><feFuncB type="linear" slope="1.1"/></feComponentTransfer><feColorMatrix values="0.393 0.769 0.189 0 0 0.349 0.686 0.168 0 0 0.272 0.534 0.131 0 0 0 0 0 1 0"/><feColorMatrix type="hueRotate" values="165"/><feColorMatrix type="saturate" values="4"/></filter>
     {bars("bars5", 5, 1)}{bars("bars23", 23, 9, 0.1)}{bars("bars37", 37, 14, 0.1)}
@@ -726,7 +748,7 @@ svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="{x} {y} {w} {h}" pres
   <g class="grounds" mask="url(#floor)">{"".join(grounds(lamps))}</g>
   <g class="links" fill="none" stroke-linecap="round" stroke-linejoin="round">{"".join(group for _, group in links)}</g>
   <g filter="url(#projection)">{art}</g>
-  {spring}
+  {well}
   <g class="halos">{halos}</g>
 </svg>
 """

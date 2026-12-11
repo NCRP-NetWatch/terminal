@@ -169,5 +169,28 @@ def gatehouse():
     return svg(body)
 
 
-for name, build in (("watchtower", watchtower), ("command", command), ("logistics", depot), ("schoolhouse", schoolhouse), ("gatehouse", gatehouse)):
+def wellhouse():
+    b = I(24, 35, 0.35)
+    seg = lambda *q: b.pts(*q)
+    ring = lambda r, z: [(r * math.cos(a), r * math.sin(a), z) for a in (math.radians(22.5 + 45 * i) for i in range(8))]
+
+    def prism(r, z0, z1):
+        lo, hi = ring(r, z0), ring(r, z1)
+        faces = "".join(poly(seg(lo[i], lo[i + 1], hi[i + 1], hi[i]), f'fill="#000" fill-opacity="{o}" stroke-width="1.1"') for i, o in ((3, 0.45), (4, 0.3), (5, 0.2)))
+        return poly(seg(*hi), 'fill="#000" fill-opacity="0.75" stroke-width="1.1"') + faces, seg(*hi[6:], *hi[:4], *lo[3:7])
+
+    pylons = [b.box(u - 5, u + 5, v - 5, v + 5, 3, 60) for u, v in ((-27, 27), (27, -27))]
+    body = occlude(prism(44, 0, 3), prism(36, 3, 10), *((solid(box), box["hull"]) for box in pylons))
+    body += poly(seg(*ring(20, 10)), 'fill="#000" fill-opacity="0.9" stroke-width="1"')
+    wx, wy = b.p(0, 0, 70)
+    body += lines('stroke-width="1.8"', seg((-27, 27, 60), (27, -27, 60)))
+    body += lines('stroke-width="1.1"', f"{xy(wx, wy + 2.8)} {xy(*b.p(0, 0, 10))}", f"{xy(wx, wy - 2.8)} {xy(wx, 1.8)}")
+    body += f'  <circle cx="{n(wx)}" cy="{n(wy)}" r="2.8" fill="#000" fill-opacity="0.45" stroke-width="1.1" />\n'
+    body += f'  <circle cx="{n(wx)}" cy="1.4" r="1" fill="#000" stroke="none" />\n'
+    body += lines('stroke-width="0.8" opacity="0.6"', *(seg((u - 5, v - 5, z), (u + 5, v - 5, z)) for u, v in ((-27, 27), (27, -27)) for z in (24, 38)))
+    body += lines('stroke-width="0.6" opacity="0.5"', "3,8 8,8", "3,11 6,11", "40,40 45,40", "42,43 45,43")
+    return svg(body)
+
+
+for name, build in (("watchtower", watchtower), ("command", command), ("logistics", depot), ("schoolhouse", schoolhouse), ("gatehouse", gatehouse), ("wellhouse", wellhouse)):
     open(OUT / f"{name}.svg", "w", encoding="utf-8", newline="\n").write(build())

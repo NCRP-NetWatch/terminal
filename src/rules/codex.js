@@ -1,6 +1,7 @@
-import { compareText, foldText } from "./format.js";
+import { compareText, foldText, slugOf } from "./format.js";
 
 const CHOICE_TYPES = new Set(["select", "flag", "ref"]);
+const CODEX_IMAGES = new Set(["daemon/bastion", "daemon/custodian", "daemon/frost", "daemon/ghost", "daemon/pyre", "daemon/rot", "daemon/swarm", "daemon/volt"]);
 const byOrder = (a, b) => a.sort_order - b.sort_order || compareText(a.name ?? a.kind, b.name ?? b.kind);
 const finder = (list, key = "name") => (value) => list.find((entry) => foldText(entry[key]) === foldText(value));
 
@@ -23,7 +24,12 @@ export const loadCodex = async (rpc, allowed) => createCodex(allowed ? await rpc
 
 export const specOf = (kind, key) => kind.fields.find((field) => field.key === key) ?? kind.backs.find((back) => back.key === key);
 
-export function refLabel(codex, kind, name) {
+export function codexImageOf(kind, name) {
+  const key = `${kind}/${slugOf(name)}`;
+  return CODEX_IMAGES.has(key) ? `./assets/codex/${key}.webp` : undefined;
+}
+
+function refLabel(codex, kind, name) {
   const subtitle = codex.kind(kind)?.subtitle;
   const value = subtitle && codex.entry(kind, name)?.[subtitle];
   return value ? `${name} · ${value}` : name ?? "";
@@ -34,6 +40,8 @@ const choicesOf = (codex, field) => field.type === "ref" ? codex.entries(field.r
 export const valueLabel = (codex, field, entry) => CHOICE_TYPES.has(field.type)
   ? choicesOf(codex, field).find((choice) => String(choice.value) === String(entry[field.key]))?.label ?? String(entry[field.key] ?? "")
   : String(entry[field.key] ?? "");
+
+export const codexSearchFields = (codex, kind, entry) => [entry.name, ...[...kind.fields, ...kind.backs].flatMap((field) => field.type === "names" ? entry[field.key] ?? [] : [valueLabel(codex, field, entry)])];
 
 export function groupsOf(codex, kind) {
   const field = kind.fields.find((spec) => spec.group);

@@ -1,9 +1,12 @@
 export const NODES = [
   { id: "command", icon: "command", code: "NODE-0X", title: "COMMAND" },
   { id: "watchtower", icon: "watchtower", code: "NODE-01", title: "WATCHTOWER" },
+  { id: "wellhouse", icon: "wellhouse", code: "NODE-01A", title: "WELLHOUSE", parent: "watchtower" },
   { id: "depot", icon: "logistics", code: "NODE-02", title: "DEPOT" },
   { id: "schoolhouse", icon: "schoolhouse", code: "NODE-03", title: "SCHOOLHOUSE" }
 ].map((node) => ({ ...node, label: `${node.code}-${node.title}` }));
+
+export const hostOf = (id) => NODES.find((node) => node.id === id)?.parent ?? id;
 
 export const NO_ACCESS = createAccess({});
 
@@ -24,7 +27,7 @@ function createAccess(record) {
     can,
     clearance: (capability) => record.clearances?.[capability] ?? null,
     text: (key, values = {}) => (record.texts?.[key] ?? "").replace(/\{(\w+)\}/g, (token, name) => values[name] ?? token),
-    nodes: NODES.filter((node) => can(`node.${node.id}`))
+    nodes: NODES.filter((node) => can(`node.${node.id}`) && can(`node.${hostOf(node.id)}`))
   });
 }
 

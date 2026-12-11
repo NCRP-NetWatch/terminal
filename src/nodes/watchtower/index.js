@@ -1,24 +1,22 @@
 import { createSectionSwitcher } from "../../ui/navigation.js";
 import { keyList, part, sectionsOf, tag } from "../../ui/dom.js";
 import { RELOAD_FAILED, reloadIfRefused, reloaded, rowsIf, unwrap } from "../../db.js";
-import { DEEP_DIVE, createCodeBook, createStatusRegistry, prepareTargets } from "../../rules/watchtower.js";
+import { createCodeBook, createStatusRegistry, prepareTargets } from "../../rules/watchtower.js";
 import { createCodex, loadCodex } from "../../rules/codex.js";
 import { choices } from "../../rules/format.js";
 import { createTraceRecorder } from "./recorder.js";
 import { createWatchtowerDatabase } from "./database.js";
 import { createGangIntel } from "./groups.js";
-import { createBreachLog } from "./breaches.js";
+import { createWellhouse } from "../wellhouse/index.js";
 
 const SECTIONS = [
-  { id: "blackwall", icon: "blackwall", label: "BLACKWALL BREACHES", capability: "watchtower.record" },
-  { id: "deep-dive", icon: "deep-dive", label: "DEEP DIVE RECORDER", capability: "watchtower.record" },
   { id: "groups", icon: "groups", label: "GANG INTELLIGENCE", capability: "watchtower.view" },
   { id: "recorder", icon: "recorder", label: "TRACE RECORDER", capability: "watchtower.record" },
   { id: "database", icon: "database", label: "TRACE DATABASE", capability: "watchtower.view" }
 ];
 const TONES = choices([["neutral", "Gray"], ["case", "Cyan"], ["warning", "Amber"], ["danger", "Red"]]);
 
-export function createWatchtowerNode({ viewEl, subNavEl, dialog, getSupabaseClient, rpc, getAccess, can, clearance, text }) {
+export function createWatchtowerNode({ viewEl, subNavEl, subnodeNavEl, subnodes, dialog, getSupabaseClient, rpc, getAccess, can, clearance, text }) {
   const sections = sectionsOf(viewEl);
   const statusKeyEls = viewEl.querySelectorAll('[data-part="status-key"]');
   const suggestionLists = {
@@ -29,6 +27,8 @@ export function createWatchtowerNode({ viewEl, subNavEl, dialog, getSupabaseClie
   let statuses = createStatusRegistry();
   let codes = createCodeBook();
   let codex = createCodex();
+  let inner;
+  const getStatuses = () => statuses;
   const getCodes = () => codes;
   const getCodex = () => codex;
   const canControl = () => can("watchtower.control");
@@ -57,11 +57,13 @@ export function createWatchtowerNode({ viewEl, subNavEl, dialog, getSupabaseClie
 
   async function load() {
     const id = ++loadId;
-    const [statusRows, codeRows, rows, groupRows, breachRows, agentRows, nextCodex] = await Promise.all([
+    const deep = can("node.wellhouse");
+    const [statusRows, codeRows, rows, groupRows, breachRows, agentRows, items, daemonRows, nextCodex] = await Promise.all([
       ...[["watchtower_statuses", "code, tone, description, notice, sort_order, is_default"], ["watchtower_codes", "category, code, label, tone, sort_order"]]
         .map(([name, columns]) => rowsIf(can("watchtower.view") || can("watchtower.record"), () => unwrap(getSupabaseClient().from(name).select(columns)))),
       ...["watchtower_targets", "watchtower_groups"].map((name) => rowsIf(can("watchtower.view"), () => rpc(name))),
-      ...["watchtower_breaches", "watchtower_agents"].map((name) => rowsIf(can("watchtower.record"), () => rpc(name))),
+      ...["watchtower_breaches", "watchtower_agents"].map((name) => rowsIf(deep && can("watchtower.record"), () => rpc(name))),
+      ...["armory_items", "armory_daemons"].map((name) => rowsIf(deep && can("armory.view"), () => rpc(name))),
       loadCodex(rpc, can("codex.view"))
     ]);
     if (id !== loadId) return;
@@ -71,11 +73,9 @@ export function createWatchtowerNode({ viewEl, subNavEl, dialog, getSupabaseClie
     setStatuses(statusRows);
     intel.setData(groupRows, targets);
     database.setData(targets, { affiliation: intel.names() });
-    breaches.setData(breachRows, agentRows);
-    for (const [id, recorder] of Object.entries(recorders)) {
-      part(sections[id], "intro").textContent = text(`watchtower.${id}`, { status: statuses.defaultCode || "the default status" });
-      recorder.refresh();
-    }
+    part(sections.recorder, "intro").textContent = text("watchtower.recorder", { status: statuses.defaultCode || "the default status" });
+    recorder.refresh();
+    wellhouse.setData({ breachRows, agentRows, items, daemonRows });
   }
 
   async function runRpc(name, args, onResult = () => {}) {
@@ -86,7 +86,7 @@ export function createWatchtowerNode({ viewEl, subNavEl, dialog, getSupabaseClie
   function openGroup(group) {
     dialog.close();
     intel.reveal(group.id);
-    switcher.show(subNavEl, "groups");
+    show("groups");
     intel.focus();
   }
 
@@ -109,7 +109,7 @@ export function createWatchtowerNode({ viewEl, subNavEl, dialog, getSupabaseClie
     rootEl: sections.database,
     dialog,
     suggestionLists,
-    getStatuses: () => statuses,
+    getStatuses,
     getCodes,
     can,
     clearance,
@@ -130,7 +130,7 @@ export function createWatchtowerNode({ viewEl, subNavEl, dialog, getSupabaseClie
     can,
     clearance,
     text,
-    getStatuses: () => statuses,
+    getStatuses,
     getCodes,
     openTarget: database.openTarget,
     targetLink: database.targetLink,
@@ -138,22 +138,22 @@ export function createWatchtowerNode({ viewEl, subNavEl, dialog, getSupabaseClie
     updateTarget,
     write: runRpc
   });
-  const recorders = Object.fromEntries([["recorder", null], ["deep-dive", DEEP_DIVE]].map(([id, method]) => [id, createTraceRecorder({
-    rootEl: sections[id],
-    method,
-    findRecord: database.findByName,
-    getStatuses: () => statuses,
-    getCodex,
-    canLookup: () => can("watchtower.view"),
-    onSubmitTraceBatch: submitTraceBatch
-  })]));
-  const breaches = createBreachLog({ rootEl: sections.blackwall, dialog, can, text, getCodes, getCodex, getUserId: () => getAccess().userId, write: runRpc });
+  const recorder = createTraceRecorder({ rootEl: sections.recorder, findRecord: database.findByName, getStatuses, getCodex, canLookup: () => can("watchtower.view"), onSubmitTraceBatch: submitTraceBatch });
+  const wellhouse = createWellhouse({ rootEl: sections.wellhouse, navEl: subnodeNavEl, dialog, rpc, getAccess, can, clearance, text, getStatuses, getCodes, getCodex, findRecord: database.findByName, write: runRpc, reload: load, submitTraceBatch });
   const switcher = createSectionSwitcher({
     sections,
-    items: SECTIONS,
+    items: [...SECTIONS, ...subnodes],
     can, clearance,
-    onShow: (id) => (id === "groups" ? intel.render : recorders[id]?.ensureRows)?.()
+    onShow: (id) => {
+      if (id === "wellhouse") return wellhouse.show(inner);
+      wellhouse.hide();
+      ({ groups: intel.render, recorder: recorder.ensureRows })[id]?.();
+    }
   });
+  const show = (id, section) => {
+    inner = section;
+    switcher.show(subNavEl, id);
+  };
 
   return {
     load,
@@ -163,12 +163,14 @@ export function createWatchtowerNode({ viewEl, subNavEl, dialog, getSupabaseClie
       codes = createCodeBook();
       codex = createCodex();
       database.setData([]);
-      breaches.reset();
       intel.reset();
-      for (const recorder of Object.values(recorders)) recorder.clear();
+      recorder.clear();
+      wellhouse.reset();
       switcher.reset();
     },
     pending: switcher.pending,
-    show: (id) => switcher.show(subNavEl, id)
+    subnodes: { wellhouse: { pending: wellhouse.pending } },
+    show,
+    hide: wellhouse.hide
   };
 }

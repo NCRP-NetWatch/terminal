@@ -84,7 +84,7 @@ export const SANCTION_VALUES = Object.freeze([
   { sanction: "ARREST", total: "Time in prison", describe: (minutes) => plural(Number(minutes), "minute"), field: rangeField("minutes", "Minutes in prison", "Minutes", 1, 1440, formatCount) }
 ]);
 export const MAX_TRACE_BATCH = 30;
-export const NOTE_MAX_LENGTH = 1000;
+const NOTE_MAX_LENGTH = 1000;
 
 export const reportedAffiliation = (note) => note.details.affiliation ?? "";
 

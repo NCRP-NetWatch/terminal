@@ -119,7 +119,7 @@ export function createPurchaseForm({ rootEl, activeNodeNames, rpc, isFinanceUser
     resetForm();
     const approved = result.final_status === "APPROVED";
     if (!await reloaded(reloadPurchaseRequests, approved && reloadBudget)) return RELOAD_FAILED;
-    return approved ? `Budget request ${purchaseId} approved and posted automatically.` :`Budget request ${purchaseId} submitted for FINANCE approval.`;
+    return approved ? `Budget request ${purchaseId} approved and posted automatically.` : `Budget request ${purchaseId} submitted for FINANCE approval.`;
   }
 
   function buildFinanceEntry(action, amount, reason) {

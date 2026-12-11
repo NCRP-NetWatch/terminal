@@ -13,6 +13,7 @@ export function renderNavButtons(navEl, items, { activeId, onSelect }) {
       onSelect(item.id);
     });
     if (item.icon) node.dataset.icon = item.icon;
+    if (item.node) node.dataset.node = item.node;
     mark(node, item.id === activeId);
     return node;
   }));
@@ -53,14 +54,14 @@ export function createPicker({ keyOf, onPick }) {
 export function createSectionSwitcher({ sections, items, can, clearance, getCount = () => 0, onShow }) {
   let active;
   const held = (item) => [item.capability].flat().filter(can);
-  const available = () => items.filter((item) => held(item).length).sort((a, b) => compareText(a.label, b.label));
+  const available = () => items.filter((item) => held(item).length).sort((a, b) => Boolean(a.node) - Boolean(b.node) || compareText(a.label, b.label));
 
   function select(id) {
     const options = available();
     const item = options.find((option) => option.id === id) ?? options[0];
     active = item?.id;
     showOnly(sections, active);
-    if (item) classify(sections[active], strictest(held(item).map(clearance)));
+    if (item && !item.node) classify(sections[active], strictest(held(item).map(clearance)));
     onShow(active);
   }
 

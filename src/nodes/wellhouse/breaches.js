@@ -1,4 +1,4 @@
-import { cell, columnsOf, compose, countStrip, element, linkButton, noteRow, part, rowGroup, tag, toned } from "../../ui/dom.js";
+import { cell, columnsOf, compose, countStrip, element, fillGroups, linkButton, part, rowGroup, tag, toned } from "../../ui/dom.js";
 import { setOptions } from "../../ui/fields.js";
 import { removalForm } from "../../ui/forms.js";
 import { getWorldDateLabel, getWorldTimeLabel } from "../../rules/dates.js";
@@ -36,7 +36,7 @@ export function createBreachLog({ rootEl, dialog, can, text, getCodes, getCodex,
   const save = (breach) => ({ relay, outcome: code, agents: chosen, text }) => write("watchtower_breach_save", { p_id: breach?.id ?? null, p_relay: relay, p_outcome: code, p_agents: chosen, p_notes: text, p_seen: breach?.updated_at ?? null });
 
   function openBreach(breach) {
-    const form = dialog.form({ submitLabel: breach ? "Save breach" : "Record breach", note: breach ? "" : text("watchtower.blackwall.record"), fields: fields(breach), run: save(breach) });
+    const form = dialog.form({ submitLabel: breach ? "Save breach" : "Record breach", note: breach ? "" : text("wellhouse.blackwall.record"), fields: fields(breach), run: save(breach) });
     if (!breach || !can("watchtower.control")) return dialog.open({ kicker, title: breach ? breachCode(breach) : "Record breach", blocks: [form] });
     dialog.open({
       kicker,
@@ -69,14 +69,13 @@ export function createBreachLog({ rootEl, dialog, can, text, getCodes, getCodex,
     const columns = columnsOf(tableEl);
     const groups = [...Map.groupBy(shown, (breach) => getWorldDateLabel(breach.created_at))].map(([label, rows]) => rowGroup({ label, count: plural(rows.length, "breach", "breaches"), columns }, rows.map(breachRow)));
     countStrip([["Breaches", shown.length], ...getCodes().list("breach").map(({ value, label }) => [label, shown.filter((breach) => breach.outcome === value).length])], part(rootEl, "stats"));
-    tableEl.replaceChildren(tableEl.tHead, ...(groups.length ? groups : [compose("tbody", "", noteRow(notice || (breaches.length ? "No breaches match this view." : "No breaches recorded."), columns))]));
+    fillGroups(tableEl, groups, notice || (breaches.length ? "No breaches match this view." : "No breaches recorded."));
   }
 
   part(rootEl, "add").addEventListener("click", () => openBreach());
   for (const control of [searchEl, viewEl]) control.addEventListener("input", render);
 
   return {
-    render,
     setData(rows, roster) {
       breaches = rows;
       agents = roster;

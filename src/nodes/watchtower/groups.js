@@ -1,4 +1,4 @@
-import { actionBar, button, card, cell, compose, countStrip, element, fillDatalist, fillRows, itemVisual, linkButton, listOr, orEmpty, part, portion, readout, slot, stage, statusCell, tag, tagList, toned, writeTo } from "../../ui/dom.js";
+import { actionBar, button, card, cell, compose, countStrip, element, fillDatalist, fillRows, headRow, itemVisual, linkButton, listOr, orEmpty, part, portion, readout, slot, stage, statusCell, tag, tagList, toned, writeTo } from "../../ui/dom.js";
 import { createPicker, focusPressed } from "../../ui/navigation.js";
 import { setOptions } from "../../ui/fields.js";
 import { notesList } from "../../ui/dialog.js";
@@ -144,7 +144,7 @@ export function createGangIntel({ rootEl, dialog, can, clearance, text, getStatu
 
   function membersTable(group) {
     const body = element("tbody");
-    const table = compose("table", "", compose("thead", "", compose("tr", "", ...MEMBER_COLUMNS.map((label) => Object.assign(element("th", "", label), { scope: "col" })))), body);
+    const table = compose("table", "", compose("thead", "", headRow(MEMBER_COLUMNS)), body);
     table.setAttribute("aria-label", `${group.name} members on file`);
     fillRows(body, group.members.map(memberRow), "No target files name this group.");
     return compose("div", "table-wrap", table);

@@ -1,43 +1,46 @@
-import { actionBar, button, cell, classify, compose, element, meter, part, portion, readout, rowGroup, strictest, tagList, writeTo } from "../../ui/dom.js";
+import { actionBar, cell, classify, compose, element, fillGroups, headRow, meter, part, pick, portion, portrait, readout, rowGroup, strictest, tagsOr, writeTo } from "../../ui/dom.js";
 import { createPicker, focusPressed, renderNavButtons } from "../../ui/navigation.js";
 import { RELOAD_FAILED, reloadIfRefused, reloaded } from "../../db.js";
-import { formatCount, titleCase } from "../../rules/format.js";
-import { codexFields, createCodex, groupsOf, headOf, loadCodex, scaleOf, specOf, valueLabel } from "../../rules/codex.js";
+import { formatCount, textMatcher, titleCase } from "../../rules/format.js";
+import { codexFields, codexImageOf, codexSearchFields, groupsOf, headOf, scaleOf, specOf, valueLabel } from "../../rules/codex.js";
 
 const LOADING = "Loading the codex…";
 const LONG = new Set(["textarea", "names"]);
 
-export function createCodexSection({ rootEl, dialog, rpc, can, clearance, text }) {
+export function createCodexSection({ rootEl, dialog, rpc, can, clearance, text, getCodex, reload }) {
   const navEl = part(rootEl, "groups");
+  const searchEl = part(rootEl, "search");
+  const addEl = part(rootEl, "add");
   const headEl = part(rootEl, "head");
   const listEl = part(rootEl, "list");
   const detailEl = part(rootEl, "detail");
   const kicker = rootEl.querySelector(".kicker").textContent;
   const say = writeTo(part(rootEl, "status"));
   const picker = createPicker({ keyOf: (entry) => entry.name, onPick: renderEntry });
-  let codex = createCodex();
+  let codex = getCodex();
   let view = "";
   let notice = LOADING;
-  let loadId = 0;
 
   const views = () => codex.kinds.filter((kind) => kind.label);
   const current = () => views().find((kind) => kind.kind === view) ?? views()[0];
   const show = (kind, name) => {
     view = kind;
+    searchEl.value = "";
     picker.select(name);
     render();
   };
+  const emptyText = (kind) => notice || (!kind ? "The codex is empty." : kind.entries.length ? `No ${kind.noun}s match this search.` : `No ${kind.noun}s recorded.`);
 
-  const links = (field, names = []) => names.length ? tagList(names.map((name) => ({
+  const links = (field, names = []) => tagsOr(names.map((name) => ({
     label: name,
     tone: field.tone,
     ...(codex.kind(field.ref)?.label ? { onClick: () => { show(field.ref, name); focusPressed(listEl); }, ariaLabel: `Open ${name} in the codex` } : {})
-  }))) : element("span", "data-label", "None");
+  })));
   const shown = (kind, field, entry) => field.type === "number" ? meter(entry[field.key], scaleOf(kind, field)) : field.type === "names" ? links(field, entry[field.key]) : valueLabel(codex, field, entry);
   const labelOf = (field) => portion(field.label, clearance(field.required_capability));
   const linked = (field) => codex.kind(field.ref).fields.filter((spec) => spec.type === "textarea");
   const block = (field, holder) => [element("h4", "block-heading", labelOf(field)), field.type === "names" ? links(field, holder[field.key]) : element("p", "note-text", holder[field.key] || "—")];
-  const columnCell = (kind, field, entry) => field?.type === "number" ? cell(formatCount(entry[field.key]), "ledger-count") : cell(field ? shown(kind, field, entry) : "");
+  const columnCell = (kind, field, entry) => field.type === "number" ? cell(formatCount(entry[field.key]), "ledger-count") : cell(shown(kind, field, entry));
 
   function detail(kind, entry) {
     const brief = kind.fields.filter((field) => !field.head && !LONG.has(field.type));
@@ -53,15 +56,15 @@ export function createCodexSection({ rootEl, dialog, rpc, can, clearance, text }
   }
 
   async function save(kind, entry, { name, ...details }) {
-    const saved = await rpc("codex_save", { p_kind: kind.kind, p_name: name, p_details: details, p_original: entry?.name ?? null }).catch(reloadIfRefused(load));
+    const saved = await rpc("codex_save", { p_kind: kind.kind, p_name: name, p_details: details, p_original: entry?.name ?? null }).catch(reloadIfRefused(reload));
     if (kind.label) picker.select(saved);
-    if (!await reloaded(load)) return RELOAD_FAILED;
+    if (!await reloaded(reload)) return RELOAD_FAILED;
     say(`${saved} saved to the codex.`);
   }
 
   async function remove(kind, entry) {
-    await rpc("codex_remove", { p_kind: kind.kind, p_name: entry.name }).catch(reloadIfRefused(load));
-    if (!await reloaded(load)) return RELOAD_FAILED;
+    await rpc("codex_remove", { p_kind: kind.kind, p_name: entry.name }).catch(reloadIfRefused(reload));
+    if (!await reloaded(reload)) return RELOAD_FAILED;
     say(`${entry.name} removed from the codex.`);
   }
 
@@ -78,7 +81,6 @@ export function createCodexSection({ rootEl, dialog, rpc, can, clearance, text }
 
   const manage = (kind, entry) => can("codex.manage") ? actionBar([
     ...(entry ? [["Edit", () => edit(kind, entry)]] : []),
-    [`Add ${kind.noun}`, () => edit(kind)],
     ...kind.fields.filter((field) => field.type === "ref" && !codex.kind(field.ref)?.label).flatMap((field) => {
       const target = codex.kind(field.ref);
       const linked = entry && codex.entry(field.ref, entry[field.key]);
@@ -90,48 +92,44 @@ export function createCodexSection({ rootEl, dialog, rpc, can, clearance, text }
     const kind = current();
     detailEl.replaceChildren(...(entry ? [
       compose("header", "sheet-head", element("span", "data-label", headOf(codex, kind, entry)), element("h3", "", entry.name)),
+      ...portrait(codexImageOf(kind.kind, entry.name)),
       ...detail(kind, entry)
-    ] : [element("p", "intro", notice || (kind ? `No ${kind.noun}s recorded.` : "The codex is empty."))]), ...(kind ? manage(kind, entry) : []));
+    ] : [element("p", "intro", emptyText(kind))]), ...(kind ? manage(kind, entry) : []));
   }
 
-  function pickEntry(entry) {
-    const node = button("", null, "pick");
-    const subtitle = current().subtitle;
-    node.append(element("strong", "", entry.name), element("span", "data-label", subtitle ? entry[subtitle] ?? "" : ""));
-    return node;
-  }
+  const pickEntry = (entry) => pick(entry.name, current().subtitle ? entry[current().subtitle] ?? "" : "");
 
   function render() {
     const kind = current();
-    part(rootEl, "intro").textContent = ["schoolhouse.codex", "schoolhouse.codex.manage"].map(text).filter(Boolean).join(" ");
+    const matches = textMatcher(searchEl.value);
+    part(rootEl, "intro").textContent = ["wellhouse.codex", "wellhouse.codex.manage"].map(text).filter(Boolean).join(" ");
     renderNavButtons(navEl, views().map(({ kind: id, label, entries }) => ({ id, label: `${label} (${formatCount(entries.length)})` })), { activeId: kind?.kind, onSelect: (id) => show(id) });
-    const columns = kind ? [titleCase(kind.noun), ...kind.columns.map((key) => specOf(kind, key) ? labelOf(specOf(kind, key)) : key)] : [];
+    Object.assign(addEl, { hidden: !kind || !can("codex.manage"), textContent: kind ? `Add ${kind.noun}` : "" });
+    searchEl.placeholder = kind ? `Search ${kind.label.toLowerCase()}…` : "";
+    const columns = kind ? [titleCase(kind.noun), ...kind.columns.map((key) => labelOf(specOf(kind, key)))] : [];
     classify(rootEl, strictest(kind ? [...kind.fields, ...kind.fields.filter((field) => field.type === "ref" && codex.kind(field.ref)).flatMap(linked)].map((field) => clearance(field.required_capability)) : []));
-    headEl.replaceChildren(compose("tr", "", ...columns.map((label) => Object.assign(element("th", "", label), { scope: "col" }))));
-    const groups = kind ? groupsOf(codex, kind) : [];
+    headEl.replaceChildren(headRow(columns));
+    const groups = kind ? groupsOf(codex, kind).map(({ label, rows }) => ({ label, rows: rows.filter((entry) => matches(codexSearchFields(codex, kind, entry))) })).filter(({ rows }) => rows.length) : [];
     const picks = picker.draw(groups.flatMap(({ rows }) => rows), pickEntry);
     let index = 0;
-    listEl.replaceChildren(headEl, ...groups.map(({ label, rows }) => rowGroup({ label, count: formatCount(rows.length), columns: columns.length }, rows.map((entry) => compose("tr", "", cell(picks[index++]), ...kind.columns.map((key) => columnCell(kind, specOf(kind, key), entry)))))));
+    fillGroups(listEl, groups.map(({ label, rows }) => rowGroup({ label, count: formatCount(rows.length), columns: columns.length }, rows.map((entry) => compose("tr", "", cell(picks[index++]), ...kind.columns.map((key) => columnCell(kind, specOf(kind, key), entry)))))), emptyText(kind));
   }
 
-  async function load() {
-    const id = ++loadId;
-    const next = await loadCodex(rpc, can("codex.view"));
-    if (id !== loadId) return;
-    codex = next;
-    notice = "";
-    render();
-  }
+  searchEl.addEventListener("input", render);
+  addEl.addEventListener("click", () => current() && edit(current()));
 
   return {
-    load,
-    show: render,
-    hide() {},
+    render,
+    setData() {
+      codex = getCodex();
+      notice = "";
+      render();
+    },
     reset() {
-      loadId += 1;
-      codex = createCodex();
+      codex = getCodex();
       notice = LOADING;
       view = "";
+      searchEl.value = "";
       say("");
       render();
     }

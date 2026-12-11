@@ -1,4 +1,4 @@
-import { cell, columnsOf, compose, countStrip, element, keyList, noteRow, part, rowGroup, statusCell, toned } from "../../ui/dom.js";
+import { cell, columnsOf, compose, countStrip, element, fillGroups, keyList, part, rowGroup, statusCell, toned } from "../../ui/dom.js";
 import { getWorldDateLabel, getWorldTimeLabel } from "../../rules/dates.js";
 import { agentLabel, plural } from "../../rules/format.js";
 import { setOptions } from "../../ui/fields.js";
@@ -43,9 +43,8 @@ export function createLogSection({ rootEl, data, openItem, openOrder }) {
     const days = Map.groupBy(shown, (entry) => getWorldDateLabel(entry.created_at));
     const columns = columnsOf(tableEl);
     const groups = [...days].map(([label, entries]) => rowGroup({ label, count: plural(entries.length, "change"), columns }, mergeLog(entries).map(logRow)));
-    const empty = compose("tbody", "", noteRow(data.notice || (data.log.length ? "No changes match this view." : "No changes recorded."), columns));
     countStrip([["Changes", shown.length], ...STATS.map(([label, action]) => [label, shown.filter((entry) => entry.action === action).length])], part(rootEl, "stats"));
-    tableEl.replaceChildren(tableEl.tHead, ...(groups.length ? groups : [empty]));
+    fillGroups(tableEl, groups, data.notice || (data.log.length ? "No changes match this view." : "No changes recorded."));
   }
 
   setOptions(viewEl, LOG_VIEWS);

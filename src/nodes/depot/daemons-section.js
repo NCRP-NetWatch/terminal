@@ -1,20 +1,21 @@
-import { actionBar, button, cell, compose, element, meter, noteRow, part, readout, rowGroup, tagList } from "../../ui/dom.js";
+import { actionBar, cell, compose, element, fillGroups, headRow, meter, part, pick, portrait, readout, rowGroup, tagsOr } from "../../ui/dom.js";
 import { createPicker } from "../../ui/navigation.js";
 import { compareText, formatCount, titleCase } from "../../rules/format.js";
-import { DAEMON_VIEWS, daemonRows, serialLabel, unitLabel, viewStats } from "../../rules/armory.js";
-import { codexOptions } from "../../rules/codex.js";
+import { DEPOT_DAEMON_VIEWS, RIG_VIEWS, daemonRows, serialLabel, unitLabel, viewStats } from "../../rules/armory.js";
+import { codexImageOf, codexOptions } from "../../rules/codex.js";
 import { createItemActions } from "./item-actions.js";
 import { createStockSection } from "./stock-section.js";
 
 const NICKNAME_LENGTH = 16;
 
 export function createDaemonsSection(context) {
-  const { rootEl, data, rpc, canManage, canRig, getAccess, groups } = context;
+  const { rootEl, data, rpc, canManage, canRig, getAccess, groups, rig = false, intro } = context;
   const headEl = part(rootEl, "head");
   const listEl = part(rootEl, "list");
   const detailEl = part(rootEl, "detail");
   const registerEl = part(rootEl, "register");
   const kind = groups[0].codex;
+  const views = rig ? RIG_VIEWS : DEPOT_DAEMON_VIEWS;
   const daemons = createPicker({ keyOf: (row) => row.key, onPick: renderDaemon });
   const spec = () => data.codex.kind(kind);
   const maxLevel = () => spec()?.settings.max_level ?? 1;
@@ -25,7 +26,7 @@ export function createDaemonsSection(context) {
     const entry = data.codex.entry(kind, type);
     return spec() ? [...spec().fields.filter((field) => field.type === "names"), ...spec().backs].map((field) => ({ field, names: entry?.[field.key] ?? [] })) : [];
   };
-  const matchupTags = ({ field, names }) => names.length ? tagList(names.map((label) => ({ label, tone: field.tone }))) : element("span", "data-label", "None");
+  const matchupTags = ({ field, names }) => tagsOr(names.map((label) => ({ label, tone: field.tone })));
 
   const section = createStockSection({
     ...context,
@@ -33,34 +34,29 @@ export function createDaemonsSection(context) {
     all: { icon: "daemon", label: "ALL" },
     groups: () => data.codex.entries(kind).map(({ name }) => ({ id: name, label: name })),
     groupOf: (row) => row.type,
-    views: DAEMON_VIEWS,
+    views,
     search: "Search daemon, nickname, serial, or agent…",
     searchFields: (row) => [row.type, row.nickname, row.holderName, row.item?.serial, row.item?.notes],
-    getRows: () => daemonRows(data.items, data.daemons),
-    stats: (rows) => viewStats(DAEMON_VIEWS, rows, getAccess().userId),
+    getRows: () => daemonRows(data.items, data.daemons).filter((row) => rig ? row.holder : row.item),
+    stats: (rows) => viewStats(views, rows, getAccess().userId),
     draw,
-    onAdd: () => actions.openAdd("daemon")
+    onAdd: () => actions.openAdd("daemon"),
+    ...(intro && { intro })
   });
-  const actions = createItemActions({ ...context, section, onSaved: (id) => daemons.select(id) });
+  const actions = rig ? null : createItemActions({ ...context, section, onSaved: (id) => daemons.select(id) });
 
   function draw(shown, emptyText) {
     const columns = [titleCase(spec()?.noun ?? "daemon"), "Level", "Source", ...matchups().map(({ field }) => field.label)];
-    headEl.replaceChildren(compose("tr", "", ...columns.map((label) => Object.assign(element("th", "", label), { scope: "col" }))));
+    headEl.replaceChildren(headRow(columns));
     const holders = [...Map.groupBy(shown, (row) => row.holder ?? "")].sort(([a, [x]], [b, [y]]) => !b - !a || compareText(x.holderName, y.holderName));
-    const picks = daemons.draw(holders.flatMap(([, rows]) => rows), pickEntry);
+    const picks = daemons.draw(holders.flatMap(([, rows]) => rows), (row) => pick(nameOf(row), row.nickname ? row.type : ""));
     let index = 0;
-    listEl.replaceChildren(headEl, ...(holders.length ? holders.map(([, rows]) => rowGroup({ label: rows[0].holderName, count: formatCount(rows.length), columns: columns.length }, rows.map((row) => compose("tr", "",
+    fillGroups(listEl, holders.map(([, rows]) => rowGroup({ label: rows[0].holderName, count: formatCount(rows.length), columns: columns.length }, rows.map((row) => compose("tr", "",
       cell(picks[index++]),
       cell(row.level ? formatCount(row.level) : "—", "ledger-count"),
       cell(row.item ? unitLabel(row.item) : "Personal"),
       ...matchups(row.type).map((entry) => cell(matchupTags(entry)))
-    )))) : [compose("tbody", "", noteRow(emptyText, columns.length))]));
-  }
-
-  function pickEntry(row) {
-    const node = button("", null, "pick");
-    node.append(element("strong", "", nameOf(row)), element("span", "data-label", row.nickname ? row.type : ""));
-    return node;
+    )))), emptyText);
   }
 
   function openSave(row) {
@@ -98,22 +94,24 @@ export function createDaemonsSection(context) {
     if (!row) return;
     detailEl.replaceChildren(
       compose("header", "sheet-head", element("span", "data-label", [row.type, row.item ? serialLabel(row.item) : "Personal"].join(" // ")), element("h3", "", nameOf(row))),
+      ...portrait(codexImageOf(kind, row.type)),
       readout([
         { term: row.item ? "Holder" : "Owner", description: row.holderName },
         { term: "Level", description: row.level ? meter(row.level, maxLevel()) : "Not recorded" }
       ]),
       ...matchups(row.type).flatMap((entry) => [element("h4", "block-heading", entry.field.label), matchupTags(entry)]),
-      ...(row.item ? [actions.readoutFor(row.item), ...(row.item.notes ? [element("p", "note-text", row.item.notes)] : [])] : []),
-      ...actionBar([...daemonActions(row), ...(row.item ? actions.actionsFor(row.item) : [])])
+      ...(row.item && actions ? [actions.readoutFor(row.item)] : []),
+      ...(row.item?.notes ? [element("p", "note-text", row.item.notes)] : []),
+      ...actionBar([...daemonActions(row), ...(row.item && actions ? actions.actionsFor(row.item) : [])])
     );
   }
 
-  registerEl.addEventListener("click", () => openSave());
+  registerEl?.addEventListener("click", () => openSave());
 
   return {
     ...section,
     render() {
-      registerEl.hidden = !canRig();
+      if (registerEl) registerEl.hidden = !canRig();
       section.render();
     },
     reveal(item) {

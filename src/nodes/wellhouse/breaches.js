@@ -2,7 +2,7 @@ import { cell, columnsOf, compose, countStrip, element, fillGroups, linkButton, 
 import { setOptions } from "../../ui/fields.js";
 import { removalForm } from "../../ui/forms.js";
 import { getWorldDateLabel, getWorldTimeLabel } from "../../rules/dates.js";
-import { agentLabel, formatList, plural, recordCode, textMatcher } from "../../rules/format.js";
+import { agentLabel, formatCount, formatList, plural, recordCode, sumOf, textMatcher } from "../../rules/format.js";
 import { noteField } from "../../rules/watchtower.js";
 import { codexOptions } from "../../rules/codex.js";
 
@@ -28,12 +28,13 @@ export function createBreachLog({ rootEl, dialog, can, text, getCodes, getCodex,
     return [
       { name: "relay", label: "Relay", type: "select", value: breach?.relay ?? "", options: [first, ...relays], required: true },
       { name: "outcome", label: "Outcome", type: "select", value: breach?.outcome, options: getCodes().list("breach") },
+      { name: "hostiles", label: "Hostile runners (0–99)", type: "number", inputMode: "numeric", min: 0, max: 99, step: 1, required: true, value: breach?.hostiles ?? "" },
       { name: "agents", label: "Agents on the wall", type: "checkboxes", value: breach?.agents.map(({ user_id: id }) => id) ?? [getUserId()], options: roster.map(({ user_id: value, agent_name: name }) => ({ value, label: agentLabel(name) })) },
       { ...noteField("Notes"), value: breach?.notes ?? "" }
     ];
   }
 
-  const save = (breach) => ({ relay, outcome: code, agents: chosen, text }) => write("watchtower_breach_save", { p_id: breach?.id ?? null, p_relay: relay, p_outcome: code, p_agents: chosen, p_notes: text, p_seen: breach?.updated_at ?? null });
+  const save = (breach) => ({ relay, outcome: code, hostiles, agents: chosen, text }) => write("watchtower_breach_save", { p_id: breach?.id ?? null, p_relay: relay, p_outcome: code, p_agents: chosen, p_notes: text, p_seen: breach?.updated_at ?? null, p_hostiles: Number(hostiles) });
 
   function openBreach(breach) {
     const form = dialog.form({ submitLabel: breach ? "Save breach" : "Record breach", note: breach ? "" : text("wellhouse.blackwall.record"), fields: fields(breach), run: save(breach) });
@@ -57,6 +58,7 @@ export function createBreachLog({ rootEl, dialog, can, text, getCodes, getCodex,
       cell(canEdit(breach) ? linkButton(breachCode(breach), `Edit ${breachCode(breach)}`, () => openBreach(breach)) : breachCode(breach), "ledger-fit"),
       cell(tag({ label, tone }), "ledger-fit"),
       cell(breach.relay),
+      cell(breach.hostiles == null ? "—" : formatCount(breach.hostiles), "ledger-count"),
       cell(formatList(agentNames(breach)) || "—"),
       cell(breach.notes ?? ""),
       cell(agentLabel(breach.recorder_name), "ledger-fit")
@@ -68,7 +70,7 @@ export function createBreachLog({ rootEl, dialog, can, text, getCodes, getCodex,
     const shown = breaches.filter((breach) => (!viewEl.value || breach.outcome === viewEl.value) && matches([breach.relay, breach.notes, breachCode(breach), outcome(breach.outcome).label, breach.recorder_name, ...agentNames(breach)]));
     const columns = columnsOf(tableEl);
     const groups = [...Map.groupBy(shown, (breach) => getWorldDateLabel(breach.created_at))].map(([label, rows]) => rowGroup({ label, count: plural(rows.length, "breach", "breaches"), columns }, rows.map(breachRow)));
-    countStrip([["Breaches", shown.length], ...getCodes().list("breach").map(({ value, label }) => [label, shown.filter((breach) => breach.outcome === value).length])], part(rootEl, "stats"));
+    countStrip([["Breaches", shown.length], ["Hostile runners", sumOf(shown, (breach) => breach.hostiles ?? 0)], ...getCodes().list("breach").map(({ value, label }) => [label, shown.filter((breach) => breach.outcome === value).length])], part(rootEl, "stats"));
     fillGroups(tableEl, groups, notice || (breaches.length ? "No breaches match this view." : "No breaches recorded."));
   }
 

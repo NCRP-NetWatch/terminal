@@ -1,6 +1,5 @@
-import { cell, columnsOf, compose, countStrip, element, fillGroups, keyList, part, rowGroup, statusCell, toned } from "../../ui/dom.js";
-import { getWorldDateLabel, getWorldTimeLabel } from "../../rules/dates.js";
-import { agentLabel, plural } from "../../rules/format.js";
+import { cell, compose, countStrip, element, fillDays, keyList, logTimeCell, part, statusCell, toned } from "../../ui/dom.js";
+import { agentLabel, noneShown } from "../../rules/format.js";
 import { setOptions } from "../../ui/fields.js";
 import { ACTION_TONES, LOG_VIEWS, categoryName, describeOrder, filterLog, logChanges, logReason, mergeLog, withCount, withSerial } from "../../rules/armory.js";
 import { itemLink, ledgerItem, orderLink } from "./item-fields.js";
@@ -26,10 +25,8 @@ export function createLogSection({ rootEl, data, openItem, openOrder }) {
     const order = data.orders.find(({ id }) => id === entry.item_id);
     const item = data.items.find(({ id }) => id === (order ?? entry).item_id);
     const tone = ACTION_TONES[entry.action];
-    const time = element("time", "", getWorldTimeLabel(entry.created_at));
-    time.dateTime = entry.created_at;
     return compose("tr", "",
-      toned(cell(time, "log-time"), tone),
+      logTimeCell(entry.created_at, tone),
       statusCell(entry.action, tone),
       ledgerItem(entry.item_name, entry.item_category, itemLink(item, withCount(entry.item_name, entry.units), openItem), withSerial(categoryName(entry.item_category), entry.serials.join(", "))),
       cell(keyList(element("dl", "change-list"), logChanges(entry).map(changeLine))),
@@ -40,11 +37,8 @@ export function createLogSection({ rootEl, data, openItem, openOrder }) {
 
   function render() {
     const shown = filterLog(data.log, searchEl.value, viewEl.value);
-    const days = Map.groupBy(shown, (entry) => getWorldDateLabel(entry.created_at));
-    const columns = columnsOf(tableEl);
-    const groups = [...days].map(([label, entries]) => rowGroup({ label, count: plural(entries.length, "change"), columns }, mergeLog(entries).map(logRow)));
     countStrip([["Changes", shown.length], ...STATS.map(([label, action]) => [label, shown.filter((entry) => entry.action === action).length])], part(rootEl, "stats"));
-    fillGroups(tableEl, groups, data.notice || (data.log.length ? "No changes match this view." : "No changes recorded."));
+    fillDays(tableEl, shown, (day) => mergeLog(day).map(logRow), noneShown("changes", data.log.length, data.notice), "change");
   }
 
   setOptions(viewEl, LOG_VIEWS);

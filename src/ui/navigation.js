@@ -1,5 +1,5 @@
-import { button, classify, showOnly, strictest } from "./dom.js";
-import { compareText } from "../rules/format.js";
+import { button, cell, classify, compose, fillGroups, headRow, rowGroup, showOnly, strictest } from "./dom.js";
+import { compareText, formatCount } from "../rules/format.js";
 
 const mark = (node, active) => {
   node.classList.toggle("active", active);
@@ -30,25 +30,30 @@ export function createPicker({ keyOf, onPick }) {
   let entries = [];
   const mark = () => entries.forEach(({ key, node }) => node.setAttribute("aria-pressed", String(key === selected)));
 
-  return {
-    select: (key) => { selected = key; },
-    draw(rows, renderEntry) {
-      const current = rows.find((row) => keyOf(row) === selected) ?? rows[0];
-      selected = current && keyOf(current);
-      entries = rows.map((row) => {
-        const entry = { key: keyOf(row), node: renderEntry(row) };
-        entry.node.addEventListener("click", () => {
-          selected = entry.key;
-          mark();
-          onPick(row);
-        });
-        return entry;
+  function draw(rows, renderEntry) {
+    const current = rows.find((row) => keyOf(row) === selected) ?? rows[0];
+    selected = current && keyOf(current);
+    entries = rows.map((row) => {
+      const entry = { key: keyOf(row), node: renderEntry(row) };
+      entry.node.addEventListener("click", () => {
+        selected = entry.key;
+        mark();
+        onPick(row);
       });
-      mark();
-      onPick(current);
-      return entries.map(({ node }) => node);
-    }
-  };
+      return entry;
+    });
+    mark();
+    onPick(current);
+    return entries.map(({ node }) => node);
+  }
+
+  function drawTable(tableEl, { head, groups, entry, cells, emptyText }) {
+    tableEl.tHead.replaceChildren(headRow(head));
+    const picks = draw(groups.flatMap(({ rows }) => rows), entry);
+    fillGroups(tableEl, groups.map(({ label, rows }) => rowGroup({ label, count: formatCount(rows.length), columns: head.length }, rows.map((row) => compose("tr", "", cell(picks.shift()), ...cells(row))))), emptyText);
+  }
+
+  return { select: (key) => { selected = key; }, draw, drawTable };
 }
 
 export function createSectionSwitcher({ sections, items, can, clearance, getCount = () => 0, onShow }) {

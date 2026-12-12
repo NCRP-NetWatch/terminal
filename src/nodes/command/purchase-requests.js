@@ -1,8 +1,9 @@
 import { button, cell, element, fillRows, writeTo } from "../../ui/dom.js";
 import { createControl } from "../../ui/fields.js";
+import { attempt } from "../../ui/forms.js";
 import { decisionCell, isPending, reviewCell, submittedCell } from "../../ui/requests.js";
 import { RELOAD_FAILED, reloaded, unwrap } from "../../db.js";
-import { formatCents } from "../../rules/format.js";
+import { formatCents, personLabel } from "../../rules/format.js";
 
 const ACTION_NAMES = { ENCUMBRANCE: "Hold funds", PURCHASE: "Record paid purchase" };
 const NOTE_FIELD = { name: "review_note", maxLength: 500, placeholder: "Optional review note" };
@@ -29,7 +30,7 @@ export function createPurchaseRequests({ bodyEl, messageEl, getSupabaseClient, r
 
     row.append(
       submittedCell(request),
-      cell(getAgentName(request.requested_by) || "Unnamed agent"),
+      cell(personLabel(getAgentName(request.requested_by))),
       cell(`${request.purchase_id} · ${ACTION_NAMES[request.entry_type] ?? request.entry_type}`),
       cell(`${request.fund_code} / ${request.division}`),
       cell(request.object_code),
@@ -52,28 +53,13 @@ export function createPurchaseRequests({ bodyEl, messageEl, getSupabaseClient, r
 
   async function review(request, decision, noteInput, decisionButton) {
     const approved = decision === "APPROVED";
-    decisionButton.disabled = true;
-    say(approved ? "Approving budget request…" : "Rejecting budget request…");
-    let result;
-    try {
-      [result] = await rpc("review_command_purchase_request", { p_request_id: request.id, p_decision: decision, p_note: noteInput.value.trim() || null });
-    } catch (error) {
-      decisionButton.disabled = false;
-      return say(`Could not ${approved ? "approve" : "reject"} the budget request. ${error.message || "Try again."}`);
-    }
+    if (!await attempt([decisionButton], say, approved ? "Approving budget request…" : "Rejecting budget request…", `Could not ${approved ? "approve" : "reject"} the budget request.`, () => rpc("review_command_purchase_request", { p_request_id: request.id, p_decision: decision, p_note: noteInput.value.trim() || null }))) return;
     if (!await reloaded(load, approved && reloadBudget)) return say(RELOAD_FAILED);
     say(approved ? `Budget request ${request.purchase_id} approved and posted.` : `Budget request ${request.purchase_id} rejected.`);
   }
 
   async function withdrawRequest(request, withdrawButton) {
-    withdrawButton.disabled = true;
-    say("Withdrawing budget request…");
-    try {
-      await rpc("withdraw_command_purchase_request", { p_request_id: request.id });
-    } catch (error) {
-      withdrawButton.disabled = false;
-      return say(`Could not withdraw the budget request. ${error.message || "Try again."}`);
-    }
+    if (!await attempt([withdrawButton], say, "Withdrawing budget request…", "Could not withdraw the budget request.", () => rpc("withdraw_command_purchase_request", { p_request_id: request.id }))) return;
     say(await reloaded(load) ? `Budget request ${request.purchase_id} withdrawn.` : RELOAD_FAILED);
   }
 

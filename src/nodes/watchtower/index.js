@@ -1,6 +1,6 @@
 import { createSectionSwitcher } from "../../ui/navigation.js";
 import { keyList, part, sectionsOf, tag } from "../../ui/dom.js";
-import { RELOAD_FAILED, reloadIfRefused, reloaded, rowsIf, unwrap } from "../../db.js";
+import { RELOAD_FAILED, reloaded, rowsIf, unwrap, writer } from "../../db.js";
 import { createCodeBook, createStatusRegistry, prepareTargets } from "../../rules/watchtower.js";
 import { createCodex, loadCodex } from "../../rules/codex.js";
 import { choices } from "../../rules/format.js";
@@ -50,7 +50,7 @@ export function createWatchtowerNode({ viewEl, subNavEl, subnodeNavEl, subnodes,
           { name: "notice", label: "Notice shown in the Trace Recorder", maxLength: 120, value: notice ?? "" },
           { name: "tone", label: "Color", type: "select", value: tone, options: TONES }
         ],
-        run: (values) => runRpc("watchtower_status_update", { p_code: code, p_description: values.description, p_notice: values.notice, p_tone: values.tone })
+        run: (values) => write("watchtower_status_update", { p_code: code, p_description: values.description, p_notice: values.notice, p_tone: values.tone })
       })]
     });
   }
@@ -73,15 +73,11 @@ export function createWatchtowerNode({ viewEl, subNavEl, subnodeNavEl, subnodes,
     setStatuses(statusRows);
     intel.setData(groupRows, targets);
     database.setData(targets, { affiliation: intel.names() });
-    part(sections.recorder, "intro").textContent = text("watchtower.recorder", { status: statuses.defaultCode || "the default status" });
     recorder.refresh();
     wellhouse.setData({ breachRows, agentRows, items, daemonRows });
   }
 
-  async function runRpc(name, args, onResult = () => {}) {
-    onResult(await rpc(name, args).catch(reloadIfRefused(load)));
-    if (!await reloaded(load)) return RELOAD_FAILED;
-  }
+  const write = writer(rpc, load);
 
   function openGroup(group) {
     dialog.close();
@@ -90,7 +86,7 @@ export function createWatchtowerNode({ viewEl, subNavEl, subnodeNavEl, subnodes,
     intel.focus();
   }
 
-  const updateTarget = (row, values) => runRpc("watchtower_update_runner", {
+  const updateTarget = (row, values) => write("watchtower_update_runner", {
     p_trace_id: row.id,
     p_name: values.name,
     p_affiliation: values.affiliation,
@@ -115,14 +111,14 @@ export function createWatchtowerNode({ viewEl, subNavEl, subnodeNavEl, subnodes,
     clearance,
     findGroup: (affiliation) => intel.groupFor(affiliation),
     onOpenGroup: openGroup,
-    onAddNote: (row, text, kind, details) => runRpc("watchtower_add_note", {
+    onAddNote: (row, text, kind, details) => write("watchtower_add_note", {
       p_trace_id: row.id,
       p_text: text,
       p_kind: kind,
       p_details: details
     }),
     onUpdateTarget: updateTarget,
-    onMergeTargets: (row, duplicate) => runRpc("watchtower_merge_targets", { p_keep_id: row.id, p_merge_id: duplicate.id })
+    onMergeTargets: (row, duplicate) => write("watchtower_merge_targets", { p_keep_id: row.id, p_merge_id: duplicate.id })
   });
   const intel = createGangIntel({
     rootEl: sections.groups,
@@ -136,10 +132,11 @@ export function createWatchtowerNode({ viewEl, subNavEl, subnodeNavEl, subnodes,
     targetLink: database.targetLink,
     findTarget: database.findByName,
     updateTarget,
-    write: runRpc
+    write
   });
-  const recorder = createTraceRecorder({ rootEl: sections.recorder, findRecord: database.findByName, getStatuses, getCodex, canLookup: () => can("watchtower.view"), onSubmitTraceBatch: submitTraceBatch });
-  const wellhouse = createWellhouse({ rootEl: sections.wellhouse, navEl: subnodeNavEl, dialog, rpc, getAccess, can, clearance, text, getStatuses, getCodes, getCodex, findRecord: database.findByName, write: runRpc, reload: load, submitTraceBatch });
+  const createRecorder = (rootEl, intro, method) => createTraceRecorder({ rootEl, intro, method, text, findRecord: database.findByName, getStatuses, getCodex, canLookup: () => can("watchtower.view"), onSubmitTraceBatch: submitTraceBatch });
+  const recorder = createRecorder(sections.recorder, "watchtower.recorder");
+  const wellhouse = createWellhouse({ rootEl: sections.wellhouse, navEl: subnodeNavEl, dialog, rpc, getAccess, can, clearance, text, getCodes, getCodex, write, reload: load, createRecorder });
   const switcher = createSectionSwitcher({
     sections,
     items: [...SECTIONS, ...subnodes],

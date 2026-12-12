@@ -1,20 +1,18 @@
-import { actionBar, cell, classify, compose, element, fillGroups, headRow, meter, part, pick, portion, portrait, readout, rowGroup, strictest, tagsOr, writeTo } from "../../ui/dom.js";
+import { actionBar, cell, classify, element, kickerOf, meter, part, pick, portion, portrait, readout, sheetHead, strictest, tagsOr, writeTo } from "../../ui/dom.js";
 import { createPicker, focusPressed, renderNavButtons } from "../../ui/navigation.js";
-import { RELOAD_FAILED, reloadIfRefused, reloaded } from "../../db.js";
 import { formatCount, textMatcher, titleCase } from "../../rules/format.js";
 import { codexFields, codexImageOf, codexSearchFields, groupsOf, headOf, scaleOf, specOf, valueLabel } from "../../rules/codex.js";
 
 const LOADING = "Loading the codex…";
 const LONG = new Set(["textarea", "names"]);
 
-export function createCodexSection({ rootEl, dialog, rpc, can, clearance, text, getCodex, reload }) {
+export function createCodexSection({ rootEl, dialog, can, clearance, text, getCodex, write }) {
   const navEl = part(rootEl, "groups");
   const searchEl = part(rootEl, "search");
   const addEl = part(rootEl, "add");
-  const headEl = part(rootEl, "head");
   const listEl = part(rootEl, "list");
   const detailEl = part(rootEl, "detail");
-  const kicker = rootEl.querySelector(".kicker").textContent;
+  const kicker = kickerOf(rootEl);
   const say = writeTo(part(rootEl, "status"));
   const picker = createPicker({ keyOf: (entry) => entry.name, onPick: renderEntry });
   let codex = getCodex();
@@ -56,17 +54,14 @@ export function createCodexSection({ rootEl, dialog, rpc, can, clearance, text, 
   }
 
   async function save(kind, entry, { name, ...details }) {
-    const saved = await rpc("codex_save", { p_kind: kind.kind, p_name: name, p_details: details, p_original: entry?.name ?? null }).catch(reloadIfRefused(reload));
-    if (kind.label) picker.select(saved);
-    if (!await reloaded(reload)) return RELOAD_FAILED;
-    say(`${saved} saved to the codex.`);
+    let saved;
+    return await write("codex_save", { p_kind: kind.kind, p_name: name, p_details: details, p_original: entry?.name ?? null }, (result) => {
+      saved = result;
+      if (kind.label) picker.select(result);
+    }) ?? say(`${saved} saved to the codex.`);
   }
 
-  async function remove(kind, entry) {
-    await rpc("codex_remove", { p_kind: kind.kind, p_name: entry.name }).catch(reloadIfRefused(reload));
-    if (!await reloaded(reload)) return RELOAD_FAILED;
-    say(`${entry.name} removed from the codex.`);
-  }
+  const remove = async (kind, entry) => await write("codex_remove", { p_kind: kind.kind, p_name: entry.name }) ?? say(`${entry.name} removed from the codex.`);
 
   const form = (kind, entry) => dialog.form({ submitLabel: `${entry ? "Save" : "Add"} ${kind.noun}`, note: kind.note ?? "", fields: codexFields(codex, kind, entry), run: (values) => save(kind, entry, values) });
 
@@ -91,7 +86,7 @@ export function createCodexSection({ rootEl, dialog, rpc, can, clearance, text, 
   function renderEntry(entry) {
     const kind = current();
     detailEl.replaceChildren(...(entry ? [
-      compose("header", "sheet-head", element("span", "data-label", headOf(codex, kind, entry)), element("h3", "", entry.name)),
+      sheetHead(headOf(codex, kind, entry), entry.name),
       ...portrait(codexImageOf(kind.kind, entry.name)),
       ...detail(kind, entry)
     ] : [element("p", "intro", emptyText(kind))]), ...(kind ? manage(kind, entry) : []));
@@ -106,13 +101,14 @@ export function createCodexSection({ rootEl, dialog, rpc, can, clearance, text, 
     renderNavButtons(navEl, views().map(({ kind: id, label, entries }) => ({ id, label: `${label} (${formatCount(entries.length)})` })), { activeId: kind?.kind, onSelect: (id) => show(id) });
     Object.assign(addEl, { hidden: !kind || !can("codex.manage"), textContent: kind ? `Add ${kind.noun}` : "" });
     searchEl.placeholder = kind ? `Search ${kind.label.toLowerCase()}…` : "";
-    const columns = kind ? [titleCase(kind.noun), ...kind.columns.map((key) => labelOf(specOf(kind, key)))] : [];
     classify(rootEl, strictest(kind ? [kind, ...kind.fields, ...kind.fields.filter((field) => field.type === "ref" && codex.kind(field.ref)).flatMap(linked)].map((spec) => clearance(spec.required_capability)) : []));
-    headEl.replaceChildren(headRow(columns));
-    const groups = kind ? groupsOf(codex, kind).map(({ label, rows }) => ({ label, rows: rows.filter((entry) => matches(codexSearchFields(codex, kind, entry))) })).filter(({ rows }) => rows.length) : [];
-    const picks = picker.draw(groups.flatMap(({ rows }) => rows), pickEntry);
-    let index = 0;
-    fillGroups(listEl, groups.map(({ label, rows }) => rowGroup({ label, count: formatCount(rows.length), columns: columns.length }, rows.map((entry) => compose("tr", "", cell(picks[index++]), ...kind.columns.map((key) => columnCell(kind, specOf(kind, key), entry)))))), emptyText(kind));
+    picker.drawTable(listEl, {
+      head: kind ? [titleCase(kind.noun), ...kind.columns.map((key) => labelOf(specOf(kind, key)))] : [],
+      groups: kind ? groupsOf(codex, kind).map(({ label, rows }) => ({ label, rows: rows.filter((entry) => matches(codexSearchFields(codex, kind, entry))) })).filter(({ rows }) => rows.length) : [],
+      entry: pickEntry,
+      cells: (entry) => kind.columns.map((key) => columnCell(kind, specOf(kind, key), entry)),
+      emptyText: emptyText(kind)
+    });
   }
 
   searchEl.addEventListener("input", render);

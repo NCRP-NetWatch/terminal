@@ -41,7 +41,7 @@ function describeResults(results) {
   return lines;
 }
 
-export function createTraceRecorder({ rootEl, method = null, findRecord, getStatuses, getCodex, canLookup, onSubmitTraceBatch }) {
+export function createTraceRecorder({ rootEl, intro, method = null, text, findRecord, getStatuses, getCodex, canLookup, onSubmitTraceBatch }) {
   const recorderFormEl = part(rootEl, "recorder-form");
   const submitBatchBtn = part(rootEl, "submit");
   const say = writeTo(part(rootEl, "recorder-message"));
@@ -192,6 +192,7 @@ export function createTraceRecorder({ rootEl, method = null, findRecord, getStat
       say("");
     },
     refresh() {
+      part(rootEl, "intro").textContent = text(intro, { status: getStatuses().defaultCode || "the default status" });
       const lists = Object.entries(options).map(([name, list]) => [name, list()]);
       for (const { inputs } of table.rows()) for (const [name, list] of lists) setOptions(inputs[name], list);
       refreshRows();

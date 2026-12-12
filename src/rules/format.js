@@ -10,10 +10,13 @@ export const foldText = (value) => String(value ?? "").trim().toLowerCase();
 export const titleCase = (code) => `${code[0].toUpperCase()}${code.slice(1).toLowerCase()}`;
 export const slugOf = (value) => foldText(value).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 export const asOptions = (values) => values.map((value) => ({ value, label: value }));
+export const toOptions = (entries) => entries.map(({ id, label }) => ({ value: id, label }));
 export const choices = (entries) => entries.map(([value, label, tone]) => ({ value, label, tone }));
 export const recordCode = (prefix, number) => `${prefix}-${String(number).padStart(3, "0")}`;
 export const sumOf = (rows, valueOf) => rows.reduce((total, row) => total + valueOf(row), 0);
 export const agentLabel = (name) => name || "Unknown agent";
+export const personLabel = (name) => name || "Unnamed agent";
+export const noneShown = (noun, total, notice) => notice || `No ${noun} ${total ? "match this view" : "recorded"}.`;
 
 export function textMatcher(query) {
   const needle = foldText(query);

@@ -1,5 +1,6 @@
 import { createSectionSwitcher } from "../../ui/navigation.js";
 import { fillDatalist, part, sectionsOf, writeTo } from "../../ui/dom.js";
+import { attempt } from "../../ui/forms.js";
 import { RELOAD_FAILED, reloaded, unwrap } from "../../db.js";
 import { aggregateBudgetRows, getOpenCommitments, toLedgerEntry, validateLedgerBatch } from "../../rules/budget.js";
 import { createBudgetView } from "./budget-view.js";
@@ -78,14 +79,7 @@ export function createCommandNode({ viewEl, subNavEl, dialog, activeNodeNames, g
     if (!validation.valid) return say(validation.errors.join(" "));
 
     const batch = validation.entries.map((entry) => ({ ...toLedgerEntry(entry), recorded_by: getAccess().userId }));
-    submitButton.disabled = true;
-    say("Posting…");
-    try {
-      await unwrap(getSupabaseClient().from("command_budget_ledger").insert(batch));
-    } catch (error) {
-      submitButton.disabled = false;
-      return say(`Could not post to the budget ledger. ${error.message || "Try again."}`);
-    }
+    if (!await attempt([submitButton], say, "Posting…", "Could not post to the budget ledger.", () => unwrap(getSupabaseClient().from("command_budget_ledger").insert(batch)))) return;
     const fresh = await reloaded(loadLedger);
     afterPost();
     submitButton.disabled = false;

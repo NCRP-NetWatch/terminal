@@ -1,5 +1,5 @@
 import { getWorldDateTimePresentation } from "../../../src/rules/dates.js";
-import { agentLabel, clipText, formatCents, plural } from "../../../src/rules/format.js";
+import { agentLabel, clipText, formatCents, personLabel, plural } from "../../../src/rules/format.js";
 import { getEntryLabel, getReferenceLabel, ledgerMemo } from "../../../src/rules/budget.js";
 import { describeSanction } from "../../../src/rules/watchtower.js";
 import { describeShift, logChanges, logReason, mergeLog, withCount, withSerial } from "../../../src/rules/armory.js";
@@ -17,7 +17,8 @@ const ACCESS = {
 const REQUESTED = { ENCUMBRANCE: "a hold", PURCHASE: "a paid purchase", ISSUE: "issue", REPAIR: "repair" };
 
 const bold = (value, maxLength) => `**${text(value, maxLength)}**`;
-const actor = (row) => bold(agentLabel(row._by), 80);
+const agent = (row) => text(agentLabel(row._by), 80);
+const actor = (row) => `**${agent(row)}**`;
 const embed = (title, description, extra) => ({ title, description, color: DISCORD_EMBED_COLOR, ...extra });
 const field = (name, value) => ({ name: text(name, 200), value: clipText(value || "—", 1024) });
 const ofTable = (rows, table) => rows.filter((row) => row._table === table);
@@ -25,12 +26,13 @@ const stamp = (at) => {
   const date = getWorldDateTimePresentation(at);
   return date ? ` · ${date.label}` : "";
 };
+const batchEmbeds = (title, entries, summary, toField, at) => entries.length ? chunkFieldEmbeds({ title, description: `${agent(entries[0])} ${summary}${stamp(at)}.`, fields: entries.map(toField) }) : [];
 const sanctionOf = (row) => row.sanction ? describeSanction(row.sanction, { amount: row.fine_amount, minutes: row.arrest_minutes }) : "";
 
 function traceEmbeds(rows, at) {
   const records = ofTable(rows, "watchtower_trace_submissions").sort((a, b) => (a.batch_row ?? Infinity) - (b.batch_row ?? Infinity));
   if (!records.length) return [];
-  const description = `${text(agentLabel(records[0]._by), 80)} submitted ${plural(records.length, "trace")}${stamp(at)}.`;
+  const description = `${agent(records[0])} submitted ${plural(records.length, "trace")}${stamp(at)}.`;
   const fieldNames = records.map((record, index) => `#${index + 1} ${text(record.target_name, 220)}`);
   const fixedTextSize = TRACE_TITLE.length + description.length + (records.length > FIELDS_PER_EMBED ? continuedTitle(TRACE_TITLE).length : 0) + fieldNames.reduce((total, value) => total + value.length, 0);
   const perRecordBudget = Math.min(1024, Math.max(1, Math.floor((MAX_TRACE_TEXT - fixedTextSize) / records.length)));
@@ -54,7 +56,7 @@ function accessEmbed(row) {
   const change = ACCESS[row.change];
   const value = (entry) => bold(entry || change.empty);
   if (row.change === "NAME" && !row.old_value && row.actor_id === row.target_id) return embed("COMMAND // ACCESS REQUEST", `${value(row.new_value)} set their agent name and requested Terminal access.`);
-  return embed(change.title, row.change === "NAME" ? `${actor(row)} renamed ${value(row.old_value)} to ${value(row.new_value)}.` : `${actor(row)} changed ${bold(row.target_id_name || "Unnamed agent")}${change.noun} from ${value(row.old_value)} to ${value(row.new_value)}.`);
+  return embed(change.title, row.change === "NAME" ? `${actor(row)} renamed ${value(row.old_value)} to ${value(row.new_value)}.` : `${actor(row)} changed ${bold(personLabel(row.target_id_name))}${change.noun} from ${value(row.old_value)} to ${value(row.new_value)}.`);
 }
 
 function requestEmbed(title, row, subject, fields) {
@@ -81,7 +83,7 @@ const ledgerField = (reasonLength) => (entry) => {
 function budgetEmbeds(rows, at) {
   const entries = ofTable(rows, "command_budget_ledger");
   return [
-    ...(entries.length ? chunkFieldEmbeds({ title: "COMMAND // BUDGET LEDGER", description: `${text(agentLabel(entries[0]._by), 80)} posted ${plural(entries.length, "ledger entry", "ledger entries")}${stamp(at)}.`, fields: entries.map(ledgerField(Math.min(150, Math.floor(2200 / entries.length)))) }) : []),
+    ...batchEmbeds("COMMAND // BUDGET LEDGER", entries, `posted ${plural(entries.length, "ledger entry", "ledger entries")}`, ledgerField(Math.min(150, Math.floor(2200 / entries.length))), at),
     ...ofTable(rows, "command_budget_purchase_requests").map((row) => requestEmbed("COMMAND // BUDGET REQUEST", row, `${REQUESTED[row.entry_type]} of ${formatCents(row.amount)} from fund ${bold(row.fund_code, 40)}`, [ledgerField(500)({ ...row, ref_id: row.purchase_id })]))
   ];
 }
@@ -91,7 +93,7 @@ const depotField = (entry) => field(`${entry.action} · ${withSerial(withCount(e
 function depotEmbeds(rows, at) {
   const entries = mergeLog(ofTable(rows, "armory_log"));
   return [
-    ...(entries.length ? chunkFieldEmbeds({ title: "DEPOT // LOG", description: `${text(agentLabel(entries[0]._by), 80)} recorded ${plural(entries.length, "change")}${stamp(at)}.`, fields: entries.map(depotField) }) : []),
+    ...batchEmbeds("DEPOT // LOG", entries, `recorded ${plural(entries.length, "change")}`, depotField, at),
     ...ofTable(rows, "armory_requests").map((row) => requestEmbed("DEPOT // REQUEST", row, `${REQUESTED[row.kind]} of ${bold(withSerial(row.item_name, row.item_serial), 120)}`, [field("Reason", text(row.reason, 500))]))
   ];
 }

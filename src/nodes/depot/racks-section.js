@@ -1,4 +1,4 @@
-import { actionBar, compose, element, orEmpty, part, pick, slot } from "../../ui/dom.js";
+import { actionBar, compose, element, orEmpty, part, pick, sheetHead, slot } from "../../ui/dom.js";
 import { createPicker } from "../../ui/navigation.js";
 import { groupModels, holderLabel, modelKey, orderCode, serialLabel, stockTone } from "../../rules/armory.js";
 import { createItemActions } from "./item-actions.js";
@@ -45,7 +45,7 @@ export function createRacksSection(context) {
     if (!model) return;
     sharedNotes = model.notes;
     detailEl.replaceChildren(
-      compose("header", "sheet-head", element("span", "data-label", model.category), element("h3", "", model.name), model.notes && element("p", "form-note", model.notes)),
+      sheetHead(model.category, model.name, model.notes && element("p", "form-note", model.notes)),
       compose("p", "count-line", element("b", "", model.available), element("span", "", "in depot"), element("span", "data-label", `${model.units.length} on record`)),
       element("h4", "block-heading", "SERIALS"),
       compose("div", "pick-list", ...units.draw(model.shown, unitEntry)),

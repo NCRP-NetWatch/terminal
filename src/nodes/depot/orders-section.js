@@ -1,8 +1,8 @@
-import { actionBar, button, compose, element, groupHead, listOr, orEmpty, part, readout, stage, tagList, toned } from "../../ui/dom.js";
+import { actionBar, button, compose, element, groupHead, listOr, orEmpty, part, readout, sheetHead, stage, tagList, toned } from "../../ui/dom.js";
 import { createPicker } from "../../ui/navigation.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
 import { agentLabel, formatCount } from "../../rules/format.js";
-import { ORDER_KINDS, ORDER_VIEWS, holderLabel, isBuild, isOpen, modelKey, modelUnits, orderCode, orderTitle, serialLabel, withCount, withSerial } from "../../rules/armory.js";
+import { ORDER_KINDS, ORDER_VIEWS, holderLabel, isBuild, isOpen, modelKey, modelUnits, orderCode, orderTitle, serialLabel, viewCounts, withCount, withSerial } from "../../rules/armory.js";
 import { itemArgs, itemFields, itemLink, pip, placeOf, thumbnail } from "./item-fields.js";
 import { openOrderForm, orderArgs, orderFields } from "./order-form.js";
 import { createStockSection, wholeNumber } from "./stock-section.js";
@@ -26,14 +26,7 @@ export function createOrdersSection(context) {
     search: "Search order, item, work, or agent…",
     searchFields: (order) => [orderCode(order), order.item_name, order.item_serial, order.purchase_id, order.details, order.outcome, order.assignee_name, order.opened_name, order.closed_name, ...order.parts.map((line) => line.name)],
     getRows: () => data.orders,
-    stats: (rows) => {
-      const open = rows.filter(isOpen);
-      return [
-        ["Open", open.length],
-        ["Assigned to you", open.filter((order) => order.assigned_to === getAccess().userId).length],
-        ["Completed", rows.filter((order) => order.status === "COMPLETED").length]
-      ];
-    },
+    stats: (rows) => viewCounts(ORDER_VIEWS.slice(0, 3), rows, getAccess().userId),
     draw(shown, emptyText) {
       const byKind = ORDER_KINDS.map((kind) => [kind, shown.filter((order) => order.kind === kind.id)]).filter(([, rows]) => rows.length);
       const entries = orders.draw(byKind.flatMap(([, rows]) => rows), orderEntry);
@@ -70,7 +63,7 @@ export function createOrdersSection(context) {
     const reopens = isBuild(order) ? order.status === "CANCELLED" : item;
     const choices = !canManage() ? [] : open ? [["Parts", openParts], ["Complete", openComplete], ["Edit", openEdit], ["Cancel", openCancel]] : reopens ? [["Reopen", openReopen]] : [];
     detailEl.replaceChildren(
-      compose("header", "sheet-head", element("span", "data-label", [orderCode(order), order.kind, several ? `${order.units.length} UNITS` : order.item_serial && `SN ${order.item_serial}`].filter(Boolean).join(" // ")), element("h3", "", several ? orderTitle(order) : itemLink(item, order.item_name, openItem)), tagList([{ label, tone }])),
+      sheetHead([orderCode(order), order.kind, several ? `${order.units.length} UNITS` : order.item_serial && `SN ${order.item_serial}`].filter(Boolean).join(" // "), several ? orderTitle(order) : itemLink(item, order.item_name, openItem), tagList([{ label, tone }])),
       compose("div", "sheet-columns",
         compose("div", "",
           ...block("WORK", element("p", "note-text", order.details)),

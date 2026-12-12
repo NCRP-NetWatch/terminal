@@ -1,11 +1,11 @@
 import { button, cell, columnsOf, compose, element, gauge, linkButton, noteRow, orEmpty, part, rowGroup, toned } from "../../ui/dom.js";
 import { renderForm, showField } from "../../ui/forms.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
-import { foldText, formatCount, plural } from "../../rules/format.js";
-import { PART_CATEGORIES, PART_VIEWS, shortfall } from "../../rules/armory.js";
+import { foldText, formatCount, plural, toOptions } from "../../rules/format.js";
+import { PART_CATEGORIES, PART_VIEWS, shortfall, viewStats } from "../../rules/armory.js";
 import { setOptions } from "../../ui/fields.js";
 import { NOTES_FIELD, ledgerItem, purchaseField } from "./item-fields.js";
-import { createStockSection, toOptions, wholeNumber } from "./stock-section.js";
+import { createStockSection, wholeNumber } from "./stock-section.js";
 
 const CATEGORY_FIELD = { name: "category", label: "Category", type: "select", options: toOptions(PART_CATEGORIES) };
 const NAME_FIELD = { name: "name", label: "Part", maxLength: 80, required: true };
@@ -35,12 +35,7 @@ export function createPartsSection(context) {
     search: "Search part or notes…",
     searchFields: (entry) => [entry.name, entry.notes],
     getRows: () => data.parts,
-    stats: (parts) => [
-      ["On record", parts.length],
-      ["In stock", parts.filter((entry) => entry.quantity).length],
-      ["Out of stock", parts.filter((entry) => !entry.quantity).length],
-      ["Below minimum", parts.filter(shortfall).length]
-    ],
+    stats: (parts) => viewStats(PART_VIEWS.slice(0, -1), parts),
     draw(shown, emptyText) {
       const unfiltered = shown.length === data.parts.length;
       const groups = PART_CATEGORIES.map((category) => ({ ...category, rows: shown.filter((entry) => entry.category === category.id) })).filter(({ rows }) => rows.length || unfiltered);

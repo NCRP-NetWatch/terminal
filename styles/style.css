@@ -112,7 +112,7 @@ a { color: var(--blue-hi); }
 ::selection { color: var(--black); background: var(--blue-hi); }
 
 :is(button, a, input, select, textarea):focus-visible { outline: none; box-shadow: var(--focus-outer); }
-:is(button:not(.link-button), .document-download):focus-visible { box-shadow: var(--focus-inset); }
+:is(button:not(.link-button), .document-download):focus-visible, .notes-region :is(input:not([type="checkbox"]), select, textarea, .link-button):focus-visible { box-shadow: var(--focus-inset); }
 
 .terminal-header, #terminalApp > section, .auth-panel, .notes-dialog {
   --cut: calc(var(--corner) + .42px);
@@ -291,7 +291,6 @@ td textarea { min-height: calc(var(--control-h) + var(--sp-3)); }
 .filter-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); margin: 0 0 var(--sp-3); padding: var(--sp-2) var(--sp-3); }
 .filter-bar > .field-search { flex: 1 1 200px; max-width: 370px; }
 .filter-bar > button { margin-left: auto; }
-.filter-bar > button:not([hidden]) ~ button { margin-left: 0; }
 .filter-bar label { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
 
 .form-actions { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); margin-top: var(--sp-2); }
@@ -588,7 +587,6 @@ h1.node-title::before { bottom: var(--sp-2); }
 .notes-region-ops { grid-area: ops; padding-right: 0; }
 .notes-body-dossier:has(> .notes-region-ops:empty) { grid-template-columns: minmax(250px, 300px) minmax(0, 1fr); grid-template-areas: "aside main"; }
 .notes-body-dossier:has(> .notes-region-ops:empty) > .notes-region-main { padding-right: 0; border-right: 0; }
-.notes-region :is(input:not([type="checkbox"]), select, textarea, .link-button):focus-visible { box-shadow: var(--focus-inset); }
 
 .notes-region-aside .notes-facts { grid-template-columns: minmax(0, 1fr); gap: 0; border: 1px solid var(--rule); }
 .notes-region-aside .notes-fact { display: grid; grid-template-columns: minmax(96px, 42%) minmax(0, 1fr); align-items: baseline; gap: var(--sp-2); border-top: 1px solid var(--rule); border-left: 0; background: none; }

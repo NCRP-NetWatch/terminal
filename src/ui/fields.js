@@ -83,7 +83,7 @@ export function createEntryTable({
     for (const type of ["input", "change"]) row.el.addEventListener(type, () => onChange?.(api.rows()));
     rows.push(row);
     bodyEl.append(row.el);
-    onRowCreate(row);
+    onRowCreate?.(row);
     updateCount();
     onChange?.(api.rows());
   }

@@ -1,6 +1,6 @@
 import { card, linkButton, part } from "./ui/dom.js";
 import { removalForm } from "./ui/forms.js";
-import { RELOAD_FAILED, reloadIfRefused, reloaded, unwrap } from "./db.js";
+import { unwrap, writer } from "./db.js";
 import { getWorldDateLabel } from "./rules/dates.js";
 
 const LOADING = "Loading announcements…";
@@ -49,9 +49,11 @@ export function createAnnouncements({ rootEl, dialog, getSupabaseClient, rpc, ca
     load().catch(console.error);
   }
 
+  const write = writer(rpc, load);
+
   async function change(name, args) {
-    await rpc(name, args).catch(reloadIfRefused(load));
-    if (!await reloaded(load)) return RELOAD_FAILED;
+    const notice = await write(name, args);
+    if (notice) return notice;
     const saved = announcements.find(({ id }) => id === args.p_id);
     if (saved) openAnnouncement(saved);
     else dialog.close();

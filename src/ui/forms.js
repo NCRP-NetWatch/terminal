@@ -7,7 +7,7 @@ function renderRows(field) {
   const countEl = element("span", "data-label");
   const group = compose("fieldset", "field field-wide", element("legend", "", field.label), compose("div", "table-wrap", compose("table", "", compose("thead", "", headRow([...field.columns.map(({ label }) => label), ""])), bodyEl)), compose("div", "form-actions", countEl, addButton));
   group.dataset.rows = field.name;
-  group.entries = createEntryTable({ bodyEl, columns: field.columns, addButton, countEl, maxRows: field.maxRows ?? 20, initialRows: field.initialRows ?? 1, removable: true, onRowCreate: () => {} });
+  group.entries = createEntryTable({ bodyEl, columns: field.columns, addButton, countEl, maxRows: field.maxRows ?? 20, initialRows: field.initialRows ?? 1, removable: true });
   group.entries.reset();
   return group;
 }
@@ -55,6 +55,18 @@ function readFormValues(form, fields) {
   return values;
 }
 
+export async function attempt(controls, say, pending, failure, call) {
+  for (const control of controls) control.disabled = true;
+  say(pending);
+  try {
+    return { result: await call() };
+  } catch (error) {
+    for (const control of controls) control.disabled = false;
+    say(`${failure} ${error.message || "Try again."}`);
+    return null;
+  }
+}
+
 export const removalForm = (noun, place, onSubmit) => ({ type: "form", submitLabel: `Remove ${noun}`, note: `Remove this ${noun} from ${place}? A copy stays in the database.`, fields: [], onSubmit });
 
 export function renderForm(block) {
@@ -73,18 +85,12 @@ export function renderForm(block) {
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const values = readFormValues(form, block.fields);
-    const missing = block.fields.find((field) => field.required && !form.elements[field.name]?.disabled &&!(Array.isArray(values[field.name]) ? values[field.name].length : values[field.name]));
+    const missing = block.fields.find((field) => field.required && !form.elements[field.name]?.disabled && !(Array.isArray(values[field.name]) ? values[field.name].length : values[field.name]));
     if (missing) return say(`${missing.label} is required.`);
-    submit.disabled = true;
-    say("Saving…");
-    try {
-      const notice = await block.onSubmit(values) ?? "";
-      say(notice);
-      submit.disabled = Boolean(notice);
-    } catch (error) {
-      say(`Not saved. ${error.message ?? "Try again."}`);
-      submit.disabled = false;
-    }
+    const saved = await attempt([submit], say, "Saving…", "Not saved.", () => block.onSubmit(values));
+    if (!saved) return;
+    say(saved.result ?? "");
+    submit.disabled = Boolean(saved.result);
   });
   block.onChange?.(readFormValues(form, block.fields), form);
   return form;

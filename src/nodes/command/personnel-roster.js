@@ -1,7 +1,8 @@
 import { button, cell, element, flagSpec, flagTags, keyList, linkButton, part, tag, writeTo } from "../../ui/dom.js";
 import { createControl } from "../../ui/fields.js";
+import { attempt } from "../../ui/forms.js";
 import { RELOAD_FAILED, reloaded } from "../../db.js";
-import { agentLabel, asOptions, formatList, plural } from "../../rules/format.js";
+import { agentLabel, asOptions, formatList, personLabel, plural } from "../../rules/format.js";
 
 const EMPTY_FLAG = "—";
 const CHANGES = { RANK: { title: "RANK CHANGE", empty: "Unassigned" }, FLAGS: { title: "FLAG CHANGE", empty: EMPTY_FLAG }, NAME: { title: "NAME CHANGE", empty: EMPTY_FLAG } };
@@ -15,7 +16,7 @@ export function createPersonnelRoster({ rootEl, dialog, getSupabaseClient, rpc, 
 
   const setStatus = writeTo(statusEl);
   const nameOf = (userId) => roster.find((person) => person.user_id === userId)?.agent_name;
-  const displayName = (person) => person.agent_name || "Unnamed agent";
+  const displayName = (person) => personLabel(person.agent_name);
   const assignableFlags = (person) => person.flags.filter((flag) => getAccess().assignableFlags.includes(flag));
   const renderFlags = (flags) => cell(flags.length ? flagTags(flags) : EMPTY_FLAG);
 
@@ -107,18 +108,9 @@ export function createPersonnelRoster({ rootEl, dialog, getSupabaseClient, rpc, 
     const newRank = select.value;
     if (newRank === (person.rank ?? "")) return setStatus("No rank change to save.");
 
-    saveButton.disabled = true;
-    select.disabled = true;
-    setStatus(`Saving rank for ${displayName(person)}…`);
-    let data;
-    try {
-      data = await rpc("set_rank", { p_target_user_id: person.user_id, p_rank: newRank || null });
-    } catch (error) {
-      console.error(error);
-      saveButton.disabled = false;
-      select.disabled = false;
-      return setStatus(`Could not update the rank. ${error.message ?? "Try again."}`);
-    }
+    const saved = await attempt([saveButton, select], setStatus, `Saving rank for ${displayName(person)}…`, "Could not update the rank.", () => rpc("set_rank", { p_target_user_id: person.user_id, p_rank: newRank || null }));
+    if (!saved) return;
+    const data = saved.result;
     const fresh = await reloaded(load);
     const holdings = [[data?.armory_items, "issued item"], [data?.work_orders, "open work order"], [data?.armory_requests, "pending depot request"], [data?.pending_requests, "pending budget request"]].filter(([count]) => count > 0).map(([count, label]) => plural(count, label));
     const reminder = holdings.length ? ` ${displayName(person)} still has ${formatList(holdings)}${newRank ? " the new rank does not allow" : ""}.` : "";

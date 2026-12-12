@@ -1,8 +1,8 @@
 import { ARMORY_CATEGORIES, ORDER_KINDS, describeOrder, groupModels, isBuild, modelKey, modelUnits, personOptions, requesterName, unitLabel, withCount, withSerial } from "../../rules/armory.js";
-import { agentLabel, formatList } from "../../rules/format.js";
+import { agentLabel, formatList, toOptions } from "../../rules/format.js";
 import { showField } from "../../ui/forms.js";
 import { createKnownFill, purchaseField } from "./item-fields.js";
-import { toOptions, wholeNumber } from "./stock-section.js";
+import { wholeNumber } from "./stock-section.js";
 
 const WORK_LENGTH = 500;
 const WORK_FIELD = { name: "details", label: "Work", type: "textarea", rows: 3, maxLength: WORK_LENGTH, required: true };

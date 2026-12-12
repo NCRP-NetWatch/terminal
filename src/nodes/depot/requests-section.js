@@ -1,6 +1,6 @@
 import { button, cell, compose, element, fillRows, part } from "../../ui/dom.js";
 import { decisionCell, isPending, reviewCell, submittedCell } from "../../ui/requests.js";
-import { REQUEST_VIEWS, describeRequest, mayHold, modelUnits, requesterName } from "../../rules/armory.js";
+import { REQUEST_VIEWS, describeRequest, mayHold, modelUnits, requesterName, viewCounts } from "../../rules/armory.js";
 import { openIssueForm } from "./issue-form.js";
 import { itemLink, ledgerItem, orderLink } from "./item-fields.js";
 import { openOrderForm } from "./order-form.js";
@@ -9,7 +9,6 @@ import { createStockSection } from "./stock-section.js";
 export function createRequestsSection(context) {
   const { rootEl, data, rpc, canManage, getAccess, openItem, openOrder } = context;
   const listEl = part(rootEl, "list");
-  const countOf = (status) => data.requests.filter((request) => request.status === status).length;
 
   const section = createStockSection({
     ...context,
@@ -18,7 +17,7 @@ export function createRequestsSection(context) {
     search: "Search item, agent, or reason…",
     searchFields: (request) => [request.item_name, request.item_serial, request.kind, request.requester_name, request.requester_rank, request.reason, request.review_note],
     getRows: () => data.requests,
-    stats: () => [["Pending", countOf("PENDING")], ["Approved", countOf("APPROVED")], ["Rejected", countOf("REJECTED")]],
+    stats: (rows) => viewCounts(REQUEST_VIEWS.slice(1, 4), rows),
     draw: (shown, emptyText) => fillRows(listEl, shown.map(requestRow), emptyText)
   });
 

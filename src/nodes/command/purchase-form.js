@@ -1,6 +1,6 @@
 import { fillDatalist, keyList, part, writeTo } from "../../ui/dom.js";
 import { setOptions } from "../../ui/fields.js";
-import { showField } from "../../ui/forms.js";
+import { attempt, showField } from "../../ui/forms.js";
 import { RELOAD_FAILED, reloaded } from "../../db.js";
 import { getWorldFiscalYear } from "../../rules/dates.js";
 import { compareText, formatCents, normalizeCode } from "../../rules/format.js";
@@ -12,7 +12,6 @@ const DETAIL_ACTIONS = ["commit", "payNow", "credit"];
 const ACTION_ENTRY_TYPES = { commit: "ENCUMBRANCE", payNow: "PURCHASE", pay: "PURCHASE", cancel: "LIQUIDATION", credit: "CREDIT", addMoney: "DEPOSIT" };
 const NO_DEPOSIT_MESSAGE = "Choose a fund with an initial deposit.";
 const NO_HOLD_MESSAGE = "Choose an open hold.";
-const OVER_AVAILABLE_MESSAGE = "Amount exceeds the fund's available balance.";
 
 export function createPurchaseForm({ rootEl, activeNodeNames, rpc, isFinanceUser, getLedgerRows, getFunds, getOpenCommitments, postLedgerEntries, reloadBudget, reloadPurchaseRequests }) {
   const form = part(rootEl, "budget-form");
@@ -90,36 +89,29 @@ export function createPurchaseForm({ rootEl, activeNodeNames, rpc, isFinanceUser
     const fundCode = normalizeCode(fundInput.value);
     const node = nodeInput.value;
     const objectCode = objectInput.value.trim();
-    if (!fundCode) return "Enter a fund.";
-    if (!activeNodeNames.includes(node)) return "Choose an active NODE.";
-    if (!objectCode) return "Enter an OBJCODE.";
+    if (!fundCode) return say("Enter a fund.");
+    if (!activeNodeNames.includes(node)) return say("Choose an active NODE.");
+    if (!objectCode) return say("Enter an OBJCODE.");
     const fund = getFund(fundCode);
-    if (!fund) return NO_DEPOSIT_MESSAGE;
-    if (isFinanceUser() && amount > fund.available) return OVER_AVAILABLE_MESSAGE;
+    if (!fund) return say(NO_DEPOSIT_MESSAGE);
+    if (isFinanceUser() && amount > fund.available) return say("Amount exceeds the fund's available balance.");
 
     const purchaseId = createPurchaseId("P");
-    submitButton.disabled = true;
-    say("Submitting budget request…");
-    let result;
-    try {
-      [result] = await rpc("submit_command_purchase_request", {
-        p_purchase_id: purchaseId,
-        p_fiscal_year: getWorldFiscalYear(),
-        p_fund_code: fundCode,
-        p_division: node,
-        p_object_code: objectCode,
-        p_entry_type: ACTION_ENTRY_TYPES[action],
-        p_amount: amount,
-        p_memo: reason
-      });
-    } catch (error) {
-      submitButton.disabled = false;
-      return `Could not submit the budget request. ${error.message || "Try again."}`;
-    }
+    const submitted = await attempt([submitButton], say, "Submitting budget request…", "Could not submit the budget request.", () => rpc("submit_command_purchase_request", {
+      p_purchase_id: purchaseId,
+      p_fiscal_year: getWorldFiscalYear(),
+      p_fund_code: fundCode,
+      p_division: node,
+      p_object_code: objectCode,
+      p_entry_type: ACTION_ENTRY_TYPES[action],
+      p_amount: amount,
+      p_memo: reason
+    }));
+    if (!submitted) return;
     resetForm();
-    const approved = result.final_status === "APPROVED";
-    if (!await reloaded(reloadPurchaseRequests, approved && reloadBudget)) return RELOAD_FAILED;
-    return approved ? `Budget request ${purchaseId} approved and posted automatically.` : `Budget request ${purchaseId} submitted for FINANCE approval.`;
+    const approved = submitted.result[0].final_status === "APPROVED";
+    if (!await reloaded(reloadPurchaseRequests, approved && reloadBudget)) return say(RELOAD_FAILED);
+    say(approved ? `Budget request ${purchaseId} approved and posted automatically.` : `Budget request ${purchaseId} submitted for FINANCE approval.`);
   }
 
   function buildFinanceEntry(action, amount, reason) {
@@ -165,7 +157,7 @@ export function createPurchaseForm({ rootEl, activeNodeNames, rpc, isFinanceUser
     const reason = reasonInput.value.trim();
     if (!Number.isFinite(amount) || amount <= 0) return say("Enter an amount greater than zero.");
     if (!reason) return say("Enter a reason.");
-    if (REQUEST_ACTIONS.includes(action)) return say(await submitRequest(action, amount, reason));
+    if (REQUEST_ACTIONS.includes(action)) return submitRequest(action, amount, reason);
     if (!isFinanceUser()) return say("FINANCE authority is required for this budget action.");
     const { entry, successText, error } = buildFinanceEntry(action, amount, reason);
     if (error) return say(error);

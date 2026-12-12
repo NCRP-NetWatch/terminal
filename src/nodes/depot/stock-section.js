@@ -1,12 +1,11 @@
 import { focusPressed, renderNavButtons } from "../../ui/navigation.js";
-import { countStrip, linkButton, part, writeTo } from "../../ui/dom.js";
+import { countStrip, kickerOf, linkButton, part, writeTo } from "../../ui/dom.js";
 import { setOptions } from "../../ui/fields.js";
 import { RELOAD_FAILED, reloadIfRefused, reloaded } from "../../db.js";
+import { noneShown } from "../../rules/format.js";
 import { filterStock, toHistoryNote } from "../../rules/armory.js";
 
 const REASON_FIELD = { name: "reason", label: "Reason", type: "textarea", maxLength: 500, required: true };
-
-export const toOptions = (entries) => entries.map(({ id, label }) => ({ value: id, label }));
 
 export function wholeNumber(value, minimum = 1) {
   const number = Number(value);
@@ -20,7 +19,7 @@ export function createStockSection({ rootEl, dialog, data, rpc, canManage, getAc
   const viewEl = part(rootEl, "view");
   const statusEl = part(rootEl, "status");
   const addEl = part(rootEl, "add");
-  const kicker = rootEl.querySelector(".kicker").textContent;
+  const kicker = kickerOf(rootEl);
   let group = "";
 
   const setStatus = writeTo(statusEl);
@@ -80,7 +79,7 @@ export function createStockSection({ rootEl, dialog, data, rpc, canManage, getAc
   };
 
   function renderBody() {
-    draw(filterStock(viewRows(), { group, groupOf, query: searchEl.value, searchFields }), data.notice || `No ${noun} ${getRows().length ? "match this view" : "recorded"}.`);
+    draw(filterStock(viewRows(), { group, groupOf, query: searchEl.value, searchFields }), noneShown(noun, getRows().length, data.notice));
   }
 
   function render() {
@@ -101,6 +100,13 @@ export function createStockSection({ rootEl, dialog, data, rpc, canManage, getAc
     renderBody();
   }
 
+  function showAll(view = "all") {
+    group = "";
+    searchEl.value = "";
+    viewEl.value = view;
+    setStatus("");
+  }
+
   Object.assign(searchEl, { name: `${rootEl.dataset.section}_search`, placeholder: search });
   searchEl.setAttribute("aria-label", `Search ${noun}`);
   viewEl.name = `${rootEl.dataset.section}_view`;
@@ -115,21 +121,13 @@ export function createStockSection({ rootEl, dialog, data, rpc, canManage, getAc
     openHistory,
     purchaseRows,
     render,
-    showAll(view = "all") {
-      group = "";
-      searchEl.value = "";
-      viewEl.value = view;
-      setStatus("");
-    },
+    showAll,
     settle,
     setStatus,
     getGroup: () => group,
     reset() {
-      group = "";
-      searchEl.value = "";
-      viewEl.value = views[0].value;
+      showAll(views[0].value);
       draw([], "");
-      setStatus("");
     }
   };
 }

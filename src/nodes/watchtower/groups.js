@@ -1,10 +1,10 @@
-import { actionBar, button, card, cell, compose, countStrip, element, fillDatalist, fillRows, headRow, itemVisual, linkButton, listOr, orEmpty, part, portion, readout, slot, stage, statusCell, tag, tagList, toned, writeTo } from "../../ui/dom.js";
+import { actionBar, button, card, cell, compose, countStrip, element, fillDatalist, fillRows, headRow, itemVisual, kickerOf, linkButton, listOr, orEmpty, part, portion, readout, sheetHead, slot, stage, statusCell, tag, tagList, toned, writeTo } from "../../ui/dom.js";
 import { createPicker, focusPressed } from "../../ui/navigation.js";
 import { setOptions } from "../../ui/fields.js";
 import { notesList } from "../../ui/dialog.js";
 import { removalForm } from "../../ui/forms.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
-import { formatCount, formatList, plural, textMatcher } from "../../rules/format.js";
+import { formatCount, formatList, noneShown, plural, textMatcher } from "../../rules/format.js";
 import { MEMBER_ROLE, TARGET_FIELDS, noteField, traceMeta } from "../../rules/watchtower.js";
 import { groupCode, groupFor, groupSearchFields, groupTotals, prepareGroups } from "../../rules/groups.js";
 import { fileLink } from "./case-file.js";
@@ -17,7 +17,7 @@ const groupEmblem = (group) => itemVisual({ image: group.emblem, icon: "groups" 
 export const gangTag = (group, label, onClick) => tag({ label, tone: group.emblemKey, visual: groupEmblem(group), onClick, ariaLabel: `Open gang intelligence for ${group.name}` });
 
 export function createGangIntel({ rootEl, dialog, can, clearance, text, getStatuses, getCodes, openTarget, targetLink, findTarget, updateTarget, write }) {
-  const kicker = rootEl.querySelector(".kicker").textContent;
+  const kicker = kickerOf(rootEl);
   const listOf = (category) => getCodes().list(category);
   const choice = (category, code) => getCodes().get(category, code) ?? { label: code };
   const threatOf = (code) => getCodes().get("threat", code) ?? NOT_ASSESSED;
@@ -178,7 +178,7 @@ export function createGangIntel({ rootEl, dialog, can, clearance, text, getStatu
         listOr(group.relations, (rows) => readout(rows.map(({ group: other, stance }) => ({ term: tag(choice("stance", stance)), description: gangTag(other, other.name, () => reveal(other.id, true)) }))), "No relations recorded.")
       ),
       compose("div", "panel stack",
-        compose("header", "sheet-head", element("span", "data-label", `${groupCode(group.id)} // ${choice("kind", group.kind).label}`), element("h3", "", group.name), tagList(threats)),
+        sheetHead(`${groupCode(group.id)} // ${choice("kind", group.kind).label}`, group.name, tagList(threats)),
         group.overview && element("p", "note-text", group.overview),
         heading("KEY FIGURES", ["Record member", () => openMember(group)]),
         listOr(group.figures, (rows) => compose("div", "card-grid", ...rows.map(figureCard)), "No key figures recorded."),
@@ -200,7 +200,7 @@ export function createGangIntel({ rootEl, dialog, can, clearance, text, getStatu
     part(rootEl, "intro").textContent = text(investigate ? "watchtower.groups.manage" : "watchtower.groups");
     addEl.hidden = !investigate;
     countStrip([["Groups", groups.length], ["Members on file", totals.members], ["Locations", totals.locations], ...(investigate ? [[portion("Open cases", clearance("watchtower.investigate")), totals.openCases]] : [])], part(rootEl, "stats"));
-    listEl.replaceChildren(...orEmpty(picker.draw(shown, railEntry), notice || (groups.length ? "No groups match this view." : "No groups recorded.")));
+    listEl.replaceChildren(...orEmpty(picker.draw(shown, railEntry), noneShown("groups", groups.length, notice)));
   }
 
   function reveal(id, now = false) {

@@ -1,5 +1,5 @@
 import { getWorldStampPresentation } from "../rules/dates.js";
-import { actionBar, button, classify, compose, element, linkButton, part, statList, tagList, toned } from "./dom.js";
+import { actionBar, button, classify, compose, element, linkButton, part, statList, tagList, timeTag, toned } from "./dom.js";
 import { renderForm } from "./forms.js";
 
 function renderNote(note) {
@@ -10,11 +10,7 @@ function renderNote(note) {
     const title = note.onOpen ? linkButton(note.title, note.openLabel, note.onOpen) : element("strong", "", note.title ?? "");
     title.classList.add("note-title");
     head.append(title);
-    if (note.addedAt) {
-      const time = element("time", "note-date", date?.label ?? note.addedAt);
-      time.dateTime = date?.iso ?? note.addedAt;
-      head.append(time);
-    }
+    if (note.addedAt) head.append(timeTag(date?.label ?? note.addedAt, date?.iso ?? note.addedAt, "note-date"));
     item.append(head);
   }
   item.append(element("p", "note-text", note.text || ""));

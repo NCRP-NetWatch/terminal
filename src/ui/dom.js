@@ -1,3 +1,6 @@
+import { getWorldDateLabel, getWorldTimeLabel } from "../rules/dates.js";
+import { plural } from "../rules/format.js";
+
 export function part(root, name) {
   return root.querySelector(`[data-part="${name}"]`);
 }
@@ -43,6 +46,8 @@ export function groupHead({ label, count, icon }, tag = "div") {
 }
 
 export const rowGroup = ({ columns, ...group }, rows) => compose("tbody", "", element("tr", "", Object.assign(element("th", "", groupHead(group)), { colSpan: columns, scope: "rowgroup" })), ...rows);
+export const fillDays = (tableEl, rows, draw, emptyText, ...noun) => fillGroups(tableEl, [...Map.groupBy(rows, (row) => getWorldDateLabel(row.created_at))].map(([label, day]) => rowGroup({ label, count: plural(day.length, ...noun), columns: columnsOf(tableEl) }, draw(day))), emptyText);
+export const timeTag = (label, dateTime, className) => Object.assign(element("time", className, label), { dateTime });
 
 export function toned(node, tone) {
   if (tone) node.dataset.tone = tone;
@@ -51,6 +56,7 @@ export function toned(node, tone) {
 }
 
 export const statusCell = (label, tone) => cell(tag({ label, tone }));
+export const logTimeCell = (stamp, tone) => toned(cell(timeTag(getWorldTimeLabel(stamp), stamp), "log-time"), tone);
 
 export function statList(stats, list = element("dl", "stat-strip")) {
   list.replaceChildren(...stats.map((stat) => {
@@ -87,6 +93,8 @@ export function tag({ label, tone, visual, onClick, ariaLabel }, tagName = "span
 export const strictest = (specs) => specs.filter(Boolean).sort((a, b) => b.level - a.level)[0] ?? null;
 export const marking = (spec, label = spec.marking) => Object.assign(tag({ label, tone: spec.tone }), { title: `${spec.marking}: ${spec.audience}` });
 export const portion = (label, spec, within = null) => spec && spec.level > (within?.level ?? 0) ? compose("span", "", marking(spec, spec.code), " ", label) : label;
+
+export const kickerOf = (rootEl) => rootEl.querySelector(".kicker").textContent;
 
 export function classify(rootEl, spec) {
   const kickerEl = rootEl.querySelector(".kicker");
@@ -131,8 +139,9 @@ export function stage({ title, meta, code, visual, variant }) {
   return node;
 }
 
+export const sheetHead = (code, title, ...extra) => compose("header", "sheet-head", element("span", "data-label", code), element("h3", "", title), ...extra);
 export const portrait = (image) => image ? [stage({ visual: itemVisual({ image }), variant: "art" })] : [];
-export const orEmpty =(nodes, text) => nodes.length ? nodes : [stage({ visual: element("p", "intro", text), variant: "plan" })];
+export const orEmpty = (nodes, text) => nodes.length ? nodes : [stage({ visual: element("p", "intro", text), variant: "plan" })];
 export const listOr = (rows, draw, emptyText) => rows.length ? draw(rows) : element("p", "form-note", emptyText);
 
 export function slot({ title, label, tone, visual, detail, count, total }) {

@@ -4,7 +4,7 @@ import { MEMBER_ROLE, normalizeNotes, reportedAffiliation } from "./watchtower.j
 const LOG_ENTRIES = { LOCATION: "Location", LOCATION_CLEARED: "Location cleared", RELATION: "Relation", EDIT: "Record edit" };
 const EMBLEMS = new Set(["6th-street", "aldecaldos", "animals", "maelstrom", "the-mox", "tyger-claws", "valentinos", "voodoo-boys", "wraiths"]);
 
-const groupKey =(value) => foldText(value).replace(/[\s?]+$/, "");
+const groupKey = (value) => foldText(value).replace(/[\s?]+$/, "");
 export const groupCode = (id) => recordCode("GRP", id);
 export const groupFor = (groups, affiliation) => groupKey(affiliation) && groups.find((group) => group.keys.has(groupKey(affiliation)));
 

@@ -1,4 +1,4 @@
-import { agentLabel, compareText, foldText, recordCode, slugOf, textMatcher, titleCase } from "./format.js";
+import { agentLabel, compareText, foldText, personLabel, recordCode, slugOf, textMatcher, titleCase } from "./format.js";
 import { codexImageOf } from "./codex.js";
 
 export const ARMORY_CATEGORIES = [
@@ -124,23 +124,14 @@ const DAEMON_VIEW = {
 export const DEPOT_DAEMON_VIEWS = [ANY, DAEMON_VIEW.available, DAEMON_VIEW.issued, DAEMON_VIEW.mine];
 export const RIG_VIEWS = [ANY, DAEMON_VIEW.issued, DAEMON_VIEW.personal, DAEMON_VIEW.mine];
 
-export const viewStats = (views, rows, userId) => [["On record", rows.length], ...views.filter((view) => view !== ANY).map(({ label, match }) => [label, rows.filter((row) => match(row, userId)).length])];
+export const viewCounts = (views, rows, userId) => views.filter((view) => view !== ANY).map(({ label, match }) => [label, rows.filter((row) => match(row, userId)).length]);
+export const viewStats = (views, rows, userId) => [["On record", rows.length], ...viewCounts(views, rows, userId)];
 
 export function daemonRows(items, daemons) {
   const info = new Map(daemons.filter((entry) => entry.item_id).map((entry) => [entry.item_id, entry]));
   return [
     ...items.filter((item) => sectionOf(item.category) === "daemons").map((item) => ({ key: item.id, item, type: item.name, nickname: info.get(item.id)?.nickname ?? null, level: info.get(item.id)?.level ?? null, holder: item.assigned_to ?? null, holderName: holderLabel(item) })),
     ...daemons.filter((entry) => entry.owner).map((entry) => ({ key: entry.id, personal: entry, type: entry.type, nickname: entry.nickname, level: entry.level, holder: entry.owner, holderName: agentLabel(entry.owner_name) }))
-  ];
-}
-
-export function itemStats(items, userId) {
-  const issued = items.filter((item) => item.assigned_to);
-  return [
-    ["On record", items.length],
-    [IN_DEPOT, items.length - issued.length],
-    ["Issued", issued.length],
-    ["Issued to you", issued.filter((item) => item.assigned_to === userId).length]
   ];
 }
 
@@ -232,7 +223,7 @@ export const orderCode = ({ number }) => recordCode("WO", number);
 export const withCount = (name, count) => count > 1 ? `${name} ×${count}` : name;
 export const orderTitle = ({ item_name: name, units }) => withCount(name, units.length);
 export const describeOrder = (order) => `${orderCode(order)} · ${titleCase(order.kind)}`;
-export const requesterName = (request) => request.requester_name ?? "Unnamed agent";
+export const requesterName = (request) => personLabel(request.requester_name);
 export const describeRequest = (request) => `${titleCase(request.kind)} · ${requesterName(request)}`;
 export const itemSearchFields = (item) => [item.name, item.serial, item.notes, item.minimum_rank, item.assignee_name, item.purchase_id, ...item.orders.map(describeOrder)];
 

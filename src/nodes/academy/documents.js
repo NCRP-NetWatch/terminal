@@ -1,6 +1,6 @@
 import { button, card, classify, compose, element, marking, part } from "../../ui/dom.js";
 import { removalForm } from "../../ui/forms.js";
-import { RELOAD_FAILED, reloadIfRefused, reloaded, unwrap } from "../../db.js";
+import { unwrap, writer } from "../../db.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
 import { slugOf } from "../../rules/format.js";
 import { renderMarkdown } from "./markdown.js";
@@ -42,9 +42,12 @@ export function createDocumentsSection({ rootEl, dialog, getSupabaseClient, rpc,
     contentEl.replaceChildren(...tools, catalog);
   }
 
+  const write = writer(rpc, load);
+
   async function change(name, args) {
-    const saved = await rpc(name, args).catch(reloadIfRefused(load));
-    if (!await reloaded(load)) return RELOAD_FAILED;
+    let saved;
+    const notice = await write(name, args, (id) => { saved = id; });
+    if (notice) return notice;
     dialog.close();
     const doc = documents.find((entry) => entry.id === saved);
     if (doc) openDocument(doc);

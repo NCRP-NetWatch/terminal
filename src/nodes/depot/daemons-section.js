@@ -1,4 +1,4 @@
-import { actionBar, cell, compose, element, fillGroups, headRow, meter, part, pick, portrait, readout, rowGroup, tagsOr } from "../../ui/dom.js";
+import { actionBar, cell, element, meter, part, pick, portrait, readout, sheetHead, tagsOr } from "../../ui/dom.js";
 import { createPicker } from "../../ui/navigation.js";
 import { compareText, formatCount, plural, titleCase } from "../../rules/format.js";
 import { DEPOT_DAEMON_VIEWS, RIG_VIEWS, daemonRows, serialLabel, unitLabel, viewStats } from "../../rules/armory.js";
@@ -10,7 +10,6 @@ const NICKNAME_LENGTH = 16;
 
 export function createDaemonsSection(context) {
   const { rootEl, data, rpc, canManage, canRig, getAccess, groups, rig = false, intro } = context;
-  const headEl = part(rootEl, "head");
   const listEl = part(rootEl, "list");
   const detailEl = part(rootEl, "detail");
   const registerEl = part(rootEl, "register");
@@ -46,17 +45,14 @@ export function createDaemonsSection(context) {
   const actions = rig ? null : createItemActions({ ...context, section, onSaved: (id) => daemons.select(id) });
 
   function draw(shown, emptyText) {
-    const columns = [titleCase(spec()?.noun ?? "daemon"), "Level", "Source", ...matchups().map(({ field }) => field.label)];
-    headEl.replaceChildren(headRow(columns));
     const holders = [...Map.groupBy(shown, (row) => row.holder ?? "")].sort(([a, [x]], [b, [y]]) => !b - !a || compareText(x.holderName, y.holderName));
-    const picks = daemons.draw(holders.flatMap(([, rows]) => rows), (row) => pick(nameOf(row), row.nickname ? row.type : ""));
-    let index = 0;
-    fillGroups(listEl, holders.map(([, rows]) => rowGroup({ label: rows[0].holderName, count: formatCount(rows.length), columns: columns.length }, rows.map((row) => compose("tr", "",
-      cell(picks[index++]),
-      cell(row.level ? formatCount(row.level) : "—", "ledger-count"),
-      cell(row.item ? unitLabel(row.item) : "Personal"),
-      ...matchups(row.type).map((entry) => cell(matchupTags(entry)))
-    )))), emptyText);
+    daemons.drawTable(listEl, {
+      head: [titleCase(spec()?.noun ?? "daemon"), "Level", "Source", ...matchups().map(({ field }) => field.label)],
+      groups: holders.map(([, rows]) => ({ label: rows[0].holderName, rows })),
+      entry: (row) => pick(nameOf(row), row.nickname ? row.type : ""),
+      cells: (row) => [cell(row.level ? formatCount(row.level) : "—", "ledger-count"), cell(row.item ? unitLabel(row.item) : "Personal"), ...matchups(row.type).map((entry) => cell(matchupTags(entry)))],
+      emptyText
+    });
   }
 
   const levelField = (name, label, required, value = "") => ({ name, label: `${label} (1–${maxLevel()})`, type: "number", inputMode: "numeric", min: 1, max: maxLevel(), step: 1, required, value });
@@ -113,7 +109,7 @@ export function createDaemonsSection(context) {
     detailEl.hidden = !row;
     if (!row) return;
     detailEl.replaceChildren(
-      compose("header", "sheet-head", element("span", "data-label", [row.type, row.item ? serialLabel(row.item) : "Personal"].join(" // ")), element("h3", "", nameOf(row))),
+      sheetHead([row.type, row.item ? serialLabel(row.item) : "Personal"].join(" // "), nameOf(row)),
       ...portrait(codexImageOf(kind, row.type)),
       readout([
         { term: row.item ? "Holder" : "Owner", description: row.holderName },

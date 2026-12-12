@@ -2,7 +2,7 @@ import { createSectionSwitcher } from "../../ui/navigation.js";
 import { fillDatalist, part, sectionsOf } from "../../ui/dom.js";
 import { isPending } from "../../ui/requests.js";
 import { rowsIf } from "../../db.js";
-import { ITEM_VIEWS, categoriesOf, itemSearchFields, itemStats, prepareItems, sectionOf } from "../../rules/armory.js";
+import { ITEM_VIEWS, categoriesOf, itemSearchFields, prepareItems, sectionOf, viewStats } from "../../rules/armory.js";
 import { createCodex, loadCodex } from "../../rules/codex.js";
 import { createDaemonsSection } from "./daemons-section.js";
 import { createGarageSection } from "./garage-section.js";
@@ -89,7 +89,7 @@ export function createDepotNode({ viewEl, subNavEl, dialog, rpc, getAccess, can,
     views: ITEM_VIEWS,
     searchFields: itemSearchFields,
     getRows: () => data.items.filter((item) => groups.some((entry) => entry.id === item.category)),
-    stats: (items) => itemStats(items, getAccess().userId)
+    stats: (items) => viewStats(ITEM_VIEWS.slice(0, -1), items, getAccess().userId)
   });
   const controllers = {
     armory: createRacksSection(itemContext("armory", categoriesOf("armory"))),

@@ -110,7 +110,7 @@
     <path d="M518 362L518 446M539.7 364.9L518 446M560 373.3L518 446M577.4 386.6L518 446M590.7 404L518 446M599.1 424.3L518 446M602 446L518 446M599.1 467.7L518 446M590.7 488L518 446M577.4 505.4L518 446M560 518.7L518 446M539.7 527.1L518 446M518 530L518 446M496.3 527.1L518 446M476 518.7L518 446M458.6 505.4L518 446M445.3 488L518 446M436.9 467.7L518 446M434 446L518 446M436.9 424.3L518 446M445.3 404L518 446M458.6 386.6L518 446M476 373.3L518 446M496.3 364.9L518 446" stroke="#a9d6ff" stroke-width="3" opacity="0.22" />
     <circle cx="518" cy="446" r="122" fill="url(#scan)" opacity="0.35" />
     <g font-family="Orbitron, sans-serif" font-weight="800" font-size="18" letter-spacing="1.6" fill="#0a1a28" text-anchor="middle">
-      <text><textPath href="#ring-top" startOffset="50%">NIGHT CITY POLICE DEPT.</textPath></text>
+      <text><textPath href="#ring-top" startOffset="50%">NIGHT CITY POLICE DEPT</textPath></text>
       <text><textPath href="#ring-bottom" startOffset="50%">TO PROTECT AND SERVE</textPath></text>
     </g>
     <path d="M410 441l5 5l-5 5l-5 -5ZM626 441l5 5l-5 5l-5 -5Z" fill="#RANK_ACCENT#" stroke="#020a12" stroke-width="2" />

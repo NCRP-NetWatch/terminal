@@ -131,20 +131,21 @@ def depot():
 
 
 def academy():
-    b = I(24, 36.5, 0.17)
-    R, H = 37, 166
-    cage = b.box(-R, R, -R, R, 0, H)
-    core, ped, emitter = b.box(-12, 12, -12, 12, 6, 48), b.box(-17, 17, -17, 17, 0, 6), b.box(-6, 6, -6, 6, 146, 160)
+    b = I(24, 37.5, 0.19)
+    tiers = [(6 - h, 6 + h, -h, h, z0, z1) for h, z0, z1 in ((22, 30, 100), (16, 100, 122), (10, 122, 134))]
+    podium, canopy = b.box(-26, 34, -30, 30, 0, 30), b.box(-32, -26, -18, 18, 22, 25)
     seg = lambda *q: b.pts(*q)
-    body = lines('stroke-width="0.7" stroke-dasharray="1.4 1.2" opacity="0.42"', seg((-R, R, 0), (R, R, 0), (R, -R, 0)), seg((R, R, 0), (R, R, H)), seg((-12, -12, 6), (-R, -R, 0)), seg((-12, 12, 6), (-R, R, 0)), seg((12, -12, 6), (R, -R, 0)))
-    body += poly(cage["top"], 'fill="#000" fill-opacity="0.14" stroke-width="1.2"')
-    body += poly(cage["left"], 'fill="#000" fill-opacity="0.08" stroke-width="1.2"')
-    body += poly(cage["right"], 'fill="#000" fill-opacity="0.05" stroke-width="1.3"')
-    body += solid(ped, 0.6, 0.35, 0.15) + solid(core) + solid(emitter, 0.85, 0.6, 0.35)
-    body += lines('stroke-width="0.7" stroke-dasharray="1.4 1.2" opacity="0.6"', seg((0, 0, 146), (-12, 12, 48)), seg((0, 0, 146), (-12, -12, 48)), seg((0, 0, 146), (12, -12, 48)))
-    body += lines('stroke-width="1.1"', seg((-R, R, 83), (-R, -R, 83), (R, -R, 83)))
-    body += lines('stroke-width="0.9" opacity="0.75"', seg((-12, 12, 32), (-12, -12, 32), (12, -12, 32)))
-    body += lines('stroke-width="0.6" opacity="0.5"', seg((-R - 12, R - 14, 0), (-R - 12, R + 12, 0), (-R + 14, R + 12, 0)), seg((-R - 12, -R + 14, 0), (-R - 12, -R - 12, 0), (-R + 14, -R - 12, 0)), seg((R - 14, -R - 12, 0), (R + 12, -R - 12, 0), (R + 12, -R + 14, 0)), "41,6 45,6", "42,9 45,9")
+    body = occlude(*((solid(box), box["hull"]) for box in (podium, *(b.box(*t) for t in tiers), canopy)))
+    body += poly(seg((-26, 14, 0), (-26, -14, 0), (-26, -14, 19), (-26, 14, 19)), 'fill="#000" fill-opacity="0.85" stroke-width="0.9"')
+    body += lines('stroke-width="0.9" opacity="0.75"', *(seg((u0, v1, z), (u0, v0, z)) for u0, _, v0, v1, z0, z1 in tiers[:2] for z in range(z0 + 14, z1 - 9, 14)))
+    body += lines('stroke-width="0.8" opacity="0.6"', *(seg((u, v0, z0 + 4), (u, v0, z1 - 4)) for u0, u1, v0, _, z0, z1 in tiers[:2] for u in range(u0 + 9, u1 - 4, 9)), seg((-22, -30, 16), (30, -30, 16)))
+    x, y = b.p(6, 0, 134)
+    gy, r = y - 2.3 - 2.8, 2.8
+    body += lines('stroke-width="1.1"', f"{xy(x, y)} {xy(x, gy + r)}")
+    body += f'  <circle cx="{n(x)}" cy="{n(gy)}" r="{r}" fill="#000" fill-opacity="0.45" stroke-width="1.1" />\n'
+    body += f'  <ellipse cx="{n(x)}" cy="{n(gy)}" rx="1.2" ry="{r}" stroke-width="0.7" />\n'
+    body += lines('stroke-width="0.7"', f"{xy(x - r, gy)} {xy(x + r, gy)}")
+    body += lines('stroke-width="0.6" opacity="0.5"', "41,6 45,6", "42,9 45,9", "3,40 8,40", "3,43 6,43")
     return svg(body)
 
 
@@ -170,25 +171,33 @@ def gatehouse():
 
 
 def wellhouse():
-    b = I(24, 35, 0.35)
+    b = I(24, 35.5, 0.34)
     seg = lambda *q: b.pts(*q)
-    ring = lambda r, z: [(r * math.cos(a), r * math.sin(a), z) for a in (math.radians(22.5 + 45 * i) for i in range(8))]
+    ring = lambda r, z, cu=0, cv=0: [(cu + r * math.cos(a), cv + r * math.sin(a), z) for a in (math.radians(22.5 + 45 * i) for i in range(8))]
 
-    def prism(r, z0, z1):
-        lo, hi = ring(r, z0), ring(r, z1)
+    def prism(r, z0, z1, cu=0, cv=0):
+        lo, hi = ring(r, z0, cu, cv), ring(r, z1, cu, cv)
         faces = "".join(poly(seg(lo[i], lo[i + 1], hi[i + 1], hi[i]), f'fill="#000" fill-opacity="{o}" stroke-width="1.1"') for i, o in ((3, 0.45), (4, 0.3), (5, 0.2)))
         return poly(seg(*hi), 'fill="#000" fill-opacity="0.75" stroke-width="1.1"') + faces, seg(*hi[6:], *hi[:4], *lo[3:7])
 
-    pylons = [b.box(u - 5, u + 5, v - 5, v + 5, 3, 60) for u, v in ((-27, 27), (27, -27))]
-    body = occlude(prism(44, 0, 3), prism(36, 3, 10), *((solid(box), box["hull"]) for box in pylons))
-    body += poly(seg(*ring(20, 10)), 'fill="#000" fill-opacity="0.9" stroke-width="1"')
-    wx, wy = b.p(0, 0, 70)
-    body += lines('stroke-width="1.8"', seg((-27, 27, 60), (27, -27, 60)))
-    body += lines('stroke-width="1.1"', f"{xy(wx, wy + 2.8)} {xy(*b.p(0, 0, 10))}", f"{xy(wx, wy - 2.8)} {xy(wx, 1.8)}")
-    body += f'  <circle cx="{n(wx)}" cy="{n(wy)}" r="2.8" fill="#000" fill-opacity="0.45" stroke-width="1.1" />\n'
-    body += f'  <circle cx="{n(wx)}" cy="1.4" r="1" fill="#000" stroke="none" />\n'
-    body += lines('stroke-width="0.8" opacity="0.6"', *(seg((u - 5, v - 5, z), (u + 5, v - 5, z)) for u, v in ((-27, 27), (27, -27)) for z in (24, 38)))
-    body += lines('stroke-width="0.6" opacity="0.5"', "3,8 8,8", "3,11 6,11", "40,40 45,40", "42,43 45,43")
+    a, t, roof, beam = 23, 4, 26, 66
+    girder = (seg((-a - t, a - t, beam), (a - t, -a - t, beam), (a - t, -a - t, beam + 7), (-a - t, a - t, beam + 7)), seg((-a - t, a - t, beam + 7), (a - t, -a - t, beam + 7), (a + t, -a + t, beam + 7), (-a + t, a + t, beam + 7)))
+    walls, house = b.box(-24, 24, -24, 24, 0, roof), b.box(-7, 7, -7, 7, beam + 7, beam + 19)
+    pylons = [b.box(u - 4, u + 4, v - 4, v + 4, roof, beam) for u, v in ((-17, 17), (17, -17))]
+    body = occlude((solid(walls), walls["hull"]), prism(15, roof, 29))
+    body += poly(seg(*ring(11, 29)), 'fill="#000" fill-opacity="0.9" stroke-width="1"')
+    body += poly(seg((-24, 5, 0), (-24, -5, 0), (-24, -5, 16), (-24, 5, 16)), 'fill="#000" fill-opacity="0.85" stroke-width="0.9"')
+    body += lines('stroke-width="0.8" opacity="0.6"', *(seg((-16, -24, z), (-4, -24, z)) for z in (10, 14, 18)))
+    body += lines('stroke-width="1.1"', seg((0, 0, beam), (0, 0, 29)))
+    body += "".join(solid(box) for box in pylons)
+    body += poly(girder[0], 'fill="#000" fill-opacity="0.3" stroke-width="1.1"') + poly(girder[1], 'fill="#000" fill-opacity="0.75" stroke-width="1.1"')
+    body += solid(house)
+    x, y = b.p(0, 0, beam + 19)
+    body += lines('stroke-width="1.1"', f"{xy(x, y)} {xy(x, 1.8)}", f"{xy(x - 2, 3.6)} {xy(x + 2, 3.6)}")
+    body += f'  <circle cx="{n(x)}" cy="1.4" r="1" fill="#000" stroke="none" />\n'
+    tank, cap = prism(8, 0, 30, 8, -36), prism(6, 30, 34, 8, -36)
+    body += tank[0] + cap[0]
+    body += lines('stroke-width="0.6" opacity="0.5"', "3,8 8,8", "3,11 6,11")
     return svg(body)
 
 

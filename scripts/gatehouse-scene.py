@@ -240,39 +240,38 @@ def depot(b):
     )
 
 
-def academy(b):
-    R, H = 37, 166
-    cage = b.box(-R, R, -R, R, 0, H)
-    ped = b.box(-16, 16, -16, 16, 0, 6)
-    core = b.box(-12, 12, -12, 12, 6, 44)
-    emitter = b.box(-5, 5, -5, 5, 150, 162)
-    back = b.line((-R, R, 0), (R, R, 0), (R, -R, 0)) + b.line((R, R, 0), (R, R, H))
-    grid = "".join(b.line((t, -R, 0), (t, R, 0)) + b.line((-R, t, 0), (R, t, 0)) for t in (-18.5, 0, 18.5))
-    tri = b.line((-12, -12, 6), (-R, -R, 0)) + b.line((-12, 12, 6), (-R, R, 0)) + b.line((12, -12, 6), (R, -R, 0))
-    cone = b.poly((0, 0, 150), (-12, 12, 44), (-12, -12, 44), (12, -12, 44))
-    frame = b.line((-R, R, 0), (-R, R, H)) + b.line((-R, -R, 0), (-R, -R, H)) + b.line((R, -R, 0), (R, -R, H)) + b.line((-R, R, 83), (-R, -R, 83), (R, -R, 83)) + cage["top"]
-    beams = b.line((-R, -R, H), (0, 0, H)) + b.line((-R, R, H), (R, -R, H))
-    brackets = b.line((-41, 31, 0), (-41, 41, 0), (-31, 41, 0)) + b.line((-41, -31, 0), (-41, -41, 0), (-31, -41, 0)) + b.line((31, -41, 0), (41, -41, 0), (41, -31, 0))
-    lx, ly = b.p(0, 0, 150)
+def hologlobe(x, y, r):
+    wires, ring = find("globe-wires").get("d"), find("shield-globe").find("s:circle", NS)
+    gx, gy, gr = (float(ring.get(key)) for key in ("cx", "cy", "r"))
+    k = r / gr
     return (
-        footing(b, 44, 44),
-        stroke(brackets, GLINT, 2.2),
-        stroke(grid, CYAN, 1, ' opacity="0.45"'),
-        stroke(back, TEAL, 1.6, ' stroke-dasharray="5 4" opacity="0.7"'),
-        stroke(tri, CYAN, 1.6, ' stroke-dasharray="4 3"'),
-        solid(ped, core),
-        bright(b.line((-12, 12, 30), (-12, -12, 30), (12, -12, 30))),
-        scan(core),
-        path(cone, 'fill="url(#cone)"'),
-        path(cage["left"] + cage["right"], f'fill="{CYAN}" fill-opacity="0.1"'),
-        path(cage["top"], f'fill="{BLUSH}" fill-opacity="0.16"'),
-        path(cage["left"] + cage["right"] + cage["top"], 'fill="url(#nodeScan)" opacity="0.5"'),
-        outline(beams, 2.4),
-        solid(emitter),
-        circle(lx, ly, 2.6, f'fill="{IRIS}" stroke="{OUT}" stroke-width="1.4"'),
-        outline(cage["hull"]),
-        cable(frame, 6),
-        stroke(cage["hull"], GLINT, 1.2, ' stroke-opacity="0.75"'),
+        circle(x, y, r, f'fill="{CYAN}" fill-opacity="0.14" stroke="{OUT}" stroke-width="3.4"'),
+        f'<g transform="matrix({round(k, 4)} 0 0 {round(k, 4)} {n(x - gx * k)} {n(y - gy * k)})">' + path(wires, f'fill="none" stroke="{CYAN}" stroke-width="{n(1.2 / k)}" opacity="0.85"') + "</g>",
+        circle(x, y, r, f'fill="url(#nodeScan)" stroke="{GLINT}" stroke-width="1.6"'),
+    )
+
+
+def academy(b, c=(6, 0)):
+    tiers = [(c[0] - h, c[0] + h, c[1] - h, c[1] + h, z0, z1) for h, z0, z1 in ((22, 30, 100), (16, 100, 122), (10, 122, 134))]
+    boxes = [b.box(-26, 34, -30, 30, 0, 30)] + [b.box(*t) for t in tiers]
+    canopy = b.box(-32, -26, -18, 18, 22, 25)
+    bays = [(v + 2, v + 10) for v in (-16, -6, 4)]
+    mast, top = b.mast(*c, 134, 12, [])
+    R = 14 * b.s
+    west, south = b.facing(dark, bright)
+    return (
+        footing(b, 40, 40),
+        outline("".join(box["hull"] for box in boxes)),
+        *(g(f'stroke="{OUT}" stroke-width="2.6"', faces(box)) + scan(box) for box in boxes),
+        path("".join(b.wall((-26, c1), (-26, c0), 0, 19) for c0, c1 in bays), f'fill="{OUT}" fill-opacity="0.55" stroke="{OUT}" stroke-width="2"'),
+        west("".join(b.line((-26, v, 4), (-26, v, 26)) for v in (-26, -21, 21, 26)) + "".join(b.line((u0, v1, z), (u0, v0, z)) for u0, _, v0, v1, z0, z1 in tiers for z in range(z0 + 10, z1 - 9, 10))),
+        south("".join(b.line((u, v0, z0 + 3), (u, v0, z1 - 3)) for u0, u1, v0, _, z0, z1 in tiers for u in range(u0 + 6, u1 - 3, 6)), 1.4),
+        windows(b, ((-22, -30), (30, -30), 12, 20), *(span for u0, u1, v0, v1, _, z1 in tiers for span in (((u0, v1 - 3), (u0, v0 + 3), z1 - 8, z1 - 4), ((u0 + 3, v0), (u1 - 3, v0), z1 - 8, z1 - 4)))),
+        solid(canopy, edge=5),
+        stroke(b.line((-32, 16, 23.5), (-32, -16, 23.5)), CYAN, 1.6, ' stroke-dasharray="4 3"'),
+        scan(canopy),
+        cable(mast, 7, BLUSH),
+        *hologlobe(top[0], top[1] - R + 4, R),
     )
 
 
@@ -310,46 +309,69 @@ def watchtower(b):
     )
 
 
-RIM, CURB_TOP, PYLON, BEAM, HUB = 20, 10, 27, 60, 70
+RIM, ROOF, CURB_TOP, PYLON, BEAM, TANK = 11, 26, 29, 17, 66, (8, -36)
 
 
 def mouth(b, r=RIM, z=CURB_TOP):
     return route(*octagon(b.cu, b.cv, r * b.s, z * b.s), close=True)
 
 
-def wellhouse(b):
-    s, cu, cv = b.s, b.cu, b.cv
-    ring = lambda r, z0, z1, top=BLUSH: tier(cu, cv, r * s, z0 * s, z1 * s, top, 5)[1]
-    pylons = [[b.box(u - w, u + w, v - w, v + w, z0, z1) for w, z0, z1 in ((6, 3, 12), (4, 12, BEAM - 3), (5.5, BEAM - 3, BEAM + 3))] for u, v in ((-PYLON, PYLON), (PYLON, -PYLON))]
-    beam = b.line((-PYLON, PYLON, BEAM), (PYLON, -PYLON, BEAM))
-    tether = b.line((0, 0, HUB - 8), (0, 0, CURB_TOP + 1))
-    (wx, wy), r = b.p(0, 0, HUB), 8 * s
-    spokes = "".join(f"M{n(wx - r * math.cos(a))} {n(wy - r * math.sin(a))}L{n(wx + r * math.cos(a))} {n(wy + r * math.sin(a))}" for a in (math.radians(d) for d in (0, 60, 120)))
+def girder(b, a, t, z0, z1):
+    ends = lambda d, z: ((-a + d, a + d, z), (a + d, -a + d, z))
+    (fl, fr), (bl, br) = ends(-t, z1), ends(t, z1)
+    return b.poly(*ends(-t, z0), fr, br, bl, fl), path(b.poly(*ends(-t, z0), fr, fl), f'fill="{LEDGE}"') + path(b.poly(fl, fr, br, bl), f'fill="{BLUSH}"')
+
+
+def wellhouse(b, w=4):
+    s = b.s
+    walls = b.box(-24, 24, -24, 24, 0, ROOF)
+    lip, coping = tier(b.cu, b.cv, 15 * s, ROOF * s, CURB_TOP * s, LEDGE, 5)
+    posts = [(u, v, b.box(u - w, u + w, v - w, v + w, ROOF, BEAM)) for u, v in ((-PYLON, PYLON), (PYLON, -PYLON))]
+    beam, girders = girder(b, PYLON + 6, 4, BEAM, BEAM + 7)
+    house, cap = b.box(-7, 7, -7, 7, BEAM + 7, BEAM + 19), b.box(-9, 9, -9, 9, BEAM + 19, BEAM + 22)
+    mast, tip = b.mast(0, 0, BEAM + 22, 20, [(11, 5)])
+    tu, tv = TANK[::-1] if b.mirror else TANK
+    T = B(b.cu + tu * s, b.cv + tv * s, s)
+    tank = [tier(T.cu, T.cv, r * s, z0 * s, z1 * s, top, 0) for r, z0, z1, top in ((8, 0, 30, BLUSH), (6, 30, 34, LEDGE))]
+    west, south = b.facing(dark, bright)
+    inside = lambda *parts: g(f'stroke="{OUT}" stroke-width="2.6"', *parts)
     return (
-        ring(44, 0, 3, LEDGE),
-        ring(36, 3, CURB_TOP),
-        stroke(burst(cu, cv, (RIM + 2) * s, 33 * s, 24, CURB_TOP * s), "#0f4a52", 1.2),
+        outline(walls["hull"]),
+        inside(faces(walls)),
+        path(b.wall((-24, 6), (-24, -6), 0, 17), f'fill="{DEEP}" stroke="{GLINT}" stroke-width="1.6"'),
+        stroke(b.line((-24, 0, 0), (-24, 0, 17)), GLINT, 1.2),
+        windows(b, ((-24, 20), (-24, 10), 10, 18), ((-24, -10), (-24, -20), 10, 18)),
+        fill(b.wall((-18, -24), (-2, -24), 8, 21)),
+        south("".join(b.line((-16, -24, z), (-4, -24, z)) for z in (11, 14, 17)), 1.6),
+        west(b.line((-24, 24, 22), (-24, -24, 22))),
+        scan(walls),
+        coping, scan({"hull": lip}),
         path(mouth(b), f'fill="{OUT}" stroke="{OUT}" stroke-width="2.6"'),
-        g('clip-path="url(#wellMouth)"', stroke("".join(mouth(b, r, z) for r, z in ((16, 2), (12, -6), (8, -14))), CYAN, 1, ' opacity="0.45"')),
+        g('clip-path="url(#wellMouth)"', stroke("".join(mouth(b, r, CURB_TOP - d) for r, d in ((9, 8), (7, 16), (5, 24))), CYAN, 1, ' opacity="0.45"')),
         stroke(mouth(b, RIM + 0.8), GLINT, 1.2, ' opacity="0.75"'),
-        *(solid(*boxes, edge=5) + scan(*boxes) for boxes in pylons),
-        bright("".join(b.line((u, v, z), toward((u, v), (0, 0), 3.6) + (z,)) for u, v in ((-PYLON, PYLON), (PYLON, -PYLON)) for z in (24, 36)), 1.4),
-        outline(beam, 10) + stroke(beam, BLUSH, 5) + dark(beam, 1),
-        outline(tether, 4) + stroke(tether, STEEL, 1.6),
-        circle(wx, wy, r, f'fill="{DEEP}" stroke="{OUT}" stroke-width="3.4"'),
-        stroke(spokes, STEEL, 1.2),
-        circle(wx, wy, r - 1.8, f'fill="none" stroke="{CYAN}" stroke-width="1"'),
-        circle(wx, wy, 2, f'fill="{BLUSH}" stroke="{OUT}" stroke-width="1.2"'),
-        antenna(b.line((0, 0, HUB + r / s), (0, 0, HUB + 24)), b.p(0, 0, HUB + 25), 3),
+        cable(b.line((0, 0, BEAM), (0, 0, CURB_TOP + 1)), 4),
+        outline("".join([box["hull"] for *_, box in posts] + [beam, house["hull"], cap["hull"]])),
+        *(inside(faces(box)) + west("".join(b.line((u - w, v + w, z), (u - w, v - w, z)) for z in (38, 50))) + south("".join(b.line((u - w, v - w, z), (u + w, v - w, z)) for z in (38, 50))) + scan(box) for u, v, box in posts),
+        inside(girders), scan({"hull": beam}),
+        bright(b.line((-PYLON - 7, PYLON - 1, BEAM + 3.5), (PYLON - 1, -PYLON - 7, BEAM + 3.5)), 1.6, ' stroke-dasharray="3 2"'),
+        inside(faces(house)),
+        windows(b, ((-7, 4), (-7, -4), BEAM + 11, BEAM + 15), ((-4, -7), (4, -7), BEAM + 11, BEAM + 15)),
+        scan(house),
+        inside(faces(cap)), scan(cap),
+        antenna(mast, tip, 3),
+        cable("".join(b.line((tu, tv + 7, z), (tu, -24, z)) for z in (10, 20)), 6),
+        outline("".join(hull for hull, _ in tank)),
+        *(markup + scan({"hull": hull}) for hull, markup in tank),
+        bright(T.line((-5.6, -5.6, 5), (-5.6, -5.6, 26)), 1.6, ' stroke-dasharray="3 2"'),
     )
 
 
 def abyss(b):
     x, y = b.p(0, 0, CURB_TOP)
-    tether = b.line((0, 0, HUB - 8), (0, 0, CURB_TOP + 1))
+    tether = b.line((0, 0, BEAM), (0, 0, CURB_TOP + 1))
     pit = f'<clipPath id="wellMouth"><path d="{mouth(b)}"/></clipPath>'
     return pit, g('class="well"',
-        g('class="blackwall" clip-path="url(#wellMouth)"', ellipse(x, y + 5 * b.s, RIM * 1.25 * b.s, RIM * 0.72 * b.s, 'fill="url(#abyss)"')),
+        g('class="blackwall" clip-path="url(#wellMouth)"', ellipse(x, y + 3 * b.s, RIM * 1.3 * b.s, RIM * 0.75 * b.s, 'fill="url(#abyss)"')),
         g('fill="none" style="--travel: -8"', stroke(tether, GLINT, 1.6, ' class="tether" stroke-linecap="round" stroke-dasharray="2 6"')),
     )
 
@@ -502,7 +524,7 @@ def tier(cu, cv, r, z0, z1, top=BLUSH, edge=6):
     lo, hi = octagon(cu, cv, r, z0), octagon(cu, cv, r, z1)
     hull = route(*hi[6:], *hi[:4], *lo[3:7], close=True)
     faces = zip((route(lo[i], lo[i + 1], hi[i + 1], hi[i], close=True) for i in (3, 4, 5)), ("url(#nodeLit)", LEDGE, "url(#nodeShade)"))
-    return hull, outline(hull, edge) + g(f'stroke="{OUT}" stroke-width="2.6"', *(path(d, f'fill="{fill}"') for d, fill in faces), path(route(*hi, close=True), f'fill="{top}"'))
+    return hull, (outline(hull, edge) if edge else "") + g(f'stroke="{OUT}" stroke-width="2.6"', *(path(d, f'fill="{fill}"') for d, fill in faces), path(route(*hi, close=True), f'fill="{top}"'))
 
 
 def burst(cu, cv, r0, r1, rays, z=0):
@@ -555,7 +577,7 @@ NODES = [site(*plot) for plot in (
     ("command", command, 0, 0, (44, 44)),
     ("watchtower", watchtower, 0, 2, (68, 68), 0.5),
     ("depot", depot, 1, 0, (58, 37), 0.96, "v"),
-    ("academy", academy, 1, 2, (44, 44)),
+    ("academy", academy, 1, 2, (40, 40)),
 )]
 WELL = B(WELLSPOT, WELLSPOT, 1)
 SUBNODES = [("wellhouse", wellhouse, "watchtower", WELL)]
@@ -737,7 +759,7 @@ walls = g('class="data-wall" mask="url(#reach)" stroke-linejoin="round"', *data_
 art = access + walls + "".join(markup for _, markup in sorted(masses, key=lambda item: -sum(item[0])))
 halos = "".join(halo(node, b, markup) for node, b, markup in buildings)
 
-svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="{x} {y} {w} {h}" preserveAspectRatio="xMidYMax">
+svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="{n(x)} {y} {n(w)} {h}" preserveAspectRatio="xMidYMax">
   <defs>
     <linearGradient id="nodeLit" gradientUnits="userSpaceOnUse" x1="450" y1="{y}" x2="450" y2="{y + h}"><stop offset="0" stop-color="#d3b3ba"/><stop offset="0.3" stop-color="{STEEL}"/><stop offset="0.75" stop-color="#2fd6e4"/><stop offset="1" stop-color="#45bfca"/></linearGradient>
     <linearGradient id="nodeShade" gradientUnits="userSpaceOnUse" x1="450" y1="{y}" x2="450" y2="{y + h}"><stop offset="0" stop-color="#6a4b55"/><stop offset="0.35" stop-color="#2f6068"/><stop offset="1" stop-color="{DEEP}"/></linearGradient>

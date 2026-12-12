@@ -1,6 +1,6 @@
 import { actionBar, cell, compose, element, fillGroups, headRow, meter, part, pick, portrait, readout, rowGroup, tagsOr } from "../../ui/dom.js";
 import { createPicker } from "../../ui/navigation.js";
-import { compareText, formatCount, titleCase } from "../../rules/format.js";
+import { compareText, formatCount, plural, titleCase } from "../../rules/format.js";
 import { DEPOT_DAEMON_VIEWS, RIG_VIEWS, daemonRows, serialLabel, unitLabel, viewStats } from "../../rules/armory.js";
 import { codexImageOf, codexOptions } from "../../rules/codex.js";
 import { createItemActions } from "./item-actions.js";
@@ -59,23 +59,43 @@ export function createDaemonsSection(context) {
     )))), emptyText);
   }
 
-  function openSave(row) {
-    const personal = !row?.item;
-    section.openChange(row ? nameOf(row) : "Register personal daemon", {
-      submitLabel: row ? "Save daemon" : "Register daemon",
-      reasonLabel: null,
-      fields: [
-        ...(personal ? [{ name: "type", label: titleCase(spec()?.noun ?? "type"), type: "select", options: codexOptions(data.codex, kind), required: true, value: row?.type ?? "" }] : []),
-        { name: "nickname", label: "Nickname", maxLength: NICKNAME_LENGTH, value: row?.nickname ?? "" },
-        { name: "level", label: `Level (1–${maxLevel()})`, type: "number", inputMode: "numeric", min: 1, max: maxLevel(), step: 1, required: true, value: row?.level ?? "" }
-      ],
-      run: (values) => rpc("armory_daemon_save", { p_id: row?.personal?.id ?? null, p_item_id: row?.item?.id ?? null, p_type: values.type ?? row.type, p_nickname: values.nickname, p_level: Number(values.level) }),
-      done: (values, id) => {
-        daemons.select(row?.key ?? id);
-        return `${values.nickname || values.type || row.type} saved.`;
-      }
-    });
-  }
+  const levelField = (name, label, required, value = "") => ({ name, label: `${label} (1–${maxLevel()})`, type: "number", inputMode: "numeric", min: 1, max: maxLevel(), step: 1, required, value });
+  const nicknameField = (name, label, value = "") => ({ name, label, maxLength: NICKNAME_LENGTH, value });
+
+  const openSave = (row) => section.openChange(nameOf(row), {
+    submitLabel: "Save daemon",
+    reasonLabel: null,
+    fields: [
+      ...(row.item ? [] : [{ name: "type", label: titleCase(spec()?.noun ?? "type"), type: "select", options: codexOptions(data.codex, kind), required: true, value: row.type }]),
+      nicknameField("nickname", "Nickname", row.nickname ?? ""),
+      levelField("level", "Level", true, row.level ?? "")
+    ],
+    run: (values) => rpc("armory_daemon_save", { p_id: row.personal?.id ?? null, p_item_id: row.item?.id ?? null, p_type: values.type ?? row.type, p_nickname: values.nickname, p_level: Number(values.level) }),
+    done: (values) => {
+      daemons.select(row.key);
+      return `${values.nickname || values.type || row.type} saved.`;
+    }
+  });
+
+  const openRegister = () => section.openChange("Register personal daemons", {
+    submitLabel: "Register daemons",
+    reasonLabel: null,
+    note: "One row per daemon you run, including several of the same type. Nicknames are optional.",
+    fields: [{ name: "daemons", label: "Daemons", type: "rows", addLabel: "Add daemon", initialRows: 3, columns: [
+      { name: "type", label: titleCase(spec()?.noun ?? "type"), type: "select", options: codexOptions(data.codex, kind) },
+      levelField("level", "Level", false),
+      nicknameField("nickname", "Nickname")
+    ] }],
+    run: async ({ daemons: rows }) => {
+      if (!rows.length) throw new Error("Add at least one daemon.");
+      if (rows.some(({ type, level }) => !type || !level)) throw new Error("Choose a daemon and a level on every row you fill in.");
+      return rpc("armory_daemons_register", { p_daemons: rows.map(({ type, level, nickname }) => ({ type, level: Number(level), nickname })) });
+    },
+    done: (values, ids) => {
+      daemons.select(ids[0]);
+      return `${plural(ids.length, "daemon")} registered.`;
+    }
+  });
 
   const openRemove = (row) => section.openChange(nameOf(row), {
     submitLabel: "Remove daemon",
@@ -106,7 +126,7 @@ export function createDaemonsSection(context) {
     );
   }
 
-  registerEl?.addEventListener("click", () => openSave());
+  registerEl?.addEventListener("click", openRegister);
 
   return {
     ...section,

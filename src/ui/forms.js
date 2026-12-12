@@ -1,7 +1,19 @@
-import { element, writeTo } from "./dom.js";
-import { createControl } from "./fields.js";
+import { button, compose, element, headRow, writeTo } from "./dom.js";
+import { createControl, createEntryTable } from "./fields.js";
+
+function renderRows(field) {
+  const bodyEl = element("tbody");
+  const addButton = button(field.addLabel ?? "Add row");
+  const countEl = element("span", "data-label");
+  const group = compose("fieldset", "field field-wide", element("legend", "", field.label), compose("div", "table-wrap", compose("table", "", compose("thead", "", headRow([...field.columns.map(({ label }) => label), ""])), bodyEl)), compose("div", "form-actions", countEl, addButton));
+  group.dataset.rows = field.name;
+  group.entries = createEntryTable({ bodyEl, columns: field.columns, addButton, countEl, maxRows: field.maxRows ?? 20, initialRows: field.initialRows ?? 1, removable: true, onRowCreate: () => {} });
+  group.entries.reset();
+  return group;
+}
 
 function renderField(field) {
+  if (field.type === "rows") return renderRows(field);
   if (field.type === "checkboxes") {
     const group = element("fieldset", "field field-checks");
     group.append(element("legend", "", field.label));
@@ -34,6 +46,8 @@ function readFormValues(form, fields) {
   for (const field of fields) {
     if (field.type === "checkboxes") {
       values[field.name] = [...form.querySelectorAll(`input[name="${field.name}"]:checked`)].map((input) => input.value);
+    } else if (field.type === "rows") {
+      values[field.name] = form.querySelector(`[data-rows="${field.name}"]`).entries.rows().map((row) => row.values).filter((row) => Object.values(row).some(Boolean));
     } else {
       values[field.name] = form.elements[field.name].value.trim();
     }
@@ -59,7 +73,7 @@ export function renderForm(block) {
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const values = readFormValues(form, block.fields);
-    const missing = block.fields.find((field) => field.required && !form.elements[field.name].disabled && !(Array.isArray(values[field.name]) ? values[field.name].length : values[field.name]));
+    const missing = block.fields.find((field) => field.required && !form.elements[field.name]?.disabled &&!(Array.isArray(values[field.name]) ? values[field.name].length : values[field.name]));
     if (missing) return say(`${missing.label} is required.`);
     submit.disabled = true;
     say("Saving…");

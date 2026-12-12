@@ -55,7 +55,7 @@ export function createBreachLog({ rootEl, dialog, can, text, getCodes, getCodex,
       cell(canEdit(breach) ? linkButton(breachCode(breach), `Edit ${breachCode(breach)}`, () => openBreach(breach)) : breachCode(breach), "ledger-fit"),
       cell(tag({ label, tone }), "ledger-fit"),
       cell(breach.relay),
-      cell(breach.hostiles == null ? "—" : formatCount(breach.hostiles), "ledger-count"),
+      cell(breach.hostiles == null ? "—" : formatCount(breach.hostiles), "ledger-count ledger-mid"),
       cell(formatList(agentNames(breach)) || "—"),
       cell(breach.notes ?? ""),
       cell(agentLabel(breach.recorder_name), "ledger-fit")

@@ -108,30 +108,6 @@
           </div>
           <p class="intro" data-part="intro"></p>
         </div>
-        <div class="split-layout">
-          <form class="panel" data-part="recorder-form">
-            <div class="table-wrap">
-              <table>
-                <thead><tr><th scope="col">Name</th><th scope="col">Affiliation</th><th scope="col">Status</th><th scope="col">Sanction</th><th scope="col">Notes / Reason</th></tr></thead>
-                <tbody data-part="recorder-rows"></tbody>
-              </table>
-            </div>
-            <div class="form-actions">
-              <span class="data-label" data-part="row-count" aria-live="polite"></span>
-              <div class="button-row">
-                <button type="button" data-part="clear-rows">Clear rows</button>
-                <button type="button" data-part="add-row">Add row</button>
-                <button class="button-primary" type="submit" data-part="submit">Submit trace batch</button>
-              </div>
-            </div>
-            <p class="status-line" data-part="recorder-message" role="status"></p>
-          </form>
-
-          <aside class="panel" aria-labelledby="watchtowerStatusKeyTitle">
-            <h3 id="watchtowerStatusKeyTitle" class="block-heading">STATUS KEY</h3>
-            <dl data-part="status-key"></dl>
-          </aside>
-        </div>
       </section>
 
       <section data-section="database" hidden aria-labelledby="traceDatabaseTitle">
@@ -237,29 +213,6 @@
               <h2 id="deepDiveRecorderTitle" class="node-title">DEEP DIVE RECORDER</h2>
             </div>
             <p class="intro" data-part="intro"></p>
-          </div>
-          <div class="split-layout">
-            <form class="panel" data-part="recorder-form">
-              <div class="table-wrap">
-                <table>
-                  <thead><tr><th scope="col">Name</th><th scope="col">Affiliation</th><th scope="col">Status</th><th scope="col">Relay Flagged At</th><th scope="col">Sanction</th><th scope="col">Notes / Reason</th></tr></thead>
-                  <tbody data-part="recorder-rows"></tbody>
-                </table>
-              </div>
-              <div class="form-actions">
-                <span class="data-label" data-part="row-count" aria-live="polite"></span>
-                <div class="button-row">
-                  <button type="button" data-part="clear-rows">Clear rows</button>
-                  <button type="button" data-part="add-row">Add row</button>
-                  <button class="button-primary" type="submit" data-part="submit">Submit deep dive traces</button>
-                </div>
-              </div>
-              <p class="status-line" data-part="recorder-message" role="status"></p>
-            </form>
-            <aside class="panel" aria-labelledby="deepDiveStatusKeyTitle">
-              <h3 id="deepDiveStatusKeyTitle" class="block-heading">STATUS KEY</h3>
-              <dl data-part="status-key"></dl>
-            </aside>
           </div>
         </section>
         <div class="blackwall" aria-hidden="true"></div>

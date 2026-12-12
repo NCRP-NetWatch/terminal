@@ -1,11 +1,11 @@
-import { button, compose, element, headRow, writeTo } from "./dom.js";
+import { button, compose, element, statusLine, submitButton, tableWrap, writeTo } from "./dom.js";
 import { createControl, createEntryTable } from "./fields.js";
 
 function renderRows(field) {
   const bodyEl = element("tbody");
   const addButton = button(field.addLabel ?? "Add row");
   const countEl = element("span", "data-label");
-  const group = compose("fieldset", "field field-wide", element("legend", "", field.label), compose("div", "table-wrap", compose("table", "", compose("thead", "", headRow([...field.columns.map(({ label }) => label), ""])), bodyEl)), compose("div", "form-actions", countEl, addButton));
+  const group = compose("fieldset", "field field-wide", element("legend", "", field.label), tableWrap([...field.columns.map(({ label }) => label), ""], bodyEl), compose("div", "form-actions", countEl, addButton));
   group.dataset.rows = field.name;
   group.entries = createEntryTable({ bodyEl, columns: field.columns, addButton, countEl, maxRows: field.maxRows ?? 20, initialRows: field.initialRows ?? 1, removable: true });
   group.entries.reset();
@@ -71,11 +71,9 @@ export const removalForm = (noun, place, onSubmit) => ({ type: "form", submitLab
 
 export function renderForm(block) {
   const form = element("form", "entry-form");
-  const message = element("p", "status-line");
-  message.setAttribute("role", "status");
+  const message = statusLine();
   const say = writeTo(message);
-  const submit = element("button", "button-primary", block.submitLabel);
-  submit.type = "submit";
+  const submit = submitButton(block.submitLabel);
   const fields = element("div", "field-grid");
   fields.append(...block.fields.map(renderField));
   if (block.note) form.append(element("p", "form-note", block.note));

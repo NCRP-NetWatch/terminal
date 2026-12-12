@@ -18,7 +18,6 @@ const TONES = choices([["neutral", "Gray"], ["case", "Cyan"], ["warning", "Amber
 
 export function createWatchtowerNode({ viewEl, subNavEl, subnodeNavEl, subnodes, dialog, getSupabaseClient, rpc, getAccess, can, clearance, text }) {
   const sections = sectionsOf(viewEl);
-  const statusKeyEls = viewEl.querySelectorAll('[data-part="status-key"]');
   const suggestionLists = {
     name: part(viewEl, "name-suggestions"),
     affiliation: part(viewEl, "affiliation-suggestions")
@@ -35,7 +34,7 @@ export function createWatchtowerNode({ viewEl, subNavEl, subnodeNavEl, subnodes,
 
   function setStatuses(rows) {
     statuses = createStatusRegistry(rows);
-    for (const list of statusKeyEls) keyList(list, statuses.list.map((status) => ({ term: tag({ label: status.code, tone: status.tone, ...(canControl() && { onClick: () => openStatus(status), ariaLabel: `Edit ${status.code}` }) }), description: status.description })));
+    for (const list of viewEl.querySelectorAll('[data-part="status-key"]')) keyList(list, statuses.list.map((status) => ({ term: tag({ label: status.code, tone: status.tone, ...(canControl() && { onClick: () => openStatus(status), ariaLabel: `Edit ${status.code}` }) }), description: status.description })));
   }
 
   function openStatus({ code, description, notice, tone }) {
@@ -134,8 +133,8 @@ export function createWatchtowerNode({ viewEl, subNavEl, subnodeNavEl, subnodes,
     updateTarget,
     write
   });
-  const createRecorder = (rootEl, intro, method) => createTraceRecorder({ rootEl, intro, method, text, findRecord: database.findByName, getStatuses, getCodex, canLookup: () => can("watchtower.view"), onSubmitTraceBatch: submitTraceBatch });
-  const recorder = createRecorder(sections.recorder, "watchtower.recorder");
+  const createRecorder = (rootEl, intro, submitLabel, method) => createTraceRecorder({ rootEl, intro, submitLabel, method, text, findRecord: database.findByName, getStatuses, getCodex, canLookup: () => can("watchtower.view"), onSubmitTraceBatch: submitTraceBatch });
+  const recorder = createRecorder(sections.recorder, "watchtower.recorder", "Submit trace batch");
   const wellhouse = createWellhouse({ rootEl: sections.wellhouse, navEl: subnodeNavEl, dialog, rpc, getAccess, can, clearance, text, getCodes, getCodex, write, reload: load, createRecorder });
   const switcher = createSectionSwitcher({
     sections,

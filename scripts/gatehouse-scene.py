@@ -53,13 +53,13 @@ def remap(d, to):
 
 
 class B:
-    def __init__(self, cu, cv, s=0.96, mirror=False):
-        self.cu, self.cv, self.s, self.mirror = cu, cv, s, mirror
+    def __init__(self, cu, cv, s=0.96, mirror=False, tall=1):
+        self.cu, self.cv, self.s, self.mirror, self.z = cu, cv, s, mirror, s * tall
         self.sx = -1 if mirror else 1
 
     def p(self, u, v, z=0):
         u, v = (v, u) if self.mirror else (u, v)
-        return at(u * self.s + self.cu, v * self.s + self.cv, z * self.s)
+        return at(u * self.s + self.cu, v * self.s + self.cv, z * self.z)
 
     def poly(self, *points):
         return trace((self.p(*q) for q in points), True)
@@ -81,9 +81,9 @@ class B:
 
     def mast(self, u, v, z, height, bars):
         x, y = self.p(u, v, z)
-        s = self.s
-        d = f"M{n(x)} {n(y)}V{n(y - height * s)}" + "".join(f"M{n(x - w * s)} {n(y - h * s)}H{n(x + w * s)}" for h, w in bars)
-        return d, (x, y - height * s - 3)
+        s, z = self.s, self.z
+        d = f"M{n(x)} {n(y)}V{n(y - height * z)}" + "".join(f"M{n(x - w * s)} {n(y - h * z)}H{n(x + w * s)}" for h, w in bars)
+        return d, (x, y - height * z - 3)
 
 
 def g(attrs, *children):
@@ -600,16 +600,16 @@ def along(side, t, off=0):
     return flip(side, (GU - REACH - t, GU + off))
 
 
-def site(node, draw, side, slot, size, s=0.96, front="u"):
+def site(node, draw, side, slot, size, s=0.96, front="u", tall=1):
     depth, span = (r * s for r in (size if front == "u" else size[::-1]))
-    return node, draw, side, slot, (depth, span), B(*along(side, SLOTS[slot], CURB - depth), s, (front == "u") != side)
+    return node, draw, side, slot, (depth, span), B(*along(side, SLOTS[slot], CURB - depth), s, (front == "u") != side, tall)
 
 
 NODES = [site(*plot) for plot in (
     ("command", command, 0, 0, (44, 44)),
     ("watchtower", watchtower, 0, 2, (68, 68), 0.5),
     ("depot", depot, 1, 0, (58, 37), 0.96, "v"),
-    ("academy", academy, 1, 2, (40, 40)),
+    ("academy", academy, 1, 2, (40, 40), 1.1, "u", 1.48),
 )]
 WELL = B(WELLSPOT, WELLSPOT, 1)
 SUBNODES = [("wellhouse", wellhouse, "watchtower", WELL)]

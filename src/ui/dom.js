@@ -32,11 +32,17 @@ export function cell(content, className) {
 }
 
 export const writeTo = (node) => (text) => { node.textContent = text; };
+export function statusLine() {
+  const node = element("p", "status-line");
+  node.setAttribute("role", "status");
+  return node;
+}
 export const columnsOf = (table) => table.tHead.rows[0].cells.length;
 export const noteRow = (text, columns) => element("tr", "", Object.assign(cell(text), { colSpan: columns }));
 export const fillRows = (bodyEl, rows, emptyText) => bodyEl.replaceChildren(...(rows.length ? rows : [noteRow(emptyText, columnsOf(bodyEl.closest("table")))]));
 export const fillGroups = (tableEl, groups, emptyText) => tableEl.replaceChildren(tableEl.tHead, ...(groups.length ? groups : [compose("tbody", "", noteRow(emptyText, columnsOf(tableEl)))]));
 export const headRow = (labels) => compose("tr", "", ...labels.map((label) => Object.assign(element("th", "", label), { scope: "col" })));
+export const tableWrap = (labels, bodyEl) => compose("div", "table-wrap", compose("table", "", compose("thead", "", headRow(labels)), bodyEl));
 
 export function groupHead({ label, count, icon }, tag = "div") {
   const head = element(tag, "group-head", label);
@@ -114,6 +120,8 @@ export function button(text, onClick, className = "") {
   if (onClick) node.addEventListener("click", onClick);
   return node;
 }
+
+export const submitButton = (text) => Object.assign(button(text, null, "button-primary"), { type: "submit" });
 
 export function linkButton(text, ariaLabel, onClick) {
   const node = button(text, onClick, "link-button");

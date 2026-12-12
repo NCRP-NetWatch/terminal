@@ -1,4 +1,4 @@
-import { element, part, toned, writeTo } from "../../ui/dom.js";
+import { button, compose, element, part, statusLine, submitButton, tableWrap, toned, writeTo } from "../../ui/dom.js";
 import { createEntryTable, setOptions } from "../../ui/fields.js";
 import { foldText, plural } from "../../rules/format.js";
 import { MAX_TRACE_BATCH, TARGET_FIELDS, noteField, readSanctionValues, sanctionsFor, validateSanction } from "../../rules/watchtower.js";
@@ -14,6 +14,7 @@ function buildColumns(options, sanctions) {
     { ...TARGET_FIELDS.status, options: options.status },
     ...(options.relay ? [{ name: "relay", label: "Relay flagged at", type: "select", options: options.relay }] : []),
     {
+      label: "Sanction",
       fields: [
         {
           name: "sanction",
@@ -24,7 +25,7 @@ function buildColumns(options, sanctions) {
         ...sanctions.values.map(({ field }) => ({ ...field, hidden: true }))
       ]
     },
-    noteField("Notes and sanction reason", { name: "note", rows: 1 })
+    noteField("Notes / Reason", { name: "note", rows: 1 })
   ];
 }
 
@@ -41,15 +42,24 @@ function describeResults(results) {
   return lines;
 }
 
-export function createTraceRecorder({ rootEl, intro, method = null, text, findRecord, getStatuses, getCodex, canLookup, onSubmitTraceBatch }) {
-  const recorderFormEl = part(rootEl, "recorder-form");
-  const submitBatchBtn = part(rootEl, "submit");
-  const say = writeTo(part(rootEl, "recorder-message"));
+export function createTraceRecorder({ rootEl, intro, submitLabel, method = null, text, findRecord, getStatuses, getCodex, canLookup, onSubmitTraceBatch }) {
   const options = {
     status: () => [{ value: "", label: "—" }, ...getStatuses().options()],
     ...(method && { relay: () => codexOptions(getCodex(), "relay") })
   };
   const sanctions = sanctionsFor(method);
+  const columns = buildColumns(options, sanctions);
+  const bodyEl = element("tbody");
+  const countEl = element("span", "data-label");
+  const addButton = button("Add row");
+  const submitBatchBtn = submitButton(submitLabel);
+  const messageEl = statusLine();
+  const keyEl = element("dl");
+  const recorderFormEl = compose("form", "panel", tableWrap(columns.map(({ label }) => label), bodyEl), compose("div", "form-actions", countEl, compose("div", "button-row", button("Clear rows", () => table.reset()), addButton, submitBatchBtn)), messageEl);
+  const say = writeTo(messageEl);
+  countEl.setAttribute("aria-live", "polite");
+  keyEl.dataset.part = "status-key";
+  rootEl.append(compose("div", "split-layout", recorderFormEl, compose("aside", "panel", element("h3", "block-heading", "STATUS KEY"), keyEl)));
 
   function describeTarget(name, chosenStatus) {
     if (!name || !canLookup()) return { text: "" };
@@ -113,10 +123,10 @@ export function createTraceRecorder({ rootEl, intro, method = null, text, findRe
   }
 
   const table = createEntryTable({
-    bodyEl: part(rootEl, "recorder-rows"),
-    columns: buildColumns(options, sanctions),
-    addButton: part(rootEl, "add-row"),
-    countEl: part(rootEl, "row-count"),
+    bodyEl,
+    columns,
+    addButton,
+    countEl,
     maxRows: MAX_TRACE_BATCH,
     initialRows: INITIAL_ROW_COUNT,
     onRowCreate(row) {
@@ -159,8 +169,6 @@ export function createTraceRecorder({ rootEl, intro, method = null, text, findRe
     }
     return { entries };
   }
-
-  part(rootEl, "clear-rows").addEventListener("click", table.reset);
 
   window.addEventListener("beforeunload", (event) => { if (table.rows().some(({ values }) => values.name || values.note)) event.preventDefault(); });
 

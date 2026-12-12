@@ -37,7 +37,7 @@ export function createCodexSection({ rootEl, dialog, rpc, can, clearance, text, 
     ...(codex.kind(field.ref)?.label ? { onClick: () => { show(field.ref, name); focusPressed(listEl); }, ariaLabel: `Open ${name} in the codex` } : {})
   })));
   const shown = (kind, field, entry) => field.type === "number" ? meter(entry[field.key], scaleOf(kind, field)) : field.type === "names" ? links(field, entry[field.key]) : valueLabel(codex, field, entry);
-  const labelOf = (field) => portion(field.label, clearance(field.required_capability));
+  const labelOf = (field) => portion(field.label, clearance(field.required_capability), clearance(current()?.required_capability));
   const linked = (field) => codex.kind(field.ref).fields.filter((spec) => spec.type === "textarea");
   const block = (field, holder) => [element("h4", "block-heading", labelOf(field)), field.type === "names" ? links(field, holder[field.key]) : element("p", "note-text", holder[field.key] || "—")];
   const columnCell = (kind, field, entry) => field.type === "number" ? cell(formatCount(entry[field.key]), "ledger-count") : cell(shown(kind, field, entry));

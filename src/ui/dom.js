@@ -86,7 +86,7 @@ export function tag({ label, tone, visual, onClick, ariaLabel }, tagName = "span
 
 export const strictest = (specs) => specs.filter(Boolean).sort((a, b) => b.level - a.level)[0] ?? null;
 export const marking = (spec, label = spec.marking) => Object.assign(tag({ label, tone: spec.tone }), { title: `${spec.marking}: ${spec.audience}` });
-export const portion = (label, spec) => spec ? compose("span", "", marking(spec, spec.code), " ", label) : label;
+export const portion = (label, spec, within = null) => spec && spec.level > (within?.level ?? 0) ? compose("span", "", marking(spec, spec.code), " ", label) : label;
 
 export function classify(rootEl, spec) {
   const kickerEl = rootEl.querySelector(".kicker");

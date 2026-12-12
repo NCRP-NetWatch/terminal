@@ -480,13 +480,10 @@ h1.node-title::before { bottom: var(--sp-2); }
 #terminalApp > section:has(> [data-subnode]:not([hidden])) { display: flex; flex-direction: column; }
 #terminalApp > section:has(> [data-subnode]:not([hidden])) > h1.node-title { display: none; }
 [data-subnode] { flex: 1 0 auto; }
-.wellhouse { --depth: 1; --rail: var(--sp-5); position: relative; padding-left: calc(var(--rail) + var(--sp-4)); isolation: isolate; }
+.wellhouse { --depth: 1; position: relative; isolation: isolate; }
 .wellhouse:has(> [data-depth="2"]:not([hidden])) { --depth: 2; }
 .wellhouse:has(> [data-depth="3"]:not([hidden])) { --depth: 3; }
 .wellhouse:has(> [data-depth="4"]:not([hidden])) { --depth: 4; }
-.wellhouse > h1.node-title { margin-left: calc(-1 * (var(--rail) + var(--sp-4))); }
-.wellhouse::before { position: absolute; top: calc(var(--type-heading) * 2.5); bottom: calc(-1 * var(--panel-pad)); left: 0; width: var(--rail); background: linear-gradient(var(--blue-dim), var(--blue) 45%, var(--danger)); mask: repeating-linear-gradient(#000 0 1px, transparent 0 8px) right top / 8px 100% no-repeat, repeating-linear-gradient(#000 0 2px, transparent 0 64px) right top / 100% 100% no-repeat, linear-gradient(#000, #000) right / 1px 100% no-repeat; content: ""; }
-.wellhouse::after { --at: calc(var(--type-heading) * 2.5 + (100% - var(--type-heading) * 5) * (var(--depth) - 1) / 3); position: absolute; top: var(--at); left: 0; width: var(--rail); height: var(--sp-3); background: color-mix(in srgb, var(--danger) calc((var(--depth) - 1) * 33%), var(--blue-hi)); clip-path: polygon(0 0, 100% 50%, 0 100%); transition: top 600ms ease, background-color 600ms ease; content: ""; }
 .wellhouse > .blackwall { position: absolute; inset: auto calc(-1 * var(--panel-pad)) calc(-1 * var(--panel-pad)); z-index: -1; height: 180px; background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--danger) calc(var(--depth) * 18%), transparent) 0 1px, transparent 0 5px), repeating-linear-gradient(90deg, var(--danger-tint) 0 9px, transparent 0 23px), repeating-linear-gradient(90deg, var(--danger-tint) 0 14px, transparent 0 37px); mask: linear-gradient(transparent, #000 85%); pointer-events: none; }
 
 .change-list .data-label { margin-left: var(--sp-2); }

@@ -1,3 +1,4 @@
+import { hostOf } from "./access.js";
 import { getRankTone, loadBadge, loadGatehouseSvg, renderBadgeSvg } from "./badges/badges.js";
 import { button, card, compose, flagTags, part, toned } from "./ui/dom.js";
 import { getWorldDateLabel, getWorldTimeLabel } from "./rules/dates.js";
@@ -88,9 +89,10 @@ export function createHome({ viewEl, getAccess, getController, openNode, loadNod
 
   function syncProjection() {
     const lit = new Set([...viewEl.querySelectorAll("[data-node]:is(:hover, :has(:focus-visible))")].map((el) => el.dataset.node));
+    const fed = new Set([...lit].map(hostOf));
     for (const el of viewEl.querySelectorAll("[data-node]")) {
       const markerEl = markers.get(el.dataset.node)?.markerEl;
-      const states = { locked: !markerEl, busy: markerEl?.ariaBusy === "true", lit: Boolean(markerEl) && lit.has(el.dataset.node) };
+      const states = { locked: !markerEl, busy: markerEl?.ariaBusy === "true", lit: Boolean(markerEl) && lit.has(el.dataset.node), fed: Boolean(markerEl) && el.matches(".link") && fed.has(el.dataset.node) && !lit.has(el.dataset.node) };
       for (const [state, on] of Object.entries(states)) el.toggleAttribute(`data-${state}`, on);
       toned(el, markerEl?.dataset.tone);
     }

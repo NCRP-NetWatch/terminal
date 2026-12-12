@@ -107,7 +107,7 @@ export function createCodexSection({ rootEl, dialog, rpc, can, clearance, text, 
     Object.assign(addEl, { hidden: !kind || !can("codex.manage"), textContent: kind ? `Add ${kind.noun}` : "" });
     searchEl.placeholder = kind ? `Search ${kind.label.toLowerCase()}…` : "";
     const columns = kind ? [titleCase(kind.noun), ...kind.columns.map((key) => labelOf(specOf(kind, key)))] : [];
-    classify(rootEl, strictest(kind ? [...kind.fields, ...kind.fields.filter((field) => field.type === "ref" && codex.kind(field.ref)).flatMap(linked)].map((field) => clearance(field.required_capability)) : []));
+    classify(rootEl, strictest(kind ? [kind, ...kind.fields, ...kind.fields.filter((field) => field.type === "ref" && codex.kind(field.ref)).flatMap(linked)].map((spec) => clearance(spec.required_capability)) : []));
     headEl.replaceChildren(headRow(columns));
     const groups = kind ? groupsOf(codex, kind).map(({ label, rows }) => ({ label, rows: rows.filter((entry) => matches(codexSearchFields(codex, kind, entry))) })).filter(({ rows }) => rows.length) : [];
     const picks = picker.draw(groups.flatMap(({ rows }) => rows), pickEntry);

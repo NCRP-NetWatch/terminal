@@ -1,7 +1,7 @@
 import { compareText, foldText, slugOf } from "./format.js";
 
 const CHOICE_TYPES = new Set(["select", "flag", "ref"]);
-const CODEX_IMAGES = new Set(["daemon/bastion", "daemon/custodian", "daemon/frost", "daemon/ghost", "daemon/leo", "daemon/pyre", "daemon/rot", "daemon/swarm", "daemon/volt"]);
+const CODEX_IMAGES = new Set(["daemon/bastion", "daemon/blackwall","daemon/custodian", "daemon/frost", "daemon/ghost", "daemon/leo", "daemon/pyre", "daemon/rot", "daemon/swarm", "daemon/volt"]);
 const byOrder = (a, b) => a.sort_order - b.sort_order || compareText(a.name ?? a.kind, b.name ?? b.kind);
 const finder = (list, key = "name") => (value) => list.find((entry) => foldText(entry[key]) === foldText(value));
 

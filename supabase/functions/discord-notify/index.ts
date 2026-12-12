@@ -6,7 +6,8 @@ const WEBHOOKS: Record<string, string> = {
   access: "ACCESS_CHANGE_DISCORD_WEBHOOK_URL",
   budget: "COMMAND_BUDGET_DISCORD_WEBHOOK_URL",
   depot: "DEPOT_DISCORD_WEBHOOK_URL",
-  schoolhouse: "SCHOOLHOUSE_DISCORD_WEBHOOK_URL"
+  schoolhouse: "SCHOOLHOUSE_DISCORD_WEBHOOK_URL",
+  callbox: "CALLBOX_DISCORD_WEBHOOK_URL"
 };
 
 const respond = (body: unknown, status: number) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json; charset=utf-8" } });

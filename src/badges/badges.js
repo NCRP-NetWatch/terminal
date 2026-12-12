@@ -29,7 +29,8 @@ export function getBadgeFields(svgText) {
 const BADGE_PALETTE = {
   gold: { accent: "#e0a63a", highlight: "#f6c65a", tone: "warning" },
   blue: { accent: "#27dfee", highlight: "#5fdbe6", tone: "case" },
-  red: { accent: "#b8323a", highlight: "#e3a0a6", tone: "danger" }
+  red: { accent: "#b8323a", highlight: "#e3a0a6", tone: "danger" },
+  ncpd: { accent: "#f0b537", highlight: "#38a9ff", tone: "case" }
 };
 
 const RANK_PALETTES = {
@@ -37,19 +38,23 @@ const RANK_PALETTES = {
   supervisor: BADGE_PALETTE.blue,
   "senior-agent": BADGE_PALETTE.blue,
   agent: BADGE_PALETTE.red,
-  "probationary-agent": BADGE_PALETTE.red
+  "probationary-agent": BADGE_PALETTE.red,
+  "ncpd-command": BADGE_PALETTE.ncpd,
+  "ncpd-netsec": BADGE_PALETTE.ncpd
 };
 
 export const getRankTone = (rankKey) => (RANK_PALETTES[rankKey] ?? BADGE_PALETTE.blue).tone;
 
-function renderRankBadgeSvg(svgText, item) {
-  const palette = RANK_PALETTES[item.iconId];
-  if (!palette) throw new Error(`No color palette is configured for ${item.iconId}`);
+export const titled = ({ title, agentName }) => [title, agentName].filter(Boolean).join(" ");
+
+function renderRankBadgeSvg(svgText, item, iconId) {
+  const palette = RANK_PALETTES[item.id];
+  if (!palette) throw new Error(`No color palette is configured for ${item.id}`);
   svgText = svgText.replaceAll("#RANK_ACCENT#", palette.accent).replaceAll("#RANK_HIGHLIGHT#", palette.highlight);
   const namedSvg = fillPlaceholders(svgText, { "[RANK NAME]": item.label });
   const iconSlot = '<g id="rankIconSlot"></g>';
   if (!namedSvg.includes(iconSlot)) throw new Error("The shared rank badge is missing its icon slot");
-  return namedSvg.replace(iconSlot, getRankIcon(item.iconId));
+  return namedSvg.replace(iconSlot, getRankIcon(iconId ?? item.iconId));
 }
 
 export function fetchText(url) {
@@ -69,12 +74,17 @@ export function fetchText(url) {
 
 const loadManifest = async () => JSON.parse(await fetchText(MANIFEST_URL));
 
-export async function loadBadge(id) {
+export async function loadBadge(id, iconId) {
   const item = (await loadManifest()).find((badge) => badge.id === id);
   if (!item) return null;
 
   const template = await fetchText(new URL(item.file, MANIFEST_URL).href);
-  return { ...item, svgText: item.iconId ? renderRankBadgeSvg(template, item) : template };
+  return { ...item, svgText: item.iconId ? renderRankBadgeSvg(template, item, iconId) : template };
+}
+
+export async function loadOwnBadge(access) {
+  const badge = access.rankKey && await loadBadge(access.rankKey, access.titleKey);
+  return badge && { ...badge, svgText: renderBadgeSvg(badge.svgText, { "[AGENT NAME]": titled(access) }) };
 }
 
 export const loadGatehouseSvg = async () => namespaceSvgIds(await fetchText(GATEHOUSE_URL));

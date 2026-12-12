@@ -1,4 +1,4 @@
-import { actionBar, button, compose, element, groupHead, listOr, orEmpty, part, readout, sheetHead, stage, tagList, toned } from "../../ui/dom.js";
+import { actionBar, codedPick, compose, element, listOr, part, readout, sheetHead, stage, tagList } from "../../ui/dom.js";
 import { createPicker } from "../../ui/navigation.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
 import { agentLabel, formatCount } from "../../rules/format.js";
@@ -28,19 +28,13 @@ export function createOrdersSection(context) {
     getRows: () => data.orders,
     stats: (rows) => viewCounts(ORDER_VIEWS.slice(0, 3), rows, getAccess().userId),
     draw(shown, emptyText) {
-      const byKind = ORDER_KINDS.map((kind) => [kind, shown.filter((order) => order.kind === kind.id)]).filter(([, rows]) => rows.length);
-      const entries = orders.draw(byKind.flatMap(([, rows]) => rows), orderEntry);
-      listEl.replaceChildren(...orEmpty(byKind.map(([kind, rows]) => compose("div", "pick-list", groupHead({ ...kind, count: rows.length }, "h3"), ...entries.splice(0, rows.length))), emptyText));
+      orders.drawList(listEl, { groups: ORDER_KINDS.map((kind) => ({ ...kind, rows: shown.filter((order) => order.kind === kind.id) })).filter(({ rows }) => rows.length), entry: orderEntry, emptyText });
     },
     onAdd: () => openOrderForm({ section, data, rpc, onOpened: orders.select })
   });
   const openChange = (order, change) => section.openChange(order.units.length > 1 ? orderTitle(order) : withSerial(order.item_name, order.item_serial), { code: `${orderCode(order)} // ${order.kind}`, ...change });
 
-  function orderEntry(order) {
-    const entry = toned(button("", null, "pick"), STATUS[order.status].tone);
-    entry.append(compose("span", "pick-name", element("strong", "", orderTitle(order)), element("span", "data-label", order.assignee_name ?? "Unassigned")), element("span", "pick-code", `[${orderCode(order)}]`));
-    return entry;
-  }
+  const orderEntry = (order) => codedPick({ title: orderTitle(order), detail: order.assignee_name ?? "Unassigned", code: orderCode(order), tone: STATUS[order.status].tone });
 
   function unit({ item_id: id, serial }) {
     const item = data.items.find((entry) => entry.id === id);

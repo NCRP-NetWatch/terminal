@@ -227,6 +227,7 @@ button[data-icon] { justify-content: center; }
 [data-icon="blackwall"] { --icon: url("../assets/icons/blackwall.svg"); }
 [data-icon="deep-dive"] { --icon: url("../assets/icons/deep-dive.svg"); }
 [data-icon="wellhouse"] { --icon: url("../assets/icons/wellhouse.svg"); }
+[data-icon="callbox"] { --icon: url("../assets/icons/callbox.svg"); }
 [data-icon="codex"] { --icon: url("../assets/icons/codex.svg"); }
 
 .button-primary { --edge: var(--blue); background: var(--blue); color: var(--black); }
@@ -475,7 +476,7 @@ h1.node-title::before { bottom: var(--sp-2); }
 .credential h1 { color: var(--tone-ink); font-size: clamp(var(--type-lead), 2vw, 40px); }
 .credential h1 small { display: block; font: 700 var(--type-lead)/var(--lh-snug) var(--font-ui); }
 .badge-card { flex: 0 0 auto; width: clamp(112px, 11vw, 200px); }
-.badge-card svg { display: block; width: 100%; }
+.badge-card svg, .document-letter svg { display: block; width: 100%; }
 
 #terminalApp > section:has(> [data-subnode]:not([hidden])) { display: flex; flex-direction: column; }
 #terminalApp > section:has(> [data-subnode]:not([hidden])) > h1.node-title { display: none; }
@@ -531,7 +532,8 @@ h1.node-title::before { bottom: var(--sp-2); }
 
 .document-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin-bottom: var(--sp-3); }
 
-.document-page { max-width: 1050px; margin-inline: auto; padding: clamp(var(--sp-4), 2.5vw, var(--sp-6)); scroll-margin-top: calc(var(--header-h) + var(--sp-4)); line-height: var(--lh-read); }
+.document-page, .document-letter { max-width: 1050px; margin-inline: auto; scroll-margin-top: calc(var(--header-h) + var(--sp-4)); }
+.document-page { padding: clamp(var(--sp-4), 2.5vw, var(--sp-6)); line-height: var(--lh-read); }
 .document-page :is(h2, h3, h4, h5, h6) { margin: 1.35em 0 .55em; color: var(--blue-hi); font-weight: 600; letter-spacing: var(--track-tight); line-height: var(--lh-tight); }
 .document-page h2 { padding-bottom: .35em; background: var(--scanline) left bottom / 100% 1px no-repeat; font-size: var(--type-heading); }
 .document-page h3 { font-size: var(--type-lead); }

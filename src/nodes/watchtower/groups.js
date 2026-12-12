@@ -11,7 +11,7 @@ import { fileLink } from "./case-file.js";
 
 const RECENT_TRACES = 10;
 const LOADING = "Loading gang intelligence…";
-const NOT_ASSESSED = { label: "Not assessed", tone: "neutral" };
+export const NOT_ASSESSED = { label: "Not assessed", tone: "neutral" };
 const MEMBER_COLUMNS = ["Name", "Role", "Status", "Times Traced", "Last Trace"];
 const groupEmblem = (group) => itemVisual({ image: group.emblem, icon: "groups" });
 export const gangTag = (group, label, onClick) => tag({ label, tone: group.emblemKey, visual: groupEmblem(group), onClick, ariaLabel: `Open gang intelligence for ${group.name}` });

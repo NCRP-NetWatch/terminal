@@ -2,7 +2,7 @@ import { renderNavButtons } from "../../ui/navigation.js";
 import { element, part } from "../../ui/dom.js";
 import { createControl } from "../../ui/fields.js";
 import { getBadgeFields, loadBadgeEntries, renderBadgeSvg } from "../../badges/badges.js";
-import { makeBadgeExportSvg, makePng } from "./badge-export.js";
+import { downloadPng } from "./badge-export.js";
 
 export function createBadgeSection({ rootEl, badgeNavEl, canExport }) {
   const badgePromptEl = part(rootEl, "badge-prompt");
@@ -79,14 +79,7 @@ export function createBadgeSection({ rootEl, badgeNavEl, canExport }) {
 
     downloadBtn.disabled = true;
     try {
-      const url = URL.createObjectURL(await makePng(await makeBadgeExportSvg(getRenderedSvg(item))));
-      const link = element("a");
-      link.href = url;
-      link.download = `${item.id}.png`;
-      document.body.append(link);
-      link.click();
-      link.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      await downloadPng(getRenderedSvg(item), item.id);
     } catch (error) {
       console.error(error);
       badgePromptEl.textContent = `Could not download the badge. ${error.message ?? "Try again."}`;

@@ -8,6 +8,7 @@ import { createModifyBudget } from "./modify-budget.js";
 import { createPersonnelRoster } from "./personnel-roster.js";
 import { createPurchaseForm } from "./purchase-form.js";
 import { createPurchaseRequests } from "./purchase-requests.js";
+import { createCallbox } from "../callbox/index.js";
 
 const SECTIONS = [
   { id: "personnel", icon: "personnel", label: "PERSONNEL ROSTER", capability: "personnel.view" },
@@ -16,7 +17,7 @@ const SECTIONS = [
   { id: "modify-budget", icon: "modify-budget", label: "MODIFY BUDGET", capability: "budget.manage" }
 ];
 
-export function createCommandNode({ viewEl, subNavEl, dialog, activeNodeNames, getSupabaseClient, rpc, getAccess, can, clearance }) {
+export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, dialog, activeNodeNames, getSupabaseClient, rpc, getAccess, can, clearance, text }) {
   const sections = sectionsOf(viewEl);
   const budgetFormEl = sections["budget-form"];
   const fundListEl = part(sections["modify-budget"], "fund-suggestions");
@@ -26,16 +27,22 @@ export function createCommandNode({ viewEl, subNavEl, dialog, activeNodeNames, g
   let purchaseRecords = new Map();
   let budgetSummary = aggregateBudgetRows(ledgerRows);
   let openCommitments = getOpenCommitments(ledgerRows);
+  let inner;
 
   const isFinanceUser = () => can("budget.manage");
   const getFunds = () => can("budget.view") ? budgetSummary.rows.filter((row) => row.status !== "NO INITIAL DEPOSIT") : fundDirectory;
   const getAgentName = (userId) => agentNames.get(userId) || (userId === getAccess().userId ? getAccess().agentName : undefined);
+  const callbox = createCallbox({ rootEl: sections.callbox, navEl: subnodeNavEl, dialog, rpc, getAccess, can, clearance, text });
   const switcher = createSectionSwitcher({
     sections,
-    items: SECTIONS,
+    items: [...SECTIONS, ...subnodes],
     can, clearance,
     getCount: (id) => id === "budget-form" && isFinanceUser() ? purchaseRequests.getPending().length : 0,
-    onShow: (id) => id === "budget-ledger" && budgetView.render()
+    onShow: (id) => {
+      if (id === "callbox") return callbox.show(inner);
+      callbox.hide();
+      if (id === "budget-ledger") budgetView.render();
+    }
   });
 
   async function loadAgentNames() {
@@ -86,7 +93,7 @@ export function createCommandNode({ viewEl, subNavEl, dialog, activeNodeNames, g
     say(fresh ? successText : RELOAD_FAILED);
   }
 
-  const roster = createPersonnelRoster({ rootEl: sections.personnel, dialog, getSupabaseClient, rpc, getAccess });
+  const roster = createPersonnelRoster({ rootEl: sections.personnel, dialog, rpc, getAccess });
   const budgetView = createBudgetView({
     rootEl: sections["budget-ledger"],
     dialog,
@@ -122,7 +129,7 @@ export function createCommandNode({ viewEl, subNavEl, dialog, activeNodeNames, g
 
   return {
     async load() {
-      await Promise.all([can("personnel.view") && roster.load(), can("budget.view") && loadAgentNames(), loadBudget()]);
+      await Promise.all([can("personnel.view") && roster.load(), can("budget.view") && loadAgentNames(), loadBudget(), can("node.callbox") && callbox.load()]);
       if (isFinanceUser()) modifyBudget.ensureRows();
       if (can("budget.request") || isFinanceUser()) await purchaseRequests.load();
     },
@@ -134,9 +141,15 @@ export function createCommandNode({ viewEl, subNavEl, dialog, activeNodeNames, g
       purchaseRecords = new Map();
       purchaseRequests.clear();
       modifyBudget.clear();
+      callbox.reset();
       switcher.reset();
     },
     pending: switcher.pending,
-    show: (id) => switcher.show(subNavEl, id)
+    subnodes: { callbox: { pending: callbox.pending } },
+    show: (id, section) => {
+      inner = section;
+      switcher.show(subNavEl, id);
+    },
+    hide: callbox.hide
   };
 }

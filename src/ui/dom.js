@@ -52,7 +52,7 @@ export function groupHead({ label, count, icon }, tag = "div") {
 }
 
 export const rowGroup = ({ columns, ...group }, rows) => compose("tbody", "", element("tr", "", Object.assign(element("th", "", groupHead(group)), { colSpan: columns, scope: "rowgroup" })), ...rows);
-export const fillDays = (tableEl, rows, draw, emptyText, ...noun) => fillGroups(tableEl, [...Map.groupBy(rows, (row) => getWorldDateLabel(row.created_at))].map(([label, day]) => rowGroup({ label, count: plural(day.length, ...noun), columns: columnsOf(tableEl) }, draw(day))), emptyText);
+export const fillDays = (tableEl, rows, draw, emptyText, noun, at = (row) => row.created_at) => fillGroups(tableEl, [...Map.groupBy(rows, (row) => getWorldDateLabel(at(row)))].map(([label, day]) => rowGroup({ label, count: plural(day.length, ...noun), columns: columnsOf(tableEl) }, draw(day))), emptyText);
 export const timeTag = (label, dateTime, className) => Object.assign(element("time", className, label), { dateTime });
 
 export function toned(node, tone) {
@@ -156,6 +156,12 @@ export function slot({ title, label, tone, visual, detail, count, total }) {
   const node = toned(button("", null, "slot"), tone);
   node.setAttribute("aria-label", label);
   node.append(element("strong", "", title), visual, detail, compose("span", "slot-count", element("b", "", count), total));
+  return node;
+}
+
+export function codedPick({ title, detail, code, tone }) {
+  const node = toned(button("", null, "pick"), tone);
+  node.append(compose("span", "pick-name", element("strong", "", title), element("span", "data-label", detail)), element("span", "pick-code", `[${code}]`));
   return node;
 }
 

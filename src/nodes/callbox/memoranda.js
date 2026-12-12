@@ -1,0 +1,125 @@
+import { button, codedPick, compose, element, kickerOf, marking, part, readout, tag, writeTo } from "../../ui/dom.js";
+import { createPicker } from "../../ui/navigation.js";
+import { editTabs, notesList } from "../../ui/dialog.js";
+import { removalForm } from "../../ui/forms.js";
+import { getWorldDateLabel } from "../../rules/dates.js";
+import { agentLabel, noneShown, recordCode, textMatcher } from "../../rules/format.js";
+import { renderMarkdown } from "../academy/markdown.js";
+
+const LOADING = "Loading memoranda…";
+const memoCode = (memo) => recordCode("CBX", memo.id);
+
+export function createMemoranda({ rootEl, dialog, can, clearance, getAccess, getCodes, readersField, write }) {
+  const searchEl = part(rootEl, "search");
+  const addEl = part(rootEl, "add");
+  const listEl = part(rootEl, "list");
+  const detailEl = part(rootEl, "detail");
+  const kicker = kickerOf(rootEl);
+  const say = writeTo(part(rootEl, "status"));
+  const picker = createPicker({ keyOf: (memo) => memo.id, onPick: renderMemo });
+  const statusOf = (code) => getCodes().get("memo_status", code) ?? { label: code };
+  let memos = [];
+  let notice = LOADING;
+
+  const canEdit = (memo) => memo.filed_by === getAccess().userId || can("callbox.manage");
+  const statusTag = (code) => tag(statusOf(code));
+
+  const fields = (memo) => [
+    { name: "subject", label: "Subject", maxLength: 120, value: memo?.subject ?? "", required: true, wide: true },
+    readersField(memo?.required_capability),
+    { name: "body", label: "Memorandum", type: "textarea", rows: 14, maxLength: 8000, value: memo?.body ?? "", required: true }
+  ];
+
+  const save = (memo) => async ({ subject, readers: chosen, body }) => {
+    let saved;
+    return await write("callbox_memo_save", { p_id: memo?.id ?? null, p_subject: subject, p_body: body, p_readers: chosen, p_seen: memo?.updated_at ?? null }, (id) => {
+      saved = id;
+      picker.select(id);
+    }) ?? say(`${memoCode({ id: saved })} ${memo ? "saved" : "filed"}.`);
+  };
+
+  const memoForm = (memo) => dialog.form({ submitLabel: memo ? "Save memo" : "File memo", note: "Write the memo in Markdown.", fields: fields(memo), run: save(memo) });
+
+  function openEdit(memo) {
+    dialog.open({
+      kicker,
+      title: memoCode(memo),
+      blocks: [editTabs("memo", "Memo", memoForm(memo), dialog.form({ ...removalForm("memo", "the Callbox"), run: () => write("callbox_memo_remove", { p_id: memo.id, p_seen: memo.updated_at }) }))]
+    });
+  }
+
+  function openReply(memo) {
+    const manage = can("callbox.manage");
+    dialog.open({
+      kicker,
+      title: memoCode(memo),
+      blocks: [dialog.form({
+        submitLabel: manage ? "Save" : "Send reply",
+        fields: [
+          ...(manage ? [{ name: "status", label: "Status", type: "select", value: memo.status, options: getCodes().list("memo_status") }] : []),
+          { name: "text", label: "Reply", type: "textarea", rows: 5, maxLength: 1000, required: !manage }
+        ],
+        run: ({ text, status }) => write("callbox_memo_reply", { p_id: memo.id, p_text: text, p_status: status ?? null })
+      })]
+    });
+  }
+
+  const replyNote = (note) => note.kind === "STATUS"
+    ? { ...note, title: `${statusOf(note.details.from).label} → ${statusOf(note.details.to).label}`, tone: statusOf(note.details.to).tone }
+    : { ...note, title: "Reply" };
+
+  function renderMemo(memo) {
+    detailEl.hidden = !memo;
+    if (!memo) return;
+    const actions = [button("Reply", () => openReply(memo)), ...(canEdit(memo) ? [button("Edit", () => openEdit(memo))] : [])];
+    const article = element("article", "document-page");
+    article.setAttribute("aria-label", memo.subject);
+    article.append(
+      element("h2", "", memo.subject),
+      readout([
+        { term: "Reference", description: memoCode(memo) },
+        { term: "Status", description: statusTag(memo.status) },
+        { term: "Distribution", description: marking(clearance(memo.required_capability)) },
+        { term: "From", description: [agentLabel(memo.filer_name), memo.filer_rank].filter(Boolean).join(", ") },
+        { term: "Filed", description: getWorldDateLabel(memo.created_at) }
+      ]),
+      element("hr"),
+      renderMarkdown(memo.body),
+      element("h3", "", "Replies"),
+      notesList(memo.notes.map(replyNote), "No replies recorded.")
+    );
+    detailEl.replaceChildren(compose("div", "document-toolbar", ...actions), article);
+  }
+
+  const memoEntry = (memo) => codedPick({ title: memo.subject, detail: `${agentLabel(memo.filer_name)} · ${getWorldDateLabel(memo.created_at)}`, code: memoCode(memo), tone: statusOf(memo.status).tone });
+
+  function render() {
+    addEl.hidden = !can("callbox.file");
+    const matches = textMatcher(searchEl.value);
+    const shown = memos.filter((memo) => matches([memoCode(memo), memo.subject, memo.body, memo.filer_name, statusOf(memo.status).label]));
+    picker.drawList(listEl, {
+      groups: getCodes().list("memo_status").map(({ value, label }) => ({ label, rows: shown.filter((memo) => memo.status === value) })).filter(({ rows }) => rows.length),
+      entry: memoEntry,
+      emptyText: noneShown("memoranda", memos.length, notice)
+    });
+  }
+
+  addEl.addEventListener("click", () => dialog.open({ kicker, title: "File memo", blocks: [memoForm()] }));
+  searchEl.addEventListener("input", render);
+
+  return {
+    render,
+    setData(rows) {
+      memos = rows;
+      notice = "";
+      render();
+    },
+    reset() {
+      memos = [];
+      notice = LOADING;
+      searchEl.value = "";
+      say("");
+      render();
+    }
+  };
+}

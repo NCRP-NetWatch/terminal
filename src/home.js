@@ -1,5 +1,5 @@
 import { hostOf } from "./access.js";
-import { getRankTone, loadBadge, loadGatehouseSvg, renderBadgeSvg } from "./badges/badges.js";
+import { getRankTone, loadGatehouseSvg, loadOwnBadge, titled } from "./badges/badges.js";
 import { button, card, compose, flagTags, part, toned } from "./ui/dom.js";
 import { getWorldDateLabel, getWorldTimeLabel } from "./rules/dates.js";
 import { sumOf } from "./rules/format.js";
@@ -24,17 +24,17 @@ export function createHome({ viewEl, getAccess, getController, openNode, loadNod
 
   function renderCredential(access) {
     write("rank", access.rank);
-    write("name", access.agentName);
+    write("name", titled(access));
     toned(part(viewEl, "title"), getRankTone(access.rankKey));
     part(viewEl, "flags").replaceChildren(...(access.flags.length ? [flagTags(access.flags)] : []));
   }
 
   async function renderBadge(access) {
     badgeEl.hidden = true;
-    const badge = access.rankKey && await loadBadge(access.rankKey);
+    const badge = await loadOwnBadge(access);
     if (!badge || access !== getAccess()) return;
-    badgeEl.innerHTML = renderBadgeSvg(badge.svgText, { "[AGENT NAME]": access.agentName });
-    badgeEl.setAttribute("aria-label", `${access.rank} badge for ${access.agentName}`);
+    badgeEl.innerHTML = badge.svgText;
+    badgeEl.setAttribute("aria-label", `${access.rank} badge for ${titled(access)}`);
     badgeEl.hidden = false;
   }
 

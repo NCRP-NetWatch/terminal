@@ -9,10 +9,10 @@ const SECTIONS = [
   { id: "instruction", icon: "instruction", label: "PROBATIONARY AGENT INSTRUCTION", capability: "instruction.view" }
 ];
 
-export function createAcademyNode({ viewEl, subNavEl, badgeNavEl, dialog, getSupabaseClient, rpc, can, clearance, text }) {
+export function createAcademyNode({ viewEl, subNavEl, badgeNavEl, dialog, getSupabaseClient, rpc, getAccess, can, clearance, text }) {
   const sections = sectionsOf(viewEl);
   const badges = createBadgeSection({ rootEl: sections.badges, badgeNavEl, canExport: () => can("badges.export") });
-  const documents = createDocumentsSection({ rootEl: sections.documents, dialog, getSupabaseClient, rpc, canManage: () => can("documents.manage"), clearance });
+  const documents = createDocumentsSection({ rootEl: sections.documents, dialog, getSupabaseClient, rpc, canManage: () => can("documents.manage"), clearance, getAccess });
   const controllers = { badges, documents };
   const hide = () => Object.values(controllers).forEach((controller) => controller.hide());
   const switcher = createSectionSwitcher({

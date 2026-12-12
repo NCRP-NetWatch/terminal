@@ -38,7 +38,7 @@ export function createLogSection({ rootEl, data, openItem, openOrder }) {
   function render() {
     const shown = filterLog(data.log, searchEl.value, viewEl.value);
     countStrip([["Changes", shown.length], ...STATS.map(([label, action]) => [label, shown.filter((entry) => entry.action === action).length])], part(rootEl, "stats"));
-    fillDays(tableEl, shown, (day) => mergeLog(day).map(logRow), noneShown("changes", data.log.length, data.notice), "change");
+    fillDays(tableEl, shown, (day) => mergeLog(day).map(logRow), noneShown("changes", data.log.length, data.notice), ["change"]);
   }
 
   setOptions(viewEl, LOG_VIEWS);

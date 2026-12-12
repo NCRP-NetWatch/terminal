@@ -1,5 +1,6 @@
 import { actionBar, cell, classify, element, kickerOf, meter, part, pick, portion, portrait, readout, sheetHead, strictest, tagsOr, writeTo } from "../../ui/dom.js";
 import { createPicker, focusPressed, renderNavButtons } from "../../ui/navigation.js";
+import { editTabs } from "../../ui/dialog.js";
 import { formatCount, textMatcher, titleCase } from "../../rules/format.js";
 import { codexFields, codexImageOf, codexSearchFields, groupsOf, headOf, scaleOf, specOf, valueLabel } from "../../rules/codex.js";
 
@@ -68,10 +69,7 @@ export function createCodexSection({ rootEl, dialog, can, clearance, text, getCo
   const edit = (kind, entry) => dialog.open({
     kicker,
     title: entry?.name ?? `Add ${kind.noun}`,
-    blocks: [entry ? { type: "tabs", id: "codex", heading: titleCase(kind.noun), tabs: [
-      { id: "edit", label: "Edit", block: form(kind, entry) },
-      { id: "remove", label: "Remove", block: dialog.form({ submitLabel: `Remove ${kind.noun}`, note: kind.remove_note ?? "", fields: [], run: () => remove(kind, entry) }) }
-    ] } : form(kind)]
+    blocks: [entry ? editTabs("codex", titleCase(kind.noun), form(kind, entry), dialog.form({ submitLabel: `Remove ${kind.noun}`, note: kind.remove_note ?? "", fields: [], run: () => remove(kind, entry) })) : form(kind)]
   });
 
   const manage = (kind, entry) => can("codex.manage") ? actionBar([

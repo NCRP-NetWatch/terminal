@@ -403,6 +403,26 @@ def abyss(b):
     )
 
 
+def callbox(b):
+    body, roof, lantern, cap = b.box(-6, 6, -6, 6, 0, 34), b.box(-8, 8, -8, 8, 34, 38), b.box(-3, 3, -3, 3, 38, 45), b.box(-4, 4, -4, 4, 45, 47)
+    west, south = b.facing(dark, bright)
+    x, y = b.p(0, 0, 41.5)
+    return (
+        footing(b, 11, 11),
+        solid(body),
+        door(b, -6, 4, 23, 1.4, 1),
+        fill(b.wall((-4, -6), (4, -6), 11, 22)),
+        south("".join(b.line((-2.5, -6, z), (2.5, -6, z)) for z in (14, 16.5, 19)), 1.4),
+        windows(b, *strip(-6, 6, -6, 6, 27, 32, 1)),
+        scan(body["hull"]),
+        solid(roof, edge=5), scan(roof["hull"]),
+        circle(x, y, 13, 'fill="url(#lampGlow)"'),
+        solid(lantern, edge=4),
+        windows(b, *strip(-3, 3, -3, 3, 39.5, 43.5, 0.6)),
+        solid(cap, edge=4),
+    )
+
+
 def hexes(x, y, r):
     cell = lambda cx, cy: trace(((cx + r * math.sin(a), cy - r * math.cos(a)) for a in (math.radians(60 * i) for i in range(6))), True)
     w = r * math.sqrt(3) / 2
@@ -590,6 +610,7 @@ CELL, FAR, WALL, FADE = 2 * REACH / 3, 2400, 320, 300
 ROAD, SLOTS = 2 * LANE, (180, 330, 480)
 CURB = 2 - ROAD - WALK
 WELLSPOT, SQUARE, VERGE = 41, 62, -ROAD - 10
+CALLSPOT = (-66, 118)
 
 
 def flip(side, point):
@@ -612,7 +633,7 @@ NODES = [site(*plot) for plot in (
     ("academy", academy, 1, 2, (40, 40), 1.1, "u", 1.48),
 )]
 WELL = B(WELLSPOT, WELLSPOT, 1)
-SUBNODES = [("wellhouse", wellhouse, "watchtower", WELL)]
+SUBNODES = [("wellhouse", wellhouse, "watchtower", WELL), ("callbox", callbox, "command", B(*CALLSPOT, 1))]
 HOST = {node: (side, b) for node, _, side, _, _, b in NODES}
 SITES = [(node, draw, side, b) for node, draw, side, _, _, b in NODES] + [(node, draw, HOST[host][0], b) for node, draw, host, b in SUBNODES]
 
@@ -657,8 +678,10 @@ def walkway(side, b):
 
 
 def branch(side, host, b):
+    wu, wv = flip(side, (b.cu, b.cv))
     out = walkway(side, host)[::-1]
-    (su, _), (wu, wv) = flip(side, out[-1]), flip(side, (b.cu, b.cv))
+    out = out[:next((i for i, q in enumerate(out) if flip(side, q)[1] < wv), len(out))]
+    su = flip(side, out[-1])[0]
     return [*out, flip(side, (su, wv)), flip(side, (wu, wv))]
 
 

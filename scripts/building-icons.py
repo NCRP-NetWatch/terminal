@@ -197,5 +197,17 @@ def wellhouse():
     return svg(body)
 
 
-for name, build in (("watchtower", watchtower), ("command", command), ("logistics", depot), ("academy", academy), ("gatehouse", gatehouse), ("wellhouse", wellhouse)):
+def callbox():
+    b = I(24, 42.5, 0.74)
+    seg = b.pts
+    body = occlude(b.box(-6, 6, -6, 6, 0, 34), b.box(-8, 8, -8, 8, 34, 38), b.box(-3, 3, -3, 3, 38, 45), b.box(-4, 4, -4, 4, 45, 47))
+    body += b.door((-6, 4), (-6, -4), 23)
+    body += poly(b.wall((-4, -6), (4, -6), 11, 22), 'fill="#000" fill-opacity="0.85" stroke="none"')
+    body += lines('stroke-width="0.9" opacity="0.75"', seg((-6, 5, 29.5), (-6, -5, 29.5)))
+    body += lines('stroke-width="0.8" opacity="0.6"', seg((-5, -6, 29.5), (5, -6, 29.5)))
+    body += lines('stroke-width="0.6" opacity="0.5"', "3,8 8,8", "3,11 6,11", "40,40 45,40")
+    return svg(body)
+
+
+for name, build in (("watchtower", watchtower), ("command", command), ("logistics", depot), ("academy", academy), ("gatehouse", gatehouse), ("wellhouse", wellhouse), ("callbox", callbox)):
     open(OUT / f"{name}.svg", "w", encoding="utf-8", newline="\n").write(build())

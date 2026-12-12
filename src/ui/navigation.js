@@ -1,4 +1,4 @@
-import { button, cell, classify, compose, fillGroups, headRow, rowGroup, showOnly, strictest } from "./dom.js";
+import { button, cell, classify, compose, fillGroups, groupHead, headRow, orEmpty, rowGroup, showOnly, strictest } from "./dom.js";
 import { compareText, formatCount } from "../rules/format.js";
 
 const mark = (node, active) => {
@@ -53,7 +53,12 @@ export function createPicker({ keyOf, onPick }) {
     fillGroups(tableEl, groups.map(({ label, rows }) => rowGroup({ label, count: formatCount(rows.length), columns: head.length }, rows.map((row) => compose("tr", "", cell(picks.shift()), ...cells(row))))), emptyText);
   }
 
-  return { select: (key) => { selected = key; }, draw, drawTable };
+  function drawList(listEl, { groups, entry, emptyText }) {
+    const picks = draw(groups.flatMap(({ rows }) => rows), entry);
+    listEl.replaceChildren(...orEmpty(groups.map(({ rows, ...group }) => compose("div", "pick-list", groupHead({ ...group, count: formatCount(rows.length) }, "h3"), ...picks.splice(0, rows.length))), emptyText));
+  }
+
+  return { select: (key) => { selected = key; }, draw, drawTable, drawList };
 }
 
 export function createSectionSwitcher({ sections, items, can, clearance, getCount = () => 0, onShow }) {

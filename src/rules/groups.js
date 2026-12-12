@@ -6,6 +6,10 @@ const EMBLEMS = new Set(["6th-street", "aldecaldos", "animals", "maelstrom", "th
 
 const groupKey = (value) => foldText(value).replace(/[\s?]+$/, "");
 export const groupCode = (id) => recordCode("GRP", id);
+export const emblemOf = (names) => {
+  const emblemKey = names.map(slugOf).find((slug) => EMBLEMS.has(slug));
+  return { emblemKey, emblem: emblemKey && `./assets/groups/${emblemKey}.webp` };
+};
 export const groupFor = (groups, affiliation) => groupKey(affiliation) && groups.find((group) => group.keys.has(groupKey(affiliation)));
 
 const newestFirst = (a, b) => (Date.parse(b.note.addedAt) || 0) - (Date.parse(a.note.addedAt) || 0);
@@ -37,7 +41,6 @@ export function prepareGroups(rows, targets, codes) {
     const traced = targets.flatMap((record) => record.traceNotes
       .filter((note) => inGroup(reportedAffiliation(note) || record.affiliation))
       .map((note) => ({ note, record, member: inGroup(record.affiliation) }))).sort(newestFirst);
-    const emblemKey = [row.name, ...aliases].map(slugOf).find((slug) => EMBLEMS.has(slug));
     return {
       ...row,
       aliases,
@@ -48,8 +51,7 @@ export function prepareGroups(rows, targets, codes) {
       figures: members.filter(({ record }) => record.role),
       traced,
       locations: [...places.values()].sort(ranked("location", "type")),
-      emblemKey,
-      emblem: emblemKey && `./assets/groups/${emblemKey}.webp`,
+      ...emblemOf([row.name, ...aliases]),
       openCases: sumOf(members, ({ record }) => record.openCases.length)
     };
   }

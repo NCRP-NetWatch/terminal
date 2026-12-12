@@ -4,6 +4,7 @@ const WORLD_DATE_FORMATTER = new Intl.DateTimeFormat(undefined, { dateStyle: "lo
 const WORLD_DATETIME_FORMATTER = new Intl.DateTimeFormat(undefined, { year: "numeric", month: "long", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short", numberingSystem: "latn", timeZone: TIME_ZONE });
 const WORLD_TIME_FORMATTER = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit", timeZoneName: "short", numberingSystem: "latn", timeZone: TIME_ZONE });
 const ISO_DATE_FORMATTER = new Intl.DateTimeFormat("en-CA", { timeZone: TIME_ZONE });
+const WALL_FORMATTER = new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: TIME_ZONE });
 const isDateOnly = (value) => /^\d{4}-\d{2}-\d{2}$/.test(String(value ?? "").trim());
 
 function parseSourceDate(value) {
@@ -12,6 +13,11 @@ function parseSourceDate(value) {
   return Number.isNaN(date.valueOf()) ? null : date;
 }
 
+const wallOf = (date) => Object.fromEntries(WALL_FORMATTER.formatToParts(date).filter(({ type }) => type !== "literal").map(({ type, value }) => [type, value]));
+const offsetAt = (at) => {
+  const { year, month, day, hour, minute } = wallOf(new Date(at));
+  return Date.UTC(year, month - 1, day, hour, minute) - at;
+};
 const inWorldYear = (formatter, date) => formatter.formatToParts(date).map(({ type, value }) => type === "year" ? Number(value) + WORLD_YEAR_OFFSET : value).join("");
 
 function presentWorldDate(value, formatter) {
@@ -26,3 +32,16 @@ export const getWorldDateTimePresentation = (value) => presentWorldDate(value, W
 export const getWorldStampPresentation = (value) => isDateOnly(value) ? getWorldDatePresentation(value) : getWorldDateTimePresentation(value);
 export const getWorldDateLabel = (value, fallback = value ?? "") => getWorldDatePresentation(value)?.label ?? fallback;
 export const getWorldTimeLabel = (value) => presentWorldDate(value, WORLD_TIME_FORMATTER)?.label ?? value;
+
+export function toWorldInput(value) {
+  const date = parseSourceDate(value);
+  if (!date) return "";
+  const { year, month, day, hour, minute } = wallOf(date);
+  return `${Number(year) + WORLD_YEAR_OFFSET}-${month}-${day}T${hour}:${minute}`;
+}
+
+export function fromWorldInput(value) {
+  const [year, month, day, hour, minute] = String(value).split(/\D/).map(Number);
+  const wall = Date.UTC(year - WORLD_YEAR_OFFSET, month - 1, day, hour, minute);
+  return new Date(wall - offsetAt(wall - offsetAt(wall))).toISOString();
+}

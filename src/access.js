@@ -1,5 +1,6 @@
 export const NODES = [
   { id: "command", icon: "command", code: "NODE-0X", title: "COMMAND" },
+  { id: "callbox", icon: "callbox", code: "NODE-0X1", title: "CALLBOX", parent: "command" },
   { id: "watchtower", icon: "watchtower", code: "NODE-01", title: "WATCHTOWER" },
   { id: "wellhouse", icon: "wellhouse", code: "NODE-01A", title: "WELLHOUSE", parent: "watchtower" },
   { id: "depot", icon: "logistics", code: "NODE-02", title: "DEPOT" },
@@ -19,8 +20,11 @@ function createAccess(record) {
     agentName: String(record.agent_name ?? "").trim(),
     rank: record.rank ?? null,
     rankKey: record.rank_key ?? null,
+    title: record.title ?? null,
+    titleKey: record.title_key ?? null,
     flags: record.flags ?? [],
     ncfoRanks: record.ncfo_ranks ?? [],
+    ncpdRanks: record.ncpd_ranks ?? [],
     assignableRanks: record.assignable_ranks ?? [],
     assignableFlags: record.assignable_flags ?? [],
     flagCatalog: record.flag_catalog ?? [],

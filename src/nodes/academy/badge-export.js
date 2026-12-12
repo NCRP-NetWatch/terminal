@@ -1,6 +1,7 @@
 import { fetchText } from "../../badges/badges.js";
+import { element } from "../../ui/dom.js";
 
-const FONT_CSS_URL = "https://fonts.googleapis.com/css2?family=Orbitron:wght@600;700;800";
+const fontCssUrl = () => document.querySelector('link[rel="stylesheet"][href^="https://fonts.googleapis.com/"]').href;
 
 async function dataUrl(url) {
   const blob = await (await fetch(url)).blob();
@@ -13,41 +14,49 @@ async function dataUrl(url) {
 }
 
 async function embeddedFontCss() {
-  const css = await fetchText(FONT_CSS_URL);
+  const css = await fetchText(fontCssUrl());
   const urls = [...new Set(css.match(/https:[^)"']+/g))];
   const embedded = await Promise.all(urls.map(dataUrl));
   return urls.reduce((text, url, index) => text.replaceAll(url, embedded[index]), css);
 }
 
-export async function makeBadgeExportSvg(svgText) {
+async function makeExportSvg(svgText) {
   const fontCss = await embeddedFontCss().catch((error) => {
-    console.error("Could not embed the badge font", error);
+    console.error("Could not embed the export fonts", error);
     return "";
   });
   return svgText.replace("<defs>", () => `<defs><style>${fontCss}</style>`);
 }
 
-export async function makePng(svgText) {
+async function makePng(svgText) {
   const svgUrl = URL.createObjectURL(new Blob([svgText], { type: "image/svg+xml;charset=utf-8" }));
   try {
     const image = new Image();
     image.src = svgUrl;
     await image.decode();
 
-    const canvas = document.createElement("canvas");
-    canvas.width = 900;
-    canvas.height = 900;
+    const [, , width, height] = svgText.match(/viewBox="([^"]+)"/)[1].split(/[\s,]+/).map(Number);
+    const canvas = Object.assign(document.createElement("canvas"), { width, height });
     const context = canvas.getContext("2d");
-    if (!context) throw new Error("Could not create an image for the badge download");
-    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    if (!context) throw new Error("Could not create an image for the download");
+    context.drawImage(image, 0, 0, width, height);
 
     return await new Promise((resolve, reject) => {
       canvas.toBlob((blob) => {
         if (blob) resolve(blob);
-        else reject(new Error("Could not convert the badge to PNG"));
+        else reject(new Error("Could not convert the image to PNG"));
       }, "image/png");
     });
   } finally {
     URL.revokeObjectURL(svgUrl);
   }
+}
+
+export async function downloadPng(svgText, name) {
+  const url = URL.createObjectURL(await makePng(await makeExportSvg(svgText)));
+  const link = Object.assign(element("a"), { href: url, download: `${name}.png` });
+  document.body.append(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

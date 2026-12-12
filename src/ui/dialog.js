@@ -19,6 +19,8 @@ function renderNote(note) {
   return item;
 }
 
+export const editTabs = (id, heading, edit, remove, removeLabel = "Remove") => ({ type: "tabs", id, heading, tabs: [{ id: "edit", label: "Edit", block: edit }, { id: "remove", label: removeLabel, block: remove }] });
+
 export const notesList = (notes, emptyText) => compose("ol", "notes-list", ...(notes.length ? notes.map(renderNote) : [element("li", "", emptyText)]));
 
 const BLOCK_RENDERERS = {

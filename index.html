@@ -567,6 +567,100 @@
           <p class="status-line" data-part="ledger-entry-message" role="status"></p>
         </form>
       </section>
+
+      <section id="callboxView" data-section="callbox" data-subnode hidden>
+        <h1 class="node-title" data-code="RTE_0X1 // NCPD_CALLBOX // LINE=SECURE"></h1>
+        <section data-section="badge" hidden aria-labelledby="callboxBadgeTitle">
+          <div class="section-head">
+            <div class="section-head-title">
+              <p class="kicker">CALLBOX // INSIGNIA</p>
+              <h2 id="callboxBadgeTitle" class="node-title">BADGE</h2>
+            </div>
+            <p class="intro" data-text="callbox.badge"></p>
+          </div>
+          <div class="filter-bar">
+            <p class="status-line" data-part="status" role="status"></p>
+            <button class="button-primary" type="button" data-part="download" data-icon="download" hidden>Download badge</button>
+          </div>
+          <div class="panel preview" data-part="preview"></div>
+        </section>
+        <section data-section="memoranda" hidden aria-labelledby="memorandaTitle">
+          <div class="section-head">
+            <div class="section-head-title">
+              <p class="kicker">CALLBOX // CORRESPONDENCE</p>
+              <h2 id="memorandaTitle" class="node-title">MEMORANDA</h2>
+            </div>
+            <p class="intro" data-text="callbox.memoranda"></p>
+          </div>
+          <div class="filter-bar">
+            <input class="field-search" data-part="search" name="memo_search" type="search" autocomplete="off" aria-label="Search memoranda" placeholder="Search reference, subject, author, or text…" />
+            <button class="button-primary" type="button" data-part="add" hidden>File memo</button>
+          </div>
+          <div class="stat-row"><p class="status-line" data-part="status" role="status"></p></div>
+          <div class="journal">
+            <div class="journal-list" data-part="list"></div>
+            <div class="dock" data-part="detail" hidden></div>
+          </div>
+        </section>
+        <section data-section="intel" hidden aria-labelledby="sharedIntelTitle">
+          <div class="section-head">
+            <div class="section-head-title">
+              <p class="kicker">CALLBOX // RELEASED FILES</p>
+              <h2 id="sharedIntelTitle" class="node-title">SHARED INTEL</h2>
+            </div>
+            <p class="intro" data-text="callbox.intel"></p>
+          </div>
+          <datalist id="callboxTargetFiles" data-part="target-files"></datalist>
+          <datalist id="callboxGangFiles" data-part="group-files"></datalist>
+          <div class="filter-bar">
+            <input class="field-search" data-part="search" name="intel_search" type="search" autocomplete="off" aria-label="Search shared intel" placeholder="Search name, affiliation, turf, or note…" />
+            <button class="button-primary" type="button" data-part="add" hidden>Share file</button>
+          </div>
+          <div class="stat-row"><p class="status-line" data-part="status" role="status"></p></div>
+          <div class="split-layout inspect-layout">
+            <div class="table-wrap"><table class="ledger" aria-label="Shared intel" data-part="list"><thead></thead></table></div>
+            <aside class="dock"><div class="panel stack" data-part="detail" hidden></div></aside>
+          </div>
+        </section>
+        <section data-section="training" hidden aria-labelledby="trainingScheduleTitle">
+          <div class="section-head">
+            <div class="section-head-title">
+              <p class="kicker">CALLBOX // FIELD OFFICE</p>
+              <h2 id="trainingScheduleTitle" class="node-title">TRAINING SCHEDULE</h2>
+            </div>
+            <p class="intro" data-text="callbox.training"></p>
+          </div>
+          <div class="filter-bar">
+            <label>Show <select class="field-compact" data-part="view" name="shift_view" autocomplete="off"></select></label>
+            <button class="button-primary" type="button" data-part="add" hidden>Schedule shift</button>
+          </div>
+          <div class="stat-row">
+            <dl class="stat-strip" data-part="stats" aria-live="polite"></dl>
+            <p class="status-line" data-part="status" role="status"></p>
+          </div>
+          <div class="table-wrap">
+            <table class="ledger" aria-label="Training schedule" data-part="list">
+              <thead><tr><th class="ledger-fit" scope="col">Time</th><th scope="col">Training</th><th class="ledger-fit" scope="col">Length</th><th class="ledger-fit" scope="col">Supervisor</th><th scope="col">Signed Up</th><th class="ledger-note" scope="col">Details</th></tr></thead>
+            </table>
+          </div>
+        </section>
+        <section data-section="roster" hidden aria-labelledby="ncpdRosterTitle">
+          <div class="section-head">
+            <div class="section-head-title">
+              <p class="kicker">CALLBOX // LIAISON AUTHORITY</p>
+              <h2 id="ncpdRosterTitle" class="node-title">NCPD ROSTER</h2>
+            </div>
+            <p class="intro" data-text="callbox.roster"></p>
+          </div>
+          <p class="status-line" data-part="roster-status" role="status"></p>
+          <div class="table-wrap">
+            <table aria-label="NCPD roster">
+              <thead><tr><th scope="col">Name</th><th scope="col">Rank</th><th scope="col">Title</th><th scope="col">Action</th></tr></thead>
+              <tbody data-part="roster-body"></tbody>
+            </table>
+          </div>
+        </section>
+      </section>
     </section>
 
     <dialog id="dialog" class="notes-dialog" aria-labelledby="dialogTitle">

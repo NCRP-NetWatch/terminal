@@ -1,6 +1,7 @@
 import { cell, compose, countStrip, fillDays, kickerOf, linkButton, logTimeCell, part, tag } from "../../ui/dom.js";
 import { setOptions } from "../../ui/fields.js";
 import { removalForm } from "../../ui/forms.js";
+import { editTabs } from "../../ui/dialog.js";
 import { agentLabel, formatCount, formatList, noneShown, recordCode, sumOf, textMatcher } from "../../rules/format.js";
 import { noteField } from "../../rules/watchtower.js";
 import { codexOptions } from "../../rules/codex.js";
@@ -41,10 +42,7 @@ export function createBreachLog({ rootEl, dialog, can, text, getCodes, getCodex,
     dialog.open({
       kicker,
       title: breachCode(breach),
-      blocks: [{ type: "tabs", id: "breach", heading: "Breach", tabs: [
-        { id: "edit", label: "Edit", block: form },
-        { id: "remove", label: "Remove", block: dialog.form({ ...removalForm("breach", "the breach log"), run: () => write("watchtower_breach_remove", { p_id: breach.id }) }) }
-      ] }]
+      blocks: [editTabs("breach", "Breach", form, dialog.form({ ...removalForm("breach", "the breach log"), run: () => write("watchtower_breach_remove", { p_id: breach.id }) }))]
     });
   }
 
@@ -65,8 +63,8 @@ export function createBreachLog({ rootEl, dialog, can, text, getCodes, getCodex,
   function render() {
     const matches = textMatcher(searchEl.value);
     const shown = breaches.filter((breach) => (!viewEl.value || breach.outcome === viewEl.value) && matches([breach.relay, breach.notes, breachCode(breach), outcome(breach.outcome).label, breach.recorder_name, ...agentNames(breach)]));
-    countStrip([["Breaches", shown.length], ["Hostile runners", sumOf(shown, (breach) => breach.hostiles ?? 0)], ...getCodes().list("breach").map(({ value, label }) => [label, shown.filter((breach) => breach.outcome === value).length])], part(rootEl, "stats"));
-    fillDays(tableEl, shown, (day) => day.map(breachRow), noneShown("breaches", breaches.length, notice), "breach", "breaches");
+    countStrip([["Breaches", shown.length], ["Hostile runners", sumOf(shown, (breach) => breach.hostiles ?? 0)], ["Agents on the wall", sumOf(shown, (breach) => breach.agents.length)],...getCodes().list("breach").map(({ value, label }) => [label, shown.filter((breach) => breach.outcome === value).length])], part(rootEl, "stats"));
+    fillDays(tableEl, shown, (day) => day.map(breachRow), noneShown("breaches", breaches.length, notice), ["breach", "breaches"]);
   }
 
   part(rootEl, "add").addEventListener("click", () => openBreach());

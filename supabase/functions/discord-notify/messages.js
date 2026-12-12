@@ -1,5 +1,5 @@
 import { getWorldDateTimePresentation } from "../../../src/rules/dates.js";
-import { agentLabel, clipText, formatCents, personLabel, plural } from "../../../src/rules/format.js";
+import { agentLabel, clipText, formatCents, personLabel, plural, recordCode } from "../../../src/rules/format.js";
 import { getEntryLabel, getReferenceLabel, ledgerMemo } from "../../../src/rules/budget.js";
 import { describeSanction } from "../../../src/rules/watchtower.js";
 import { describeShift, logChanges, logReason, mergeLog, withCount, withSerial } from "../../../src/rules/armory.js";
@@ -12,7 +12,8 @@ const FIXED_VALUE_LENGTH = "S: \nA: ".length + `\n${DIVIDER}`.length;
 const ACCESS = {
   RANK: { title: "COMMAND // RANK CHANGE", noun: "", empty: "Unassigned" },
   FLAGS: { title: "COMMAND // FLAG CHANGE", noun: "'s flags", empty: "no flags" },
-  NAME: { title: "COMMAND // NAME CHANGE", noun: "", empty: "Unnamed agent" }
+  NAME: { title: "COMMAND // NAME CHANGE", noun: "", empty: "Unnamed agent" },
+  TITLE: { title: "COMMAND // TITLE CHANGE", noun: "'s title", empty: "no title" }
 };
 const REQUESTED = { ENCUMBRANCE: "a hold", PURCHASE: "a paid purchase", ISSUE: "issue", REPAIR: "repair" };
 
@@ -107,12 +108,15 @@ function documentEmbed(row) {
   return embed(`ACADEMY // DOCUMENT ${DOCUMENT_EVENTS[verb]}`, `${actor(row)} ${verb} ${bold(row.title)}.`, after?.description ? { fields: [field("Summary", text(after.description, 300))] } : {});
 }
 
+const memoEmbed = (row, at) => embed("CALLBOX // MEMORANDUM", `${actor(row)} filed ${bold(`${recordCode("CBX", row.id)} ${row.subject}`, 160)}${stamp(at)}.`, { fields: [field("Distribution", text(row.marking, 100)), field("Status", text(row.status_label, 80))] });
+
 const CHANNELS = {
   trace: (rows, at) => [...traceEmbeds(rows, at), ...ofTable(rows, "sanction").map((row) => sanctionEmbed(row, at))],
   access: (rows) => rows.map(accessEmbed),
   budget: budgetEmbeds,
   depot: depotEmbeds,
-  schoolhouse: (rows) => rows.map(documentEmbed)
+  schoolhouse: (rows) => rows.map(documentEmbed),
+  callbox: (rows, at) => rows.map((row) => memoEmbed(row, at))
 };
 
 export const buildEmbeds = (channel, rows, at) => CHANNELS[channel](rows, at);

@@ -5,61 +5,52 @@ import { RELOAD_FAILED, reloaded } from "../../db.js";
 import { agentLabel, asOptions, formatList, personLabel, plural } from "../../rules/format.js";
 
 const EMPTY_FLAG = "—";
-const CHANGES = { RANK: { title: "RANK CHANGE", empty: "Unassigned" }, FLAGS: { title: "FLAG CHANGE", empty: EMPTY_FLAG }, NAME: { title: "NAME CHANGE", empty: EMPTY_FLAG } };
+const CHANGES = { RANK: { title: "RANK CHANGE", empty: "Unassigned" }, FLAGS: { title: "FLAG CHANGE", empty: EMPTY_FLAG }, NAME: { title: "NAME CHANGE", empty: EMPTY_FLAG }, TITLE: { title: "TITLE CHANGE", empty: EMPTY_FLAG } };
 const sameFlags = (a, b) => [...a].sort().join() === [...b].sort().join();
 
-export function createPersonnelRoster({ rootEl, dialog, getSupabaseClient, rpc, getAccess }) {
+export function createPersonnelRoster({ rootEl, dialog, rpc, getAccess, args, ranks = () => getAccess().assignableRanks, titles, kicker = "COMMAND // ACCESS LOG" }) {
   const bodyEl = part(rootEl, "roster-body");
   const statusEl = part(rootEl, "roster-status");
   const legendEl = part(rootEl, "flag-legend");
   let roster = [];
 
   const setStatus = writeTo(statusEl);
-  const nameOf = (userId) => roster.find((person) => person.user_id === userId)?.agent_name;
   const displayName = (person) => personLabel(person.agent_name);
   const assignableFlags = (person) => person.flags.filter((flag) => getAccess().assignableFlags.includes(flag));
   const renderFlags = (flags) => cell(flags.length ? flagTags(flags) : EMPTY_FLAG);
 
-  function rankSelect(person) {
-    const options = [...asOptions(getAccess().assignableRanks), { value: "", label: "Unassigned" }];
-    const field = { name: "rank", type: "select", className: "field-compact", options, value: person.rank ?? "" };
-    return createControl(field, { label: `Rank for ${displayName(person)}` });
-  }
+  const choose = (person, name, values, empty) => createControl({ name, type: "select", className: "field-compact", options: [...asOptions(values), { value: "", label: empty }], value: person[name] ?? "" }, { label: `${name[0].toUpperCase()}${name.slice(1)} for ${displayName(person)}` });
 
   function render() {
     bodyEl.replaceChildren(...roster.map((person) => {
       const row = element("tr");
       const agentCell = cell(linkButton(displayName(person), `Access history for ${displayName(person)}`, () => void openHistory(person)));
       const rankCell = cell(person.can_change_rank ? undefined : person.rank || "Unassigned");
+      const titleCells = titles ? [cell(person.can_change_rank ? undefined : person.title || EMPTY_FLAG)] : [];
       const actionCell = element("td");
       if (person.can_change_rank) {
-        const select = rankSelect(person);
-        const save = button("Save rank", () => void saveRank(person, select, save));
-        rankCell.append(select);
+        const selects = [choose(person, "rank", ranks(), "Unassigned"), ...(titles ? [choose(person, "title", titles(), "None")] : [])];
+        const save = button("Save rank", () => void saveRank(person, selects, save));
+        [rankCell, ...titleCells].forEach((target, index) => target.append(selects[index]));
         actionCell.append(save);
       }
 
-      row.append(agentCell, rankCell, renderFlags(person.flags), actionCell);
+      row.append(agentCell, rankCell, ...titleCells, ...(legendEl ? [renderFlags(person.flags)] : []), actionCell);
       return row;
     }));
   }
 
   async function load() {
     setStatus("Loading personnel…");
-    roster = await rpc("access_roster");
-    keyList(legendEl, getAccess().flagCatalog.map((item) => ({ term: tag(flagSpec(item.flag)), description: item.description })));
+    roster = await rpc("access_roster", args);
+    if (legendEl) keyList(legendEl, getAccess().flagCatalog.map((item) => ({ term: tag(flagSpec(item.flag)), description: item.description })));
     render();
     setStatus(`${plural(roster.length, "personnel record")} loaded.`);
   }
 
   async function openHistory(person) {
-    const { data, error } = await getSupabaseClient()
-      .from("access_log")
-      .select("created_at, actor_id, change, old_value, new_value")
-      .eq("target_id", person.user_id)
-      .order("created_at", { ascending: false })
-      .limit(50);
-    if (error) return setStatus(`Could not load access history. ${error.message}`);
+    const data = await rpc("access_history", { p_target: person.user_id }).catch((error) => void setStatus(`Could not load access history. ${error.message}`));
+    if (!data) return;
     const fields = [
       ...(person.can_rename ? [{ name: "agent_name", label: "Agent name", maxLength: 40, value: person.agent_name ?? "", required: true }] : []),
       ...(person.can_set_flags ? [{ name: "flags", label: "Flags", type: "checkboxes", value: assignableFlags(person), options: asOptions(getAccess().assignableFlags) }] : [])
@@ -71,11 +62,11 @@ export function createPersonnelRoster({ rootEl, dialog, getSupabaseClient, rpc, 
         title: CHANGES[entry.change].title,
         text: [entry.old_value, entry.new_value].map((value) => value || CHANGES[entry.change].empty).join(" → "),
         addedAt: entry.created_at,
-        author: entry.actor_id ? agentLabel(nameOf(entry.actor_id)) : "Database (manual edit)"
+        author: entry.actor_id ? agentLabel(entry.actor_name) : "Database (manual edit)"
       }))
     };
     dialog.open({
-      kicker: "COMMAND // ACCESS LOG",
+      kicker,
       title: displayName(person),
       blocks: fields.length ? [
         { type: "form", heading: "Personnel record", submitLabel: "Save record", fields, onSubmit: (values) => saveRecord(person, values) },
@@ -104,17 +95,18 @@ export function createPersonnelRoster({ rootEl, dialog, getSupabaseClient, rpc, 
     setStatus(`${summary[0].toUpperCase()}${summary.slice(1)} for ${displayName({ agent_name: name || person.agent_name })}.${failure ? ` Could not save the rest: ${failure.message}` : ""}${fresh ? "" : ` ${RELOAD_FAILED}`}`);
   }
 
-  async function saveRank(person, select, saveButton) {
-    const newRank = select.value;
-    if (newRank === (person.rank ?? "")) return setStatus("No rank change to save.");
+  async function saveRank(person, selects, saveButton) {
+    const [newRank, newTitle = person.title ?? ""] = selects.map((select) => select.value);
+    const sameRank = newRank === (person.rank ?? "");
+    if (sameRank && newTitle === (person.title ?? "")) return setStatus("No rank change to save.");
 
-    const saved = await attempt([saveButton, select], setStatus, `Saving rank for ${displayName(person)}…`, "Could not update the rank.", () => rpc("set_rank", { p_target_user_id: person.user_id, p_rank: newRank || null }));
+    const saved = await attempt([saveButton, ...selects], setStatus, `Saving rank for ${displayName(person)}…`, "Could not update the rank.", () => rpc("set_rank", { p_target_user_id: person.user_id, p_rank: newRank || null, ...(titles && { p_title: newTitle || null }) }));
     if (!saved) return;
     const data = saved.result;
     const fresh = await reloaded(load);
     const holdings = [[data?.armory_items, "issued item"], [data?.work_orders, "open work order"], [data?.armory_requests, "pending depot request"], [data?.pending_requests, "pending budget request"]].filter(([count]) => count > 0).map(([count, label]) => plural(count, label));
     const reminder = holdings.length ? ` ${displayName(person)} still has ${formatList(holdings)}${newRank ? " the new rank does not allow" : ""}.` : "";
-    setStatus(`Rank ${newRank ? "updated" : "cleared"}.${reminder}${fresh ? "" : ` ${RELOAD_FAILED}`}`);
+    setStatus(`${sameRank ? "Title updated" : `Rank ${newRank ? "updated" : "cleared"}`}.${reminder}${fresh ? "" : ` ${RELOAD_FAILED}`}`);
   }
 
   return {
@@ -122,7 +114,7 @@ export function createPersonnelRoster({ rootEl, dialog, getSupabaseClient, rpc, 
     reset() {
       roster = [];
       bodyEl.replaceChildren();
-      legendEl.replaceChildren();
+      legendEl?.replaceChildren();
       setStatus("");
     }
   };

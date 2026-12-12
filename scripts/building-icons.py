@@ -28,6 +28,13 @@ class I:
             "hull": self.pts((u0, v1, z0), (u0, v0, z0), (u1, v0, z0), (u1, v0, z1), (u1, v1, z1), (u0, v1, z1)),
         }
 
+    def slab(self, half, d, z0, z1, front=0.45):
+        f = lambda x, z, e=d: (x - e, -x - e, z)
+        face = self.pts(f(-half, z0), f(half, z0), f(half, z1), f(-half, z1))
+        top = self.pts(f(-half, z1), f(half, z1), f(half, z1, -d), f(-half, z1, -d))
+        hull = self.pts(f(-half, z0), f(half, z0), f(half, z1), f(half, z1, -d), f(-half, z1, -d), f(-half, z1))
+        return poly(face, f'fill="#000" fill-opacity="{front}" stroke-width="1.1"') + poly(top, 'fill="#000" fill-opacity="0.75" stroke-width="1.1"'), hull
+
 
 def solid(b, top=0.75, left=0.45, right=0.2):
     return (f'  <polygon points="{b["top"]}" fill="#000" fill-opacity="{top}" stroke-width="1.1" />\n'
@@ -89,6 +96,7 @@ def watchtower():
     body += lines('stroke-width="1.1"', "24,6 24,1.5", "22,3.5 26,3.5")
     body += lines('stroke-width="0.9" opacity="0.75"', "20.6,14.3 20.6,30.3", "22.2,15.1 22.2,31.1", "20.5,33.8 20.5,36.2", "18,36.6 18,40", "21,38.1 21,41.4")
     body += lines('stroke-width="0.8" opacity="0.6"', "25.8,18.6 25.8,31.1", "27.4,17.8 27.4,30.3", "19,22 24,24.5 29,22", "27.5,33.8 27.5,36.2", "30,36.6 30,40", "27,38.1 27,41.4")
+    body += poly("26.6,42.2 28.8,41.1 28.8,38.6 26.6,39.7", 'fill="#000" fill-opacity="0.85" stroke-width="0.8"')
     body += lines('stroke-width="0.6" opacity="0.5" stroke-dasharray="1.4 1.2"', "19,25.7 10,44", "29,25.7 38,44")
     body += lines('stroke-width="0.6" opacity="0.5"', "12,15.5 16,15.5", "32,15.5 36,15.5", "6,44 10,46 14,46", "42,44 38,46 34,46")
     return svg(body)
@@ -150,19 +158,20 @@ def academy():
 
 
 def gatehouse():
-    b = I(24, 31, 0.3)
+    b = I(24, 31, 0.2)
     seg = lambda *q: b.pts(*q)
-    keep = b.box(-28, 28, -28, 28, 0, 46)
-    turrets = [(b.box(u0, u1, v0, v1, 46, 74), b.box(u0 - 2, u1 + 2, v0 - 2, v1 + 2, 74, 79), ((u0 + u1) / 2, (v0 + v1) / 2)) for u0, u1, v0, v1 in ((-25, -13, 13, 25), (13, 25, -25, -13))]
-    body = lines('stroke-width="0.6" stroke-dasharray="1.4 1.2" opacity="0.5"', seg((-34, 34, 0), (-34, -34, 0), (34, -34, 0)))
-    body += occlude((solid(keep), keep["hull"]), *((solid(box), box["hull"]) for body_box, cap, _ in turrets for box in (body_box, cap)))
-    body += poly(seg((-28, -17, 0), (-28, -28, 0), (-17, -28, 0), (-17, -28, 26), (-28, -28, 26), (-28, -17, 26)), 'fill="#000" fill-opacity="0.85" stroke-width="0.9"')
-    body += poly(seg(*((13 * math.cos(math.radians(a)), 13 * math.sin(math.radians(a)), 46) for a in range(15, 375, 60))), 'stroke-width="0.8" opacity="0.6"')
-    body += lines('stroke-width="0.9" opacity="0.75"', seg((-28, 21, 35.5), (-28, -10, 35.5)))
-    body += lines('stroke-width="0.8" opacity="0.6"', seg((-10, -28, 35.5), (21, -28, 35.5)))
+    a, t, T, H, W = 45, 9, 11, 74, 50
+    front = lambda x, z, d=t: (x - d, -x - d, z)
+    towers = [(b.box(u - T, u + T, v - T, v + T, 0, H), b.box(u - T - 2, u + T + 2, v - T - 2, v + T + 2, H, H + 5), (u, v)) for u, v in ((-a, a), (a, -a))]
+    body = lines('stroke-width="0.6" stroke-dasharray="1.4 1.2" opacity="0.5"', seg((-62, 62, 0), (-62, -62, 0), (62, -62, 0)))
+    body += occlude(b.slab(a, t, 0, W), b.slab(24, t + 2, W, W + 6), b.slab(14, t + 4, W + 6, W + 12), *((solid(box), box["hull"]) for tower, cap, _ in towers for box in (tower, cap)))
+    body += poly(seg(front(-13, 0), front(13, 0), front(13, 28), front(-13, 28)), 'fill="#000" fill-opacity="0.85" stroke-width="0.9"')
+    hx, hy = b.p(*front(0, 39))
+    cell = lambda cx, cy, r=1.5: " ".join(xy(cx + r * math.sin(math.radians(60 * i)), cy - r * math.cos(math.radians(60 * i))) for i in range(6))
+    body += "".join(poly(cell(cx, cy), 'stroke-width="0.6"') for cx, cy in ((hx, hy - 1.1), (hx - 1.3, hy + 1.1), (hx + 1.3, hy + 1.1)))
     masts = []
-    for _, _, (cu, cv) in turrets:
-        x, y = b.p(cu, cv, 79)
+    for _, _, (cu, cv) in towers:
+        x, y = b.p(cu, cv, H + 5)
         masts += [f"{xy(x, y)} {xy(x, y - 5)}", f"{xy(x - 1.6, y - 3)} {xy(x + 1.6, y - 3)}"]
         body += f'  <circle cx="{n(x)}" cy="{n(y - 5.6)}" r="0.8" fill="#000" stroke="none" />\n'
     body += lines('stroke-width="1.1"', *masts)
@@ -180,8 +189,7 @@ def wellhouse():
         faces = "".join(poly(seg(lo[i], lo[i + 1], hi[i + 1], hi[i]), f'fill="#000" fill-opacity="{o}" stroke-width="1.1"') for i, o in ((3, 0.45), (4, 0.3), (5, 0.2)))
         return poly(seg(*hi), 'fill="#000" fill-opacity="0.75" stroke-width="1.1"') + faces, seg(*hi[6:], *hi[:4], *lo[3:7])
 
-    a, t, roof, beam = 23, 4, 26, 66
-    girder = (seg((-a - t, a - t, beam), (a - t, -a - t, beam), (a - t, -a - t, beam + 7), (-a - t, a - t, beam + 7)), seg((-a - t, a - t, beam + 7), (a - t, -a - t, beam + 7), (a + t, -a + t, beam + 7), (-a + t, a + t, beam + 7)))
+    roof, beam = 26, 66
     walls, house = b.box(-24, 24, -24, 24, 0, roof), b.box(-7, 7, -7, 7, beam + 7, beam + 19)
     pylons = [b.box(u - 4, u + 4, v - 4, v + 4, roof, beam) for u, v in ((-17, 17), (17, -17))]
     body = occlude((solid(walls), walls["hull"]), prism(15, roof, 29))
@@ -190,7 +198,7 @@ def wellhouse():
     body += lines('stroke-width="0.8" opacity="0.6"', *(seg((-16, -24, z), (-4, -24, z)) for z in (10, 14, 18)))
     body += lines('stroke-width="1.1"', seg((0, 0, beam), (0, 0, 29)))
     body += "".join(solid(box) for box in pylons)
-    body += poly(girder[0], 'fill="#000" fill-opacity="0.3" stroke-width="1.1"') + poly(girder[1], 'fill="#000" fill-opacity="0.75" stroke-width="1.1"')
+    body += b.slab(23, 4, beam, beam + 7, 0.3)[0]
     body += solid(house)
     x, y = b.p(0, 0, beam + 19)
     body += lines('stroke-width="1.1"', f"{xy(x, y)} {xy(x, 1.8)}", f"{xy(x - 2, 3.6)} {xy(x + 2, 3.6)}")

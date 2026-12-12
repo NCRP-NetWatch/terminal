@@ -55,7 +55,7 @@ export function createCallbox({ rootEl, navEl, dialog, rpc, getAccess, can, clea
   });
 
   return {
-    load: () => Promise.all([refresh(), can("callbox.manage") && roster.load()]),
+    load: () => refresh().then(() => can("callbox.manage") && roster.load()),
     reset() {
       loadId += 1;
       codes = createCodeBook();

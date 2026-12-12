@@ -497,7 +497,8 @@ h1.node-title::before { bottom: var(--sp-2); }
 .ledger :is(th, td) { border-inline: 0; }
 .ledger-end, .ledger-count { text-align: right; }
 .ledger-fit { width: 1%; white-space: nowrap; }
-.ledger-main { width: 27%; }
+.ledger-main { width: 24%; }
+.ledger-note { min-width: 40ch; }
 .ledger tbody th { padding: 0; background: none; }
 .ledger-item { display: flex; align-items: center; gap: var(--sp-3); }
 :is(.ledger-item, .component-list li) > .item-visual { --item-visual: 40px; flex: none; width: 84px; }

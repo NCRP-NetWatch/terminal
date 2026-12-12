@@ -48,6 +48,8 @@ function readFormValues(form, fields) {
       values[field.name] = [...form.querySelectorAll(`input[name="${field.name}"]:checked`)].map((input) => input.value);
     } else if (field.type === "rows") {
       values[field.name] = form.querySelector(`[data-rows="${field.name}"]`).entries.rows().map((row) => row.values).filter((row) => Object.values(row).some(Boolean));
+    } else if (field.type === "file") {
+      values[field.name] = form.elements[field.name].files[0] ?? null;
     } else {
       values[field.name] = form.elements[field.name].value.trim();
     }

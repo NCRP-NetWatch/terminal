@@ -52,7 +52,7 @@ export function prepareGroups(rows, targets, codes) {
       traced,
       locations: [...places.values()].sort(ranked("location", "type")),
       ...emblemOf([row.name, ...aliases]),
-      openCases: sumOf(members, ({ record }) => record.openCases.length)
+      investigated: members.filter(({ record }) => record.openCases.length).length
     };
   }
 
@@ -65,4 +65,4 @@ export function prepareGroups(rows, targets, codes) {
 }
 
 export const groupSearchFields = (group, codes) => [group.name, ...group.aliases, codes.label("kind", group.kind), group.turf, group.overview, ...group.members.map(({ name }) => name), ...group.locations.flatMap(({ place, district }) => [place, district])];
-export const groupTotals = (groups) => ({ members: sumOf(groups, ({ members }) => members.length), locations: sumOf(groups, ({ locations }) => locations.length), openCases: sumOf(groups, ({ openCases }) => openCases) });
+export const groupTotals = (groups) => ({ members: sumOf(groups, ({ members }) => members.length), locations: sumOf(groups, ({ locations }) => locations.length), investigated: sumOf(groups, ({ investigated }) => investigated) });

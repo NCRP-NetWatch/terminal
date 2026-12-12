@@ -16,6 +16,7 @@ const SECTIONS = [
   { id: "roster", icon: "personnel", label: "NCPD ROSTER", capability: "callbox.manage" }
 ];
 const READERS = ["callbox.view", "callbox.command"];
+export const readersField = ({ can, clearance }, value) => ({ name: "readers", label: "Distribution", type: "select", value, options: READERS.filter(can).map((option) => ({ value: option, label: clearance(option).audience.replace(/\.$/, "") })), wide: true });
 
 export function createCallbox({ rootEl, navEl, dialog, rpc, getAccess, can, clearance, text }) {
   const sections = sectionsOf(rootEl);
@@ -25,7 +26,6 @@ export function createCallbox({ rootEl, navEl, dialog, rpc, getAccess, can, clea
 
   const getCodes = () => codes;
   const titles = () => codes.list("ncpd_title").map(({ label }) => label);
-  const readersField = (value) => ({ name: "readers", label: "Distribution", type: "select", value, options: READERS.filter(can).map((option) => ({ value: option, label: clearance(option).audience.replace(/\.$/, "") })), wide: true });
   const awaiting = () => can("callbox.manage") ? memos.filter((memo) => memo.status === codes.list("memo_status")[0]?.value && getAccess().ncpdRanks.includes(memo.filer_rank)).length : 0;
 
   async function refresh() {
@@ -35,12 +35,12 @@ export function createCallbox({ rootEl, navEl, dialog, rpc, getAccess, can, clea
     codes = createCodeBook(data.codes);
     memos = data.memos;
     memoranda.setData(data.memos);
-    intel.setData(data.shares, data.files);
+    intel.setData(data.shares, data.files, data.briefs);
     training.setData(data.shifts);
   }
 
   const write = writer(rpc, refresh);
-  const context = { dialog, can, clearance, text, getAccess, getCodes, readersField, write };
+  const context = { dialog, can, clearance, text, getAccess, getCodes, readersField: (value) => readersField({ can, clearance }, value), write };
   const memoranda = createMemoranda({ ...context, rootEl: sections.memoranda });
   const intel = createSharedIntel({ ...context, rootEl: sections.intel });
   const training = createTraining({ ...context, rootEl: sections.training });

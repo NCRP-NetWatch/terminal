@@ -3,42 +3,49 @@ import { createPicker } from "../../ui/navigation.js";
 import { editTabs, notesList } from "../../ui/dialog.js";
 import { removalForm } from "../../ui/forms.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
-import { agentLabel, noneShown, recordCode, textMatcher } from "../../rules/format.js";
+import { agentLabel, noneShown, textMatcher } from "../../rules/format.js";
+import { TIP, caseCode, memoCode as codeOf } from "../../rules/cases.js";
 import { renderMarkdown } from "../academy/markdown.js";
 
 const LOADING = "Loading memoranda…";
-const memoCode = (memo) => recordCode("CBX", memo.id);
+const MEMO = "MEMO";
+const memoCode = (memo) => codeOf(memo.id);
 
 export function createMemoranda({ rootEl, dialog, can, clearance, getAccess, getCodes, readersField, write }) {
   const searchEl = part(rootEl, "search");
   const addEl = part(rootEl, "add");
+  const tipEl = part(rootEl, "tip");
   const listEl = part(rootEl, "list");
   const detailEl = part(rootEl, "detail");
   const kicker = kickerOf(rootEl);
   const say = writeTo(part(rootEl, "status"));
   const picker = createPicker({ keyOf: (memo) => memo.id, onPick: renderMemo });
   const statusOf = (code) => getCodes().get("memo_status", code) ?? { label: code };
+  const kindOf = (code) => getCodes().get("memo_kind", code) ?? { label: code };
   let memos = [];
   let notice = LOADING;
 
   const canEdit = (memo) => memo.filed_by === getAccess().userId || can("callbox.manage");
   const statusTag = (code) => tag(statusOf(code));
 
-  const fields = (memo) => [
+  const fields = (memo, kind) => [
     { name: "subject", label: "Subject", maxLength: 120, value: memo?.subject ?? "", required: true, wide: true },
     readersField(memo?.required_capability),
-    { name: "body", label: "Memorandum", type: "textarea", rows: 14, maxLength: 8000, value: memo?.body ?? "", required: true }
+    { name: "body", label: kind === TIP ? "Tip" : "Memorandum", type: "textarea", rows: 14, maxLength: 8000, value: memo?.body ?? "", required: true }
   ];
 
-  const save = (memo) => async ({ subject, readers: chosen, body }) => {
+  const save = (memo, kind) => async ({ subject, readers: chosen, body }) => {
     let saved;
-    return await write("callbox_memo_save", { p_id: memo?.id ?? null, p_subject: subject, p_body: body, p_readers: chosen, p_seen: memo?.updated_at ?? null }, (id) => {
+    return await write("callbox_memo_save", { p_id: memo?.id ?? null, p_subject: subject, p_body: body, p_readers: chosen, p_seen: memo?.updated_at ?? null, p_kind: kind }, (id) => {
       saved = id;
       picker.select(id);
     }) ?? say(`${memoCode({ id: saved })} ${memo ? "saved" : "filed"}.`);
   };
 
-  const memoForm = (memo) => dialog.form({ submitLabel: memo ? "Save memo" : "File memo", note: "Write the memo in Markdown.", fields: fields(memo), run: save(memo) });
+  const memoForm = (memo, kind = memo?.kind ?? MEMO) => {
+    const noun = kind === TIP ? "tip" : "memo";
+    return dialog.form({ submitLabel: memo ? `Save ${noun}` : `File ${noun}`, note: `Write the ${noun} in Markdown.`, fields: fields(memo, kind), run: save(memo, kind) });
+  };
 
   function openEdit(memo) {
     dialog.open({
@@ -78,7 +85,9 @@ export function createMemoranda({ rootEl, dialog, can, clearance, getAccess, get
       element("h2", "", memo.subject),
       readout([
         { term: "Reference", description: memoCode(memo) },
+        { term: "Type", description: tag(kindOf(memo.kind)) },
         { term: "Status", description: statusTag(memo.status) },
+        ...(memo.case ? [{ term: "NetWatch case", description: `${caseCode(memo.case.id)} · ${memo.case.title}` }] : []),
         { term: "Distribution", description: marking(clearance(memo.required_capability)) },
         { term: "From", description: [agentLabel(memo.filer_name), memo.filer_rank].filter(Boolean).join(", ") },
         { term: "Filed", description: getWorldDateLabel(memo.created_at) }
@@ -91,12 +100,13 @@ export function createMemoranda({ rootEl, dialog, can, clearance, getAccess, get
     detailEl.replaceChildren(compose("div", "document-toolbar", ...actions), article);
   }
 
-  const memoEntry = (memo) => codedPick({ title: memo.subject, detail: `${agentLabel(memo.filer_name)} · ${getWorldDateLabel(memo.created_at)}`, code: memoCode(memo), tone: statusOf(memo.status).tone });
+  const memoEntry = (memo) => codedPick({ title: memo.subject, detail: [memo.kind === TIP && kindOf(memo.kind).label, agentLabel(memo.filer_name), getWorldDateLabel(memo.created_at)].filter(Boolean).join(" · "), code: memoCode(memo), tone: statusOf(memo.status).tone });
 
   function render() {
     addEl.hidden = !can("callbox.file");
+    tipEl.hidden = !can("callbox.view");
     const matches = textMatcher(searchEl.value);
-    const shown = memos.filter((memo) => matches([memoCode(memo), memo.subject, memo.body, memo.filer_name, statusOf(memo.status).label]));
+    const shown = memos.filter((memo) => matches([memoCode(memo), memo.subject, memo.body, memo.filer_name, statusOf(memo.status).label, kindOf(memo.kind).label, memo.case && caseCode(memo.case.id)]));
     picker.drawList(listEl, {
       groups: getCodes().list("memo_status").map(({ value, label }) => ({ label, rows: shown.filter((memo) => memo.status === value) })).filter(({ rows }) => rows.length),
       entry: memoEntry,
@@ -105,6 +115,7 @@ export function createMemoranda({ rootEl, dialog, can, clearance, getAccess, get
   }
 
   addEl.addEventListener("click", () => dialog.open({ kicker, title: "File memo", blocks: [memoForm()] }));
+  tipEl.addEventListener("click", () => dialog.open({ kicker, title: "File tip", blocks: [memoForm(null, TIP)] }));
   searchEl.addEventListener("input", render);
 
   return {

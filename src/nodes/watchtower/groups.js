@@ -1,4 +1,4 @@
-import { actionBar, button, card, cell, compose, countStrip, element, fillDatalist, fillRows, itemVisual, kickerOf, linkButton, listOr, orEmpty, part, portion, readout, sheetHead, slot, stage, statusCell, tableWrap, tag, tagList, toned, writeTo } from "../../ui/dom.js";
+import { actionBar, blockHeading, card, cell, compose, countStrip, element, fillDatalist, fillRows, itemVisual, kickerOf, linkButton, listOr, orEmpty, part, portion, readout, sheetHead, slot, stage, statusCell, tableWrap, tag, tagList, toned, writeTo } from "../../ui/dom.js";
 import { createPicker, focusPressed } from "../../ui/navigation.js";
 import { setOptions } from "../../ui/fields.js";
 import { notesList } from "../../ui/dialog.js";
@@ -7,6 +7,7 @@ import { getWorldDateLabel } from "../../rules/dates.js";
 import { formatCount, formatList, noneShown, plural, textMatcher } from "../../rules/format.js";
 import { MEMBER_ROLE, TARGET_FIELDS, noteField, traceMeta } from "../../rules/watchtower.js";
 import { groupCode, groupFor, groupSearchFields, groupTotals, prepareGroups } from "../../rules/groups.js";
+import { caseNote } from "../../rules/cases.js";
 import { fileLink } from "./case-file.js";
 
 const RECENT_TRACES = 10;
@@ -16,7 +17,7 @@ const MEMBER_COLUMNS = ["Name", "Role", "Status", "Times Traced", "Last Trace"];
 const groupEmblem = (group) => itemVisual({ image: group.emblem, icon: "groups" });
 export const gangTag = (group, label, onClick) => tag({ label, tone: group.emblemKey, visual: groupEmblem(group), onClick, ariaLabel: `Open gang intelligence for ${group.name}` });
 
-export function createGangIntel({ rootEl, dialog, can, clearance, text, getStatuses, getCodes, openTarget, targetLink, findTarget, updateTarget, write }) {
+export function createGangIntel({ rootEl, dialog, can, clearance, text, getStatuses, getCodes, openTarget, targetLink, findTarget, updateTarget, write, casesFor, openCase }) {
   const kicker = kickerOf(rootEl);
   const listOf = (category) => getCodes().list(category);
   const choice = (category, code) => getCodes().get(category, code) ?? { label: code };
@@ -118,7 +119,8 @@ export function createGangIntel({ rootEl, dialog, can, clearance, text, getStatu
   }
 
   const openRemove = (group) => openForm(group.name, { ...removalForm("group", "Gang Intelligence"), run: () => write("watchtower_group_remove", { p_id: group.id }) });
-  const heading = (text, action) => canInvestigate() ? compose("div", "stat-row", element("h4", "block-heading", text), button(...action)) : element("h4", "block-heading", text);
+  const heading = (text, action) => blockHeading(text, canInvestigate() && action);
+  const investigated = () => portion("Under investigation", clearance("watchtower.investigate"));
   const railEntry = (group) => slot({
     title: group.name,
     label: `${group.name}, ${plural(group.members.length, "member")} on file`,
@@ -141,6 +143,11 @@ export function createGangIntel({ rootEl, dialog, can, clearance, text, getStatu
     tone: getStatuses().toneOf(record.status),
     meta: [traceMeta(note), !member && `Filed affiliation: ${record.affiliation || "—"}`].filter(Boolean).join(" · ")
   });
+
+  function caseBlock(group) {
+    const cases = casesFor(group);
+    return cases.length ? [blockHeading("CASES"), notesList(cases.map((item) => caseNote(item, openCase)), "")] : [];
+  }
 
   function membersTable(group) {
     const body = element("tbody");
@@ -168,7 +175,7 @@ export function createGangIntel({ rootEl, dialog, can, clearance, text, getStatu
           { term: "Members on file", description: formatCount(group.members.length) },
           { term: "Times traced", description: formatCount(group.traced.length) },
           { term: "Last traced", description: getWorldDateLabel(group.traced[0]?.note.addedAt, "—") },
-          ...(investigate ? [{ term: portion("Open cases", clearance("watchtower.investigate")), description: formatCount(group.openCases) }] : [])
+          ...(investigate ? [{ term: investigated(), description: formatCount(group.investigated) }] : [])
         ]),
         group.aliases.length > 0 && element("p", "form-note", `Also filed as ${formatList(group.aliases)}.`),
         ...actionBar(investigate ? [["Edit", () => openGroupForm(group)], ...(can("watchtower.control") ? [["Remove", () => openRemove(group)]] : [])] : []),
@@ -184,6 +191,7 @@ export function createGangIntel({ rootEl, dialog, can, clearance, text, getStatu
         listOr(group.figures, (rows) => compose("div", "card-grid", ...rows.map(figureCard)), "No key figures recorded."),
         element("h4", "block-heading", `MEMBERS ON FILE (${formatCount(group.members.length)})`),
         membersTable(group),
+        ...caseBlock(group),
         element("h4", "block-heading", "RECENT TRACES"),
         notesList(group.traced.slice(0, RECENT_TRACES).map(traceEntry), "No traces linked to this group."),
         heading("INTEL LOG", ["Log intel", () => openIntel(group)]),
@@ -199,7 +207,7 @@ export function createGangIntel({ rootEl, dialog, can, clearance, text, getStatu
     const totals = groupTotals(groups);
     part(rootEl, "intro").textContent = text(investigate ? "watchtower.groups.manage" : "watchtower.groups");
     addEl.hidden = !investigate;
-    countStrip([["Groups", groups.length], ["Members on file", totals.members], ["Locations", totals.locations], ...(investigate ? [[portion("Open cases", clearance("watchtower.investigate")), totals.openCases]] : [])], part(rootEl, "stats"));
+    countStrip([["Groups", groups.length], ["Members on file", totals.members], ["Locations", totals.locations], ...(investigate ? [[investigated(), totals.investigated]] : [])], part(rootEl, "stats"));
     listEl.replaceChildren(...orEmpty(picker.draw(shown, railEntry), noneShown("groups", groups.length, notice)));
   }
 

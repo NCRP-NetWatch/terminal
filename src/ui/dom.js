@@ -180,6 +180,12 @@ export function gauge(value, max) {
 
 export const meter = (value, max) => compose("span", "meter", gauge(value, max), element("b", "", String(value)));
 
+export function blockHeading(label, ...actions) {
+  const head = element("h4", "block-heading", label);
+  const shown = actions.filter(Boolean);
+  return shown.length ? compose("div", "stat-row", head, ...shown.map(([text, onClick]) => button(text, onClick))) : head;
+}
+
 export const actionBar = (actions) => actions.length ? [compose("div", "action-bar", ...actions.map(([text, onClick]) => button(text, onClick)))] : [];
 
 export function card({ label, title, description, action, onClick }) {

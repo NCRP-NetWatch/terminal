@@ -288,6 +288,10 @@ td textarea { min-height: calc(var(--control-h) + var(--sp-3)); }
 .field-checks label { --edge: var(--line); display: inline-flex; align-items: center; gap: var(--sp-2); min-height: var(--control-h-sm); padding: var(--sp-1) var(--sp-3) var(--sp-1) var(--sp-2); border: 1px solid var(--edge); border-left-width: 3px; background: var(--inset-fill); color: var(--text); font-weight: 400; letter-spacing: normal; line-height: var(--lh-snug); cursor: pointer; }
 .field-checks label:hover { --edge: var(--blue); }
 .field-checks label:has(:checked) { --edge: var(--blue-hi); background: var(--tint); color: var(--blue-hi); }
+.objective-list { flex-direction: column; flex-wrap: nowrap; }
+.objective { display: flex; gap: var(--sp-2); }
+.objective > label { flex: 1; }
+.objective .data-label { margin-left: auto; text-align: right; }
 .field-compact { min-width: var(--field-min); }
 
 .filter-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); margin: 0 0 var(--sp-3); padding: var(--sp-2) var(--sp-3); }
@@ -562,6 +566,7 @@ h1.node-title::before { bottom: var(--sp-2); }
 
 .notes-list { display: grid; gap: var(--sp-2); margin: 0; padding: 0; list-style: none; }
 .notes-list li { padding: var(--sp-2) var(--sp-3); border-left: 2px solid var(--tone, var(--blue)); background: var(--tone-tint, var(--tint)); overflow-wrap: anywhere; }
+.notes-list .item-visual { --item-visual: 180px; width: auto; max-width: 100%; margin-top: var(--sp-2); }
 .note-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--sp-0) var(--sp-3); }
 .note-title { color: var(--tone-ink, var(--blue-hi)); font-weight: 700; letter-spacing: var(--track-tight); text-transform: uppercase; }
 .note-date { white-space: nowrap; }

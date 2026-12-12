@@ -7,9 +7,11 @@ import { choices } from "../../rules/format.js";
 import { createTraceRecorder } from "./recorder.js";
 import { createWatchtowerDatabase } from "./database.js";
 import { createGangIntel } from "./groups.js";
+import { createCases } from "./cases.js";
 import { createWellhouse } from "../wellhouse/index.js";
 
 const SECTIONS = [
+  { id: "cases", icon: "documents", label: "CASES", capability: "watchtower.note" },
   { id: "groups", icon: "groups", label: "GANG INTELLIGENCE", capability: "watchtower.view" },
   { id: "recorder", icon: "recorder", label: "TRACE RECORDER", capability: "watchtower.record" },
   { id: "database", icon: "database", label: "TRACE DATABASE", capability: "watchtower.view" }
@@ -57,13 +59,14 @@ export function createWatchtowerNode({ viewEl, subNavEl, subnodeNavEl, subnodes,
   async function load() {
     const id = ++loadId;
     const deep = can("node.wellhouse");
-    const [statusRows, codeRows, rows, groupRows, breachRows, agentRows, items, daemonRows, nextCodex] = await Promise.all([
+    const [statusRows, codeRows, rows, groupRows, breachRows, agentRows, items, daemonRows, nextCodex, caseData] = await Promise.all([
       ...[["watchtower_statuses", "code, tone, description, notice, sort_order, is_default"], ["watchtower_codes", "category, code, label, tone, sort_order"]]
         .map(([name, columns]) => rowsIf(can("watchtower.view") || can("watchtower.record"), () => unwrap(getSupabaseClient().from(name).select(columns)))),
       ...["watchtower_targets", "watchtower_groups"].map((name) => rowsIf(can("watchtower.view"), () => rpc(name))),
       ...["watchtower_breaches", "watchtower_agents"].map((name) => rowsIf(deep && can("watchtower.record"), () => rpc(name))),
       ...["armory_items", "armory_daemons"].map((name) => rowsIf(deep && can("armory.view"), () => rpc(name))),
-      loadCodex(rpc, can("codex.view"))
+      loadCodex(rpc, can("codex.view")),
+      can("watchtower.note") ? rpc("watchtower_cases") : null
     ]);
     if (id !== loadId) return;
     codes = createCodeBook(codeRows);
@@ -72,6 +75,7 @@ export function createWatchtowerNode({ viewEl, subNavEl, subnodeNavEl, subnodes,
     setStatuses(statusRows);
     intel.setData(groupRows, targets);
     database.setData(targets, { affiliation: intel.names() });
+    cases.setData(caseData);
     recorder.refresh();
     wellhouse.setData({ breachRows, agentRows, items, daemonRows });
   }
@@ -83,6 +87,13 @@ export function createWatchtowerNode({ viewEl, subNavEl, subnodeNavEl, subnodes,
     intel.reveal(group.id);
     show("groups");
     intel.focus();
+  }
+
+  function openCase(id) {
+    dialog.close();
+    cases.reveal(id);
+    show("cases");
+    cases.focus();
   }
 
   const updateTarget = (row, values) => write("watchtower_update_runner", {
@@ -117,7 +128,10 @@ export function createWatchtowerNode({ viewEl, subNavEl, subnodeNavEl, subnodes,
       p_details: details
     }),
     onUpdateTarget: updateTarget,
-    onMergeTargets: (row, duplicate) => write("watchtower_merge_targets", { p_keep_id: row.id, p_merge_id: duplicate.id })
+    onMergeTargets: (row, duplicate) => write("watchtower_merge_targets", { p_keep_id: row.id, p_merge_id: duplicate.id }),
+    onRefer: (row, values) => write("watchtower_case_refer", { p_target: row.id, p_trace_at: values.trace || null, p_grounds: values.grounds, p_text: values.text }),
+    casesFor: (row) => cases.forTarget(row.id),
+    onOpenCase: openCase
   });
   const intel = createGangIntel({
     rootEl: sections.groups,
@@ -131,6 +145,23 @@ export function createWatchtowerNode({ viewEl, subNavEl, subnodeNavEl, subnodes,
     targetLink: database.targetLink,
     findTarget: database.findByName,
     updateTarget,
+    write,
+    casesFor: (group) => cases.forGroup(group),
+    openCase
+  });
+  const cases = createCases({
+    rootEl: sections.cases,
+    dialog,
+    getSupabaseClient,
+    can,
+    clearance,
+    text,
+    getAccess,
+    getCodes,
+    findTarget: database.findByName,
+    findGroup: (name) => intel.groupFor(name),
+    openTarget: database.openTarget,
+    openGroup,
     write
   });
   const createRecorder = (rootEl, intro, submitLabel, method) => createTraceRecorder({ rootEl, intro, submitLabel, method, text, findRecord: database.findByName, getStatuses, getCodex, canLookup: () => can("watchtower.view"), onSubmitTraceBatch: submitTraceBatch });
@@ -143,7 +174,7 @@ export function createWatchtowerNode({ viewEl, subNavEl, subnodeNavEl, subnodes,
     onShow: (id) => {
       if (id === "wellhouse") return wellhouse.show(inner);
       wellhouse.hide();
-      ({ groups: intel.render, recorder: recorder.ensureRows })[id]?.();
+      ({ cases: cases.render, groups: intel.render, recorder: recorder.ensureRows })[id]?.();
     }
   });
   const show = (id, section) => {
@@ -160,6 +191,7 @@ export function createWatchtowerNode({ viewEl, subNavEl, subnodeNavEl, subnodes,
       codex = createCodex();
       database.setData([]);
       intel.reset();
+      cases.reset();
       recorder.clear();
       wellhouse.reset();
       switcher.reset();

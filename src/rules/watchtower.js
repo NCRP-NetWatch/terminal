@@ -1,8 +1,6 @@
-import { asOptions, choices, formatCount, formatEddies, normalizeCode, plural, recordCode, sumOf } from "./format.js";
+import { asOptions, choices, formatCount, formatEddies, normalizeCode, plural, sumOf } from "./format.js";
 
-const CASE_KIND_LIST = ["CASE_OPENED", "CASE_CLOSED", "FINDING", "EVIDENCE", "PURSUIT", "ASSOCIATE", "SANCTION"];
-export const NOTE_KINDS = Object.freeze(Object.fromEntries(["NOTE", "TRACE", "EDIT", ...CASE_KIND_LIST].map((kind) => [kind, kind])));
-export const CASE_KINDS = new Set(CASE_KIND_LIST);
+export const NOTE_KINDS = Object.freeze(Object.fromEntries(["NOTE", "TRACE", "EDIT", "SANCTION"].map((kind) => [kind, kind])));
 export const MEMBER_ROLE = "MEMBER";
 
 const BARE_TRACE = /^Trace recorded \(\+\d+\)\.?$/i;
@@ -24,30 +22,11 @@ export function isLogNote(note) {
   return note.kind === NOTE_KINDS.EDIT || (note.kind === NOTE_KINDS.TRACE && BARE_TRACE.test(note.text));
 }
 
-const caseNumberOf = (note) => Number(note.details.case) || null;
-export const caseCode = (number) => recordCode("CASE", number);
-export const caseCodeOf = (note) => caseNumberOf(note) ? caseCode(caseNumberOf(note)) : "";
-
-export function getCases(notes) {
-  const cases = [];
-  for (const note of notes) {
-    if (note.kind === NOTE_KINDS.CASE_OPENED) {
-      cases.push({ number: caseNumberOf(note) ?? cases.length + 1, open: true, openedAt: note.addedAt, lead: note.author, grounds: Array.isArray(note.details.grounds) ? note.details.grounds : [], summary: note.text });
-    } else if (note.kind === NOTE_KINDS.CASE_CLOSED) {
-      const closed = cases.find((item) => item.number === caseNumberOf(note)) ?? cases.at(-1);
-      if (closed) Object.assign(closed, { open: false, closedAt: note.addedAt, closedBy: note.author, disposition: note.text });
-    }
-  }
-  return cases;
-}
-
-export const caseState = (item) => `${caseCode(item.number)} ${item.open ? "open" : "closed"}`;
-
 const traceRoute = (codes, { method, relay }) => method ? [codes.label("method", method) ?? method, relay && `via ${relay}`].filter(Boolean).join(" ") : "";
 
 export const prepareTargets = (rows, codes) => rows.map((row) => {
   const notes = normalizeNotes(row.notes).map((note) => ({ ...note, route: traceRoute(codes, note.details) }));
-  return { ...row, notes, roleLabel: codes.label("role", row.role) ?? "", traceNotes: notes.filter((note) => note.kind === NOTE_KINDS.TRACE), openCases: getCases(notes).filter((item) => item.open), written: notes.filter((note) => !CASE_KINDS.has(note.kind) && !isLogNote(note)) };
+  return { ...row, notes, roleLabel: codes.label("role", row.role) ?? "", traceNotes: notes.filter((note) => note.kind === NOTE_KINDS.TRACE), openCases: row.cases ?? [], written: notes.filter((note) => note.kind !== NOTE_KINDS.SANCTION && !isLogNote(note)) };
 });
 
 const bySortOrder = (a, b) => a.sort_order - b.sort_order;

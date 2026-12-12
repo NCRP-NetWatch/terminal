@@ -3,6 +3,7 @@ import { createEntryTable, setOptions } from "../../ui/fields.js";
 import { foldText, plural } from "../../rules/format.js";
 import { MAX_TRACE_BATCH, TARGET_FIELDS, noteField, readSanctionValues, sanctionsFor, validateSanction } from "../../rules/watchtower.js";
 import { codexOptions } from "../../rules/codex.js";
+import { underInvestigation } from "../../rules/cases.js";
 
 const INITIAL_ROW_COUNT = 10;
 const DETAIL_FIELDS = ["affiliation", "status"];
@@ -70,13 +71,12 @@ export function createTraceRecorder({ rootEl, intro, submitLabel, method = null,
       return { text: `New target · filed as ${status?.code ?? "default status"}`, tone: status?.tone };
     }
     const status = statuses.get(record.status);
-    const openCases = record.openCases.length;
     return {
       text: [
         record.status,
         record.role && `${record.roleLabel}, ${record.affiliation}`,
         plural(record.traces, "prior trace"),
-        openCases ? `${plural(openCases, "CASE", "CASES")} OPEN` : "",
+        ...underInvestigation(record.openCases),
         status?.notice
       ].filter(Boolean).join(" · "),
       tone: status?.tone

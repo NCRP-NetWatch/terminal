@@ -1,14 +1,18 @@
-import { actionBar, cell, compose, element, fillDatalist, kickerOf, marking, part, pick, portrait, readout, sheetHead, tag, writeTo } from "../../ui/dom.js";
+import { actionBar, cell, element, fillDatalist, kickerOf, marking, part, pick, portrait, readout, sheetHead, tag, tagList, writeTo } from "../../ui/dom.js";
 import { createPicker } from "../../ui/navigation.js";
-import { editTabs } from "../../ui/dialog.js";
+import { editTabs, notesList } from "../../ui/dialog.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
-import { agentLabel, formatCount, noneShown, textMatcher } from "../../rules/format.js";
+import { agentLabel, formatCount, noneShown, plural, textMatcher } from "../../rules/format.js";
 import { emblemOf } from "../../rules/groups.js";
+import { caseCode } from "../../rules/cases.js";
 import { NOT_ASSESSED } from "../watchtower/groups.js";
 
 const LOADING = "Loading shared intel…";
 const KINDS = [{ value: "target", label: "Target files", code: "TARGET FILE" }, { value: "group", label: "Gang files", code: "GANG FILE" }];
-const kindOf = (file) => KINDS.find(({ value }) => value === file.kind);
+const BULLETIN = { value: "case", label: "Joint bulletins", code: "JOINT BULLETIN" };
+const LISTED = [BULLETIN, ...KINDS];
+const kindOf = (file) => LISTED.find(({ value }) => value === file.kind);
+const keyOf = (file) => `${file.kind}-${file.id}`;
 
 export function createSharedIntel({ rootEl, dialog, can, clearance, text, readersField, write }) {
   const searchEl = part(rootEl, "search");
@@ -18,7 +22,7 @@ export function createSharedIntel({ rootEl, dialog, can, clearance, text, reader
   const lists = { target: part(rootEl, "target-files"), group: part(rootEl, "group-files") };
   const kicker = kickerOf(rootEl);
   const say = writeTo(part(rootEl, "status"));
-  const picker = createPicker({ keyOf: (file) => file.id, onPick: renderFile });
+  const picker = createPicker({ keyOf, onPick: renderFile });
   let shares = [];
   let notice = LOADING;
 
@@ -27,7 +31,7 @@ export function createSharedIntel({ rootEl, dialog, can, clearance, text, reader
     const spec = clearance(file.required_capability);
     return marking(spec, spec.code);
   };
-  const statusTag = (file) => file.kind === "target" ? tag({ label: file.status, tone: file.status_tone }) : tag(file.threat ?? NOT_ASSESSED);
+  const statusTag = (file) => ({ target: () => tag({ label: file.status, tone: file.status_tone }), group: () => tag(file.threat ?? NOT_ASSESSED), case: () => tag(file.status) })[file.kind]();
 
   const shareFields = (file) => [
     ...(file ? [] : [
@@ -42,8 +46,8 @@ export function createSharedIntel({ rootEl, dialog, can, clearance, text, reader
     let saved;
     return await write("callbox_share", { p_kind: kind, p_name: name, p_readers: chosen, p_note: note }, (id) => {
       saved = id;
-      picker.select(id);
-    }) ?? say(`${shares.find((entry) => entry.id === saved)?.name ?? name} shared with the NCPD.`);
+      picker.select(keyOf({ kind, id }));
+    }) ?? say(`${shares.find((entry) => entry.kind === kind && entry.id === saved)?.name ?? name} shared with the NCPD.`);
   };
 
   const shareForm = (file) => dialog.form({
@@ -65,7 +69,7 @@ export function createSharedIntel({ rootEl, dialog, can, clearance, text, reader
   const targetFacts = (file) => [
     { term: "Affiliation", description: file.affiliation || "None" },
     { term: "Role", description: file.role ?? "—" },
-    { term: "Status", description: compose("span", "", statusTag(file), element("small", "", file.status_description ?? "")) },
+    { term: "Status", description: statusTag(file) },
     { term: "Times traced", description: formatCount(file.traces) },
     { term: "Last traced", description: file.last_traced ? getWorldDateLabel(file.last_traced) : "—" }
   ];
@@ -78,9 +82,36 @@ export function createSharedIntel({ rootEl, dialog, can, clearance, text, reader
     { term: "Net threat", description: tag(file.net_threat ?? NOT_ASSESSED) }
   ];
 
+  const advisory = (file) => file.status_description ? [element("h4", "block-heading", "NETWATCH ADVISORY"), notesList([{ title: file.status, text: file.status_description, tone: file.status_tone }], "")] : [];
+  const subjectEntry = (subject) => ({
+    title: `${subject.name} · ${subject.involvement.label}`,
+    tone: subject.status_tone ?? subject.threat?.tone ?? subject.involvement.tone,
+    text: subject.status_description ?? (subject.kind === "group" ? `Street threat: ${(subject.threat ?? NOT_ASSESSED).label}` : "No Watchtower file."),
+    meta: [subject.status, subject.affiliation].filter(Boolean).join(" · ")
+  });
+
+  function renderBulletin(file) {
+    detailEl.replaceChildren(
+      sheetHead(`${caseCode(file.id)} // ${BULLETIN.code}`, file.name, tagList([file.status])),
+      readout([
+        { term: "Status", description: statusTag(file) },
+        { term: "Distribution", description: marking(clearance(file.required_capability)) },
+        { term: "Released by", description: agentLabel(file.released_by_name) },
+        { term: "Released", description: getWorldDateLabel(file.released_at) },
+        ...(file.closed_at ? [{ term: "Closed", description: getWorldDateLabel(file.closed_at) }] : [])
+      ]),
+      ...block("NETWATCH NOTE", file.note),
+      element("h4", "block-heading", "SUBJECTS"),
+      notesList(file.subjects.map(subjectEntry), "No subjects released."),
+      element("h4", "block-heading", "DEVELOPMENTS"),
+      notesList(file.entries.map((entry) => ({ title: entry.kind.label, tone: entry.kind.tone, addedAt: entry.addedAt, text: entry.text })), "No developments released.")
+    );
+  }
+
   function renderFile(file) {
     detailEl.hidden = !file;
     if (!file) return;
+    if (file.kind === BULLETIN.value) return renderBulletin(file);
     detailEl.replaceChildren(
       sheetHead(kindOf(file).code, file.name),
       ...(file.kind === "group" ? portrait(emblemOf([file.name, ...file.aliases]).emblem) : []),
@@ -91,6 +122,7 @@ export function createSharedIntel({ rootEl, dialog, can, clearance, text, reader
         { term: "Shared", description: getWorldDateLabel(file.updated_at) }
       ]),
       ...block("OVERVIEW", file.overview),
+      ...advisory(file),
       ...block("NETWATCH NOTE", file.note),
       ...(can("callbox.manage") ? actionBar([["Edit sharing", () => openShare(file)]]) : [])
     );
@@ -98,11 +130,11 @@ export function createSharedIntel({ rootEl, dialog, can, clearance, text, reader
 
   function render() {
     const matches = textMatcher(searchEl.value);
-    const shown = shares.filter((file) => matches([file.name, file.affiliation, file.role, file.status, file.group_kind, file.turf, file.note, ...(file.aliases ?? [])]));
+    const shown = shares.filter((file) => matches([file.name, file.affiliation, file.role, file.status?.label ?? file.status, file.group_kind, file.turf, file.note, ...(file.aliases ?? []), ...(file.subjects ?? []).map(({ name }) => name)]));
     picker.drawTable(listEl, {
       head: ["File", "Status", "Distribution"],
-      groups: KINDS.map(({ value, label }) => ({ label, rows: shown.filter((file) => file.kind === value) })).filter(({ rows }) => rows.length),
-      entry: (file) => pick(file.name, file.kind === "target" ? file.affiliation || "No affiliation" : file.group_kind ?? ""),
+      groups: LISTED.map(({ value, label }) => ({ label, rows: shown.filter((file) => file.kind === value) })).filter(({ rows }) => rows.length),
+      entry: (file) => pick(file.name, { target: () => file.affiliation || "No affiliation", group: () => file.group_kind ?? "", case: () => `${caseCode(file.id)} · ${plural(file.subjects.length, "subject")}` }[file.kind]()),
       cells: (file) => [cell(statusTag(file), "ledger-fit"), cell(codeTag(file), "ledger-fit")],
       emptyText: noneShown("shared files", shares.length, notice)
     });
@@ -113,8 +145,8 @@ export function createSharedIntel({ rootEl, dialog, can, clearance, text, reader
 
   return {
     render,
-    setData(rows, files) {
-      shares = rows;
+    setData(rows, files, briefs) {
+      shares = [...briefs.map((brief) => ({ ...brief, kind: BULLETIN.value, name: brief.title })), ...rows];
       notice = "";
       addEl.hidden = !files.length;
       for (const kind of KINDS) fillDatalist(lists[kind.value], files.filter((file) => file.kind === kind.value).map((file) => file.name));

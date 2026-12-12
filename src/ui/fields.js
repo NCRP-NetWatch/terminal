@@ -1,6 +1,6 @@
 import { button, cell, element } from "./dom.js";
 
-const INPUT_PROPS = ["min", "max", "step", "inputMode", "maxLength", "placeholder"];
+const INPUT_PROPS = ["min", "max", "step", "inputMode", "maxLength", "placeholder", "accept"];
 const resolveOptions = (field) => typeof field.options === "function" ? field.options() : field.options ?? [];
 
 export function setOptions(select, options) {

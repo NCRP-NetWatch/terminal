@@ -108,7 +108,7 @@ function documentEmbed(row) {
   return embed(`ACADEMY // DOCUMENT ${DOCUMENT_EVENTS[verb]}`, `${actor(row)} ${verb} ${bold(row.title)}.`, after?.description ? { fields: [field("Summary", text(after.description, 300))] } : {});
 }
 
-const memoEmbed = (row, at) => embed("CALLBOX // MEMORANDUM", `${actor(row)} filed ${bold(`${recordCode("CBX", row.id)} ${row.subject}`, 160)}${stamp(at)}.`, { fields: [field("Distribution", text(row.marking, 100)), field("Status", text(row.status_label, 80))] });
+const memoEmbed = (row, at) => embed(row.kind === "TIP" ? "CALLBOX // NCPD TIP" : "CALLBOX // MEMORANDUM", `${actor(row)} filed ${bold(`${recordCode("CBX", row.id)} ${row.subject}`, 160)}${stamp(at)}.`, { fields: [field("Distribution", text(row.marking, 100)), field("Status", text(row.status_label, 80))] });
 
 const CHANNELS = {
   trace: (rows, at) => [...traceEmbeds(rows, at), ...ofTable(rows, "sanction").map((row) => sanctionEmbed(row, at))],

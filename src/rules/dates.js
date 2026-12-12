@@ -25,6 +25,11 @@ function presentWorldDate(value, formatter) {
   return date && { iso: inWorldYear(ISO_DATE_FORMATTER, date), label: inWorldYear(formatter, date) };
 }
 
+export const getTodayIso = () => ISO_DATE_FORMATTER.format(new Date());
+const shiftYear = (value, years) => isDateOnly(value) ? `${Number(String(value).trim().slice(0, 4)) + years}${String(value).trim().slice(4)}` : "";
+export const toWorldDateInput = (value) => shiftYear(value, WORLD_YEAR_OFFSET);
+export const fromWorldDateInput = (value) => shiftYear(value, -WORLD_YEAR_OFFSET) || null;
+
 export const getWorldFiscalYear = () => Number(ISO_DATE_FORMATTER.format(new Date()).slice(0, 4)) + WORLD_YEAR_OFFSET;
 
 const getWorldDatePresentation = (value) => presentWorldDate(value, WORLD_DATE_FORMATTER);

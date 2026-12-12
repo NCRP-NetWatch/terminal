@@ -14,6 +14,7 @@ function renderNote(note) {
     item.append(head);
   }
   item.append(element("p", "note-text", note.text || ""));
+  if (note.visual) item.append(note.visual);
   const details = [note.author, note.meta].filter(Boolean).join(" · ");
   if (details) item.append(element("span", "note-meta", details));
   return item;

@@ -126,5 +126,5 @@ export function validateSanction({ sanction, reason, ...values }) {
   const { field } = valueOf(sanction) ?? {};
   const value = Number(values[field?.name]);
   if (field && !(Number.isInteger(value) && value >= field.min && value <= field.max)) return { field: field.name, message: `Enter ${field.label} as a whole number.` };
-  return String(reason ?? "").trim() ? null : { field: "reason", message: "Write the reason for the sanction." };
+  return DIVE_SANCTIONS.includes(sanction) || String(reason ?? "").trim() ? null : { field: "reason", message: "Write the reason for the sanction." };
 }

@@ -22,10 +22,12 @@ function renderNote(note) {
 
 export const editTabs = (id, heading, edit, remove, removeLabel = "Remove") => ({ type: "tabs", id, heading, tabs: [{ id: "edit", label: "Edit", block: edit }, { id: "remove", label: removeLabel, block: remove }] });
 
-export const notesList = (notes, emptyText) => compose("ol", "notes-list", ...(notes.length ? notes.map(renderNote) : [element("li", "", emptyText)]));
+export const notesList = (notes, emptyText, className = "notes-list") => compose("ol", className, ...(notes.length ? notes.map(renderNote) : [element("li", "", emptyText)]));
+export const timeline = (notes, emptyText) => notesList(notes, emptyText, "notes-list timeline");
+export const historyBlock = (label, notes) => compose("details", "history", compose("summary", "block-heading", `${label} (${notes.length})`), notesList(notes.toReversed(), "No changes recorded."));
 
 const BLOCK_RENDERERS = {
-  notes: (block) => notesList(block.notes, block.emptyText),
+  notes: (block) => (block.timeline ? timeline : notesList)(block.notes, block.emptyText),
   facts(block) {
     const list = element("dl", "notes-facts");
     for (const item of block.items) {

@@ -1,5 +1,6 @@
 import { actionBar, codedPick, compose, element, listOr, part, readout, sheetHead, stage, tagList } from "../../ui/dom.js";
 import { createPicker } from "../../ui/navigation.js";
+import { rail } from "../../ui/rails.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
 import { agentLabel, formatCount } from "../../rules/format.js";
 import { ORDER_KINDS, ORDER_VIEWS, holderLabel, isBuild, isOpen, modelKey, modelUnits, orderCode, orderTitle, serialLabel, viewCounts, withCount, withSerial } from "../../rules/armory.js";
@@ -59,13 +60,7 @@ export function createOrdersSection(context) {
     detailEl.replaceChildren(
       sheetHead([orderCode(order), order.kind, several ? `${order.units.length} UNITS` : order.item_serial && `SN ${order.item_serial}`].filter(Boolean).join(" // "), several ? orderTitle(order) : itemLink(item, order.item_name, openItem), tagList([{ label, tone }])),
       compose("div", "sheet-columns",
-        compose("div", "",
-          ...block("WORK", element("p", "note-text", order.details)),
-          ...(several && item ? block("UNITS", compose("ul", "component-list", ...order.units.map(unit))) : []),
-          ...block("PARTS ON THIS ORDER", listOr(order.parts, (parts) => compose("ul", "component-list", ...parts.map(component)), "No parts added.")),
-          ...(open ? [] : block(outcome.toUpperCase(), element("p", "note-text", order.outcome)))
-        ),
-        compose("div", "stack",
+        rail("order-facts", "order details", "stack",
           stage({ code: orderCode(order), visual: thumbnail(order.item_name, order.item_category), variant: isBuild(order) && order.status !== "COMPLETED" ? "planned" : "plan" }),
           readout([
             { term: "Assigned to", description: order.assignee_name ?? "Unassigned" },
@@ -74,6 +69,12 @@ export function createOrdersSection(context) {
             { term: "Opened by", description: agentLabel(order.opened_name) },
             ...(open ? [] : [{ term: "Closed", description: getWorldDateLabel(order.closed_at) }, { term: "Closed by", description: agentLabel(order.closed_name) }])
           ])
+        ),
+        compose("div", "",
+          ...block("WORK", element("p", "note-text", order.details)),
+          ...(several && item ? block("UNITS", compose("ul", "component-list", ...order.units.map(unit))) : []),
+          ...block("PARTS ON THIS ORDER", listOr(order.parts, (parts) => compose("ul", "component-list", ...parts.map(component)), "No parts added.")),
+          ...(open ? [] : block(outcome.toUpperCase(), element("p", "note-text", order.outcome)))
         )
       ),
       ...actionBar(choices.map(([text, act]) => [text, () => act(order)]))

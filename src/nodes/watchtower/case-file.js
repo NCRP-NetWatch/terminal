@@ -102,7 +102,7 @@ export function buildTargetFileView(row, { can, clearance, statuses, roles, grou
     tabs.push(...investigationTabs(row, { can, statuses, roles, actions }));
   }
 
-  blocks.push({ type: "notes", area: "main", heading: "Trace log", emptyText: "No traces or notes recorded.", notes: notes.map(toTimelineNote).reverse() });
+  blocks.push({ type: "notes", area: "main", timeline: true, heading: "Trace log", emptyText: "No traces or notes recorded.", notes: notes.map(toTimelineNote).reverse() });
   if (tabs.length) blocks.push({ type: "tabs", id: "target-file-ops", area: "ops", heading: "Operations", tabs });
 
   return {

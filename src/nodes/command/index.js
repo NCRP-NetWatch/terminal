@@ -32,7 +32,7 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
   const isFinanceUser = () => can("budget.manage");
   const getFunds = () => can("budget.view") ? budgetSummary.rows.filter((row) => row.status !== "NO INITIAL DEPOSIT") : fundDirectory;
   const getAgentName = (userId) => agentNames.get(userId) || (userId === getAccess().userId ? getAccess().agentName : undefined);
-  const callbox = createCallbox({ rootEl: sections.callbox, navEl: subnodeNavEl, dialog, rpc, getAccess, can, clearance, text });
+  const callbox = createCallbox({ rootEl: sections.callbox, navEl: subnodeNavEl, dialog, getSupabaseClient, rpc, getAccess, can, clearance, text });
   const switcher = createSectionSwitcher({
     sections,
     items: [...SECTIONS, ...subnodes],

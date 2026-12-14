@@ -96,7 +96,7 @@
           <p class="status-line" data-part="status" role="status"></p>
         </div>
         <div class="journal">
-          <div class="journal-list" data-part="list"></div>
+          <div class="rail" data-rail="case-list" data-label="case list"><div class="journal-list" data-part="list"></div></div>
           <div class="panel stack" data-part="detail" hidden></div>
         </div>
       </section>
@@ -119,7 +119,7 @@
           <p class="status-line" data-part="status" role="status"></p>
         </div>
         <nav class="emblem-rail" data-part="list" aria-label="Groups on file"></nav>
-        <div class="journal dossier" data-part="detail" hidden></div>
+        <div class="faction" data-part="detail" hidden></div>
       </section>
       <section data-section="recorder" hidden aria-labelledby="traceRecorderTitle">
         <div class="section-head">
@@ -150,12 +150,15 @@
             <option value="status-desc">Status (key order, reversed)</option>
             <option value="traces-desc">Traces (most first)</option>
             <option value="traces-asc">Traces (fewest first)</option>
+            <option value="last-desc">Last trace (newest first)</option>
+            <option value="last-asc">Last trace (oldest first)</option>
           </select></label>
+          <span class="data-label" data-part="count" aria-live="polite"></span>
         </div>
-        <dl class="stat-strip" data-part="totals" aria-live="polite"></dl>
-        <div class="table-wrap">
+        <div class="chip-row" data-part="totals" role="group" aria-label="Filter targets by status"></div>
+        <div class="table-wrap roster">
           <table aria-label="Trace database">
-            <thead><tr><th scope="col">Name</th><th scope="col">Affiliation</th><th scope="col">Status</th><th scope="col">Times Traced</th></tr></thead>
+            <thead><tr><th scope="col">Name</th><th scope="col">Affiliation</th><th scope="col">Status</th><th scope="col" class="ledger-end">Traces</th><th scope="col">Last trace</th></tr></thead>
             <tbody data-part="body"></tbody>
           </table>
         </div>
@@ -397,7 +400,7 @@
           <p class="status-line" data-part="status" role="status"></p>
         </div>
         <div class="journal">
-          <div class="journal-list" data-part="list"></div>
+          <div class="rail" data-rail="order-list" data-label="order list"><div class="journal-list" data-part="list"></div></div>
           <div class="dock"><article class="panel" data-part="detail"></article></div>
         </div>
       </section>
@@ -620,28 +623,29 @@
           </div>
           <div class="stat-row"><p class="status-line" data-part="status" role="status"></p></div>
           <div class="journal">
-            <div class="journal-list" data-part="list"></div>
+            <div class="rail" data-rail="memo-list" data-label="memo list"><div class="journal-list" data-part="list"></div></div>
             <div class="dock" data-part="detail" hidden></div>
           </div>
         </section>
-        <section data-section="intel" hidden aria-labelledby="sharedIntelTitle">
+        <section data-section="cases" hidden aria-labelledby="jointCasesTitle">
           <div class="section-head">
             <div class="section-head-title">
-              <p class="kicker">CALLBOX // RELEASED FILES</p>
-              <h2 id="sharedIntelTitle" class="node-title">SHARED INTEL</h2>
+              <p class="kicker">CALLBOX // JOINT INVESTIGATIONS</p>
+              <h2 id="jointCasesTitle" class="node-title">JOINT CASES</h2>
             </div>
-            <p class="intro" data-text="callbox.intel"></p>
+            <p class="intro" data-part="intro"></p>
           </div>
-          <datalist id="callboxTargetFiles" data-part="target-files"></datalist>
-          <datalist id="callboxGangFiles" data-part="group-files"></datalist>
           <div class="filter-bar">
-            <input class="field-search" data-part="search" name="intel_search" type="search" autocomplete="off" aria-label="Search shared intel" placeholder="Search name, affiliation, turf, bulletin, or note…" />
-            <button class="button-primary" type="button" data-part="add" hidden>Share file</button>
+            <input class="field-search" data-part="search" name="joint_case_search" type="search" autocomplete="off" aria-label="Search joint cases" placeholder="Search case, subject, lead, or entry…" />
+            <button class="button-primary" type="button" data-part="add" hidden>Open case</button>
           </div>
-          <div class="stat-row"><p class="status-line" data-part="status" role="status"></p></div>
-          <div class="split-layout inspect-layout">
-            <div class="table-wrap"><table class="ledger" aria-label="Shared intel" data-part="list"><thead></thead></table></div>
-            <aside class="dock"><div class="panel stack" data-part="detail" hidden></div></aside>
+          <div class="stat-row">
+            <dl class="stat-strip" data-part="stats" aria-live="polite"></dl>
+            <p class="status-line" data-part="status" role="status"></p>
+          </div>
+          <div class="journal">
+            <div class="rail" data-rail="case-list" data-label="case list"><div class="journal-list" data-part="list"></div></div>
+            <div class="panel stack" data-part="detail" hidden></div>
           </div>
         </section>
         <section data-section="training" hidden aria-labelledby="trainingScheduleTitle">

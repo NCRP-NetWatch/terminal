@@ -36,16 +36,16 @@ function renderField(field) {
 }
 
 export function showField(form, name, shown) {
-  const input = form.elements[name];
-  input.closest("label").hidden = !shown;
-  input.disabled = !shown;
+  const box = form.querySelector(`[name="${name}"]`).closest(".field");
+  box.hidden = !shown;
+  for (const input of box.querySelectorAll("[name]")) input.disabled = !shown;
 }
 
 function readFormValues(form, fields) {
   const values = {};
   for (const field of fields) {
     if (field.type === "checkboxes") {
-      values[field.name] = [...form.querySelectorAll(`input[name="${field.name}"]:checked`)].map((input) => input.value);
+      values[field.name] = [...form.querySelectorAll(`input[name="${field.name}"]:checked:enabled`)].map((input) => input.value);
     } else if (field.type === "rows") {
       values[field.name] = form.querySelector(`[data-rows="${field.name}"]`).entries.rows().map((row) => row.values).filter((row) => Object.values(row).some(Boolean));
     } else if (field.type === "file") {

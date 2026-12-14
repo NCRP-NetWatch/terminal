@@ -1,5 +1,5 @@
 import { compareText, foldText, recordCode, slugOf, sumOf } from "./format.js";
-import { MEMBER_ROLE, normalizeNotes, reportedAffiliation } from "./watchtower.js";
+import { MEMBER_ROLE, normalizeNotes, provenanceOf, reportedAffiliation } from "./watchtower.js";
 
 const LOG_ENTRIES = { LOCATION: "Location", LOCATION_CLEARED: "Location cleared", RELATION: "Relation", EDIT: "Record edit" };
 const EMBLEMS = new Set(["6th-street", "aldecaldos", "animals", "maelstrom", "the-mox", "tyger-claws", "valentinos", "voodoo-boys", "wraiths"]);
@@ -19,7 +19,8 @@ export function prepareGroups(rows, targets, codes) {
   const ranked = (category, key) => (a, b) => (codes.get(category, a[key])?.order ?? 0) - (codes.get(category, b[key])?.order ?? 0) || compareText(a.name, b.name);
   const toEntry = (note) => {
     const intel = codes.get("intel", note.kind);
-    return { ...note, title: intel?.label ?? LOG_ENTRIES[note.kind], tone: intel ? intel.tone : "log" };
+    const { reliability, meta } = provenanceOf(note.details, codes);
+    return { ...note, title: [intel?.label ?? LOG_ENTRIES[note.kind], reliability?.label].filter(Boolean).join(" · "), tone: intel ? intel.tone : "log", meta: meta.join(" · ") };
   };
 
   function prepareGroup(row) {

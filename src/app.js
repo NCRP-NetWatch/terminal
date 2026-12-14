@@ -6,6 +6,8 @@ import { createHome } from "./home.js";
 import { createDialog } from "./ui/dialog.js";
 import { part, writeTo } from "./ui/dom.js";
 import { renderNavButtons } from "./ui/navigation.js";
+import { installTips } from "./ui/tips.js";
+import { installRails } from "./ui/rails.js";
 import { createAcademyNode } from "./nodes/academy/index.js";
 import { createCommandNode } from "./nodes/command/index.js";
 import { createDepotNode } from "./nodes/depot/index.js";
@@ -314,6 +316,8 @@ async function init() {
   if (!window.supabase?.createClient) return showAuthGate("The Supabase client could not be loaded. Refresh the page and try again.", { signOut: false });
 
   supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+  installTips();
+  installRails();
   signInBtn.addEventListener("click", () => void signInWithDiscord());
   for (const signOutButton of [authSignOutBtn, ...terminalAppEl.querySelectorAll(".disconnect")]) signOutButton.addEventListener("click", () => void signOut());
   for (const fullscreenButton of fullscreenButtons) fullscreenButton.addEventListener("click", toggleFullscreen);

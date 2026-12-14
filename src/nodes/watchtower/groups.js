@@ -1,11 +1,12 @@
-import { actionBar, blockHeading, card, cell, compose, countStrip, element, fillDatalist, fillRows, itemVisual, kickerOf, linkButton, listOr, orEmpty, part, portion, readout, sheetHead, slot, stage, statusCell, tableWrap, tag, tagList, toned, writeTo } from "../../ui/dom.js";
+import { actionBar, blockHeading, card, cell, compose, countStrip, element, fillDatalist, fillRows, itemVisual, kickerOf, linkButton, listOr, orEmpty, part, portion, readout, sheetHead, slot, stage, statList, statusCell, tableWrap, tag, tagList, toned, writeTo } from "../../ui/dom.js";
 import { createPicker, focusPressed } from "../../ui/navigation.js";
 import { setOptions } from "../../ui/fields.js";
-import { notesList } from "../../ui/dialog.js";
+import { historyBlock, notesList, timeline } from "../../ui/dialog.js";
+import { rail } from "../../ui/rails.js";
 import { removalForm } from "../../ui/forms.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
 import { formatCount, formatList, noneShown, plural, textMatcher } from "../../rules/format.js";
-import { MEMBER_ROLE, TARGET_FIELDS, noteField, traceMeta } from "../../rules/watchtower.js";
+import { MEMBER_ROLE, TARGET_FIELDS, noteField, provenanceFields, readProvenance, traceMeta } from "../../rules/watchtower.js";
 import { groupCode, groupFor, groupSearchFields, groupTotals, prepareGroups } from "../../rules/groups.js";
 import { caseNote } from "../../rules/cases.js";
 import { fileLink } from "./case-file.js";
@@ -65,7 +66,7 @@ export function createGangIntel({ rootEl, dialog, can, clearance, text, getStatu
   }
 
   function openIntel(group) {
-    openForm(group.name, { submitLabel: "Log intel", fields: [{ name: "kind", label: "Entry type", type: "select", options: listOf("intel") }, noteField("Entry", { required: true })], run: ({ kind, text }) => addEntry(group, kind, text) });
+    openForm(group.name, { submitLabel: "Log intel", fields: [{ name: "kind", label: "Entry type", type: "select", options: listOf("intel") }, ...provenanceFields(getCodes()), noteField("Entry", { required: true })], run: ({ kind, text, ...values }) => addEntry(group, kind, text, readProvenance(values)) });
   }
 
   function openMember(group) {
@@ -168,34 +169,44 @@ export function createGangIntel({ rootEl, dialog, can, clearance, text, getStatu
     const investigate = canInvestigate();
     const threats = [["Street threat", group.threat], ["Net threat", group.net_threat]].map(([term, code]) => [term, threatOf(code)]).map(([term, { label, tone }]) => ({ label: `${term}: ${label}`, tone }));
     detailEl.replaceChildren(
-      compose("aside", "panel stack",
+      compose("header", "panel faction-hero",
         stage({ visual: groupEmblem(group), code: groupCode(group.id), variant: "plan" }),
-        readout([
-          { term: "Turf", description: group.turf || "—" },
-          { term: "Members on file", description: formatCount(group.members.length) },
-          { term: "Times traced", description: formatCount(group.traced.length) },
-          { term: "Last traced", description: getWorldDateLabel(group.traced[0]?.note.addedAt, "—") },
-          ...(investigate ? [{ term: investigated(), description: formatCount(group.investigated) }] : [])
-        ]),
-        group.aliases.length > 0 && element("p", "form-note", `Also filed as ${formatList(group.aliases)}.`),
-        ...actionBar(investigate ? [["Edit", () => openGroupForm(group)], ...(can("watchtower.control") ? [["Remove", () => openRemove(group)]] : [])] : []),
-        heading("LOCATIONS", ["Add", () => openLocation(group)]),
-        listOr(group.locations, (rows) => readout(rows.map((location) => locationRow(group, location))), "No locations recorded."),
-        heading("RELATIONS", ["Record", () => openRelation(group)]),
-        listOr(group.relations, (rows) => readout(rows.map(({ group: other, stance }) => ({ term: tag(choice("stance", stance)), description: gangTag(other, other.name, () => reveal(other.id, true)) }))), "No relations recorded.")
+        compose("div", "stack",
+          sheetHead(`${groupCode(group.id)} // ${choice("kind", group.kind).label}`, group.name, tagList(threats)),
+          element("p", "brief", group.overview || "No overview recorded."),
+          group.aliases.length > 0 && element("p", "form-note", `Also filed as ${formatList(group.aliases)}.`),
+          ...actionBar(investigate ? [["Edit", () => openGroupForm(group)], ...(can("watchtower.control") ? [["Remove", () => openRemove(group)]] : [])] : [])
+        ),
+        statList([
+          { label: "Members on file", value: formatCount(group.members.length) },
+          { label: "Times traced", value: formatCount(group.traced.length) },
+          { label: "Last traced", value: getWorldDateLabel(group.traced[0]?.note.addedAt, "—") },
+          ...(investigate ? [{ label: investigated(), value: formatCount(group.investigated) }] : [])
+        ])
       ),
-      compose("div", "panel stack",
-        sheetHead(`${groupCode(group.id)} // ${choice("kind", group.kind).label}`, group.name, tagList(threats)),
-        group.overview && element("p", "note-text", group.overview),
-        heading("KEY FIGURES", ["Record member", () => openMember(group)]),
-        listOr(group.figures, (rows) => compose("div", "card-grid", ...rows.map(figureCard)), "No key figures recorded."),
-        element("h4", "block-heading", `MEMBERS ON FILE (${formatCount(group.members.length)})`),
-        membersTable(group),
-        ...caseBlock(group),
-        element("h4", "block-heading", "RECENT TRACES"),
-        notesList(group.traced.slice(0, RECENT_TRACES).map(traceEntry), "No traces linked to this group."),
-        heading("INTEL LOG", ["Log intel", () => openIntel(group)]),
-        notesList(group.notes.toReversed(), "No intel recorded.")
+      compose("div", "faction-columns",
+        rail("gang-territory", "territory", "panel stack",
+          heading("TERRITORY"),
+          element("p", "brief", group.turf || "No turf recorded."),
+          heading("LOCATIONS", ["Add", () => openLocation(group)]),
+          listOr(group.locations, (rows) => readout(rows.map((location) => locationRow(group, location))), "No locations recorded."),
+          heading("RELATIONS", ["Record", () => openRelation(group)]),
+          listOr(group.relations, (rows) => readout(rows.map(({ group: other, stance }) => ({ term: tag(choice("stance", stance)), description: gangTag(other, other.name, () => reveal(other.id, true)) }))), "No relations recorded."),
+          historyBlock("FILE HISTORY", group.notes.filter((note) => note.tone === "log"))
+        ),
+        compose("section", "panel stack",
+          heading("KEY FIGURES", ["Record member", () => openMember(group)]),
+          listOr(group.figures, (rows) => compose("div", "card-grid", ...rows.map(figureCard)), "No key figures recorded."),
+          element("h4", "block-heading", `MEMBERS ON FILE (${formatCount(group.members.length)})`),
+          membersTable(group),
+          ...caseBlock(group)
+        ),
+        compose("section", "panel stack",
+          heading("INTEL LOG", ["Log intel", () => openIntel(group)]),
+          timeline(group.notes.filter((note) => note.tone !== "log").toReversed(), "No intel recorded."),
+          element("h4", "block-heading", "RECENT TRACES"),
+          notesList(group.traced.slice(0, RECENT_TRACES).map(traceEntry), "No traces linked to this group.")
+        )
       )
     );
   }

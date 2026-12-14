@@ -87,7 +87,7 @@ export function keyList(list, items) {
   return list;
 }
 
-export const readout = (items) => keyList(element("dl", "readout"), items);
+export const readout = (items, className = "readout") => keyList(element("dl", className), items);
 
 export function tag({ label, tone, visual, onClick, ariaLabel }, tagName = "span") {
   const node = onClick ? button("", onClick, "tag") : element(tagName, "tag");

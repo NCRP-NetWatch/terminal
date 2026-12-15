@@ -717,31 +717,62 @@ def stub(side, deep, b):
     return flip(side, (cu, cv - deep - STUB))
 
 
-def lanes():
-    for side in (0, 1):
-        mates = [(node, deep, b) for node, _, near, deep, _, b in NODES if near == side]
-        for j, (node, deep, b) in enumerate(mates):
-            e, d = (2 * side - 1) * 4 * (len(mates) - j), D0 + WALK + (j + 0.5) * (ROAD - 2 * WALK) / len(mates)
-            yield node, [(GU, GU), ground(e, 0), ground(e, d), drop(stub(side, deep, b), d), stub(side, deep, b), (b.cu, b.cv)]
-
-
-LANES = dict(lanes())
-
-
 def annex(node, draw, host, size, before):
     side, deep, b = HOST[host]
     h, (su, sv) = sum(size) / 2, flip(side, stub(side, deep, b))
     r = h + 14 + before
     w = ground((su - sv) / 2 + r, max(D0 - VERGE - before - r, BACK + h))
     own = [flip(side, (w[0] - 2 * r, w[1])), flip(side, w)]
-    return node, draw, side, B(*flip(side, w), 1, bool(side)), own, [*LANES[host], *own]
+    return node, draw, side, B(*flip(side, w), 1, bool(side)), own
 
 
 SUBNODES = [annex(*spec, sum(sum(size) for *_, near, size in ANNEXES[:i] if near == spec[2])) for i, spec in enumerate(ANNEXES)]
+
+
+HOSTS = {node: host for node, _, host, _ in ANNEXES}
+
+
+def offsets():
+    for host in dict.fromkeys(HOSTS.values()):
+        subs = sorted((own for node, *_, own in SUBNODES if HOSTS[node] == host), key=lambda own: depth(*own[0]))
+        yield from ((tuple(own[0]), 4 * (i + 1)) for i, own in enumerate(subs))
+
+
+SHIFT = dict(offsets())
+
+
+def along(own, k):
+    t = k / abs(own[1][0] - own[0][0] - own[1][1] + own[0][1]) * 2
+    return tuple(p + (q - p) * t for p, q in zip(*own))
+
+
+def lanes():
+    tails = [(node, side, s, lambda d, s=s, b=b: [drop(s, d), s, (b.cu, b.cv)]) for node, _, side, deep, _, b in NODES for s in [stub(side, deep, b)]]
+    tails += [(node, side, p, lambda d, p=p, own=own: [drop(p, d), p, own[1]]) for node, _, side, _, own in SUBNODES for p in [along(own, SHIFT[tuple(own[0])])]]
+    for side in (0, 1):
+        mates = sorted((item for item in tails if item[1] == side), key=lambda item: abs(item[2][0] - item[2][1]))
+        for j, (node, _, _, tail) in enumerate(mates):
+            e, d = (2 * side - 1) * 4 * (len(mates) - j), D0 + WALK + (j + 0.5) * (ROAD - 2 * WALK) / len(mates)
+            yield node, [(GU, GU), ground(e, 0), ground(e, d), *tail(d)]
+
+
+LANES = dict(lanes())
 SITES = [(node, draw, side, b) for node, draw, side, _, _, b in NODES] + [(node, draw, side, b) for node, draw, side, b, *_ in SUBNODES]
 WELL = next(b for node, _, _, b, *_ in SUBNODES if node == "wellhouse")
 WALKS = [[(b.cu, b.cv), s := stub(side, deep, b), drop(s, D0 + 1)] for _, _, side, deep, _, b in NODES]
-WALKS += [own[::-1] for *_, own, _ in SUBNODES]
+WALKS += [own[::-1] for *_, own in SUBNODES]
+
+
+def avenues():
+    for host, _, side, deep, _, b in NODES:
+        subs = [(own, SHIFT[tuple(own[0])]) for name, *_, own in SUBNODES if HOSTS[name] == host]
+        if subs:
+            s, k = stub(side, deep, b), max(k for _, k in subs)
+            a, top = (1 - 2 * side) * k / 2, min(depth(*along(own, k)) for own, k in subs)
+            yield [(u + a, v - a) for u, v in (drop(s, top), drop(s, D0 + 1))], (WALK + k) / 2
+
+
+AVENUES = list(avenues())
 COURT = B(*ground(0, D1 + SEAL - WALK), 1)
 
 
@@ -768,15 +799,15 @@ def convex(pts):
     return chain(pts) + chain(pts[::-1])
 
 
-def link(index, node, points, own=None):
+def link(index, node, points):
     corners = [at(*q) for q in points]
     travel = sum(math.dist(p, q) for p, q in zip(corners, corners[1:]))
-    use = lambda key, attrs: f'<use href="#{key}-{node}" {attrs}/>'
+    use = lambda attrs: f'<use href="#lane-{node}" {attrs}/>'
     return (
-        f'<path id="lane-{node}" d="{route(*points)}"/>' + (f'<path id="own-{node}" d="{route(*own)}"/>' if own else ""),
+        f'<path id="lane-{node}" d="{route(*points)}"/>',
         g(f'class="link" data-node="{node}" color="{DIM}" style="--travel: -{n(travel)}; --lag: {index}"',
-            use("own" if own else "lane", 'class="core" stroke="currentColor" stroke-width="3"'),
-            use("lane", 'class="pulse" stroke="#fff" stroke-width="3" stroke-linecap="butt" stroke-dasharray="24 9999" stroke-dashoffset="24"'),
+            use('class="core" stroke="currentColor" stroke-width="3"'),
+            use('class="pulse" stroke="#fff" stroke-width="3" stroke-linecap="butt" stroke-dasharray="24 9999" stroke-dashoffset="24"'),
         ),
     )
 
@@ -817,7 +848,7 @@ def grounds(lamps, mesh=CELL / 3):
     hi = GU + REACH + math.ceil((EDGE - REACH) / mesh) * mesh
     lo = GU - EDGE - 2 * LAWN
     grass = "".join(route((lo, t), (hi, t)) + route((t, lo), (t, hi)) for t in (hi - i * mesh for i in range(int((hi - lo) / mesh) + 1)))
-    paved = [swath(D0, D1), plane((-10, 40), (10, 40), (10, D0 + 1), (-10, D0 + 1)), COURT.poly((SEAL, SEAL), (-SEAL, SEAL), (-SEAL, -SEAL), (SEAL, -SEAL)), *(band(q, WALK / 2) for q in WALKS)]
+    paved = [swath(D0, D1), plane((-10, 40), (10, 40), (10, D0 + 1), (-10, D0 + 1)), COURT.poly((SEAL, SEAL), (-SEAL, SEAL), (-SEAL, -SEAL), (SEAL, -SEAL)), *(band(q, WALK / 2) for q in WALKS), *(band(q, half) for q, half in AVENUES)]
     mid = (D0 + D1) / 2
     return (
         f'<clipPath id="lawn"><path d="{lawn}"/></clipPath>',
@@ -869,8 +900,7 @@ def mask(key, gradient, top, height):
     return f'<mask id="{key}" maskUnits="userSpaceOnUse" {area}><rect {area} fill="url(#{gradient})"/></mask>'
 
 
-links = [link(index, node, LANES[node]) for index, (node, *_) in enumerate(NODES)]
-links += [link(len(NODES) + index, node, pulse, own) for index, (node, _, _, _, own, pulse) in enumerate(SUBNODES)]
+links = [link(index, node, LANES[node]) for index, (node, *_) in enumerate([*NODES, *SUBNODES])]
 buildings = [(node, b, "".join(draw(b))) for node, draw, _, b in SITES]
 guides, routes = ("".join(part) for part in zip(*links))
 pit, well = abyss(WELL)

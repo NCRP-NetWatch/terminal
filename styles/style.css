@@ -439,7 +439,7 @@ h1.node-title::before { bottom: var(--sp-2); }
 .gatehouse .blackwall { opacity: .7; }
 .gatehouse .well .blackwall { opacity: 1; }
 .gatehouse .link { color: var(--tone, var(--blue-dim)); transition: color 120ms ease; }
-.gatehouse .link:is([data-lit], [data-fed]) { color: var(--tone, var(--blue-hi)); }
+.gatehouse .link[data-lit] { color: var(--tone, var(--blue-hi)); }
 .gatehouse .link[data-locked] { color: var(--line); }
 .gatehouse .link[data-locked] .core { stroke-dasharray: 3 5; }
 .gatehouse .link:not([data-locked]) .pulse { opacity: .5; animation: index 5s linear calc(var(--lag) * .625s) infinite; }

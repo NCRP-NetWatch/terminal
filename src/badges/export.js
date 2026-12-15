@@ -1,5 +1,5 @@
-import { fetchText } from "../../badges/badges.js";
-import { element } from "../../ui/dom.js";
+import { fetchText } from "./badges.js";
+import { element } from "../ui/dom.js";
 
 const fontCssUrl = () => document.querySelector('link[rel="stylesheet"][href^="https://fonts.googleapis.com/"]').href;
 

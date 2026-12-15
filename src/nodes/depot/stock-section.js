@@ -73,31 +73,32 @@ export function createStockSection({ rootEl, dialog, data, rpc, canManage, getAc
     return purchase ? [{ term: "Purchase ID", description: linkButton(id, `What purchase ${id} paid for`, () => openPurchase(purchase)) }] : [];
   }
 
-  const viewRows = () => {
+  const viewRows = (source) => {
     const view = views.find((entry) => entry.value === viewEl.value) ?? views[0];
-    return getRows().filter((row) => view.match(row, getAccess().userId));
+    return source.filter((row) => view.match(row, getAccess().userId));
   };
 
-  function renderBody() {
-    draw(filterStock(viewRows(), { group, groupOf, query: searchEl.value, searchFields }), noneShown(noun, getRows().length, data.notice));
+  function renderBody(source = getRows(), rows = viewRows(source)) {
+    draw(filterStock(rows, { group, groupOf, query: searchEl.value, searchFields }), noneShown(noun, source.length, data.notice));
   }
 
   function render() {
-    const rows = viewRows();
+    const source = getRows();
+    const rows = viewRows(source);
     const count = (id) => filterStock(rows, { group: id, groupOf }).length;
     part(rootEl, "intro").textContent = text(intro());
     if (addEl) addEl.hidden = !canManage();
-    countStrip(stats(getRows()), part(rootEl, "stats"));
+    countStrip(stats(source), part(rootEl, "stats"));
     if (navEl) {
       renderNavButtons(navEl, [{ id: "", ...all }, ...(typeof groups === "function" ? groups() : groups)].map((entry) => ({ ...entry, label: `${entry.label} (${count(entry.id)})` })), {
         activeId: group,
         onSelect: (id) => {
           group = id;
-          renderBody();
+          renderBody(source, rows);
         }
       });
     }
-    renderBody();
+    renderBody(source, rows);
   }
 
   function showAll(view = "all") {
@@ -111,7 +112,7 @@ export function createStockSection({ rootEl, dialog, data, rpc, canManage, getAc
   searchEl.setAttribute("aria-label", `Search ${noun}`);
   viewEl.name = `${rootEl.dataset.section}_view`;
   setOptions(viewEl, views);
-  searchEl.addEventListener("input", renderBody);
+  searchEl.addEventListener("input", () => renderBody());
   viewEl.addEventListener("input", render);
   addEl?.addEventListener("click", () => onAdd());
 

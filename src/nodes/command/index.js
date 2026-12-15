@@ -9,6 +9,7 @@ import { createPersonnelRoster } from "./personnel-roster.js";
 import { createPurchaseForm } from "./purchase-form.js";
 import { createPurchaseRequests } from "./purchase-requests.js";
 import { createCallbox } from "../callbox/index.js";
+import { createCollator } from "../collator/index.js";
 
 const SECTIONS = [
   { id: "personnel", icon: "personnel", label: "PERSONNEL ROSTER", capability: "personnel.view" },
@@ -17,7 +18,7 @@ const SECTIONS = [
   { id: "modify-budget", icon: "modify-budget", label: "MODIFY BUDGET", capability: "budget.manage" }
 ];
 
-export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, dialog, activeNodeNames, getSupabaseClient, rpc, getAccess, can, clearance, text }) {
+export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, dialog, activeNodeNames, getSupabaseClient, rpc, getAccess, can, clearance, text, peer, open }) {
   const sections = sectionsOf(viewEl);
   const budgetFormEl = sections["budget-form"];
   const fundListEl = part(sections["modify-budget"], "fund-suggestions");
@@ -33,14 +34,17 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
   const getFunds = () => can("budget.view") ? budgetSummary.rows.filter((row) => row.status !== "NO INITIAL DEPOSIT") : fundDirectory;
   const getAgentName = (userId) => agentNames.get(userId) || (userId === getAccess().userId ? getAccess().agentName : undefined);
   const callbox = createCallbox({ rootEl: sections.callbox, navEl: subnodeNavEl, dialog, getSupabaseClient, rpc, getAccess, can, clearance, text });
+  const collator = createCollator({ rootEl: sections.collator, navEl: subnodeNavEl, dialog, getSupabaseClient, rpc, getAccess, can, clearance, text, peer, open });
+  const inners = { callbox, collator };
+  const hideInners = () => Object.values(inners).forEach((controller) => controller.hide());
   const switcher = createSectionSwitcher({
     sections,
     items: [...SECTIONS, ...subnodes],
     can, clearance,
     getCount: (id) => id === "budget-form" && isFinanceUser() ? purchaseRequests.getPending().length : 0,
     onShow: (id) => {
-      if (id === "callbox") return callbox.show(inner);
-      callbox.hide();
+      hideInners();
+      if (inners[id]) return inners[id].show(inner);
       if (id === "budget-ledger") budgetView.render();
     }
   });
@@ -129,7 +133,7 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
 
   return {
     async load() {
-      await Promise.all([can("personnel.view") && roster.load(), can("budget.view") && loadAgentNames(), loadBudget(), can("node.callbox") && callbox.load()]);
+      await Promise.all([can("personnel.view") && roster.load(), can("budget.view") && loadAgentNames(), loadBudget(), can("node.callbox") && callbox.load(), can("node.collator") && collator.load()]);
       if (isFinanceUser()) modifyBudget.ensureRows();
       if (can("budget.request") || isFinanceUser()) await purchaseRequests.load();
     },
@@ -142,14 +146,16 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
       purchaseRequests.clear();
       modifyBudget.clear();
       callbox.reset();
+      collator.reset();
       switcher.reset();
     },
+    connect: collator.connect,
     pending: switcher.pending,
-    subnodes: { callbox: { pending: callbox.pending } },
+    subnodes: { callbox: { pending: callbox.pending }, collator: { pending: collator.pending } },
     show: (id, section) => {
       inner = section;
       switcher.show(subNavEl, id);
     },
-    hide: callbox.hide
+    hide: hideInners
   };
 }

@@ -1,6 +1,6 @@
 import { part, writeTo } from "../../ui/dom.js";
 import { loadOwnBadge } from "../../badges/badges.js";
-import { downloadPng } from "../academy/badge-export.js";
+import { downloadPng } from "../../badges/export.js";
 
 export function createBadge({ rootEl, getAccess }) {
   const previewEl = part(rootEl, "preview");

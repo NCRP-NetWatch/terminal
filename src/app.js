@@ -9,6 +9,7 @@ import { renderNavButtons } from "./ui/navigation.js";
 import { installTips } from "./ui/tips.js";
 import { installRails } from "./ui/rails.js";
 import { createAcademyNode } from "./nodes/academy/index.js";
+import { createBridewellNode } from "./nodes/bridewell/index.js";
 import { createCommandNode } from "./nodes/command/index.js";
 import { createDepotNode } from "./nodes/depot/index.js";
 import { createWatchtowerNode } from "./nodes/watchtower/index.js";
@@ -17,7 +18,8 @@ const NODE_FACTORIES = {
   command: createCommandNode,
   watchtower: createWatchtowerNode,
   depot: createDepotNode,
-  academy: createAcademyNode
+  academy: createAcademyNode,
+  bridewell: createBridewellNode
 };
 
 const STALE_AFTER = 60_000;
@@ -42,12 +44,22 @@ const HOSTS = NODES.filter((node) => !node.parent);
 let access = NO_ACCESS;
 let supabaseClient;
 
-const rpc = (name, args) => unwrap(supabaseClient.rpc(name, args));
+const reads = new Map();
+const rpc = (name, args) => {
+  if (args) {
+    reads.clear();
+    return unwrap(supabaseClient.rpc(name, args));
+  }
+  if (!reads.has(name)) {
+    const request = unwrap(supabaseClient.rpc(name)).finally(() => reads.get(name) === request && reads.delete(name));
+    reads.set(name, request);
+  }
+  return reads.get(name);
+};
 const dialog = createDialog($("dialog"));
 const nodeContext = {
   subNavEl,
   subnodeNavEl,
-  badgeNavEl: $("badgeNav"),
   dialog,
   activeNodeNames: HOSTS.map((node) => node.label),
   getSupabaseClient: () => supabaseClient,
@@ -55,15 +67,20 @@ const nodeContext = {
   getAccess: () => access,
   can: (capability) => access.can(capability),
   clearance: (capability) => access.clearance(capability),
-  text: (key, values) => access.text(key, values)
+  text: (key, values) => access.text(key, values),
+  peer: (id) => nodes[id]?.controller,
+  ensure: (id) => isFresh(id) && !loading.has(id) ? Promise.resolve() : loadData(id),
+  open: (nodeId, sectionId) => void renderNode(nodeId, sectionId)
 };
 const showTexts = () => document.querySelectorAll("[data-text]").forEach((el) => { el.textContent = access.text(el.dataset.text); });
 for (const node of NODES) $(`${node.id}View`).querySelector(":scope > .node-title").textContent = node.label;
-const nodes = Object.fromEntries(HOSTS.map((node) => {
+const nodes = {};
+for (const node of HOSTS) {
   const viewEl = $(`${node.id}View`);
   const subnodes = NODES.filter((child) => child.parent === node.id).map(({ id, icon, label }) => ({ id, icon, label, capability: `node.${id}`, node: id }));
-  return [node.id, { viewEl, controller: NODE_FACTORIES[node.id]({ ...nodeContext, viewEl, subnodes }) }];
-}));
+  nodes[node.id] = { viewEl, controller: NODE_FACTORIES[node.id]({ ...nodeContext, viewEl, subnodes }) };
+}
+for (const { controller } of Object.values(nodes)) controller.connect?.();
 const controllerOf = (nodeId) => nodeId === hostOf(nodeId) ? nodes[nodeId].controller : nodes[hostOf(nodeId)].controller.subnodes[nodeId];
 const home = createHome({ viewEl: homeViewEl, getAccess: nodeContext.getAccess, getController: controllerOf, openNode: (...target) => void renderNode(...target), loadNode: (nodeId) => void loadHomeNode(nodeId) });
 const announcements = createAnnouncements({ ...nodeContext, rootEl: part(homeViewEl, "announcements") });
@@ -100,6 +117,7 @@ function clearTerminalData() {
   nodeRenderRequestId += 1;
   access = NO_ACCESS;
   showTexts();
+  reads.clear();
   loadedAt.clear();
   loading.clear();
   homeViewEl.hidden = true;

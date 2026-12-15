@@ -69,7 +69,7 @@ export async function attempt(controls, say, pending, failure, call) {
   }
 }
 
-export const removalForm = (noun, place, onSubmit) => ({ type: "form", submitLabel: `Remove ${noun}`, note: `Remove this ${noun} from ${place}? A copy stays in the database.`, fields: [], onSubmit });
+export const removalForm = (noun, place, run, note = `Remove this ${noun} from ${place}? A copy stays in the database.`) => ({ submitLabel: `Remove ${noun}`, note, fields: [], run });
 
 export function renderForm(block) {
   const form = element("form", "entry-form");

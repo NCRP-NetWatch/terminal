@@ -1,5 +1,5 @@
-import { ARMORY_CATEGORIES, ORDER_KINDS, describeOrder, groupModels, isBuild, modelKey, modelUnits, personOptions, requesterName, unitLabel, withCount, withSerial } from "../../rules/armory.js";
-import { agentLabel, formatList, toOptions } from "../../rules/format.js";
+import { ARMORY_CATEGORIES, ORDER_KINDS, describeOrder, groupModels, isBuild, modelKey, modelUnits, requesterName, unitLabel, withCount, withSerial } from "../../rules/armory.js";
+import { agentLabel, formatList, personOptions, toOptions } from "../../rules/format.js";
 import { showField } from "../../ui/forms.js";
 import { createKnownFill, purchaseField } from "./item-fields.js";
 import { wholeNumber } from "./stock-section.js";

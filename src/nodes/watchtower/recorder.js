@@ -1,31 +1,19 @@
 import { button, compose, element, part, statusLine, submitButton, tableWrap, toned, writeTo } from "../../ui/dom.js";
 import { createEntryTable, setOptions } from "../../ui/fields.js";
-import { foldText, plural } from "../../rules/format.js";
-import { MAX_TRACE_BATCH, TARGET_FIELDS, noteField, readSanctionValues, sanctionsFor, validateSanction } from "../../rules/watchtower.js";
+import { NONE, foldText, plural } from "../../rules/format.js";
+import { ACCESS_POINT, MAX_TRACE_BATCH, TARGET_FIELDS, VALUE_FIELDS, noteField } from "../../rules/watchtower.js";
 import { codexOptions } from "../../rules/codex.js";
 import { underInvestigation } from "../../rules/cases.js";
 
-const INITIAL_ROW_COUNT = 10;
 const DETAIL_FIELDS = ["affiliation", "status"];
 
-function buildColumns(options, sanctions) {
+function buildColumns(options) {
   return [
     TARGET_FIELDS.name,
     TARGET_FIELDS.affiliation,
     { ...TARGET_FIELDS.status, options: options.status },
     ...(options.relay ? [{ name: "relay", label: "Relay flagged at", type: "select", options: options.relay }] : []),
-    {
-      label: "Sanction",
-      fields: [
-        {
-          name: "sanction",
-          label: "Sanction",
-          type: "select",
-          options: [{ value: "", label: "None" }, ...sanctions.options]
-        },
-        ...sanctions.values.map(({ field }) => ({ ...field, hidden: true }))
-      ]
-    },
+    { label: "Sanction", fields: [{ name: "sanction", label: "Sanction", type: "select", options: options.sanction }, ...VALUE_FIELDS.map((name) => ({ name, label: name, type: "number", inputMode: "numeric", step: 1, hidden: true }))] },
     noteField("Notes / Reason", { name: "note", rows: 1 })
   ];
 }
@@ -43,13 +31,13 @@ function describeResults(results) {
   return lines;
 }
 
-export function createTraceRecorder({ rootEl, intro, submitLabel, method = null, text, findRecord, getStatuses, getCodex, canLookup, onSubmitTraceBatch }) {
+export function createTraceRecorder({ rootEl, intro, submitLabel, method = null, initialRows = 10, text, findRecord, getStatuses, getCodes, getCharges, getCodex, canLookup, renderStatusKey, followUp = () => [], onSubmitTraceBatch }) {
   const options = {
     status: () => [{ value: "", label: "—" }, ...getStatuses().options()],
+    sanction: () => [NONE, ...getCharges().options(method ?? ACCESS_POINT)],
     ...(method && { relay: () => codexOptions(getCodex(), "relay") })
   };
-  const sanctions = sanctionsFor(method);
-  const columns = buildColumns(options, sanctions);
+  const columns = buildColumns(options);
   const bodyEl = element("tbody");
   const countEl = element("span", "data-label");
   const addButton = button("Add row");
@@ -59,7 +47,6 @@ export function createTraceRecorder({ rootEl, intro, submitLabel, method = null,
   const recorderFormEl = compose("form", "panel", tableWrap(columns.map(({ label }) => label), bodyEl), compose("div", "form-actions", countEl, compose("div", "button-row", button("Clear rows", () => table.reset()), addButton, submitBatchBtn)), messageEl);
   const say = writeTo(messageEl);
   countEl.setAttribute("aria-live", "polite");
-  keyEl.dataset.part = "status-key";
   rootEl.append(compose("div", "split-layout", recorderFormEl, compose("aside", "panel", element("h3", "block-heading", "STATUS KEY"), keyEl)));
 
   function describeTarget(name, chosenStatus) {
@@ -73,22 +60,26 @@ export function createTraceRecorder({ rootEl, intro, submitLabel, method = null,
     const status = statuses.get(record.status);
     return {
       text: [
+        record.wanted && `MOST WANTED · ${getCodes().label("wanted_priority", record.wanted) ?? record.wanted}`,
         record.status,
         record.role && `${record.roleLabel}, ${record.affiliation}`,
         plural(record.traces, "prior trace"),
         ...underInvestigation(record.openCases),
         status?.notice
       ].filter(Boolean).join(" · "),
-      tone: status?.tone
+      tone: record.wanted ? "danger" : status?.tone
     };
   }
 
   function refreshRows(rows = table.rows()) {
     const firstRows = new Map();
     rows.forEach(({ inputs, values, contextEl }, index) => {
-      for (const { sanction, field } of sanctions.values) {
-        const chosen = inputs.sanction.value === sanction;
-        Object.assign(inputs[field.name], { hidden: !chosen, disabled: !chosen, required: chosen });
+      const charge = getCharges().get(inputs.sanction.value);
+      for (const name of VALUE_FIELDS) {
+        const chosen = charge?.value_key === name;
+        Object.assign(inputs[name], { hidden: !chosen, disabled: !chosen, required: chosen });
+        if (chosen) Object.assign(inputs[name], { min: charge.value_min, max: charge.value_max, placeholder: charge.field.placeholder, title: charge.field.label });
+        if (chosen) inputs[name].setAttribute("aria-label", `Row ${index + 1} ${charge.field.label}`);
       }
       if (inputs.relay) inputs.relay.required = Boolean(values.name);
 
@@ -128,7 +119,7 @@ export function createTraceRecorder({ rootEl, intro, submitLabel, method = null,
     addButton,
     countEl,
     maxRows: MAX_TRACE_BATCH,
-    initialRows: INITIAL_ROW_COUNT,
+    initialRows,
     onRowCreate(row) {
       row.contextEl = element("small", "data-label");
       row.contextEl.setAttribute("aria-live", "polite");
@@ -149,7 +140,7 @@ export function createTraceRecorder({ rootEl, intro, submitLabel, method = null,
         return { error: `Row ${row}: add a name to every row that has other information, or clear that row.` };
       }
       if (!values.name) continue;
-      const problem = validateSanction({ ...values, reason: values.note });
+      const problem = getCharges().validate({ ...values, reason: values.note });
       if (problem) {
         inputs[problem.field === "reason" ? "note" : problem.field].focus();
         return { error: `Row ${row} (${values.name}): ${problem.message}` };
@@ -159,7 +150,7 @@ export function createTraceRecorder({ rootEl, intro, submitLabel, method = null,
         ...values,
         method,
         sanction: values.sanction || null,
-        ...readSanctionValues(values),
+        ...getCharges().read(values),
         relay: values.relay || null
       });
     }
@@ -183,7 +174,7 @@ export function createTraceRecorder({ rootEl, intro, submitLabel, method = null,
     try {
       const { results, notice } = await onSubmitTraceBatch(entries);
       table.reset();
-      say([...describeResults(results), notice].join("\n"));
+      say([...describeResults(results), ...followUp(results), notice].filter(Boolean).join("\n"));
     } catch (submitError) {
       console.error(submitError);
       say(`Could not submit the trace batch. ${submitError.message ?? "Check your connection and try again."}`);
@@ -201,6 +192,7 @@ export function createTraceRecorder({ rootEl, intro, submitLabel, method = null,
     },
     refresh() {
       part(rootEl, "intro").textContent = text(intro, { status: getStatuses().defaultCode || "the default status" });
+      renderStatusKey(keyEl);
       const lists = Object.entries(options).map(([name, list]) => [name, list()]);
       for (const { inputs } of table.rows()) for (const [name, list] of lists) setOptions(inputs[name], list);
       refreshRows();

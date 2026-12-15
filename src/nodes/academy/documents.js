@@ -1,17 +1,17 @@
-import { button, card, classify, compose, element, marking, part } from "../../ui/dom.js";
+import { button, card, classify, compose, element, kickerOf, marking, part } from "../../ui/dom.js";
 import { removalForm, renderForm } from "../../ui/forms.js";
 import { unwrap, writer } from "../../db.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
-import { recordCode, slugOf } from "../../rules/format.js";
-import { renderMarkdown } from "./markdown.js";
-import { LETTER_TEXT, letterFonts, renderLetter } from "./letterhead.js";
-import { downloadPng } from "./badge-export.js";
+import { NONE, asOptions, recordCode, slugOf } from "../../rules/format.js";
+import { renderMarkdown } from "../../ui/markdown.js";
+import { LETTER_TEXT, letterFonts, renderLetter } from "../collator/letterhead.js";
+import { downloadPng } from "../../badges/export.js";
 
-const READERS = [{ value: "", label: "Everyone with ACADEMY access" }, { value: "documents.command", label: "COMMAND flag holders only" }];
+const readersFor = (place) => [{ value: "", label: `Everyone with ${place} access` }, { value: "documents.command", label: "COMMAND flag holders only" }];
 const LOADING = "Loading documents…";
 const updatedLabel = (doc) => `Updated ${getWorldDateLabel(doc.updated_at)}`;
 
-export function createDocumentsSection({ rootEl, dialog, getSupabaseClient, rpc, canManage, clearance, getAccess }) {
+export function createDocumentsSection({ rootEl, dialog, getSupabaseClient, rpc, canManage, clearance, getAccess, letters = false, place = "ACADEMY", agreements = () => [], onLoad = () => {} }) {
   const contentEl = part(rootEl, "documents");
   let documents = [];
   let notice = LOADING;
@@ -21,6 +21,8 @@ export function createDocumentsSection({ rootEl, dialog, getSupabaseClient, rpc,
   let activeDownloadUrl;
   let loadId = 0;
 
+  const READERS = readersFor(place);
+  const kicker = kickerOf(rootEl);
   const markOf = (doc) => clearance(doc.required_capability);
   const indexButton = () => button("← DOCUMENT INDEX", showCatalog);
   const ownLetterhead = ({ agentName, rank, rankKey } = getAccess()) => ({ agent_name: agentName, rank, rank_key: rankKey });
@@ -39,9 +41,9 @@ export function createDocumentsSection({ rootEl, dialog, getSupabaseClient, rpc,
 
   function showCatalog() {
     closeDocument();
-    const actions = [canManage() && button("Add document", () => openEditor(), "button-primary"), canWrite() && button("Write a new letter", () => openComposer())].filter(Boolean);
+    const actions = [letters ? canWrite() && button("Write a new letter", () => openComposer(), "button-primary") : canManage() && button("Add document", () => openEditor(), "button-primary")].filter(Boolean);
     const tools = actions.length ? [compose("div", "document-toolbar", ...actions)] : [];
-    if (!documents.length) return contentEl.replaceChildren(...tools, element("p", "panel intro", notice || "No documents recorded."));
+    if (!documents.length) return contentEl.replaceChildren(...tools, element("p", "panel intro", notice || `No ${letters ? "letters" : "documents"} recorded.`));
 
     const catalog = element("div", "card-grid");
     catalog.append(...documents.map((doc) => card({
@@ -66,11 +68,9 @@ export function createDocumentsSection({ rootEl, dialog, getSupabaseClient, rpc,
     else showCatalog();
   }
 
-  const save = (doc, { title, description, readers, body, font, size }, letter = false) => change("schoolhouse_document_save", { p_id: doc?.id ?? null, p_title: title, p_description: description ?? doc?.description ?? null, p_body: body, p_required_capability: readers, p_seen: doc?.updated_at ?? null, p_letter: letter, p_font: font ?? null, p_size: size ? Number(size) : null });
+  const save = (doc, { title, description, readers, body, font, size, agreement }, letter = false) => change("schoolhouse_document_save", { p_id: doc?.id ?? null, p_title: title, p_description: description ?? doc?.description ?? null, p_body: body, p_required_capability: readers, p_seen: doc?.updated_at ?? null, p_letter: letter, p_font: font ?? null, p_size: size ? Number(size) : null, p_agreement: agreement ? Number(agreement) : null });
 
-  function openForm(title, form) {
-    dialog.open({ kicker: "ACADEMY // ARCHIVE", title, blocks: [{ type: "form", ...form }] });
-  }
+  const openForm = dialog.formIn(kicker);
 
   function openEditor(doc) {
     if (doc?.letterhead) return openComposer(doc);
@@ -83,14 +83,14 @@ export function createDocumentsSection({ rootEl, dialog, getSupabaseClient, rpc,
         { name: "readers", label: "Readers", type: "select", value: doc?.required_capability ?? "", options: READERS, wide: true },
         { name: "body", label: "Document", type: "textarea", rows: 13, value: doc?.body ?? "", required: true }
       ],
-      onSubmit: (values) => save(doc, values)
+      run: (values) => save(doc, values)
     });
   }
 
-  function openComposer(doc) {
+  function openComposer(doc, preset = {}) {
     closeDocument();
     composing = true;
-    const start = doc ? { ...doc, ...doc.letterhead } : draft;
+    const start = doc ? { ...doc, ...doc.letterhead } : { ...draft, ...preset };
     const previewEl = element("div", "panel preview");
     let drawId = 0;
     const form = renderForm({
@@ -99,8 +99,9 @@ export function createDocumentsSection({ rootEl, dialog, getSupabaseClient, rpc,
       fields: [
         { name: "title", label: "Subject", maxLength: 120, value: start.title ?? "", required: true, wide: true },
         { name: "readers", label: "Readers", type: "select", value: start.required_capability ?? "", options: READERS, wide: true },
-        { name: "font", label: "Font", type: "select", value: start.font ?? LETTER_TEXT.font, options: [...letterFonts().keys()].map((font) => ({ value: font, label: font })) },
+        { name: "font", label: "Font", type: "select", value: start.font ?? LETTER_TEXT.font, options: asOptions([...letterFonts().keys()]) },
         { name: "size", label: "Text size", type: "number", min: LETTER_TEXT.min, max: LETTER_TEXT.max, step: 1, value: start.size ?? LETTER_TEXT.size },
+        ...(agreements().length ? [{ name: "agreement", label: "Agreement", type: "select", value: start.agreement_id ? String(start.agreement_id) : "", options: [NONE, ...agreements()], wide: true }] : []),
         { name: "body", label: "Letter", type: "textarea", rows: 16, value: start.body ?? "", required: true }
       ],
       onSubmit: async (values) => {
@@ -125,7 +126,7 @@ export function createDocumentsSection({ rootEl, dialog, getSupabaseClient, rpc,
     contentEl.replaceChildren(compose("div", "document-toolbar", indexButton()), compose("div", "split-layout badge-layout", previewEl, editor));
   }
 
-  const openRemove = (doc) => openForm(doc.title, removalForm("document", "ACADEMY", () => change("schoolhouse_document_remove", { p_id: doc.id, p_seen: doc.updated_at })));
+  const openRemove = (doc) => openForm(doc.title, removalForm(letters ? "letter" : "document", place, () => change("schoolhouse_document_remove", { p_id: doc.id, p_seen: doc.updated_at })));
 
   function letterDownload(doc) {
     const download = button("DOWNLOAD PNG", async () => {
@@ -165,9 +166,11 @@ export function createDocumentsSection({ rootEl, dialog, getSupabaseClient, rpc,
 
   async function load() {
     const id = ++loadId;
-    const data = await unwrap(getSupabaseClient().from("schoolhouse_documents").select("id, title, description, body, required_capability, letterhead, created_at, updated_at").order("title", { ascending: true }));
-    if (id !== loadId || (!notice && JSON.stringify(data) === JSON.stringify(documents))) return;
-    documents = data;
+    const data = await unwrap(getSupabaseClient().from("schoolhouse_documents").select("id, title, description, body, required_capability, letterhead, agreement_id, created_at, updated_at").order("title", { ascending: true }));
+    const own = data.filter((doc) => Boolean(doc.letterhead) === letters);
+    if (id !== loadId || (!notice && JSON.stringify(own) === JSON.stringify(documents))) return;
+    documents = own;
+    onLoad(documents, Boolean(notice));
     notice = "";
     if (composing) return;
     const doc = documents.find((entry) => entry.id === openId);
@@ -189,6 +192,8 @@ export function createDocumentsSection({ rootEl, dialog, getSupabaseClient, rpc,
       if (!composing) showCatalog();
     },
     show: showCatalog,
+    open: (id) => { const doc = documents.find((entry) => entry.id === id); if (doc) openDocument(doc); },
+    compose: (preset) => openComposer(null, preset),
     hide: closeDocument
   };
 }

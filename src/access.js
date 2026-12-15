@@ -1,10 +1,12 @@
 export const NODES = [
   { id: "command", icon: "command", code: "NODE-0X", title: "COMMAND" },
   { id: "callbox", icon: "callbox", code: "NODE-0X1", title: "CALLBOX", parent: "command" },
+  { id: "collator", icon: "collator", code: "NODE-0X2", title: "COLLATOR", parent: "command" },
   { id: "watchtower", icon: "watchtower", code: "NODE-01", title: "WATCHTOWER" },
   { id: "wellhouse", icon: "wellhouse", code: "NODE-01A", title: "WELLHOUSE", parent: "watchtower" },
   { id: "depot", icon: "logistics", code: "NODE-02", title: "DEPOT" },
-  { id: "academy", icon: "academy", code: "NODE-03", title: "ACADEMY" }
+  { id: "academy", icon: "academy", code: "NODE-03", title: "ACADEMY" },
+  { id: "bridewell", icon: "bridewell", code: "NODE-04", title: "BRIDEWELL" }
 ].map((node) => ({ ...node, label: `${node.code}-${node.title}` }));
 
 export const hostOf = (id) => NODES.find((node) => node.id === id)?.parent ?? id;

@@ -1,14 +1,21 @@
 import { showField } from "../../ui/forms.js";
 import { getWorldDateLabel as dateLabel, getWorldDateTimePresentation } from "../../rules/dates.js";
 import { clipText, titleCase } from "../../rules/format.js";
-import { MEMBER_ROLE, NOTE_KINDS, SANCTION_OPTIONS, SANCTION_VALUES, TARGET_FIELDS, describeSanction, isLogNote, noteField, readSanctionValues, sanctionTotals, traceMeta, validateSanction } from "../../rules/watchtower.js";
+import { MEMBER_ROLE, NOTE_KINDS, TARGET_FIELDS, VALUE_FIELDS, isLogNote, noteField, traceBody, traceMeta, traceText } from "../../rules/watchtower.js";
 import { caseNote, underInvestigation } from "../../rules/cases.js";
 
 const kindLabel = (kind) => kind === NOTE_KINDS.EDIT ? "Record edit" : titleCase(kind);
 const formTab = (id, label, submitLabel, block) => ({ id, label, block: { type: "form", submitLabel, ...block } });
 
-function toTimelineNote(note) {
-  return { ...note, title: kindLabel(note.kind), meta: traceMeta(note), tone: note.kind === NOTE_KINDS.SANCTION ? "warning" : isLogNote(note) ? "log" : undefined };
+function traceLog(notes, charges) {
+  const sanctionAt = new Map(notes.filter((note) => note.kind === NOTE_KINDS.SANCTION).map((note) => [note.addedAt, note]));
+  const paired = new Set(notes.filter((note) => note.kind === NOTE_KINDS.TRACE).map((note) => sanctionAt.get(note.addedAt)).filter(Boolean));
+  return notes.filter((note) => !paired.has(note)).map((note) => {
+    const trace = note.kind === NOTE_KINDS.TRACE;
+    const sanction = trace ? sanctionAt.get(note.addedAt) : note.kind === NOTE_KINDS.SANCTION && note;
+    const charged = sanction && charges.describe(sanction.details.sanction, sanction.details);
+    return { ...note, ...(trace && { text: traceBody(note) }), title: trace ? ["Trace", charged].filter(Boolean).join(" · ") : charged || kindLabel(note.kind), meta: traceMeta(note), tone: sanction ? "warning" : isLogNote(note) ? "log" : undefined };
+  });
 }
 
 export const fileLink = (record, onOpen, kind = "target file") => record ? { onOpen: () => onOpen(record), openLabel: `Open ${kind} for ${record.name}` } : {};
@@ -16,7 +23,7 @@ export const fileLink = (record, onOpen, kind = "target file") => record ? { onO
 const noteTab = (actions) => formTab("note", "Add note", "Add note", { fields: [noteField("Note", { required: true })], onSubmit: ({ text }) => actions.onAddEntry(NOTE_KINDS.NOTE, text, null) });
 
 function referTab(row, grounds, actions) {
-  const traces = row.traceNotes.toReversed().map((note) => ({ value: note.addedAt, label: [getWorldDateTimePresentation(note.addedAt)?.label ?? note.addedAt, clipText(note.text, 60)].join(" · ") }));
+  const traces = row.traceNotes.toReversed().map((note) => ({ value: note.addedAt, label: [getWorldDateTimePresentation(note.addedAt)?.label ?? note.addedAt, clipText(traceText(note) || "No notes", 60)].join(" · ") }));
   return formTab("refer", "Refer", "Refer for investigation", {
     note: "Refers this target to INVESTIGATIONS flag holders under SOP D.2. Follow the referral under Cases.",
     fields: [
@@ -28,23 +35,24 @@ function referTab(row, grounds, actions) {
   });
 }
 
-function investigationTabs(row, { can, statuses, roles, actions }) {
+function investigationTabs(row, { can, statuses, roles, charges, actions }) {
   const canControl = can("watchtower.control");
+  const valued = charges.list.filter(({ field }) => field);
   return [
     formTab("sanction", "Sanction", "Record sanction", {
-      note: "For sanctions not recorded with a trace. Fines are deposited the same way as fines recorded in the Trace Recorder.",
+      note: "For sanctions not recorded with a trace. Fines are deposited the same way as fines recorded with a trace.",
       fields: [
-        { name: "sanction", label: "Sanction", type: "select", options: SANCTION_OPTIONS },
-        ...SANCTION_VALUES.map(({ field }) => field),
+        { name: "sanction", label: "Sanction", type: "select", options: charges.options() },
+        ...VALUE_FIELDS.map((name) => valued.find(({ value_key: key }) => key === name)?.field).filter(Boolean),
         noteField("Reason", { rows: 2, required: true })
       ],
       onChange: (values, form) => {
-        for (const { sanction, field } of SANCTION_VALUES) showField(form, field.name, values.sanction === sanction);
+        for (const charge of valued) showField(form, charge.value_key, values.sanction === charge.code);
       },
       onSubmit: ({ text, ...values }) => {
-        const problem = validateSanction({ ...values, reason: text });
+        const problem = charges.validate({ ...values, reason: text });
         if (problem) throw new Error(problem.message);
-        return actions.onAddEntry(NOTE_KINDS.SANCTION, text, { sanction: values.sanction, ...readSanctionValues(values) });
+        return actions.onAddEntry(NOTE_KINDS.SANCTION, text, { sanction: values.sanction, ...charges.read(values) });
       }
     }),
     formTab("record", "Edit record", "Save record", {
@@ -68,18 +76,19 @@ function investigationTabs(row, { can, statuses, roles, actions }) {
 
 const caseNotes = (row, cases, onOpenCase) => cases.map((item) => caseNote(item, onOpenCase, item.subjects.find((subject) => subject.target_id === row.id)?.involvementOf.label));
 
-export function buildTargetFileView(row, { can, clearance, statuses, roles, grounds, cases, affiliation, actions }) {
+export function buildTargetFileView(row, { can, clearance, statuses, roles, grounds, charges, wanted, cases, affiliation, extraBlocks = [], actions }) {
   const { notes, openCases, traceNotes } = row;
   const investigate = can("watchtower.investigate");
   const statusTone = statuses.toneOf(row.status);
   const profile = [
     { label: "Status", value: row.status, tone: statusTone },
+    { label: "Rules of engagement", value: statuses.get(row.status)?.description, tone: statusTone, wide: true },
     { label: "Affiliation", value: affiliation || "—" },
     ...(row.role ? [{ label: "Group role", value: row.roleLabel }] : []),
     { label: "First trace", value: dateLabel(traceNotes[0]?.addedAt, "—") },
     { label: "Last trace", value: dateLabel(traceNotes.at(-1)?.addedAt, "—") }
   ];
-  const tags = [{ label: row.status, tone: statusTone ?? "neutral" }, ...underInvestigation(openCases).map((label) => ({ label, tone: "case" }))];
+  const tags = [...(wanted ? [{ label: `MOST WANTED · ${wanted.label}`, tone: "danger" }] : []), { label: row.status, tone: statusTone ?? "neutral" }, ...underInvestigation(openCases).map((label) => ({ label, tone: "case" }))];
   const stats = [
     { label: "Times traced", value: String(row.traces) },
     { label: "Notes", value: String(notes.filter((note) => note.kind === NOTE_KINDS.NOTE).length) }
@@ -87,22 +96,23 @@ export function buildTargetFileView(row, { can, clearance, statuses, roles, grou
   const blocks = [{ type: "facts", area: "aside", heading: "Target profile", items: profile }];
   const linked = caseNotes(row, cases, actions.onOpenCase);
   if (linked.length) blocks.push({ type: "notes", area: "aside", heading: "Cases", notes: linked });
+  blocks.push(...extraBlocks.map((block) => ({ area: "aside", ...block })));
   const tabs = can("watchtower.note") ? [noteTab(actions), ...(openCases.length ? [] : [referTab(row, grounds, actions)])] : [];
 
   if (investigate) {
     const sanctions = notes.filter((note) => note.kind === NOTE_KINDS.SANCTION);
-    stats.push(...sanctionTotals(sanctions));
+    stats.push(...charges.totals(sanctions));
     blocks.push({
       type: "notes",
       area: "aside",
       heading: "Sanction record",
       emptyText: "No sanctions recorded.",
-      notes: sanctions.map((note) => ({ ...note, title: describeSanction(note.details.sanction, note.details), tone: "warning" })).reverse()
+      notes: sanctions.map((note) => ({ ...note, title: charges.describe(note.details.sanction, note.details), tone: "warning" })).reverse()
     });
-    tabs.push(...investigationTabs(row, { can, statuses, roles, actions }));
+    tabs.push(...investigationTabs(row, { can, statuses, roles, charges, actions }));
   }
 
-  blocks.push({ type: "notes", area: "main", timeline: true, heading: "Trace log", emptyText: "No traces or notes recorded.", notes: notes.map(toTimelineNote).reverse() });
+  blocks.push({ type: "notes", area: "main", timeline: true, heading: "Trace log", emptyText: "No traces or notes recorded.", notes: traceLog(notes, charges).reverse() });
   if (tabs.length) blocks.push({ type: "tabs", id: "target-file-ops", area: "ops", heading: "Operations", tabs });
 
   return {

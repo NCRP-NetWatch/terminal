@@ -1,13 +1,8 @@
-import { compose, element } from "./dom.js";
+import { button, compose } from "./dom.js";
 
 const storageKey = (key) => `netwatch:rail:${key}`;
 const stored = (key) => localStorage.getItem(storageKey(key)) === "1";
-
-function toggleFor() {
-  const node = element("button", "rail-toggle");
-  node.type = "button";
-  return node;
-}
+const toggleFor = () => button("", null, "rail-toggle");
 
 function setRail(railEl, collapsed) {
   const { label } = railEl.dataset;

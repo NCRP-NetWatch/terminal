@@ -235,8 +235,6 @@ export const unitLabel = (item) => [serialLabel(item), ...item.orders.map(orderC
 export const rankLimitLabel = (ranks, limit) => limit === ranks.at(-1) ? limit : `${limit} and above`;
 export const mayHold = (ranks, rank, { minimum_rank: limit }) => !limit || ranks.indexOf(rank) >= ranks.indexOf(limit);
 
-export const personOptions = (people) => people.map(({ user_id: value, agent_name: name, rank }) => ({ value, label: `${name} · ${rank}` }));
-
 const isRequestFor = (item) => (request) => request.status === "PENDING" && (request.kind === "ISSUE" ? modelKey(request.item_name) === modelKey(item.name) : request.item_id === item.id);
 
 export const prepareItems = (items, orders, requests) => items.map((item) => {

@@ -160,5 +160,7 @@ export function createDialog(dialogEl) {
     return notice;
   } });
 
-  return { open, close, form };
+  const formIn = (kicker) => (title, block) => open({ kicker, title, blocks: [form(block)] });
+
+  return { open, close, form, formIn };
 }

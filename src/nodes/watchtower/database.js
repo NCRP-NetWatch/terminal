@@ -1,12 +1,17 @@
 import { underInvestigation } from "../../rules/cases.js";
 import { button, cell, compose, element, fillDatalist, fillRows, linkButton, part, portion, statusCell, toned } from "../../ui/dom.js";
-import { compareText, foldText, formatCount, sortByControl, textMatcher } from "../../rules/format.js";
+import { clipText, compareText, foldText, formatCount, sortByControl, textMatcher } from "../../rules/format.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
+import { isKnownAffiliation, traceText } from "../../rules/watchtower.js";
 import { describe } from "../../ui/tips.js";
+import { buildTargetFileView } from "./case-file.js";
+import { groupTag } from "./groups.js";
 
 const CASE_FILTER = "under-investigation";
-import { buildTargetFileView } from "./case-file.js";
-import { gangTag } from "./groups.js";
+const WANTED_FILTER = "most-wanted";
+const RECENT_FILTER = "recent";
+const RECENT_DAYS = 7;
+const LATEST_LENGTH = 140;
 
 export function createWatchtowerDatabase({
   rootEl,
@@ -14,10 +19,12 @@ export function createWatchtowerDatabase({
   suggestionLists,
   getStatuses,
   getCodes,
+  getCharges,
   can,
   clearance,
   findGroup,
   onOpenGroup,
+  extraBlocks,
   onAddNote,
   onUpdateTarget,
   onMergeTargets,
@@ -33,6 +40,7 @@ export function createWatchtowerDatabase({
   let records = [];
   let shown = "";
   const findByName = (name, except) => records.find((record) => record !== except && foldText(record.name) === foldText(name));
+  const wantedOf = (row) => row.wanted && getCodes().of("wanted_priority", row.wanted);
 
   async function reopenAfter(row, write) {
     const notice = await write();
@@ -44,7 +52,8 @@ export function createWatchtowerDatabase({
 
   const groupLink = (affiliation) => {
     const group = findGroup(affiliation);
-    return group ? gangTag(group, affiliation, () => onOpenGroup(group)) : affiliation;
+    if (group) return groupTag(group, affiliation, () => onOpenGroup(group));
+    return isKnownAffiliation(affiliation) ? affiliation : element("span", "data-label", affiliation || "—");
   };
 
   function openTarget(row) {
@@ -54,8 +63,11 @@ export function createWatchtowerDatabase({
       statuses: getStatuses(),
       roles: getCodes().list("role"),
       grounds: getCodes().list("case_ground"),
+      charges: getCharges(),
+      wanted: wantedOf(row),
       cases: casesFor(row),
       affiliation: row.affiliation && groupLink(row.affiliation),
+      extraBlocks: extraBlocks(row),
       actions: {
         onUpdateTarget: (values) => reopenAfter(row, () => onUpdateTarget(row, values)),
         onAddEntry: (kind, text, details) => reopenAfter(row, () => onAddNote(row, text, kind, details)),
@@ -72,37 +84,53 @@ export function createWatchtowerDatabase({
 
   const targetLink = (row) => linkButton(row.name, `Open target file for ${row.name}`, () => openTarget(row));
 
-  const lastTrace = (row) => row.traceNotes.at(-1)?.addedAt;
-  const FILTERS = { "": () => true, [CASE_FILTER]: (row) => row.openCases.length > 0 };
+  const latest = (row) => row.traceNotes.at(-1);
+  const since = () => Date.now() - RECENT_DAYS * 86_400_000;
+  const FILTERS = {
+    "": () => true,
+    [CASE_FILTER]: (row) => row.openCases.length > 0,
+    [WANTED_FILTER]: (row) => Boolean(row.wanted),
+    [RECENT_FILTER]: (row) => Date.parse(latest(row)?.addedAt) >= since()
+  };
   const inFilter = (row) => (FILTERS[shown] ?? ((record) => record.status === shown))(row);
 
   function chip(value, label, count, tone, tip) {
-    const node = toned(button("", () => { shown = shown === value ? "" : value; renderRows(); }, "chip"), tone);
+    const node = toned(button("", () => { shown = shown === value ? "" : value; renderChips(); renderRows(); }, "chip"), tone);
     node.append(compose("span", "", label), element("b", "", formatCount(count)));
     node.setAttribute("aria-pressed", String(shown === value));
     node.dataset.value = value;
     return describe(node, tip);
   }
 
+  const countOf = (filter) => records.filter(FILTERS[filter]).length;
+
   function renderChips() {
     const investigate = can("watchtower.investigate");
     const focused = totalsEl.contains(document.activeElement) ? document.activeElement.dataset.value : null;
     totalsEl.replaceChildren(
       chip("", "All targets", records.length),
+      chip(RECENT_FILTER, `Traced in ${RECENT_DAYS} days`, countOf(RECENT_FILTER), "case", "Targets with a trace in the last week."),
+      chip(WANTED_FILTER, "Most Wanted", countOf(WANTED_FILTER), "danger", "Targets on NODE-04-BRIDEWELL's Most Wanted list."),
       ...getStatuses().list.map((status) => chip(status.code, status.code, records.filter((row) => row.status === status.code).length, status.tone, status.description)),
-      ...(investigate ? [chip(CASE_FILTER, portion("Under investigation", clearance("watchtower.investigate")), records.filter((row) => row.openCases.length).length, "case")] : [])
+      ...(investigate ? [chip(CASE_FILTER, portion("Under investigation", clearance("watchtower.investigate")), countOf(CASE_FILTER), "case")] : [])
     );
     if (focused !== null) [...totalsEl.children].find((node) => node.dataset.value === focused)?.focus();
   }
 
+  function latestCell(row) {
+    const note = latest(row);
+    if (!note) return cell("—", "data-label");
+    const text = traceText(note);
+    return compose("td", "latest-trace", element("b", "", getWorldDateLabel(note.addedAt, "—")), text && element("span", "", clipText(text, LATEST_LENGTH)), note.route && element("small", "data-label", note.route));
+  }
+
   function renderRows() {
     const matches = textMatcher(searchEl.value);
-    const rows = sortByControl(records.filter((row) => inFilter(row) && matches([row.name, row.affiliation, row.roleLabel, row.traces, row.status, ...underInvestigation(row.openCases), ...row.written.map((note) => note.text)])), sortEl.value, {
+    const rows = sortByControl(records.filter((row) => inFilter(row) && matches([row.name, row.affiliation, row.roleLabel, row.traces, row.status, wantedOf(row)?.label, ...underInvestigation(row.openCases), ...row.written.map((note) => note.text)])), sortEl.value, {
       numericFields: ["traces", "status", "last"],
-      valueOf: { status: (row) => getStatuses().get(row.status)?.sort_order, last: (row) => Date.parse(lastTrace(row)) },
+      valueOf: { status: (row) => getStatuses().get(row.status)?.sort_order, last: (row) => Date.parse(latest(row)?.addedAt) },
       tiebreak: (a, b) => compareText(a.name, b.name)
     });
-    renderChips();
     countEl.textContent = rows.length === records.length ? "" : `Showing ${formatCount(rows.length)} of ${formatCount(records.length)}`;
 
     fillRows(bodyEl, rows.map((row) => {
@@ -115,7 +143,8 @@ export function createWatchtowerDatabase({
       }
       const status = statusCell(row.status, tone);
       describe(status.firstChild, getStatuses().get(row.status)?.description);
-      return toned(compose("tr", "", compose("td", "", nameButton, ...underInvestigation(row.openCases).map((label) => toned(element("small", "data-label", label), "case"))), compose("td", "", groupLink(row.affiliation ?? ""), row.role && element("small", "", row.roleLabel)), status, cell(formatCount(row.traces), "ledger-count"), cell(getWorldDateLabel(lastTrace(row), "—"), "ledger-fit")), tone);
+      const flags = [...(row.wanted ? [toned(element("small", "data-label", `MOST WANTED · ${wantedOf(row).label}`), "danger")] : []), ...underInvestigation(row.openCases).map((label) => toned(element("small", "data-label", label), "case"))];
+      return toned(compose("tr", "", compose("td", "", nameButton, ...flags), compose("td", "", groupLink(row.affiliation ?? ""), row.role && element("small", "", row.roleLabel)), status, cell(formatCount(row.traces), "ledger-count"), latestCell(row)), tone);
     }), "No targets match.");
   }
 
@@ -135,11 +164,15 @@ export function createWatchtowerDatabase({
 
   return {
     findByName,
+    findById: (id) => records.find((record) => record.id === id),
     openTarget,
     targetLink,
+    groupLink,
+    wantedOf,
     setData(data, extra = {}) {
       records = data;
       updateSuggestions(extra);
+      renderChips();
       renderRows();
     }
   };

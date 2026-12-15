@@ -1,7 +1,8 @@
 import { getWorldDateTimePresentation } from "../../../src/rules/dates.js";
-import { agentLabel, clipText, formatCents, personLabel, plural, recordCode } from "../../../src/rules/format.js";
+import { agentLabel, clipText, formatCents, personLabel, plural } from "../../../src/rules/format.js";
 import { getEntryLabel, getReferenceLabel, ledgerMemo } from "../../../src/rules/budget.js";
 import { describeSanction } from "../../../src/rules/watchtower.js";
+import { memoCode } from "../../../src/rules/cases.js";
 import { describeShift, logChanges, logReason, mergeLog, withCount, withSerial } from "../../../src/rules/armory.js";
 import { DISCORD_EMBED_COLOR, FIELDS_PER_EMBED, chunkFieldEmbeds, continuedTitle, escapeDiscordText as text } from "./discord.js";
 
@@ -109,7 +110,7 @@ function documentEmbed(row) {
   return embed(`ACADEMY // DOCUMENT ${DOCUMENT_EVENTS[verb]}`, `${actor(row)} ${verb} ${bold(row.title)}.`, after?.description ? { fields: [field("Summary", text(after.description, 300))] } : {});
 }
 
-const memoEmbed = (row, at) => embed(row.kind === "TIP" ? "CALLBOX // NCPD TIP" : "CALLBOX // MEMORANDUM", `${actor(row)} filed ${bold(`${recordCode("CBX", row.id)} ${row.subject}`, 160)}${stamp(at)}.`, { fields: [field("Distribution", text(row.marking, 100)), field("Status", text(row.status_label, 80))] });
+const memoEmbed = (row, at) => embed(row.kind === "TIP" ? "CALLBOX // NCPD TIP" : "CALLBOX // MEMORANDUM", `${actor(row)} filed ${bold(`${memoCode(row.id)} ${row.subject}`, 160)}${stamp(at)}.`, { fields: [field("Distribution", text(row.marking, 100)), field("Status", text(row.status_label, 80))] });
 
 const CHANNELS = {
   trace: (rows, at) => [...traceEmbeds(rows, at), ...ofTable(rows, "sanction").map((row) => sanctionEmbed(row, at))],

@@ -42,9 +42,7 @@
           <nav id="subNav" class="sub-nav" aria-label="Node sections"></nav>
         </div>
         <div class="terminal-subsubsection-row">
-          <nav id="subnodeNav" class="sub-nav" aria-label="Subnode sections"></nav>
-          <nav id="badgeNav" class="badge-nav" aria-label="Badges" hidden></nav>
-        </div>
+          <nav id="subnodeNav" class="sub-nav" aria-label="Subnode sections"></nav>        </div>
       </div>
     </header>
 
@@ -104,13 +102,13 @@
         <div class="section-head">
           <div class="section-head-title">
             <p class="kicker">WATCHTOWER // INTELLIGENCE</p>
-            <h2 id="gangIntelTitle" class="node-title">GANG INTELLIGENCE</h2>
+            <h2 id="gangIntelTitle" class="node-title">CYBERINTELLIGENCE</h2>
           </div>
           <p class="intro" data-part="intro"></p>
         </div>
         <datalist id="watchtowerDistrictSuggestions" data-part="district-suggestions"></datalist>
         <div class="filter-bar">
-          <input class="field-search" data-part="search" name="group_search" type="search" autocomplete="off" aria-label="Search gang intelligence" placeholder="Search group, district, member, or location…" />
+          <input class="field-search" data-part="search" name="group_search" type="search" autocomplete="off" aria-label="Search cyberintelligence" placeholder="Search group, district, member, or location…" />
           <label>Show <select class="field-compact" data-part="view" name="group_view" autocomplete="off"></select></label>
           <button class="button-primary" type="button" data-part="add" hidden>Add group</button>
         </div>
@@ -121,16 +119,6 @@
         <nav class="emblem-rail" data-part="list" aria-label="Groups on file"></nav>
         <div class="faction" data-part="detail" hidden></div>
       </section>
-      <section data-section="recorder" hidden aria-labelledby="traceRecorderTitle">
-        <div class="section-head">
-          <div class="section-head-title">
-            <p class="kicker">WATCHTOWER // FIELD INTAKE</p>
-            <h2 id="traceRecorderTitle" class="node-title">TRACE RECORDER</h2>
-          </div>
-          <p class="intro" data-part="intro"></p>
-        </div>
-      </section>
-
       <section data-section="database" hidden aria-labelledby="traceDatabaseTitle">
         <div class="section-head">
           <div class="section-head-title">
@@ -408,24 +396,6 @@
 
     <section id="academyView" hidden>
       <h1 class="node-title" data-code="RTE_05 // SIM_SANDBOX // ISOLATED"></h1>
-      <section data-section="badges" hidden aria-labelledby="badgeCustomizerTitle">
-        <div class="section-head">
-          <div class="section-head-title">
-            <p class="kicker">ACADEMY // INSIGNIA</p>
-            <h2 id="badgeCustomizerTitle" class="node-title">BADGE CUSTOMIZER</h2>
-          </div>
-          <p class="intro" data-part="badge-prompt">Choose a badge to preview and personalize it.</p>
-        </div>
-        <div class="split-layout badge-layout" data-part="badge-workspace" hidden>
-          <div class="panel preview" data-part="preview"></div>
-          <section class="panel stack" aria-labelledby="placeholderTitle">
-            <h3 id="placeholderTitle" class="block-heading">PERSONALIZE BADGE</h3>
-            <p class="form-note">Fill in the bracketed fields to update the preview.</p>
-            <div class="field-grid" data-part="badge-fields"></div>
-            <button class="button-primary" type="button" data-part="download" data-icon="download">Download badge</button>
-          </section>
-        </div>
-      </section>
       <section data-section="documents" hidden aria-labelledby="documentsTitle">
         <div class="section-head">
           <div class="section-head-title">
@@ -444,6 +414,94 @@
           <p class="intro" data-text="academy.instruction"></p>
         </div>
         <ol class="notes-list" data-part="topics"></ol>
+      </section>
+    </section>
+
+    <section id="bridewellView" hidden>
+      <h1 class="node-title" data-code="RTE_04 // HOLDING_BLOCK // SALLY_PORT=SEALED"></h1>
+      <section data-section="traces" hidden aria-labelledby="accessTracesTitle">
+        <div class="section-head">
+          <div class="section-head-title">
+            <p class="kicker">BRIDEWELL // FIELD INTAKE</p>
+            <h2 id="accessTracesTitle" class="node-title">ACCESS POINT TRACES</h2>
+          </div>
+          <p class="intro" data-part="intro"></p>
+        </div>
+      </section>
+      <section data-section="wanted" hidden aria-labelledby="mostWantedTitle">
+        <div class="section-head">
+          <div class="section-head-title">
+            <p class="kicker">BRIDEWELL // BOARD</p>
+            <h2 id="mostWantedTitle" class="node-title">MOST WANTED</h2>
+          </div>
+          <p class="intro" data-part="intro"></p>
+        </div>
+        <div class="filter-bar">
+          <input class="field-search" data-part="search" name="wanted_search" type="search" autocomplete="off" aria-label="Search Most Wanted" placeholder="Search target, affiliation, reason, or identification…" />
+          <label>Show <select class="field-compact" data-part="view" name="wanted_view" autocomplete="off"></select></label>
+          <button class="button-primary" type="button" data-part="add" hidden>Add to Most Wanted</button>
+        </div>
+        <div class="stat-row">
+          <dl class="stat-strip" data-part="stats" aria-live="polite"></dl>
+        </div>
+        <div class="split-layout inspect-layout">
+          <div class="slot-grid wanted-board" data-part="list"></div>
+          <aside class="dock"><div class="panel stack" data-part="detail" hidden></div></aside>
+        </div>
+      </section>
+      <section data-section="arrests" hidden aria-labelledby="arrestReportsTitle">
+        <div class="section-head">
+          <div class="section-head-title">
+            <p class="kicker">BRIDEWELL // CUSTODY</p>
+            <h2 id="arrestReportsTitle" class="node-title">ARREST REPORTS</h2>
+          </div>
+          <p class="intro" data-part="intro"></p>
+        </div>
+        <div class="filter-bar">
+          <input class="field-search" data-part="search" name="arrest_search" type="search" autocomplete="off" aria-label="Search arrest reports" placeholder="Search target, agent, location, or narrative…" />
+          <label>Show <select class="field-compact" data-part="view" name="arrest_view" autocomplete="off"></select></label>
+        </div>
+        <div class="stat-row">
+          <dl class="stat-strip" data-part="stats" aria-live="polite"></dl>
+        </div>
+        <div class="split-layout inspect-layout">
+          <div class="table-wrap"><table class="ledger" aria-label="Arrests" data-part="list"><thead></thead></table></div>
+          <aside class="dock"><div class="panel stack" data-part="detail" hidden></div></aside>
+        </div>
+      </section>
+      <section data-section="missions" hidden aria-labelledby="missionPlanningTitle">
+        <div class="section-head">
+          <div class="section-head-title">
+            <p class="kicker">BRIDEWELL // OPERATIONS</p>
+            <h2 id="missionPlanningTitle" class="node-title">MISSION PLANNING</h2>
+          </div>
+          <p class="intro" data-part="intro"></p>
+        </div>
+        <div class="filter-bar">
+          <input class="field-search" data-part="search" name="mission_search" type="search" autocomplete="off" aria-label="Search missions" placeholder="Search mission, target, group, or district…" />
+          <button class="button-primary" type="button" data-part="add" hidden>Plan mission</button>
+        </div>
+        <div class="stat-row">
+          <dl class="stat-strip" data-part="stats" aria-live="polite"></dl>
+        </div>
+        <div class="journal">
+          <div class="rail" data-rail="mission-list" data-label="mission list"><div class="journal-list" data-part="list"></div></div>
+          <div class="panel stack" data-part="detail" hidden></div>
+        </div>
+      </section>
+      <section data-section="charges" hidden aria-labelledby="chargesTitle">
+        <div class="section-head">
+          <div class="section-head-title">
+            <p class="kicker">BRIDEWELL // RULE BOOK</p>
+            <h2 id="chargesTitle" class="node-title">CHARGES</h2>
+          </div>
+          <p class="intro" data-part="intro"></p>
+        </div>
+        <div class="stat-row"><dl class="stat-strip" data-part="stats" aria-live="polite"></dl></div>
+        <div class="split-layout charge-book">
+          <div class="charge-methods" data-part="list"></div>
+          <aside class="panel stack"><h3 class="block-heading">STATUS KEY</h3><dl data-part="key"></dl></aside>
+        </div>
       </section>
     </section>
 
@@ -684,6 +742,57 @@
               <thead><tr><th scope="col">Name</th><th scope="col">Rank</th><th scope="col">Title</th><th scope="col">Action</th></tr></thead>
               <tbody data-part="roster-body"></tbody>
             </table>
+          </div>
+        </section>
+      </section>
+
+      <section id="collatorView" data-section="collator" data-subnode hidden>
+        <h1 class="node-title" data-code="RTE_0X2 // OUTBOUND_TRAY // SEAL=AFFAIRS"></h1>
+        <section data-section="agreements" hidden aria-labelledby="agreementsTitle">
+          <div class="section-head">
+            <div class="section-head-title">
+              <p class="kicker">COLLATOR // EXTERNAL AFFAIRS</p>
+              <h2 id="agreementsTitle" class="node-title">AGREEMENTS</h2>
+            </div>
+            <p class="intro" data-part="intro"></p>
+          </div>
+          <div class="filter-bar">
+            <input class="field-search" data-part="search" name="agreement_search" type="search" autocomplete="off" aria-label="Search agreements" placeholder="Search agreement, party, contact, or terms…" />
+            <button class="button-primary" type="button" data-part="add" hidden>File agreement</button>
+          </div>
+          <div class="stat-row">
+            <dl class="stat-strip" data-part="stats" aria-live="polite"></dl>
+            <p class="status-line" data-part="status" role="status"></p>
+          </div>
+          <div class="table-wrap"><table class="ledger" aria-label="Intercooperation agreements" data-part="list"><thead></thead></table></div>
+        </section>
+        <section data-section="correspondence" hidden aria-labelledby="correspondenceTitle">
+          <div class="section-head">
+            <div class="section-head-title">
+              <p class="kicker">COLLATOR // CORRESPONDENCE</p>
+              <h2 id="correspondenceTitle" class="node-title">CORRESPONDENCE</h2>
+            </div>
+            <p class="intro" data-text="collator.correspondence"></p>
+          </div>
+          <div data-part="documents"></div>
+        </section>
+        <section data-section="badges" hidden aria-labelledby="badgeCustomizerTitle">
+          <div class="section-head">
+            <div class="section-head-title">
+              <p class="kicker">COLLATOR // INSIGNIA</p>
+              <h2 id="badgeCustomizerTitle" class="node-title">BADGE CUSTOMIZER</h2>
+            </div>
+            <p class="intro" data-part="badge-prompt"></p>
+          </div>
+          <div class="filter-bar"><nav class="sub-nav" data-part="groups" aria-label="Badges"></nav></div>
+          <div class="split-layout badge-layout" data-part="badge-workspace" hidden>
+            <div class="panel preview" data-part="preview"></div>
+            <section class="panel stack" aria-labelledby="placeholderTitle">
+              <h3 id="placeholderTitle" class="block-heading">PERSONALIZE BADGE</h3>
+              <p class="form-note">Fill in the bracketed fields to update the preview.</p>
+              <div class="field-grid" data-part="badge-fields"></div>
+              <button class="button-primary" type="button" data-part="download" data-icon="download">Download badge</button>
+            </section>
           </div>
         </section>
       </section>

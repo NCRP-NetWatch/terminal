@@ -1,4 +1,4 @@
-import { actionBar, cell, element, meter, part, pick, portrait, readout, sheetHead, tagsOr } from "../../ui/dom.js";
+import { actionBar, blockHeading, cell, element, meter, part, pick, portrait, readout, sheetHead, tagsOr } from "../../ui/dom.js";
 import { createPicker } from "../../ui/navigation.js";
 import { compareText, formatCount, plural, titleCase } from "../../rules/format.js";
 import { DEPOT_DAEMON_VIEWS, RIG_VIEWS, daemonRows, serialLabel, unitLabel, viewStats } from "../../rules/armory.js";
@@ -115,7 +115,7 @@ export function createDaemonsSection(context) {
         { term: row.item ? "Holder" : "Owner", description: row.holderName },
         { term: "Level", description: row.level ? meter(row.level, maxLevel()) : "Not recorded" }
       ]),
-      ...matchups(row.type).flatMap((entry) => [element("h4", "block-heading", entry.field.label), matchupTags(entry)]),
+      ...matchups(row.type).flatMap((entry) => [blockHeading(entry.field.label), matchupTags(entry)]),
       ...(row.item && actions ? [actions.readoutFor(row.item)] : []),
       ...(row.item?.notes ? [element("p", "note-text", row.item.notes)] : []),
       ...actionBar([...daemonActions(row), ...(row.item && actions ? actions.actionsFor(row.item) : [])])

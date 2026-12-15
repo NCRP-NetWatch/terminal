@@ -1,4 +1,4 @@
-import { compareText, foldText, slugOf } from "./format.js";
+import { compareText, foldText, groupByChoice, slugOf } from "./format.js";
 
 const CHOICE_TYPES = new Set(["select", "flag", "ref"]);
 const CODEX_IMAGES = new Set(["daemon/bastion", "daemon/blackwall","daemon/custodian", "daemon/frost", "daemon/ghost", "daemon/leo", "daemon/pyre", "daemon/rot", "daemon/swarm", "daemon/volt"]);
@@ -48,7 +48,7 @@ export function groupsOf(codex, kind) {
   if (!field) return [{ label: kind.label, rows: kind.entries }];
   const values = choicesOf(codex, field).map(({ value, label, group }) => ({ value: String(value), label: group ?? label }));
   for (const value of new Set(kind.entries.map((entry) => String(entry[field.key])))) if (!values.some((choice) => choice.value === value)) values.push({ value, label: value });
-  return values.map(({ value, label }) => ({ label, rows: kind.entries.filter((entry) => String(entry[field.key]) === value) })).filter(({ rows }) => rows.length);
+  return groupByChoice(values, kind.entries, (entry) => String(entry[field.key]));
 }
 
 export const scaleOf = (kind, field) => field.scale ? Math.max(1, ...kind.entries.flatMap((entry) => kind.fields.filter((spec) => spec.scale === field.scale).map((spec) => entry[spec.key] ?? 0))) : field.max;

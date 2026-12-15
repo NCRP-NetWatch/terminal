@@ -1,14 +1,14 @@
-import { actionBar, blockHeading as heading, button, card, cell, codedPick, compose, countStrip, element, fillRows, gauge, itemVisual, kickerOf, marking, part, readout, sheetHead, statList, tableWrap, tag, toned, writeTo } from "../../ui/dom.js";
+import { actionBar, blockHeading as heading, button, card, cell, codedPick, compose, countStrip, element, fillRows, gauge, itemVisual, kickerOf, listOr, marking, part, readout, sheetHead, statList, tableWrap, tag, toned, writeTo } from "../../ui/dom.js";
 import { createPicker, focusPressed } from "../../ui/navigation.js";
 import { editTabs, historyBlock, notesList, timeline } from "../../ui/dialog.js";
 import { describe } from "../../ui/tips.js";
 import { rail } from "../../ui/rails.js";
-import { showField } from "../../ui/forms.js";
+import { removalForm, showField } from "../../ui/forms.js";
 import { fromWorldDateInput, getWorldDateLabel, toWorldDateInput } from "../../rules/dates.js";
-import { agentLabel, clipText, formatCount, formatEddies, noneShown, plural, textMatcher, titleCase } from "../../rules/format.js";
+import { NONE, agentLabel, clipText, codedTitle, formatCount, formatEddies, groupByChoice, noneShown, personOptions, plural, textMatcher, toOptions } from "../../rules/format.js";
 import { CASE_STATUS, EVIDENCE, SITREP, TIP, caseCode, caseSearchFields, entryCode, imagesOf, memoCode, names, prepareCases } from "../../rules/cases.js";
 import { createCodeBook, noteField, provenanceFields, readProvenance } from "../../rules/watchtower.js";
-import { renderMarkdown } from "../academy/markdown.js";
+import { renderMarkdown } from "../../ui/markdown.js";
 
 const LOADING = "Loading cases…";
 const BUCKET = "case-files";
@@ -47,9 +47,10 @@ export function createCases({ rootEl, dialog, getSupabaseClient, can, clearance,
   let urls = new Map();
   let notice = LOADING;
 
-  const codeOf = (category, code) => codes.get(category, code) ?? { label: titleCase(code) };
+  const codeOf = (category, code) => codes.of(category, code);
   const options = (category) => codes.list(category);
-  const openForm = (title, heading, block) => dialog.open({ kicker, title, blocks: [dialog.form({ heading, ...block })] });
+  const formIn = dialog.formIn(kicker);
+  const openForm = (title, heading, block) => formIn(title, { heading, ...block });
   const shared = () => joint ? cases.filter((item) => item.joint) : cases;
 
   async function upload(item, file) {
@@ -70,7 +71,7 @@ export function createCases({ rootEl, dialog, getSupabaseClient, can, clearance,
     return link;
   }
 
-  const memberOptions = (ncpd) => agents.filter((agent) => agent.ncpd === ncpd).map((agent) => ({ value: agent.user_id, label: `${agent.agent_name} · ${agent.rank}` }));
+  const memberOptions = (ncpd) => personOptions(agents.filter((agent) => agent.ncpd === ncpd));
 
   const caseForm = (item, tip) => ({
     submitLabel: item ? "Save case" : "Open case",
@@ -115,7 +116,7 @@ export function createCases({ rootEl, dialog, getSupabaseClient, can, clearance,
   });
 
   const linkable = (except) => cases.filter((other) => other !== except && other.status !== CASE_STATUS.CLOSED && other.can_manage);
-  const caseOptions = (rows) => rows.map((row) => ({ value: String(row.id), label: `${row.code} · ${row.title}` }));
+  const caseOptions = (rows) => toOptions(rows, codedTitle);
 
   function caseActions(item) {
     const control = can("watchtower.control");
@@ -129,7 +130,7 @@ export function createCases({ rootEl, dialog, getSupabaseClient, can, clearance,
       ] : []),
       ...(item.status === CASE_STATUS.OPEN ? [["Close case", () => statusChange(item, CASE_STATUS.CLOSED, "Close case", { label: "Closing summary", required: true, note: "Record what was found, what was decided, and why. It shows as the case's conclusion." })]] : []),
       ...(item.status === CASE_STATUS.CLOSED && control ? [["Reopen", () => statusChange(item, CASE_STATUS.OPEN, "Reopen case", { label: "Reason", required: true })]] : []),
-      ...(control ? [["Remove", () => openForm(item.code, "Remove case", { submitLabel: "Remove case", note: "Remove this case from the Watchtower? A copy stays in the database, and linked memos are unlinked.", fields: [], run: () => write("watchtower_case_remove", { p_id: item.id }) })]] : [])
+      ...(control ? [["Remove", () => openForm(item.code, "Remove case", removalForm("case", "the Watchtower", () => write("watchtower_case_remove", { p_id: item.id }), "Remove this case from the Watchtower? A copy stays in the database, and linked memos are unlinked."))]] : [])
     ];
   }
 
@@ -151,7 +152,7 @@ export function createCases({ rootEl, dialog, getSupabaseClient, can, clearance,
 
   function openSubject(item, subject, file) {
     const edit = dialog.form({ submitLabel: "Save involvement", fields: [{ name: "involvement", label: "Involvement", type: "select", value: subject.involvement, options: options("involvement") }], run: ({ involvement }) => subjectCall(item, { p_subject: subject.id, p_involvement: involvement }) });
-    const remove = dialog.form({ submitLabel: "Remove subject", note: `Take ${subject.name} off ${item.code}? The case log keeps the record.`, fields: [], run: () => subjectCall(item, { p_subject: subject.id, p_remove: true }) });
+    const remove = dialog.form(removalForm("subject", item.code, () => subjectCall(item, { p_subject: subject.id, p_remove: true }), `Take ${subject.name} off ${item.code}? The case log keeps the record.`));
     dialog.open({
       kicker,
       title: subject.name,
@@ -180,7 +181,7 @@ export function createCases({ rootEl, dialog, getSupabaseClient, can, clearance,
   function openObjective(item, objective) {
     const edit = { submitLabel: objective ? "Save objective" : "Add objective", fields: objectiveFields(objective), run: ({ text: body, due }) => objectiveCall(item, { p_id: objective?.id ?? null, p_text: body, p_due: fromWorldDateInput(due) }) };
     if (!objective) return openForm(item.code, "Add objective", edit);
-    const remove = dialog.form({ submitLabel: "Remove objective", note: "Take this objective off the case? The case log keeps the record.", fields: [], run: () => objectiveCall(item, { p_id: objective.id, p_remove: true }) });
+    const remove = dialog.form(removalForm("objective", item.code, () => objectiveCall(item, { p_id: objective.id, p_remove: true }), "Take this objective off the case? The case log keeps the record."));
     dialog.open({ kicker, title: item.code, blocks: [editTabs("case-objective", "Objective", dialog.form(edit), remove)] });
   }
 
@@ -202,7 +203,7 @@ export function createCases({ rootEl, dialog, getSupabaseClient, can, clearance,
       note: kind === SITREP ? "Say where the case stands and what the next agent should do. The latest situation report shows at the top of the case." : "Record what happened, where it came from, and how far it can be trusted. Images are kept with the case for its readers only.",
       fields: [
         { name: "kind", label: "Entry type", type: "select", value: kind, options: options("case_entry") },
-        { name: "subject", label: "Subject", type: "select", options: [{ value: "", label: "None" }, ...item.subjects.map((subject) => ({ value: String(subject.id), label: subject.name }))] },
+        { name: "subject", label: "Subject", type: "select", options: [NONE, ...toOptions(item.subjects, (subject) => subject.name)] },
         ...provenanceFields(codes),
         { name: "seized", label: "Item seized", maxLength: 120 },
         { name: "quantity", label: "Quantity", type: "number", min: 1, max: 9999, step: 1, value: "1" },
@@ -266,32 +267,28 @@ export function createCases({ rootEl, dialog, getSupabaseClient, can, clearance,
       linked.length && { submitLabel: "Unlink purchase", fields: [{ name: "id", label: "Purchase ID", type: "select", options: linked, wide: true }], run: ({ id }) => write("watchtower_case_purchase", { p_case: item.id, p_purchase_id: id, p_remove: true }) });
   }
 
-  const memoOption = (memo) => ({ value: String(memo.id), label: `${memoCode(memo.id)} · ${codeOf("memo_kind", memo.kind).label} · ${clipText(memo.subject, 60)}` });
+  const memoOptions = (rows) => toOptions(rows, (memo) => `${memoCode(memo.id)} · ${codeOf("memo_kind", memo.kind).label} · ${clipText(memo.subject, 60)}`);
 
   function openMemo(item) {
     linkDialog(item, "Callbox", "case-memo",
-      { submitLabel: "Link memo", note: "Linking an NCPD tip that is awaiting review marks it acknowledged.", fields: [{ name: "id", label: "Memo or tip", type: "select", options: memos.filter((memo) => !memo.case_id).map(memoOption), wide: true }], run: ({ id }) => write("watchtower_case_memo", { p_case: item.id, p_memo: Number(id), p_remove: false }) },
-      item.memos.length && { submitLabel: "Unlink memo", fields: [{ name: "id", label: "Memo or tip", type: "select", options: item.memos.map(memoOption), wide: true }], run: ({ id }) => write("watchtower_case_memo", { p_case: item.id, p_memo: Number(id), p_remove: true }) });
+      { submitLabel: "Link memo", note: "Linking an NCPD tip that is awaiting review marks it acknowledged.", fields: [{ name: "id", label: "Memo or tip", type: "select", options: memoOptions(memos.filter((memo) => !memo.case_id)), wide: true }], run: ({ id }) => write("watchtower_case_memo", { p_case: item.id, p_memo: Number(id), p_remove: false }) },
+      item.memos.length && { submitLabel: "Unlink memo", fields: [{ name: "id", label: "Memo or tip", type: "select", options: memoOptions(item.memos), wide: true }], run: ({ id }) => write("watchtower_case_memo", { p_case: item.id, p_memo: Number(id), p_remove: true }) });
   }
 
-  function evidenceTable(item) {
+  function ledgerTable(labels, rows, emptyText) {
     const body = element("tbody");
-    const wrap = tableWrap(["Item", "Qty", "Logged"], body);
+    const wrap = tableWrap(labels, body);
     wrap.querySelector("table").classList.add("ledger");
-    fillRows(body, item.evidence.map((note) => compose("tr", "",
+    fillRows(body, rows, emptyText);
+    return wrap;
+  }
+
+  const evidenceTable = (item) => ledgerTable(["Item", "Qty", "Logged"], item.evidence.map((note) => compose("tr", "",
       cell(compose("span", "ledger-item", note.details.image && urls.has(note.details.image) && itemVisual({ image: urls.get(note.details.image) }), compose("span", "ledger-name", describe(element("strong", "", [entryCode(note.no), note.details.item].filter(Boolean).join(" ")), note.text), element("small", "", note.meta)))),
       cell(formatCount(note.details.quantity ?? 1), "ledger-count"),
       compose("td", "ledger-fit", getWorldDateLabel(note.addedAt), element("small", "", note.author)))), "No evidence logged.");
-    return wrap;
-  }
 
-  function purchaseTable(item) {
-    const body = element("tbody");
-    const wrap = tableWrap(["Purchase ID", "Reason", "Held", "Spent"], body);
-    wrap.querySelector("table").classList.add("ledger");
-    fillRows(body, item.purchases.map((row) => compose("tr", "", cell(row.purchase_id, "ledger-fit"), cell(compose("span", "", row.memo ?? "—", element("small", "", [row.division, row.object_code].filter(Boolean).join(" · ")))), cell(formatEddies(row.held), "ledger-end"), cell(formatEddies(row.spent), "ledger-end"))), "No purchases linked.");
-    return wrap;
-  }
+  const purchaseTable = (item) => ledgerTable(["Purchase ID", "Reason", "Held", "Spent"], item.purchases.map((row) => compose("tr", "", cell(row.purchase_id, "ledger-fit"), cell(compose("span", "", row.memo ?? "—", element("small", "", [row.division, row.object_code].filter(Boolean).join(" · ")))), cell(formatEddies(row.held), "ledger-end"), cell(formatEddies(row.spent), "ledger-end"))), "No purchases linked.");
 
   function budgetBlock(item) {
     if (!can("watchtower.note")) return [];
@@ -306,7 +303,7 @@ export function createCases({ rootEl, dialog, getSupabaseClient, can, clearance,
         ...(budget ? [{ term: "Remaining", description: formatEddies(budget - committed) }] : [])
       ]),
       ...(budget ? [gauge(committed, budget)] : []),
-      item.purchases.length ? purchaseTable(item) : element("p", "form-note", "No purchases linked.")
+      listOr(item.purchases, () => purchaseTable(item), "No purchases linked.")
     ];
   }
 
@@ -345,9 +342,9 @@ export function createCases({ rootEl, dialog, getSupabaseClient, can, clearance,
             { term: "NCPD access", description: memberNames(item.ncpd) || "Not shared" }
           ], "readout readout-stack"),
           heading("SUBJECTS", item.can_log && ["Add", () => openAddSubject(item)]),
-          item.subjects.length ? compose("div", "card-grid", ...item.subjects.map((subject) => subjectCard(item, subject))) : element("p", "form-note", "No subjects named."),
+          listOr(item.subjects, (rows) => compose("div", "card-grid", ...rows.map((subject) => subjectCard(item, subject))), "No subjects named."),
           heading("OBJECTIVES", item.can_manage && ["Add", () => openObjective(item)]),
-          item.objectives.length ? compose("div", "field-checks objective-list", ...item.objectives.map((objective) => objectiveRow(item, objective))) : element("p", "form-note", "No objectives recorded."),
+          listOr(item.objectives, (rows) => compose("div", "field-checks objective-list", ...rows.map((objective) => objectiveRow(item, objective))), "No objectives recorded."),
           ...budgetBlock(item),
           heading("CALLBOX", item.can_manage && ["Link", () => openMemo(item)]),
           notesList(item.memos.map(memoEntry), "No memos or tips linked."),
@@ -412,7 +409,7 @@ export function createCases({ rootEl, dialog, getSupabaseClient, can, clearance,
     const statuses = options("case_status");
     countStrip([...statuses.map(({ value, label }) => [label, rows.filter((item) => item.status === value).length]), ...(listTips ? [["NCPD tips", tips.length]] : [])], part(rootEl, "stats"));
     picker.drawList(listEl, {
-      groups: [...statuses.map(({ value, label }) => ({ label, rows: shown.filter((item) => item.status === value) })), { label: "NCPD tips", rows: shownTips }].filter(({ rows: group }) => group.length),
+      groups: groupByChoice([...statuses, { value: TIP, label: "NCPD tips" }], [...shown, ...shownTips], (row) => row.code ? row.status : TIP),
       entry: (row) => row.code ? caseEntry(row) : tipEntry(row),
       emptyText: noneShown("cases", rows.length, notice)
     });
@@ -436,6 +433,7 @@ export function createCases({ rootEl, dialog, getSupabaseClient, can, clearance,
     render,
     reveal,
     focus: () => focusPressed(listEl),
+    all: () => cases,
     forTarget: (id) => cases.filter((item) => names(item, { targetIds: [id] })),
     forGroup: (group) => cases.filter((item) => names(item, { targetIds: group.members.map(({ record }) => record.id), groupId: group.id })),
     async setData(data) {

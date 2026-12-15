@@ -2,15 +2,15 @@ import { renderNavButtons } from "../../ui/navigation.js";
 import { element, part } from "../../ui/dom.js";
 import { createControl } from "../../ui/fields.js";
 import { getBadgeFields, loadBadgeEntries, renderBadgeSvg } from "../../badges/badges.js";
-import { downloadPng } from "./badge-export.js";
+import { downloadPng } from "../../badges/export.js";
 
-export function createBadgeSection({ rootEl, badgeNavEl, canExport }) {
+export function createBadgeSection({ rootEl, canExport, text }) {
+  const badgeNavEl = part(rootEl, "groups");
   const badgePromptEl = part(rootEl, "badge-prompt");
   const badgeWorkspaceEl = part(rootEl, "badge-workspace");
   const previewEl = part(rootEl, "preview");
   const placeholderFieldsEl = part(rootEl, "badge-fields");
   const downloadBtn = part(rootEl, "download");
-  const prompt = badgePromptEl.textContent;
   let entries = [];
   let activeIndex = -1;
   let loading;
@@ -46,7 +46,7 @@ export function createBadgeSection({ rootEl, badgeNavEl, canExport }) {
     const item = entries[index];
     activeIndex = item ? index : -1;
     downloadBtn.hidden = !canExport();
-    badgePromptEl.textContent = prompt;
+    badgePromptEl.textContent = text("collator.badges");
     badgePromptEl.hidden = Boolean(item);
     badgeWorkspaceEl.hidden = !item;
     if (!item) return;
@@ -91,12 +91,8 @@ export function createBadgeSection({ rootEl, badgeNavEl, canExport }) {
 
   return {
     show() {
-      badgeNavEl.hidden = false;
       renderEntries();
       loadEntries();
-    },
-    hide() {
-      badgeNavEl.hidden = true;
     },
     reset() {
       entries = [];

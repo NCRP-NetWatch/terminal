@@ -73,7 +73,7 @@ export function createAnnouncements({ rootEl, dialog, getSupabaseClient, rpc, ca
     });
   }
 
-  const openRemove = (entry) => open(entry.title, removalForm("announcement", "Home", () => change("announcement_remove", { p_id: entry.id, p_seen: entry.updated_at })));
+  const openRemove = (entry) => open(entry.title, dialog.form(removalForm("announcement", "Home", () => change("announcement_remove", { p_id: entry.id, p_seen: entry.updated_at }))));
 
   function openAnnouncement(entry) {
     open(entry.title,

@@ -1,5 +1,5 @@
 import { getTodayIso } from "./dates.js";
-import { clipText, recordCode, sumOf } from "./format.js";
+import { clipText, codedTitle, recordCode, sumOf } from "./format.js";
 import { UNSETTLED, provenanceOf } from "./watchtower.js";
 
 export const caseCode = (id) => recordCode("CASE", id);
@@ -16,12 +16,12 @@ const isOverdue = (dueOn) => Boolean(dueOn) && dueOn < getTodayIso();
 
 export function prepareCases(rows, codes) {
   return rows.map((row) => {
-    const subjects = row.subjects.map((subject) => ({ ...subject, involvementOf: codes.get("involvement", subject.involvement) ?? { label: subject.involvement } }));
+    const subjects = row.subjects.map((subject) => ({ ...subject, involvementOf: codes.of("involvement", subject.involvement) }));
     const subjectName = (id) => subjects.find((subject) => subject.id === Number(id))?.name;
     const numbers = new Map(row.notes.filter((note) => note.no).map((note) => [note.id, note.no]));
     const notes = row.notes.map((note) => {
       const entry = codes.get("case_entry", note.kind);
-      const { label, tone } = entry ?? codes.get("case_log", note.kind) ?? { label: note.kind };
+      const { label, tone } = entry ?? codes.of("case_log", note.kind);
       const details = note.details ?? {};
       const { reliability, meta } = provenanceOf(details, codes);
       const cites = (details.cites ?? []).map((id) => numbers.get(id)).filter(Boolean).map(entryCode);
@@ -43,7 +43,7 @@ export function prepareCases(rows, codes) {
     return {
       ...row,
       code: caseCode(row.id),
-      statusOf: codes.get("case_status", row.status) ?? { label: row.status },
+      statusOf: codes.of("case_status", row.status),
       subjects,
       notes,
       entries,
@@ -66,7 +66,7 @@ export function prepareCases(rows, codes) {
 }
 
 export const caseNote = (item, onOpen, involvement) => ({
-  title: `${item.code} · ${item.title}`,
+  title: codedTitle(item),
   text: clipText(item.summary, 160),
   meta: [item.statusOf.label, involvement, item.lead_name && `Lead: ${item.lead_name}`].filter(Boolean).join(" · "),
   tone: item.statusOf.tone,

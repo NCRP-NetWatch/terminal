@@ -15,7 +15,7 @@ export function createBreachLog({ rootEl, dialog, can, text, getCodes, getCodex,
   const viewEl = part(rootEl, "view");
   const tableEl = part(rootEl, "list");
   const kicker = kickerOf(rootEl);
-  const outcome = (code) => getCodes().get("breach", code) ?? { label: code };
+  const outcome = (code) => getCodes().of("breach", code);
   let breaches = [];
   let agents = [];
   let notice = LOADING;
@@ -30,7 +30,7 @@ export function createBreachLog({ rootEl, dialog, can, text, getCodes, getCodex,
       { name: "outcome", label: "Outcome", type: "select", value: breach?.outcome, options: getCodes().list("breach") },
       { name: "hostiles", label: "Hostile runners (0–99)", type: "number", inputMode: "numeric", min: 0, max: 99, step: 1, required: true, value: breach?.hostiles ?? "" },
       { name: "agents", label: "Agents on the wall", type: "checkboxes", value: breach?.agents.map(({ user_id: id }) => id) ?? [getUserId()], options: roster.map(({ user_id: value, agent_name: name }) => ({ value, label: agentLabel(name) })) },
-      { ...noteField("Notes"), value: breach?.notes ?? "" }
+      noteField("Notes", { value: breach?.notes ?? "" })
     ];
   }
 
@@ -42,7 +42,7 @@ export function createBreachLog({ rootEl, dialog, can, text, getCodes, getCodex,
     dialog.open({
       kicker,
       title: breachCode(breach),
-      blocks: [editTabs("breach", "Breach", form, dialog.form({ ...removalForm("breach", "the breach log"), run: () => write("watchtower_breach_remove", { p_id: breach.id }) }))]
+      blocks: [editTabs("breach", "Breach", form, dialog.form(removalForm("breach", "the breach log", () => write("watchtower_breach_remove", { p_id: breach.id }))))]
     });
   }
 

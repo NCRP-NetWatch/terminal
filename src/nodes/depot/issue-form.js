@@ -1,5 +1,5 @@
-import { formatList } from "../../rules/format.js";
-import { describeOrder, holderLabel, personOptions, unitLabel, withSerial } from "../../rules/armory.js";
+import { formatList, personOptions } from "../../rules/format.js";
+import { describeOrder, holderLabel, unitLabel, withSerial } from "../../rules/armory.js";
 
 export const assignItem = (rpc, item, userId, reason) => rpc("armory_assign", { p_item_id: item.id, p_user_id: userId, p_reason: reason, p_seen: item.holder_since });
 

@@ -5,23 +5,23 @@ import { historyBlock, notesList, timeline } from "../../ui/dialog.js";
 import { rail } from "../../ui/rails.js";
 import { removalForm } from "../../ui/forms.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
-import { formatCount, formatList, noneShown, plural, textMatcher } from "../../rules/format.js";
-import { MEMBER_ROLE, TARGET_FIELDS, noteField, provenanceFields, readProvenance, traceMeta } from "../../rules/watchtower.js";
+import { formatCount, formatList, noneShown, plural, textMatcher, toOptions } from "../../rules/format.js";
+import { MEMBER_ROLE, TARGET_FIELDS, noteField, provenanceFields, readProvenance, traceBody, traceMeta } from "../../rules/watchtower.js";
 import { groupCode, groupFor, groupSearchFields, groupTotals, prepareGroups } from "../../rules/groups.js";
 import { caseNote } from "../../rules/cases.js";
 import { fileLink } from "./case-file.js";
 
 const RECENT_TRACES = 10;
-const LOADING = "Loading gang intelligence…";
-export const NOT_ASSESSED = { label: "Not assessed", tone: "neutral" };
+const LOADING = "Loading cyberintelligence…";
+const NOT_ASSESSED ={ label: "Not assessed", tone: "neutral" };
 const MEMBER_COLUMNS = ["Name", "Role", "Status", "Times Traced", "Last Trace"];
 const groupEmblem = (group) => itemVisual({ image: group.emblem, icon: "groups" });
-export const gangTag = (group, label, onClick) => tag({ label, tone: group.emblemKey, visual: groupEmblem(group), onClick, ariaLabel: `Open gang intelligence for ${group.name}` });
+export const groupTag = (group, label, onClick) => tag({ label, tone: group.emblemKey, visual: groupEmblem(group), onClick, ariaLabel: `Open the intelligence file for ${group.name}` });
 
-export function createGangIntel({ rootEl, dialog, can, clearance, text, getStatuses, getCodes, openTarget, targetLink, findTarget, updateTarget, write, casesFor, openCase }) {
+export function createCyberintel({ rootEl, dialog, can, clearance, text, getStatuses, getCodes, openTarget, targetLink, findTarget, updateTarget, write, casesFor, openCase, extraBlocks }) {
   const kicker = kickerOf(rootEl);
   const listOf = (category) => getCodes().list(category);
-  const choice = (category, code) => getCodes().get(category, code) ?? { label: code };
+  const choice = (category, code) => getCodes().of(category, code);
   const threatOf = (code) => getCodes().get("threat", code) ?? NOT_ASSESSED;
   const threatOptions = () => [{ value: "", label: NOT_ASSESSED.label }, ...listOf("threat")];
   const searchEl = part(rootEl, "search");
@@ -35,7 +35,7 @@ export function createGangIntel({ rootEl, dialog, can, clearance, text, getStatu
   let groups = [];
   let notice = LOADING;
 
-  const openForm = (title, block) => dialog.open({ kicker, title, blocks: [dialog.form(block)] });
+  const openForm = dialog.formIn(kicker);
   const addEntry = (group, kind, text, details) => write("watchtower_group_add_note", { p_group_id: group.id, p_kind: kind, p_text: text, p_details: details });
 
   function openGroupForm(group) {
@@ -114,12 +114,12 @@ export function createGangIntel({ rootEl, dialog, can, clearance, text, getStatu
     openForm(group.name, {
       submitLabel: "Record relation",
       note: "Recorded on both group files.",
-      fields: [{ name: "group", label: "Group", type: "select", options: others.map(({ id, name }) => ({ value: String(id), label: name })) }, { name: "stance", label: "Relation", type: "select", options: listOf("stance") }, noteField("Context")],
+      fields: [{ name: "group", label: "Group", type: "select", options: toOptions(others, (other) => other.name) }, { name: "stance", label: "Relation", type: "select", options: listOf("stance") }, noteField("Context")],
       run: ({ group: other, stance, text }) => addEntry(group, "RELATION", text, { group: Number(other), stance })
     });
   }
 
-  const openRemove = (group) => openForm(group.name, { ...removalForm("group", "Gang Intelligence"), run: () => write("watchtower_group_remove", { p_id: group.id }) });
+  const openRemove = (group) => openForm(group.name, removalForm("group", "Cyberintelligence", () => write("watchtower_group_remove", { p_id: group.id })));
   const heading = (text, action) => blockHeading(text, canInvestigate() && action);
   const investigated = () => portion("Under investigation", clearance("watchtower.investigate"));
   const railEntry = (group) => slot({
@@ -139,6 +139,7 @@ export function createGangIntel({ rootEl, dialog, can, clearance, text, getStatu
 
   const traceEntry = ({ note, record, member }) => ({
     ...note,
+    text: traceBody(note),
     title: record.name,
     ...fileLink(record, openTarget),
     tone: getStatuses().toneOf(record.status),
@@ -191,7 +192,8 @@ export function createGangIntel({ rootEl, dialog, can, clearance, text, getStatu
           heading("LOCATIONS", ["Add", () => openLocation(group)]),
           listOr(group.locations, (rows) => readout(rows.map((location) => locationRow(group, location))), "No locations recorded."),
           heading("RELATIONS", ["Record", () => openRelation(group)]),
-          listOr(group.relations, (rows) => readout(rows.map(({ group: other, stance }) => ({ term: tag(choice("stance", stance)), description: gangTag(other, other.name, () => reveal(other.id, true)) }))), "No relations recorded."),
+          listOr(group.relations, (rows) => readout(rows.map(({ group: other, stance }) => ({ term: tag(choice("stance", stance)), description: groupTag(other, other.name, () => reveal(other.id, true)) }))), "No relations recorded."),
+          ...extraBlocks(group),
           historyBlock("FILE HISTORY", group.notes.filter((note) => note.tone === "log"))
         ),
         compose("section", "panel stack",
@@ -242,6 +244,8 @@ export function createGangIntel({ rootEl, dialog, can, clearance, text, getStatu
     reveal,
     focus,
     groupFor: (affiliation) => groupFor(groups, affiliation),
+    byId: (id) => groups.find((group) => group.id === id),
+    all: () => groups,
     names: () => groups.map(({ name }) => name),
     setData(rows, targets) {
       groups = prepareGroups(rows, targets, getCodes());

@@ -6,7 +6,7 @@ const EMBLEMS = new Set(["6th-street", "aldecaldos", "animals", "maelstrom", "th
 
 const groupKey = (value) => foldText(value).replace(/[\s?]+$/, "");
 export const groupCode = (id) => recordCode("GRP", id);
-export const emblemOf = (names) => {
+const emblemOf = (names) => {
   const emblemKey = names.map(slugOf).find((slug) => EMBLEMS.has(slug));
   return { emblemKey, emblem: emblemKey && `./assets/groups/${emblemKey}.webp` };
 };

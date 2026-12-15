@@ -208,5 +208,35 @@ def callbox():
     return svg(body)
 
 
-for name, build in (("watchtower", watchtower), ("command", command), ("logistics", depot), ("academy", academy), ("gatehouse", gatehouse), ("wellhouse", wellhouse), ("callbox", callbox)):
+def bridewell():
+    b = I(24, 36, 0.25)
+    seg = b.pts
+    pad = [(30 + 11 * math.cos(a), 16 + 11 * math.sin(a), 64) for a in (math.radians(22.5 + 45 * i) for i in range(8))]
+    body = occlude(b.box(-50, 50, -14, 36, 0, 44), b.box(-26, 26, -38, -14, 0, 28), b.box(16, 44, 2, 30, 44, 64))
+    body += face(seg(*pad), 0.85, 0.8)
+    body += lines('stroke-width="0.7"', seg((24, 16, 64), (36, 16, 64)), seg((30, 10, 64), (30, 22, 64)))
+    body += "".join(face(b.wall((u, -38), (u - 5, -38), 0, 20), 0.85, 0) for u in range(18, -18, -7))
+    body += lines('stroke-width="0.9"', seg((18, -38, 23.5), (-18, -38, 23.5)))
+    body += lines('stroke-width="1.5" stroke-dasharray="0.5 1" opacity="0.8"', *(seg(a, c) for z in (15.5, 32.5) for a, c in (((-50, -11, z), (-50, 33, z)), ((-47, -14, z), (-28, -14, z)), ((28, -14, z), (47, -14, z)))), seg((-26, -14, 32.5), (26, -14, 32.5)))
+    body += lines('stroke-width="0.8" opacity="0.6"', seg((-26, -38, 12), (-26, -14, 12)), seg((16, 2, 55), (16, 30, 55)))
+    body += lines('stroke-width="0.6" opacity="0.5"', "3,6 8,6", "3,9 6,9", "40,42 45,42")
+    return svg(body)
+
+
+def collator():
+    b = I(24, 36.4, 0.42)
+    seg = b.pts
+    levels = ((10, -2), (22, 2), (34, -2), (46, 2))
+    stack = [b.box(-14, 14, -14, 14, 0, 10)] + [box for z, o in levels for box in (b.box(o - 16, o + 16, -16, 16, z, z + 3), b.box(-11, 11, -11, 11, z + 3, z + 12))][:-1]
+    body = occlude(*stack, b.box(-8, 8, -3, 3, 49, 52))
+    body += b.door((4, -14), (-4, -14), 8)
+    body += face(b.wall((7, 0), (-7, 0), 51, 69), 0.15, 1.1)
+    body += lines('stroke-width="0.9"', seg((5, 0, 65), (0, 0, 65)))
+    body += lines('stroke-width="0.6" opacity="0.8"', *(seg((5, 0, z), (-5 + 4 * (z < 57), 0, z)) for z in (55, 58, 61)))
+    body += lines('stroke-width="1.3" stroke-dasharray="0.6 0.9" opacity="0.7"', *(seg((-9, -11, z + 7.5), (9, -11, z + 7.5)) for z, _ in levels[:3]))
+    body += lines('stroke-width="0.6" opacity="0.5"', "3,8 8,8", "3,11 6,11", "40,40 45,40")
+    return svg(body)
+
+
+for name, build in (("watchtower", watchtower), ("command", command), ("logistics", depot), ("academy", academy), ("gatehouse", gatehouse), ("wellhouse", wellhouse), ("callbox", callbox), ("bridewell", bridewell), ("collator", collator)):
     open(OUT / f"{name}.svg", "w", encoding="utf-8", newline="\n").write(build())

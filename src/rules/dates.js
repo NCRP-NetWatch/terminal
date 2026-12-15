@@ -36,6 +36,7 @@ const getWorldDatePresentation = (value) => presentWorldDate(value, WORLD_DATE_F
 export const getWorldDateTimePresentation = (value) => presentWorldDate(value, WORLD_DATETIME_FORMATTER);
 export const getWorldStampPresentation = (value) => isDateOnly(value) ? getWorldDatePresentation(value) : getWorldDateTimePresentation(value);
 export const getWorldDateLabel = (value, fallback = value ?? "") => getWorldDatePresentation(value)?.label ?? fallback;
+export const getWorldDateTimeLabel = (value, fallback = value ?? "") => getWorldDateTimePresentation(value)?.label ?? fallback;
 export const getWorldTimeLabel = (value) => presentWorldDate(value, WORLD_TIME_FORMATTER)?.label ?? value;
 
 export function toWorldInput(value) {

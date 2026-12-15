@@ -1,10 +1,8 @@
-import { asOptions, choices, formatCount, formatEddies, normalizeCode, plural, sumOf } from "./format.js";
+import { asOptions, foldText, formatCount, formatEddies, normalizeCode, plural, sumOf, titleCase } from "./format.js";
 import { fromWorldInput, getWorldDateTimePresentation } from "./dates.js";
 
 export const NOTE_KINDS = Object.freeze(Object.fromEntries(["NOTE", "TRACE", "EDIT", "SANCTION"].map((kind) => [kind, kind])));
 export const MEMBER_ROLE = "MEMBER";
-
-const BARE_TRACE = /^Trace recorded \(\+\d+\)\.?$/i;
 
 export function normalizeNotes(value, kinds = NOTE_KINDS) {
   return (Array.isArray(value) ? value : [])
@@ -20,7 +18,7 @@ export function normalizeNotes(value, kinds = NOTE_KINDS) {
 }
 
 export function isLogNote(note) {
-  return note.kind === NOTE_KINDS.EDIT || (note.kind === NOTE_KINDS.TRACE && BARE_TRACE.test(note.text));
+  return note.kind === NOTE_KINDS.EDIT || (note.kind === NOTE_KINDS.TRACE && !traceText(note));
 }
 
 const traceRoute = (codes, { method, relay }) => method ? [codes.label("method", method) ?? method, relay && `via ${relay}`].filter(Boolean).join(" ") : "";
@@ -39,7 +37,7 @@ export function createCodeBook(rows = []) {
     sets.get(category).set(code, { value: code, label, tone, order: sort_order });
   }
   const get = (category, code) => sets.get(category)?.get(code);
-  return { get, label: (category, code) => get(category, code)?.label, list: (category) => [...sets.get(category)?.values() ?? []] };
+  return { get, of: (category, code) => get(category, code) ?? { label: code ? titleCase(code) : "—" }, label: (category, code) => get(category, code)?.label, list: (category) => [...sets.get(category)?.values() ?? []] };
 }
 
 export function createStatusRegistry(rows = []) {
@@ -55,14 +53,17 @@ export function createStatusRegistry(rows = []) {
   };
 }
 
-const SANCTIONS = Object.freeze({ WARNING: "Warning", FINE: "Fine", ARREST: "Arrest", ZAP: "Zap", FLATLINE: "Flatline" });
-const DIVE_SANCTIONS = Object.freeze(["ZAP", "FLATLINE"]);
-export const SANCTION_OPTIONS = choices(Object.entries(SANCTIONS));
-const rangeField = (name, label, placeholder, min, max, format) => ({ name, label: `${label} (${format(min)}–${format(max)})`, type: "number", inputMode: "numeric", min, max, step: 1, placeholder });
-export const SANCTION_VALUES = Object.freeze([
-  { sanction: "FINE", total: "Fines assessed", describe: formatEddies, field: rangeField("amount", "Fine", "€$ amount", 200, 100000, formatEddies) },
-  { sanction: "ARREST", total: "Time in prison", describe: (minutes) => plural(Number(minutes), "minute"), field: rangeField("minutes", "Minutes in prison", "Minutes", 1, 1440, formatCount) }
-]);
+export const ACCESS_POINT = "ACCESS_POINT";
+export const ARREST = "ARREST";
+const VALUE_KINDS = Object.freeze({
+  amount: { describe: formatEddies, format: formatEddies, label: (charge) => charge.label, placeholder: "€$ amount", total: (charge) => `${charge.label}s assessed` },
+  minutes: { describe: (minutes) => plural(Number(minutes), "minute"), format: formatCount, label: () => "Minutes in prison", placeholder: "Minutes", total: () => "Time in prison" }
+});
+export const VALUE_FIELDS = Object.freeze(Object.keys(VALUE_KINDS));
+const valueField = (charge) => {
+  const kind = VALUE_KINDS[charge.value_key];
+  return { name: charge.value_key, label: `${kind.label(charge)} (${kind.format(charge.value_min)}–${kind.format(charge.value_max)})`, rangeLabel: `${kind.format(charge.value_min)}–${kind.format(charge.value_max)}`, type: "number", inputMode: "numeric", min: charge.value_min, max: charge.value_max, step: 1, placeholder: kind.placeholder };
+};
 export const MAX_TRACE_BATCH = 30;
 const NOTE_MAX_LENGTH = 1000;
 
@@ -87,37 +88,47 @@ export const provenanceFields = (codes) => [
 ];
 export const readProvenance = ({ reliability, source, occurred }) => ({ reliability, source: source || null, occurred: occurred ? fromWorldInput(occurred) : null });
 export function provenanceOf(details, codes) {
-  const reliability = details.reliability && (codes.get("reliability", details.reliability) ?? { label: details.reliability });
+  const reliability = details.reliability && codes.of("reliability", details.reliability);
   const occurred = details.occurred && (getWorldDateTimePresentation(details.occurred)?.label ?? details.occurred);
   return { reliability, meta: [occurred && `Happened ${occurred}`, details.source && `Source: ${details.source}`].filter(Boolean) };
 }
 
-const valueOf = (sanction) => SANCTION_VALUES.find((entry) => entry.sanction === sanction);
-
-export function sanctionsFor(method) {
-  const options = SANCTION_OPTIONS.filter(({ value }) => DIVE_SANCTIONS.includes(value) === (method === DEEP_DIVE));
-  return { options, values: SANCTION_VALUES.filter(({ sanction }) => options.some(({ value }) => value === sanction)) };
+export function describeSanction(sanction, details = {}, charges) {
+  const label = charges?.get(sanction)?.label ?? (sanction ? titleCase(sanction) : "Sanction");
+  const key = VALUE_FIELDS.find((name) => details[name] != null && details[name] !== "");
+  return key ? `${label} · ${VALUE_KINDS[key].describe(details[key])}` : label;
 }
 
-export function describeSanction(sanction, details) {
-  const { describe, field } = valueOf(sanction) ?? {};
-  const label = SANCTIONS[sanction] ?? "Sanction";
-  return details[field?.name] ? `${label} · ${describe(details[field.name])}` : label;
+export function createChargeBook(rows = []) {
+  const list = [...rows].sort(bySortOrder).map((row) => ({ ...row, field: row.value_key ? valueField(row) : null }));
+  const get = (code) => list.find((charge) => charge.code === code);
+  const forMethod = (method) => list.filter((charge) => !method || !charge.method || charge.method === method);
+  const book = {
+    list,
+    get,
+    forMethod,
+    options: (method) => forMethod(method).map(({ code, label }) => ({ value: code, label })),
+    describe: (code, details) => describeSanction(code, details, book),
+    read: (values) => Object.fromEntries(VALUE_FIELDS.map((name) => [name, get(values.sanction)?.value_key === name ? Number(values[name]) : null])),
+    totals: (notes) => list.filter(({ field }) => field).map((charge) => {
+      const matching = notes.filter((note) => note.details.sanction === charge.code);
+      const sum = sumOf(matching, (note) => Number(note.details[charge.value_key]) || 0);
+      return { label: VALUE_KINDS[charge.value_key].total(charge), value: sum ? VALUE_KINDS[charge.value_key].describe(sum) : "—", meta: matching.length ? plural(matching.length, charge.label.toLowerCase()) : "" };
+    }),
+    validate({ sanction, reason, ...values }) {
+      if (!sanction) return null;
+      const charge = get(sanction);
+      if (!charge) return { field: "sanction", message: "Choose a listed sanction." };
+      const value = Number(values[charge.value_key]);
+      if (charge.field && !(Number.isInteger(value) && value >= charge.value_min && value <= charge.value_max)) return { field: charge.value_key, message: `Enter ${charge.field.label} as a whole number.` };
+      return !charge.reason_required || String(reason ?? "").trim() ? null : { field: "reason", message: "Write the reason for the sanction." };
+    }
+  };
+  return book;
 }
 
-export const sanctionTotals = (notes) => SANCTION_VALUES.map(({ sanction, total, describe, field }) => {
-  const matching = notes.filter((note) => note.details.sanction === sanction);
-  const sum = sumOf(matching, (note) => Number(note.details[field.name]) || 0);
-  return { label: total, value: sum ? describe(sum) : "—", meta: matching.length ? plural(matching.length, SANCTIONS[sanction].toLowerCase()) : "" };
-});
-
-export const readSanctionValues = (values) => Object.fromEntries(SANCTION_VALUES.map(({ sanction, field: { name } }) => [name, sanction === values.sanction ? Number(values[name]) : null]));
-
-export function validateSanction({ sanction, reason, ...values }) {
-  if (!sanction) return null;
-  if (!SANCTIONS[sanction]) return { field: "sanction", message: "Choose a listed sanction." };
-  const { field } = valueOf(sanction) ?? {};
-  const value = Number(values[field?.name]);
-  if (field && !(Number.isInteger(value) && value >= field.min && value <= field.max)) return { field: field.name, message: `Enter ${field.label} as a whole number.` };
-  return DIVE_SANCTIONS.includes(sanction) || String(reason ?? "").trim() ? null : { field: "reason", message: "Write the reason for the sanction." };
-}
+const UNKNOWN_AFFILIATIONS = new Set(["", "unknown", "unk", "unkown", "none", "n/a"]);
+export const isKnownAffiliation = (value) => !UNKNOWN_AFFILIATIONS.has(foldText(value).replace(/\?$/, ""));
+const TRACE_PREFIX = /^Trace recorded \(\+\d+\)\.?\s*/i;
+export const traceText = (note) => note.text.replace(TRACE_PREFIX, "");
+export const traceBody = (note) => traceText(note) || "No notes recorded with this trace.";

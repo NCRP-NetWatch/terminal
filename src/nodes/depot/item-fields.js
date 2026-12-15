@@ -1,9 +1,8 @@
 import { cell, compose, element, itemVisual, linkButton } from "../../ui/dom.js";
-import { clipText, titleCase, toOptions } from "../../rules/format.js";
+import { NONE, clipText, titleCase, toOptions } from "../../rules/format.js";
 import { ARMORY_CATEGORIES, categoryIcon, itemImageOf, describeOrder, modelKey, rankLimitLabel, sectionOf, unitState, withSerial } from "../../rules/armory.js";
 import { codexOptions } from "../../rules/codex.js";
 
-const NONE = { value: "", label: "None" };
 const PLACES = { armory: "the Armory", daemons: "Daemons", garage: "the Garage" };
 export const NOTES_FIELD = { name: "notes", label: "Notes", type: "textarea", rows: 2, maxLength: 500 };
 

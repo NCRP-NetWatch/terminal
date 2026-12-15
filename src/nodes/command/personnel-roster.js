@@ -1,8 +1,8 @@
 import { button, cell, element, flagSpec, flagTags, keyList, linkButton, part, tag, writeTo } from "../../ui/dom.js";
 import { createControl } from "../../ui/fields.js";
 import { attempt } from "../../ui/forms.js";
-import { RELOAD_FAILED, reloaded } from "../../db.js";
-import { agentLabel, asOptions, formatList, personLabel, plural } from "../../rules/format.js";
+import { RELOAD_FAILED, reloadIfRefused, reloaded } from "../../db.js";
+import { agentLabel, asOptions, formatList, personLabel, plural, titleCase } from "../../rules/format.js";
 
 const EMPTY_FLAG = "—";
 const CHANGES = { RANK: { title: "RANK CHANGE", empty: "Unassigned" }, FLAGS: { title: "FLAG CHANGE", empty: EMPTY_FLAG }, NAME: { title: "NAME CHANGE", empty: EMPTY_FLAG }, TITLE: { title: "TITLE CHANGE", empty: EMPTY_FLAG }, STATUS: { title: "STATUS CHANGE", empty: EMPTY_FLAG } };
@@ -15,6 +15,8 @@ export function createPersonnelRoster({ rootEl, dialog, rpc, getAccess, args, ra
   let roster = [];
 
   const setStatus = writeTo(statusEl);
+  const reloadNote = async () => await reloaded(load) ? "" : ` ${RELOAD_FAILED}`;
+  const write = (name, values) => rpc(name, values).catch(reloadIfRefused(load));
   const displayName = (person) => personLabel(person.agent_name);
   const assignableFlags = (person) => person.flags.filter((flag) => getAccess().assignableFlags.includes(flag));
   const renderFlags = (flags) => cell(flags.length ? flagTags(flags) : EMPTY_FLAG);
@@ -23,7 +25,7 @@ export function createPersonnelRoster({ rootEl, dialog, rpc, getAccess, args, ra
     return holdings.length ? ` ${displayName(person)} still has ${formatList(holdings)}${suffix}.` : "";
   };
 
-  const choose = (person, name, values, empty) => createControl({ name, type: "select", className: "field-compact", options: [...asOptions(values), { value: "", label: empty }], value: person[name] ?? "" }, { label: `${name[0].toUpperCase()}${name.slice(1)} for ${displayName(person)}` });
+  const choose = (person, name, values, empty) => createControl({ name, type: "select", className: "field-compact", options: [...asOptions(values), { value: "", label: empty }], value: person[name] ?? "" }, { label: `${titleCase(name)} for ${displayName(person)}` });
 
   function render() {
     bodyEl.replaceChildren(...roster.map((person) => {
@@ -78,10 +80,9 @@ export function createPersonnelRoster({ rootEl, dialog, rpc, getAccess, args, ra
   }
 
   async function saveStatus(person) {
-    const data = await rpc("set_active", { p_target_user_id: person.user_id, p_active: !person.active });
+    const data = await write("set_active", { p_target_user_id: person.user_id, p_active: !person.active });
     dialog.close();
-    const fresh = await reloaded(load);
-    setStatus(`${displayName(person)} ${person.active ? "set inactive" : "reactivated"}.${holdingsNote(person, data)}${fresh ? "" : ` ${RELOAD_FAILED}`}`);
+    setStatus(`${displayName(person)} ${person.active ? "set inactive" : "reactivated"}.${holdingsNote(person, data)}${await reloadNote()}`);
   }
 
   async function saveRecord(person, { agent_name: name, flags }) {
@@ -93,15 +94,13 @@ export function createPersonnelRoster({ rootEl, dialog, rpc, getAccess, args, ra
     const saved = [];
     let failure;
     try {
-      for (const [name, args, label] of changes) await rpc(name, args).then(() => saved.push(label));
+      for (const [name, args, label] of changes) await write(name, args).then(() => saved.push(label));
     } catch (error) {
       if (!saved.length) throw error;
       failure = error;
     }
     dialog.close();
-    const fresh = await reloaded(load);
-    const summary = saved.join(" and ");
-    setStatus(`${summary[0].toUpperCase()}${summary.slice(1)} for ${displayName({ agent_name: name || person.agent_name })}.${failure ? ` Could not save the rest: ${failure.message}` : ""}${fresh ? "" : ` ${RELOAD_FAILED}`}`);
+    setStatus(`${titleCase(saved.join(" and "))} for ${displayName({ agent_name: name || person.agent_name })}.${failure ? ` Could not save the rest: ${failure.message}` : ""}${await reloadNote()}`);
   }
 
   async function saveRank(person, selects, saveButton) {
@@ -109,11 +108,10 @@ export function createPersonnelRoster({ rootEl, dialog, rpc, getAccess, args, ra
     const sameRank = newRank === (person.rank ?? "");
     if (sameRank && newTitle === (person.title ?? "")) return setStatus("No rank change to save.");
 
-    const saved = await attempt([saveButton, ...selects], setStatus, `Saving rank for ${displayName(person)}…`, "Could not update the rank.", () => rpc("set_rank", { p_target_user_id: person.user_id, p_rank: newRank || null, ...(titles && { p_title: newTitle || null }) }));
+    const saved = await attempt([saveButton, ...selects], setStatus, `Saving rank for ${displayName(person)}…`, "Could not update the rank.", () => write("set_rank", { p_target_user_id: person.user_id, p_rank: newRank || null, ...(titles && { p_title: newTitle || null }) }));
     if (!saved) return;
-    const fresh = await reloaded(load);
     const reminder = holdingsNote(person, saved.result, newRank && person.active ? " the new rank does not allow" : "");
-    setStatus(`${sameRank ? "Title updated" : `Rank ${newRank ? "updated" : "cleared"}`}.${reminder}${fresh ? "" : ` ${RELOAD_FAILED}`}`);
+    setStatus(`${sameRank ? "Title updated" : `Rank ${newRank ? "updated" : "cleared"}`}.${reminder}${await reloadNote()}`);
   }
 
   return {

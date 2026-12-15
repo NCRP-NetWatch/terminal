@@ -1,4 +1,4 @@
-import { actionBar, codedPick, compose, element, listOr, part, readout, sheetHead, stage, tagList } from "../../ui/dom.js";
+import { actionBar, blockHeading, codedPick, compose, element, listOr, part, readout, sheetHead, stage, tagList } from "../../ui/dom.js";
 import { createPicker } from "../../ui/navigation.js";
 import { rail } from "../../ui/rails.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
@@ -52,7 +52,7 @@ export function createOrdersSection(context) {
     if (!order) return;
     const open = isOpen(order);
     const { label, tone, outcome } = STATUS[order.status];
-    const block = (heading, ...content) => [element("h4", "block-heading", heading), ...content];
+    const block = (heading, ...content) => [blockHeading(heading), ...content];
     const several = order.units.length > 1;
     const item = data.items.find((entry) => entry.id === order.item_id);
     const reopens = isBuild(order) ? order.status === "CANCELLED" : item;

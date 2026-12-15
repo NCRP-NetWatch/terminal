@@ -31,14 +31,12 @@ export function createWellhouse({ rootEl, navEl, dialog, rpc, getAccess, can, cl
   return {
     setData({ breachRows, agentRows, items, daemonRows }) {
       Object.assign(data, { items: prepareItems(items, [], []), daemons: daemonRows, codex: getCodex(), control: can("armory.control"), notice: "" });
-      recorder.refresh();
       breaches.setData(breachRows, agentRows);
       codex.setData();
       daemons.render();
     },
     reset() {
       Object.assign(data, EMPTY, { codex: getCodex() });
-      recorder.clear();
       breaches.reset();
       codex.reset();
       daemons.reset();

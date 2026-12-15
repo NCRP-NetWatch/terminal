@@ -3,9 +3,9 @@ import { createPicker } from "../../ui/navigation.js";
 import { editTabs, notesList } from "../../ui/dialog.js";
 import { removalForm } from "../../ui/forms.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
-import { agentLabel, noneShown, textMatcher } from "../../rules/format.js";
+import { agentLabel, codedTitle, groupByChoice, noneShown, textMatcher } from "../../rules/format.js";
 import { TIP, caseCode, memoCode as codeOf } from "../../rules/cases.js";
-import { renderMarkdown } from "../academy/markdown.js";
+import { renderMarkdown } from "../../ui/markdown.js";
 
 const LOADING = "Loading memoranda…";
 const MEMO = "MEMO";
@@ -18,10 +18,11 @@ export function createMemoranda({ rootEl, dialog, can, clearance, getAccess, get
   const listEl = part(rootEl, "list");
   const detailEl = part(rootEl, "detail");
   const kicker = kickerOf(rootEl);
+  const openForm = dialog.formIn(kicker);
   const say = writeTo(part(rootEl, "status"));
   const picker = createPicker({ keyOf: (memo) => memo.id, onPick: renderMemo });
-  const statusOf = (code) => getCodes().get("memo_status", code) ?? { label: code };
-  const kindOf = (code) => getCodes().get("memo_kind", code) ?? { label: code };
+  const statusOf = (code) => getCodes().of("memo_status", code);
+  const kindOf = (code) => getCodes().of("memo_kind", code);
   let memos = [];
   let notice = LOADING;
 
@@ -51,23 +52,19 @@ export function createMemoranda({ rootEl, dialog, can, clearance, getAccess, get
     dialog.open({
       kicker,
       title: memoCode(memo),
-      blocks: [editTabs("memo", "Memo", memoForm(memo), dialog.form({ ...removalForm("memo", "the Callbox"), run: () => write("callbox_memo_remove", { p_id: memo.id, p_seen: memo.updated_at }) }))]
+      blocks: [editTabs("memo", "Memo", memoForm(memo), dialog.form(removalForm("memo", "the Callbox", () => write("callbox_memo_remove", { p_id: memo.id, p_seen: memo.updated_at }))))]
     });
   }
 
   function openReply(memo) {
     const manage = can("callbox.manage");
-    dialog.open({
-      kicker,
-      title: memoCode(memo),
-      blocks: [dialog.form({
-        submitLabel: manage ? "Save" : "Send reply",
-        fields: [
-          ...(manage ? [{ name: "status", label: "Status", type: "select", value: memo.status, options: getCodes().list("memo_status") }] : []),
-          { name: "text", label: "Reply", type: "textarea", rows: 5, maxLength: 1000, required: !manage }
-        ],
-        run: ({ text, status }) => write("callbox_memo_reply", { p_id: memo.id, p_text: text, p_status: status ?? null })
-      })]
+    openForm(memoCode(memo), {
+      submitLabel: manage ? "Save" : "Send reply",
+      fields: [
+        ...(manage ? [{ name: "status", label: "Status", type: "select", value: memo.status, options: getCodes().list("memo_status") }] : []),
+        { name: "text", label: "Reply", type: "textarea", rows: 5, maxLength: 1000, required: !manage }
+      ],
+      run: ({ text, status }) => write("callbox_memo_reply", { p_id: memo.id, p_text: text, p_status: status ?? null })
     });
   }
 
@@ -87,7 +84,7 @@ export function createMemoranda({ rootEl, dialog, can, clearance, getAccess, get
         { term: "Reference", description: memoCode(memo) },
         { term: "Type", description: tag(kindOf(memo.kind)) },
         { term: "Status", description: statusTag(memo.status) },
-        ...(memo.case ? [{ term: "NetWatch case", description: `${caseCode(memo.case.id)} · ${memo.case.title}` }] : []),
+        ...(memo.case ? [{ term: "NetWatch case", description: codedTitle(memo.case, caseCode(memo.case.id)) }] : []),
         { term: "Distribution", description: marking(clearance(memo.required_capability)) },
         { term: "From", description: [agentLabel(memo.filer_name), memo.filer_rank].filter(Boolean).join(", ") },
         { term: "Filed", description: getWorldDateLabel(memo.created_at) }
@@ -108,7 +105,7 @@ export function createMemoranda({ rootEl, dialog, can, clearance, getAccess, get
     const matches = textMatcher(searchEl.value);
     const shown = memos.filter((memo) => matches([memoCode(memo), memo.subject, memo.body, memo.filer_name, statusOf(memo.status).label, kindOf(memo.kind).label, memo.case && caseCode(memo.case.id)]));
     picker.drawList(listEl, {
-      groups: getCodes().list("memo_status").map(({ value, label }) => ({ label, rows: shown.filter((memo) => memo.status === value) })).filter(({ rows }) => rows.length),
+      groups: groupByChoice(getCodes().list("memo_status"), shown),
       entry: memoEntry,
       emptyText: noneShown("memoranda", memos.length, notice)
     });

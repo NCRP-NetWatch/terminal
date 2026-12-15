@@ -1,4 +1,4 @@
-import { element } from "../../ui/dom.js";
+import { element } from "./dom.js";
 
 const INLINE_TOKEN = /(`[^`]+`|\*\*.+?\*\*|\*[^*]+\*)/g;
 const HEADING = /^(#{1,6})\s+(.+)$/;

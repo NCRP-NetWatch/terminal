@@ -426,6 +426,67 @@ def callbox(b):
     )
 
 
+def grille(b, *spans, pitch=4.5, color=TEAL, width=1.4):
+    along = lambda a, c, t: tuple(p + (q - p) * t for p, q in zip(a, c))
+    rails = ""
+    for a, c, z0, z1 in spans:
+        k = max(1, int(max(abs(q - p) for p, q in zip(a, c)) // pitch))
+        rails += "".join(b.line((*along(a, c, (i + 0.5) / k), z0 + 1), (*along(a, c, (i + 0.5) / k), z1 - 1)) for i in range(k))
+    return fill("".join(b.wall(a, c, z0, z1) for a, c, z0, z1 in spans)) + stroke(rails, color, width, ' opacity="0.8"')
+
+
+def bridewell(b):
+    block, port, ops = b.box(-14, 36, -50, 50, 0, 44), b.box(-38, -14, -26, 26, 0, 28), b.box(2, 30, 16, 44, 44, 64)
+    west, south = b.facing(dark, bright)
+    pad = B(*b.spot(16, 30), b.s)
+    rim, deck = tier(pad, 12, 64, 66, DEEP, 4)
+    return (
+        footing(b, 42, 56),
+        solid(block),
+        grille(b, *strip(-14, 36, -50, 50, 29, 36), *strip(-14, 36, -50, 50, 12, 19)),
+        *(f(d) for f, d in zip((west, south), bands(b, -14, 36, -50, 50, (24, 40)))),
+        scan(block["hull"]),
+        solid(ops),
+        windows(b, *strip(2, 30, 16, 44, 52, 58)),
+        scan(ops["hull"]),
+        rim, deck,
+        stroke(route(*octagon(pad, 8.5, 66.2), close=True), CYAN, 1.4, ' stroke-dasharray="4 3"'),
+        stroke(pad.line((-4, 0, 66.2), (4, 0, 66.2)) + pad.line((0, -4, 66.2), (0, 4, 66.2)), GLINT, 1.6),
+        scan(rim),
+        solid(port),
+        grille(b, ((-38, 18), (-38, -18), 0, 20), pitch=4, color=GLINT, width=1.8),
+        stroke(b.line((-38, 18, 0), (-38, 18, 20), (-38, -18, 20), (-38, -18, 0)), GLINT, 1.8),
+        stroke(b.line((-38, 17, 1), (-38, -17, 1)), CYAN, 2.4, ' stroke-dasharray="4 3"'),
+        path(b.wall((-38, 18), (-38, -18), 22, 25), f'fill="{BULB}" stroke="{OUT}" stroke-width="1.2"'),
+        south(b.line((-36, -26, 24), (-16, -26, 24)) + b.line((-36, -26, 12), (-16, -26, 12))),
+        scan(port["hull"]),
+    )
+
+
+def collator(b, levels=((10, -2), (22, 2), (34, -2), (46, 2))):
+    base = b.box(-14, 14, -14, 14, 0, 10)
+    stack = [part for z, o in levels for part in ((b.box(-16, 16, o - 16, o + 16, z, z + 3), ""), (b.box(-11, 11, -11, 11, z + 3, z + 12), windows(b, *strip(-11, 11, -11, 11, z + 5, z + 10))))][:-1]
+    feed = b.box(-3, 3, -8, 8, 49, 52)
+    sheet = b.wall((0, 7), (0, -7), 51, 69)
+    west, south = b.facing(dark, bright)
+    return (
+        footing(b, 18, 18),
+        solid(base),
+        door(b, -14, 4, 8, 1.4, 1),
+        scan(base["hull"]),
+        outline("".join(box["hull"] for box, _ in stack)),
+        *(inked(faces(box)) + glass + scan(box["hull"]) for box, glass in stack),
+        west("".join(b.line((-16, o + 16, z + 1.5), (-16, o - 16, z + 1.5)) for z, o in levels), 1.6),
+        south("".join(b.line((-16, o - 16, z + 1.5), (16, o - 16, z + 1.5)) for z, o in levels), 1.4),
+        solid(feed, edge=4),
+        fill(b.poly((-1, -6.5, 52), (-1, 6.5, 52), (1, 6.5, 52), (1, -6.5, 52))),
+        path(sheet, f'fill="{CYAN}" fill-opacity="0.16" stroke="{OUT}" stroke-width="3.4"'),
+        path(sheet, f'fill="url(#nodeScan)" stroke="{GLINT}" stroke-width="1.6"'),
+        stroke(b.line((0, 5, 65), (0, 0, 65)), GLINT, 2.4),
+        stroke("".join(b.line((0, 5, z), (0, -5 + 4 * (z < 57), z)) for z in (55, 58, 61)), GLINT, 1.2, ' opacity="0.8"'),
+    )
+
+
 def hexes(x, y, r):
     cell = lambda cx, cy: trace(((cx + r * math.sin(a), cy - r * math.cos(a)) for a in (math.radians(60 * i) for i in range(6))), True)
     w = r * math.sqrt(3) / 2
@@ -636,11 +697,12 @@ def row(*plots):
         edge[side] += h
 
 
-ANNEXES = (("wellhouse", wellhouse, "watchtower", (24, 24)), ("callbox", callbox, "command", (11, 11)))
-ROOM = {host: sum(size) / 2 + GAP / 2 for _, _, host, size in ANNEXES}
+ANNEXES = (("wellhouse", wellhouse, "watchtower", (24, 24)), ("callbox", callbox, "command", (11, 11)), ("collator", collator, "command", (18, 18)))
+ROOM = {host: sum(sum(size) / 2 + GAP / 2 for *_, near, size in ANNEXES if near == host) for _, _, host, _ in ANNEXES}
 NODES = list(row(*(site(*plot) for plot in (
     ("watchtower", watchtower, 0, (68, 68), 0.5),
     ("academy", academy, 0, (40, 40), 1.1, "u", 1.48),
+    ("bridewell", bridewell, 0, (42, 56)),
     ("command", command, 1, (44, 44)),
     ("depot", depot, 1, (58, 37), 0.96, "v"),
 ))))
@@ -666,15 +728,16 @@ def lanes():
 LANES = dict(lanes())
 
 
-def annex(node, draw, host, size):
+def annex(node, draw, host, size, before):
     side, deep, b = HOST[host]
     h, (su, sv) = sum(size) / 2, flip(side, stub(side, deep, b))
-    w = ground((su - sv) / 2 + h + 14, D0 - VERGE - h - 14)
-    own = [flip(side, (w[0] - 2 * h - 28, w[1])), flip(side, w)]
+    r = h + 14 + before
+    w = ground((su - sv) / 2 + r, max(D0 - VERGE - before - r, BACK + h))
+    own = [flip(side, (w[0] - 2 * r, w[1])), flip(side, w)]
     return node, draw, side, B(*flip(side, w), 1, bool(side)), own, [*LANES[host], *own]
 
 
-SUBNODES = [annex(*spec) for spec in ANNEXES]
+SUBNODES = [annex(*spec, sum(sum(size) for *_, near, size in ANNEXES[:i] if near == spec[2])) for i, spec in enumerate(ANNEXES)]
 SITES = [(node, draw, side, b) for node, draw, side, _, _, b in NODES] + [(node, draw, side, b) for node, draw, side, b, *_ in SUBNODES]
 WELL = next(b for node, _, _, b, *_ in SUBNODES if node == "wellhouse")
 WALKS = [[(b.cu, b.cv), s := stub(side, deep, b), drop(s, D0 + 1)] for _, _, side, deep, _, b in NODES]

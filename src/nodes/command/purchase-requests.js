@@ -2,7 +2,7 @@ import { button, cell, element, fillRows, writeTo } from "../../ui/dom.js";
 import { createControl } from "../../ui/fields.js";
 import { attempt } from "../../ui/forms.js";
 import { decisionCell, isPending, reviewCell, submittedCell } from "../../ui/requests.js";
-import { RELOAD_FAILED, reloaded, unwrap } from "../../db.js";
+import { RELOAD_FAILED, reloadIfRefused, reloaded, unwrap } from "../../db.js";
 import { formatCents, personLabel } from "../../rules/format.js";
 
 const ACTION_NAMES = { ENCUMBRANCE: "Hold funds", PURCHASE: "Record paid purchase" };
@@ -53,13 +53,13 @@ export function createPurchaseRequests({ bodyEl, messageEl, getSupabaseClient, r
 
   async function review(request, decision, noteInput, decisionButton) {
     const approved = decision === "APPROVED";
-    if (!await attempt([decisionButton], say, approved ? "Approving budget request…" : "Rejecting budget request…", `Could not ${approved ? "approve" : "reject"} the budget request.`, () => rpc("review_command_purchase_request", { p_request_id: request.id, p_decision: decision, p_note: noteInput.value.trim() || null }))) return;
+    if (!await attempt([decisionButton], say, approved ? "Approving budget request…" : "Rejecting budget request…", `Could not ${approved ? "approve" : "reject"} the budget request.`, () => rpc("review_command_purchase_request", { p_request_id: request.id, p_decision: decision, p_note: noteInput.value.trim() || null }).catch(reloadIfRefused(load)))) return;
     if (!await reloaded(load, approved && reloadBudget)) return say(RELOAD_FAILED);
     say(approved ? `Budget request ${request.purchase_id} approved and posted.` : `Budget request ${request.purchase_id} rejected.`);
   }
 
   async function withdrawRequest(request, withdrawButton) {
-    if (!await attempt([withdrawButton], say, "Withdrawing budget request…", "Could not withdraw the budget request.", () => rpc("withdraw_command_purchase_request", { p_request_id: request.id }))) return;
+    if (!await attempt([withdrawButton], say, "Withdrawing budget request…", "Could not withdraw the budget request.", () => rpc("withdraw_command_purchase_request", { p_request_id: request.id }).catch(reloadIfRefused(load)))) return;
     say(await reloaded(load) ? `Budget request ${request.purchase_id} withdrawn.` : RELOAD_FAILED);
   }
 

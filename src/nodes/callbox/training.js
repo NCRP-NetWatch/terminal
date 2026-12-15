@@ -37,7 +37,7 @@ export function createTraining({ rootEl, dialog, can, clearance, getAccess, read
     dialog.open({
       kicker,
       title: shift.topic,
-      blocks: [editTabs("shift", "Shift", shiftForm(shift), dialog.form({ ...removalForm("shift", "the training schedule"), run: () => write("callbox_shift_remove", { p_id: shift.id, p_seen: shift.updated_at }) }))]
+      blocks: [editTabs("shift", "Shift", shiftForm(shift), dialog.form(removalForm("shift", "the training schedule", () => write("callbox_shift_remove", { p_id: shift.id, p_seen: shift.updated_at }))))]
     });
   }
 

@@ -1,5 +1,5 @@
 import { getWorldStampPresentation } from "../rules/dates.js";
-import { actionBar, button, classify, compose, element, linkButton, part, statList, tagList, timeTag, toned } from "./dom.js";
+import { actionBar, button, classify, compose, element, linkButton, part, statList, tagList, tagsOr, timeTag, toned } from "./dom.js";
 import { renderForm } from "./forms.js";
 import { prose } from "./markdown.js";
 
@@ -38,6 +38,7 @@ const BLOCK_RENDERERS = {
     }
     return list;
   },
+  tags: (block) => tagsOr(block.tags, block.emptyText),
   form: renderForm,
   actions: (block) => actionBar(block.actions)[0],
   tabs(block, state) {

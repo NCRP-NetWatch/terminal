@@ -3,6 +3,7 @@ import { NODES, NO_ACCESS, hostOf, loadAccess } from "./access.js";
 import { unwrap } from "./db.js";
 import { createAnnouncements } from "./announcements.js";
 import { createHome } from "./home.js";
+import { createRoster } from "./roster.js";
 import { createDialog } from "./ui/dialog.js";
 import { part, writeTo } from "./ui/dom.js";
 import { renderNavButtons } from "./ui/navigation.js";
@@ -88,6 +89,8 @@ for (const { controller } of Object.values(nodes)) controller.connect?.();
 const controllerOf = (nodeId) => nodeId === hostOf(nodeId) ? nodes[nodeId].controller : nodes[hostOf(nodeId)].controller.subnodes[nodeId];
 const home = createHome({ viewEl: homeViewEl, getAccess: nodeContext.getAccess, getController: controllerOf, openNode: (...target) => void renderNode(...target), loadNode: (nodeId) => void loadHomeNode(nodeId) });
 const announcements = createAnnouncements({ ...nodeContext, rootEl: part(homeViewEl, "announcements") });
+const roster = createRoster(nodeContext);
+const rosterButton = part(homeViewEl, "roster");
 const loadedAt = new Map();
 const loading = new Map();
 let activeUserId;
@@ -145,6 +148,7 @@ function showHome() {
   hideNodes();
   for (const navEl of [subNavEl, subnodeNavEl]) navEl.replaceChildren();
   home.show();
+  rosterButton.hidden = !access.can("roster.view");
   announcements.render();
   refreshHome();
 }
@@ -354,6 +358,7 @@ async function init() {
   signInBtn.addEventListener("click", () => void signInWithDiscord());
   for (const signOutButton of [authSignOutBtn, ...terminalAppEl.querySelectorAll(".disconnect")]) signOutButton.addEventListener("click", () => void signOut());
   for (const fullscreenButton of fullscreenButtons) fullscreenButton.addEventListener("click", toggleFullscreen);
+  rosterButton.addEventListener("click", () => void roster.open(rosterButton));
   document.addEventListener("fullscreenchange", syncFullscreen);
   syncFullscreen();
   subNavEl.addEventListener("click", refreshIfStale);

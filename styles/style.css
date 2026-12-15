@@ -238,7 +238,7 @@ button[data-icon] { justify-content: center; }
 .auth-signout { justify-self: center; color: var(--muted); }
 .notes-marker { display: inline-block; margin-left: var(--sp-1); color: var(--warning); font-weight: 800; }
 
-:is(.node-nav, .sub-nav) button, .notes-tab, .disconnect, .fullscreen { font-size: var(--type-meta); }
+:is(.node-nav, .sub-nav) button, .notes-tab, .disconnect, .fullscreen, .ncfo_roster { font-size: var(--type-meta); }
 :is(.node-nav, .sub-nav) button, .notes-tab { min-height: var(--control-h-sm); padding: var(--sp-1) var(--sp-3); border-color: transparent; border-bottom-color: var(--rule); background: transparent; color: var(--muted); }
 :is(.node-nav, .sub-nav) button:hover:not(.active, :disabled), .notes-tab:hover:not([aria-selected="true"]) { border-bottom-color: var(--blue); background: var(--tint); color: var(--text); }
 :is(.node-nav, .sub-nav) button.active, .notes-tab[aria-selected="true"] { border-bottom-color: var(--line); background: linear-gradient(var(--blue-hi), var(--blue-hi)) center bottom / calc(100% - 2 * var(--sp-3)) 2px no-repeat, var(--tint); color: var(--blue-hi); }
@@ -320,8 +320,8 @@ td textarea { min-height: calc(var(--control-h) + var(--sp-3)); }
 .sub-nav { flex: 0 0 auto; }
 .node-nav button { flex: 1 0 auto; min-width: 112px; min-height: var(--control-h); }
 .disconnect { flex: 0 0 auto; min-width: 96px; }
-:is(.terminal-primary-row, .bulletin .count-line) > .fullscreen { --icon-size: 1lh; flex: 0 0 auto; padding-inline: var(--sp-1); }
-:is(.disconnect, .fullscreen):not(:hover, :active, [aria-pressed="true"]) { color: var(--muted); }
+:is(.terminal-primary-row, .bulletin .count-line) > :is(.fullscreen, .ncfo_roster) { --icon-size: 1lh; flex: 0 0 auto; padding-inline: var(--sp-1); }
+:is(.disconnect, .fullscreen, .ncfo_roster):not(:hover, :active, [aria-pressed="true"]) { color: var(--muted); }
 
 .node-title { position: relative; padding-left: var(--sp-3); font-size: var(--type-lead); line-height: var(--lh-tight); }
 .node-title::before { position: absolute; top: 1px; bottom: 0; left: 0; width: 3px; background: var(--blue); content: ""; }

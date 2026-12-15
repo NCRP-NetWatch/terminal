@@ -32,7 +32,7 @@ export function createCharges({ rootEl, dialog, can, text, write, wt, raw, optio
     const charges = wt().getCharges();
     const methods = options("method");
     countStrip(charges.list.map((charge) => [charge.label, formatCount(raw().charge_counts[charge.code] ?? 0)]), part(rootEl, "stats"));
-    listEl.replaceChildren(...methods.map(({ value, label }) => compose("section", "panel stack", heading(label.toUpperCase()), keyList(element("dl"), charges.list.filter((charge) => charge.method === value || !charge.method).map(chargeItem)))));
+    listEl.replaceChildren(...methods.map(({ value, label }) => compose("section", "panel stack", heading(label.toUpperCase()), keyList(element("dl", "key-list"), charges.list.filter((charge) => charge.method === value || !charge.method).map(chargeItem)))));
     wt().renderStatusKey(keyEl);
   }
 

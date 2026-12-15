@@ -693,7 +693,7 @@ def row(*plots):
     edge = [REACH, REACH]
     for node, draw, side, deep, h, s, mirror, tall in plots:
         edge[side] += GAP + ROOM.get(node, 0) + h
-        yield node, draw, side, deep, h, B(*ground((2 * side - 1) * edge[side], BACK + h), s, mirror, tall)
+        if draw: yield node, draw, side, deep, h, B(*ground((2 * side - 1) * edge[side], BACK + h), s, mirror, tall)
         edge[side] += h
 
 
@@ -701,6 +701,7 @@ ANNEXES = (("wellhouse", wellhouse, "watchtower", (24, 24)), ("callbox", callbox
 ROOM = {host: sum(sum(size) / 2 + GAP / 2 for *_, near, size in ANNEXES if near == host) for _, _, host, _ in ANNEXES}
 NODES = list(row(*(site(*plot) for plot in (
     ("watchtower", watchtower, 0, (68, 68), 0.5),
+    ("", None, 0, (40, 40), 1.1),
     ("bridewell", bridewell, 0, (42, 56)),
     ("command", command, 1, (44, 44)),
     ("depot", depot, 1, (58, 37), 0.96, "v"),

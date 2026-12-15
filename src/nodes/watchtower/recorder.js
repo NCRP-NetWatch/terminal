@@ -26,7 +26,7 @@ function describeResults(results) {
   ];
   for (const result of results) {
     if (result.statusResult === "kept") lines.push(`Row ${result.row} (${result.name}): status stays ${result.status}; ${result.requestedStatus} needs the rank that set it or higher.`);
-    if (result.affiliationResult === "kept") lines.push(`Row ${result.row} (${result.name}): affiliation stays ${result.affiliation}; an INVESTIGATIONS flag holder can change it from the target file.`);
+    if (result.affiliationResult === "kept") lines.push(`Row ${result.row} (${result.name}): affiliation stays ${result.affiliation}; a WATCHTOWER flag holder can change it from the target file.`);
   }
   return lines;
 }
@@ -43,7 +43,7 @@ export function createTraceRecorder({ rootEl, intro, submitLabel, method = null,
   const addButton = button("Add row");
   const submitBatchBtn = submitButton(submitLabel);
   const messageEl = statusLine();
-  const keyEl = element("dl");
+  const keyEl = element("dl", "key-list");
   const recorderFormEl = compose("form", "panel", tableWrap(columns.map(({ label }) => label), bodyEl), compose("div", "form-actions", countEl, compose("div", "button-row", button("Clear rows", () => table.reset()), addButton, submitBatchBtn)), messageEl);
   const say = writeTo(messageEl);
   countEl.setAttribute("aria-live", "polite");

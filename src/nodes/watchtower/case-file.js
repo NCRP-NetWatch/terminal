@@ -26,7 +26,7 @@ const noteTab = (actions) => formTab("note", "Add note", "Add note", { fields: [
 function referTab(row, grounds, actions) {
   const traces = row.traceNotes.toReversed().map((note) => ({ value: note.addedAt, label: [getWorldDateTimePresentation(note.addedAt)?.label ?? note.addedAt, excerpt(traceText(note) || "No notes", 60)].join(" · ") }));
   return formTab("refer", "Refer", "Refer for investigation", {
-    note: "Refers this target to INVESTIGATIONS flag holders under SOP D.2. Follow the referral under Cases.",
+    note: "Refers this target to WATCHTOWER flag holders under SOP D.2. Follow the referral under Cases.",
     fields: [
       { name: "trace", label: "Originating trace", type: "select", value: traces[0]?.value ?? "", options: [...traces, { value: "", label: "No single trace" }], wide: true },
       { name: "grounds", label: "Grounds (SOP D.2)", type: "checkboxes", options: grounds, required: true },

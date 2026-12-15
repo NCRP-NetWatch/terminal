@@ -17,6 +17,7 @@ function createAccess(record) {
   return Object.freeze({
     signature: JSON.stringify(record),
     userId: record.user_id,
+    active: record.active !== false,
     agentName: String(record.agent_name ?? "").trim(),
     rank: record.rank ?? null,
     rankKey: record.rank_key ?? null,

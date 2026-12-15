@@ -5,7 +5,7 @@ import { RELOAD_FAILED, reloaded } from "../../db.js";
 import { agentLabel, asOptions, formatList, personLabel, plural } from "../../rules/format.js";
 
 const EMPTY_FLAG = "—";
-const CHANGES = { RANK: { title: "RANK CHANGE", empty: "Unassigned" }, FLAGS: { title: "FLAG CHANGE", empty: EMPTY_FLAG }, NAME: { title: "NAME CHANGE", empty: EMPTY_FLAG }, TITLE: { title: "TITLE CHANGE", empty: EMPTY_FLAG } };
+const CHANGES = { RANK: { title: "RANK CHANGE", empty: "Unassigned" }, FLAGS: { title: "FLAG CHANGE", empty: EMPTY_FLAG }, NAME: { title: "NAME CHANGE", empty: EMPTY_FLAG }, TITLE: { title: "TITLE CHANGE", empty: EMPTY_FLAG }, STATUS: { title: "STATUS CHANGE", empty: EMPTY_FLAG } };
 const sameFlags = (a, b) => [...a].sort().join() === [...b].sort().join();
 
 export function createPersonnelRoster({ rootEl, dialog, rpc, getAccess, args, ranks = () => getAccess().assignableRanks, titles, kicker = "COMMAND // ACCESS LOG" }) {
@@ -18,6 +18,10 @@ export function createPersonnelRoster({ rootEl, dialog, rpc, getAccess, args, ra
   const displayName = (person) => personLabel(person.agent_name);
   const assignableFlags = (person) => person.flags.filter((flag) => getAccess().assignableFlags.includes(flag));
   const renderFlags = (flags) => cell(flags.length ? flagTags(flags) : EMPTY_FLAG);
+  const holdingsNote = (person, data, suffix = "") => {
+    const holdings = [[data?.armory_items, "issued item"], [data?.work_orders, "open work order"], [data?.armory_requests, "pending depot request"], [data?.pending_requests, "pending budget request"]].filter(([count]) => count > 0).map(([count, label]) => plural(count, label));
+    return holdings.length ? ` ${displayName(person)} still has ${formatList(holdings)}${suffix}.` : "";
+  };
 
   const choose = (person, name, values, empty) => createControl({ name, type: "select", className: "field-compact", options: [...asOptions(values), { value: "", label: empty }], value: person[name] ?? "" }, { label: `${name[0].toUpperCase()}${name.slice(1)} for ${displayName(person)}` });
 
@@ -25,6 +29,7 @@ export function createPersonnelRoster({ rootEl, dialog, rpc, getAccess, args, ra
     bodyEl.replaceChildren(...roster.map((person) => {
       const row = element("tr");
       const agentCell = cell(linkButton(displayName(person), `Access history for ${displayName(person)}`, () => void openHistory(person)));
+      if (!person.active) agentCell.append(" ", tag({ label: "INACTIVE", tone: "neutral" }));
       const rankCell = cell(person.can_change_rank ? undefined : person.rank || "Unassigned");
       const titleCells = titles ? [cell(person.can_change_rank ? undefined : person.title || EMPTY_FLAG)] : [];
       const actionCell = element("td");
@@ -65,14 +70,18 @@ export function createPersonnelRoster({ rootEl, dialog, rpc, getAccess, args, ra
         author: entry.actor_id ? agentLabel(entry.actor_name) : "Database (manual edit)"
       }))
     };
-    dialog.open({
-      kicker,
-      title: displayName(person),
-      blocks: fields.length ? [
-        { type: "form", heading: "Personnel record", submitLabel: "Save record", fields, onSubmit: (values) => saveRecord(person, values) },
-        { ...history, heading: "Access history" }
-      ] : [history]
-    });
+    const blocks = [
+      fields.length && { type: "form", heading: "Personnel record", submitLabel: "Save record", fields, onSubmit: (values) => saveRecord(person, values) },
+      person.can_set_status && { type: "form", heading: "Status", submitLabel: person.active ? "Set inactive" : "Reactivate", note: person.active ? `Set ${displayName(person)} inactive? They lose all Terminal access; rank and flags stay on record.` : `Reactivate ${displayName(person)}? Their rank and flags apply again.`, fields: [], onSubmit: () => saveStatus(person) }
+    ].filter(Boolean);
+    dialog.open({ kicker, title: displayName(person), blocks: [...blocks, { ...history, ...(blocks.length && { heading: "Access history" }) }] });
+  }
+
+  async function saveStatus(person) {
+    const data = await rpc("set_active", { p_target_user_id: person.user_id, p_active: !person.active });
+    dialog.close();
+    const fresh = await reloaded(load);
+    setStatus(`${displayName(person)} ${person.active ? "set inactive" : "reactivated"}.${holdingsNote(person, data)}${fresh ? "" : ` ${RELOAD_FAILED}`}`);
   }
 
   async function saveRecord(person, { agent_name: name, flags }) {
@@ -102,10 +111,8 @@ export function createPersonnelRoster({ rootEl, dialog, rpc, getAccess, args, ra
 
     const saved = await attempt([saveButton, ...selects], setStatus, `Saving rank for ${displayName(person)}…`, "Could not update the rank.", () => rpc("set_rank", { p_target_user_id: person.user_id, p_rank: newRank || null, ...(titles && { p_title: newTitle || null }) }));
     if (!saved) return;
-    const data = saved.result;
     const fresh = await reloaded(load);
-    const holdings = [[data?.armory_items, "issued item"], [data?.work_orders, "open work order"], [data?.armory_requests, "pending depot request"], [data?.pending_requests, "pending budget request"]].filter(([count]) => count > 0).map(([count, label]) => plural(count, label));
-    const reminder = holdings.length ? ` ${displayName(person)} still has ${formatList(holdings)}${newRank ? " the new rank does not allow" : ""}.` : "";
+    const reminder = holdingsNote(person, saved.result, newRank && person.active ? " the new rank does not allow" : "");
     setStatus(`${sameRank ? "Title updated" : `Rank ${newRank ? "updated" : "cleared"}`}.${reminder}${fresh ? "" : ` ${RELOAD_FAILED}`}`);
   }
 

@@ -231,6 +231,7 @@ async function activateSession(session) {
   access = sessionAccess;
   showTexts();
 
+  if (!access.active) return showAuthGate("Your personnel record is inactive. Contact an administrator.");
   if (!access.agentName) {
     if (!access.can("profile.rename")) return showAuthGate(READ_ONLY_RECORD);
     agentNameInputEl.value = "";

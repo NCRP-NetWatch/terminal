@@ -57,9 +57,12 @@ class B:
         self.cu, self.cv, self.s, self.mirror, self.z = cu, cv, s, mirror, s * tall
         self.sx = -1 if mirror else 1
 
-    def p(self, u, v, z=0):
+    def spot(self, u, v):
         u, v = (v, u) if self.mirror else (u, v)
-        return at(u * self.s + self.cu, v * self.s + self.cv, z * self.z)
+        return u * self.s + self.cu, v * self.s + self.cv
+
+    def p(self, u, v, z=0):
+        return at(*self.spot(u, v), z * self.z)
 
     def poly(self, *points):
         return trace((self.p(*q) for q in points), True)
@@ -179,9 +182,9 @@ def windows(b, *spans):
     return fill("".join(b.wall(a, c, z0, z1) for a, c, z0, z1 in spans)) + bright(lights, 1.6, ' stroke-dasharray="3 2"')
 
 
-def footing(b, ru, rv):
+def footing(b, ru, rv, half=False):
     depth = 8.6 / b.s
-    top = b.box(-ru, ru, -rv, rv, -depth, 0)["top"]
+    top = b.poly((-ru, rv, 0), (-ru, -rv, 0), (ru, -rv, 0)) if half else b.box(-ru, ru, -rv, rv, -depth, 0)["top"]
     side = b.poly((-ru, rv, 0), (-ru, -rv, 0), (ru, -rv, 0), (ru, -rv, -depth), (-ru, -rv, -depth), (-ru, rv, -depth))
     return inked(path(side, f'fill="{DEEP}"'), path(top, f'fill="{LEDGE}"'))
 
@@ -337,7 +340,7 @@ def watchtower(b):
     )
 
 
-RIM, ROOF, CURB_TOP, PYLON, BEAM, TANK = 11, 26, 29, 17, 66, (8, -36)
+RIM, ROOF, CURB_TOP, PYLON, BEAM, TANK = 11, 26, 29, 17, 66, (38, -10)
 
 
 def mouth(b, r=RIM, z=CURB_TOP):
@@ -362,10 +365,14 @@ def wellhouse(b, w=4):
     house, cap = b.box(-7, 7, -7, 7, BEAM + 7, BEAM + 19), b.box(-9, 9, -9, 9, BEAM + 19, BEAM + 22)
     mast, tip = b.mast(0, 0, BEAM + 22, 20, [(11, 5)])
     tu, tv = TANK
-    T = B(b.cu + tu * b.s, b.cv + tv * b.s, b.s)
+    T = B(*b.spot(tu, tv), b.s)
     tank = [tier(T, r, z0, z1, top, 0) for r, z0, z1, top in ((8, 0, 30, BLUSH), (6, 30, 34, LEDGE))]
     west, south = b.facing(dark, bright)
     return (
+        cable("".join(b.line((tu - 7, tv, z), (24, tv, z)) for z in (10, 20)), 6),
+        outline("".join(hull for hull, _ in tank)),
+        *(markup + scan(hull) for hull, markup in tank),
+        bright(T.line((-5.6, -5.6, 5), (-5.6, -5.6, 26)), 1.6, ' stroke-dasharray="3 2"'),
         solid(walls),
         door(b, -24, 6, 17),
         windows(b, ((-24, 20), (-24, 10), 10, 18), ((-24, -10), (-24, -20), 10, 18)),
@@ -387,10 +394,6 @@ def wellhouse(b, w=4):
         scan(house["hull"]),
         inked(faces(cap)), scan(cap["hull"]),
         antenna(mast, tip, 3),
-        cable("".join(b.line((tu, tv + 7, z), (tu, -24, z)) for z in (10, 20)), 6),
-        outline("".join(hull for hull, _ in tank)),
-        *(markup + scan(hull) for hull, markup in tank),
-        bright(T.line((-5.6, -5.6, 5), (-5.6, -5.6, 26)), 1.6, ' stroke-dasharray="3 2"'),
     )
 
 
@@ -437,8 +440,8 @@ def gatehouse(b, a=45, T=11, t=9, H=74, W=50, door=13, arch=28):
     ice = "".join(b.line(front(-door + 2, z), front(door - 2, z)) for z in (8, 15, 22))
     west, south = b.facing(dark, bright)
     parts = [
-        footing(b, PLAZA, PLAZA),
-        stroke(b.poly((-48, -48), (48, -48), (48, 48), (-48, 48)), CYAN, 1.6, ' stroke-dasharray="6 4" opacity="0.6"'),
+        footing(b, PLAZA, PLAZA, True),
+        stroke(b.poly((-48, 18), (-48, -48), (18, -48)), CYAN, 1.6, ' stroke-dasharray="6 4" opacity="0.6"'),
         outline(gate + "".join(hull for hull, _ in steps)),
         inked(faces_gate),
         path(passage, f'fill="{OUT}" stroke="{OUT}" stroke-width="2"'),
@@ -532,14 +535,17 @@ def cypress(spot, h=30, r=6):
     )
 
 
-def tuft(spot, h=10):
-    x, y = at(*spot)
-    blades = "".join(f"M{n(x)} {n(y)}Q{n(x + dx * 0.2)} {n(y - h * 0.6)} {n(x + dx)} {n(y - h + abs(dx) * 0.5)}" for dx in (-6, -3, 0, 3, 6))
-    return spot, (stroke(blades, OUT, 3, ' stroke-linecap="round"'), stroke(blades, "url(#nodeLit)", 1.2, ' stroke-linecap="round"'))
-
-
-def shrub(spot, r=5):
-    return tree(spot, r, r * 0.4)
+def hedge(a0, a1, d, z=7, t=6):
+    w, (b0, b1, f0, f1) = B(0, 0, 1), (ground(a, e) for e in (d - t, d) for a in (a0, a1))
+    front, top = w.poly((*f0, 0), (*f1, 0), (*f1, z), (*f0, z)), w.poly((*b0, z), (*b1, z), (*f1, z), (*f0, z))
+    crown, beads = w.line((*b0, z), (*b1, z)), ' stroke-linecap="round" stroke-dasharray="0 6"'
+    return ground((a0 + a1) / 2, d - t / 2), (
+        outline(w.poly((*f0, 0), (*f1, 0), (*f1, z), (*b1, z), (*b0, z), (*f0, z)), 5),
+        stroke(crown, OUT, 8, beads),
+        inked(path(front, 'fill="url(#nodeShade)"'), path(top, 'fill="url(#nodeLit)"')),
+        stroke(crown, "url(#nodeLit)", 5, beads),
+        scan(front),
+    )
 
 
 def planter(spot, r=7):
@@ -547,19 +553,9 @@ def planter(spot, r=7):
     return [(spot, (mass(box, edge=4, top=LEDGE),)), tree(spot)]
 
 
-def bollard(spot):
-    return lamp(spot, 9, r=2.8)
-
-
-def bed(side, t0, t1, o, gap=14, half=4):
-    (u0, v0), (u1, v1) = along(side, t1, o - half), along(side, t0, o + half)
-    box = B(0, 0, 1).box(u0, u1, v0, v1, 0, 1.5)
-    return [((u1, v1), (mass(box, edge=3, top=DEEP),)), *((tuft if k % 2 else bollard)(along(side, t, o)) for k, t in enumerate(range(t0 + gap // 2, t1 - 4, gap))), cypress(along(side, t1 + 8, o))]
-
-
 def data_wall(a, c, height=20, step=36):
     w = B(0, 0, 1)
-    span = abs(c[0] - a[0]) + abs(c[1] - a[1])
+    span = max(abs(c[0] - a[0]), abs(c[1] - a[1]))
     posts = [toward(a, c, d) for d in range(0, int(span), step)] + [c]
     panel = w.wall(a, c, 0, height)
     return (
@@ -602,40 +598,88 @@ def seal(cu, cv, r=44, k=0.14, rays=48):
     )
 
 
-GU, LANE, WALK, PLAZA = 250, 8, 6, 56
+GU, WALK, PLAZA = 250, 6, 56
 G = B(GU, GU)
 REACH = PLAZA * G.s
-HORIZON = at(GU + REACH, GU + REACH)[1] - 12
+HORIZON = at(GU, GU)[1] - 14
 CELL, FAR, WALL, FADE = 2 * REACH / 3, 2400, 320, 300
-ROAD, SLOTS = 2 * LANE, (180, 330, 480)
-CURB = 2 - ROAD - WALK
-WELLSPOT, SQUARE, VERGE = 41, 62, -ROAD - 10
-CALLSPOT = (-66, 118)
+GAP, BACK, VERGE, ROAD, STUB, SEAL, LAWN = 20, 4, 12, 36, 6, 44, 320
 
 
 def flip(side, point):
     return point[::-1] if side else point
 
 
-def along(side, t, off=0):
-    return flip(side, (GU - REACH - t, GU + off))
+def ground(a, d):
+    return GU + a - d, GU - a - d
 
 
-def site(node, draw, side, slot, size, s=0.96, front="u", tall=1):
-    depth, span = (r * s for r in (size if front == "u" else size[::-1]))
-    return node, draw, side, slot, (depth, span), B(*along(side, SLOTS[slot], CURB - depth), s, (front == "u") != side, tall)
+def depth(u, v):
+    return GU - (u + v) / 2
 
 
-NODES = [site(*plot) for plot in (
-    ("command", command, 0, 0, (44, 44)),
-    ("watchtower", watchtower, 0, 2, (68, 68), 0.5),
-    ("depot", depot, 1, 0, (58, 37), 0.96, "v"),
-    ("academy", academy, 1, 2, (40, 40), 1.1, "u", 1.48),
-)]
-WELL = B(WELLSPOT, WELLSPOT, 1)
-SUBNODES = [("wellhouse", wellhouse, "watchtower", WELL), ("callbox", callbox, "command", B(*CALLSPOT, 1))]
-HOST = {node: (side, b) for node, _, side, _, _, b in NODES}
-SITES = [(node, draw, side, b) for node, draw, side, _, _, b in NODES] + [(node, draw, HOST[host][0], b) for node, draw, host, b in SUBNODES]
+def drop(p, d):
+    k = d - depth(*p)
+    return p[0] - k, p[1] - k
+
+
+def site(node, draw, side, size, s=0.96, front="u", tall=1):
+    deep, span = (r * s for r in (size if front == "u" else size[::-1]))
+    return node, draw, side, deep, (deep + span) / 2, s, (front == "u") != side, tall
+
+
+def row(*plots):
+    edge = [REACH, REACH]
+    for node, draw, side, deep, h, s, mirror, tall in plots:
+        edge[side] += GAP + ROOM.get(node, 0) + h
+        yield node, draw, side, deep, h, B(*ground((2 * side - 1) * edge[side], BACK + h), s, mirror, tall)
+        edge[side] += h
+
+
+ANNEXES = (("wellhouse", wellhouse, "watchtower", (24, 24)), ("callbox", callbox, "command", (11, 11)))
+ROOM = {host: sum(size) / 2 + GAP / 2 for _, _, host, size in ANNEXES}
+NODES = list(row(*(site(*plot) for plot in (
+    ("watchtower", watchtower, 0, (68, 68), 0.5),
+    ("academy", academy, 0, (40, 40), 1.1, "u", 1.48),
+    ("command", command, 1, (44, 44)),
+    ("depot", depot, 1, (58, 37), 0.96, "v"),
+))))
+HOST = {node: (side, deep, b) for node, _, side, deep, _, b in NODES}
+EDGE = max(abs(b.cu - b.cv) / 2 + h for *_, h, b in NODES) + 14
+D0 = max(depth(b.cu, b.cv) + h for *_, h, b in NODES) + VERGE
+D1 = D0 + ROAD
+
+
+def stub(side, deep, b):
+    cu, cv = flip(side, (b.cu, b.cv))
+    return flip(side, (cu, cv - deep - STUB))
+
+
+def lanes():
+    for side in (0, 1):
+        mates = [(node, deep, b) for node, _, near, deep, _, b in NODES if near == side]
+        for j, (node, deep, b) in enumerate(mates):
+            e, d = (2 * side - 1) * 4 * (len(mates) - j), D0 + WALK + (j + 0.5) * (ROAD - 2 * WALK) / len(mates)
+            yield node, [(GU, GU), ground(e, 0), ground(e, d), drop(stub(side, deep, b), d), stub(side, deep, b), (b.cu, b.cv)]
+
+
+LANES = dict(lanes())
+
+
+def annex(node, draw, host, size):
+    side, deep, b = HOST[host]
+    h, (su, sv) = sum(size) / 2, flip(side, stub(side, deep, b))
+    w = ground((su - sv) / 2 + h + 14, D0 - VERGE - h - 14)
+    own = [flip(side, (w[0] - 2 * h - 28, w[1])), flip(side, w)]
+    return node, draw, side, B(*flip(side, w), 1, bool(side)), own, [*LANES[host], *own]
+
+
+SUBNODES = [annex(*spec) for spec in ANNEXES]
+SITES = [(node, draw, side, b) for node, draw, side, _, _, b in NODES] + [(node, draw, side, b) for node, draw, side, b, *_ in SUBNODES]
+WELL = next(b for node, _, _, b, *_ in SUBNODES if node == "wellhouse")
+WALKS = [[(b.cu, b.cv), s := stub(side, deep, b), drop(s, D0 + 1)] for _, _, side, deep, _, b in NODES]
+WALKS += [own[::-1] for *_, own, _ in SUBNODES]
+COURT = B(*ground(0, D1 + SEAL - WALK), 1)
 
 
 def points(markup):
@@ -659,30 +703,6 @@ def convex(pts):
         return out[:-1]
     pts = sorted(set(pts))
     return chain(pts) + chain(pts[::-1])
-
-
-def offset(side, slot):
-    mates = sorted(other for _, _, near, other, _, _ in NODES if near == side)
-    return LANE * (2 * mates.index(slot) - len(mates) + 1) / max(len(mates) - 1, 1)
-
-
-def lane(side, off, inset, b):
-    cu, cv = flip(side, (b.cu, b.cv))
-    return [flip(side, q) for q in ((GU, GU), (GU, GU + off), (cu + inset, GU + off), (cu + inset, cv + inset), (cu, cv))]
-
-
-def walkway(side, b):
-    cu, cv = flip(side, (b.cu, b.cv))
-    start = tuple(min(max(c, q0 + WALK / 2), q1 - WALK / 2) for c in (cu, cv))
-    return [flip(side, q) for q in dict.fromkeys((start, (cu, start[1]), (cu, cv)))]
-
-
-def branch(side, host, b):
-    wu, wv = flip(side, (b.cu, b.cv))
-    out = walkway(side, host)[::-1]
-    out = out[:next((i for i, q in enumerate(out) if flip(side, q)[1] < wv), len(out))]
-    su = flip(side, out[-1])[0]
-    return [*out, flip(side, (su, wv)), flip(side, (wu, wv))]
 
 
 def link(index, node, points, own=None):
@@ -711,48 +731,55 @@ def halo(node, markup, pad=10, arm=18):
 
 
 def band(points, half):
-    steps = [tuple((c > a) - (c < a) for a, c in zip(p, q)) for p, q in zip(points, points[1:])]
-    miters = [(-a[1] - (a != c) * c[1], a[0] + (a != c) * c[0]) for a, c in zip([steps[0], *steps], [*steps, steps[-1]])]
+    steps = [tuple((c - a) / math.dist(p, q) for a, c in zip(p, q)) for p, q in zip(points, points[1:])]
+    miters = [tuple(k / (1 + a[0] * c[0] + a[1] * c[1]) for k in (-a[1] - c[1], a[0] + c[0])) for a, c in zip([steps[0], *steps], [*steps, steps[-1]])]
     left, right = zip(*(((u + half * du, v + half * dv), (u - half * du, v - half * dv)) for (u, v), (du, dv) in zip(points, miters)))
     return route(*left, *right[::-1], close=True)
-
-
-def edging(lo, hi, off=10):
-    for side in (0, 1):
-        far = min((flip(side, (b.cu, b.cv))[0] for _, _, near, _, _, b in NODES if near == side), default=lo) + 14
-        if far < lo - 30:
-            yield from bed(side, int(GU - REACH - lo) + 24, int(GU - REACH - far), hi - GU - off)
-
-
-def clear(t, margin=12):
-    return all(abs(t - SLOTS[slot]) > span + margin for _, _, _, slot, (_, span), _ in NODES)
 
 
 def glow(spot, rx):
     return ellipse(*at(*spot), rx, rx / 2, 'fill="url(#pool)"')
 
 
-def square(lo, hi):
-    return route((hi, hi), (lo, hi), (lo, lo), (hi, lo), close=True)
+def plane(*corners):
+    return route(*(ground(*q) for q in corners), close=True)
 
 
-def grounds(lamps, mesh=CELL / 3, near=-450):
-    spans = [(along(side, 0), along(side, FAR)) for side in (0, 1)]
-    lawn = GU + REACH
-    grass = "".join(route((near, t), (lawn, t)) + route((t, near), (t, lawn)) for t in (lawn - i * mesh for i in range(int((lawn - near) / mesh) + 1)))
-    paved = [square(q0, q1), square(c0, c1), *(band(q, WALK / 2) for _, _, side, b in SITES if len(q := walkway(side, b)) > 1), *(band(span, ROAD + WALK) for span in spans)]
+def swath(d0, d1, reach=EDGE):
+    return plane((-reach - d0, d0), (reach + d0, d0), (reach + d1, d1), (-reach - d1, d1))
+
+
+def grounds(lamps, mesh=CELL / 3):
+    lawn = swath(0, LAWN)
+    hi = GU + REACH + math.ceil((EDGE - REACH) / mesh) * mesh
+    lo = GU - EDGE - 2 * LAWN
+    grass = "".join(route((lo, t), (hi, t)) + route((t, lo), (t, hi)) for t in (hi - i * mesh for i in range(int((hi - lo) / mesh) + 1)))
+    paved = [swath(D0, D1), plane((-10, 40), (10, 40), (10, D0 + 1), (-10, D0 + 1)), COURT.poly((SEAL, SEAL), (-SEAL, SEAL), (-SEAL, -SEAL), (SEAL, -SEAL)), *(band(q, WALK / 2) for q in WALKS)]
+    mid = (D0 + D1) / 2
     return (
-        path(square(near, lawn), 'fill="#0f3440" fill-opacity="0.55"'),
-        path(grass, f'fill="none" stroke="{DIM}" stroke-opacity="0.3" vector-effect="non-scaling-stroke"'),
+        f'<clipPath id="lawn"><path d="{lawn}"/></clipPath>',
+        path(lawn, 'fill="#0f3440" fill-opacity="0.55"'),
+        g('clip-path="url(#lawn)"', path(grass, f'fill="none" stroke="{DIM}" stroke-opacity="0.3" vector-effect="non-scaling-stroke"')),
         stroke("".join(paved), DIM, 3),
         *(path(d, f'fill="{PAVE}" fill-rule="evenodd"') for d in paved),
-        stroke(square(q0 + WALK, q1 - WALK) + square(c0 + WALK, c1 - WALK), CYAN, 1.2, ' stroke-dasharray="6 4" opacity="0.35"'),
-        seal(*((c0 + c1) / 2,) * 2),
-        glow((WELLSPOT, WELLSPOT), 110),
-        path("".join(band(span, ROAD) for span in spans), f'fill="#0f1b2a" stroke="{DIM}" stroke-width="1.5"'),
-        stroke("".join(route(*span) for span in spans), CYAN, 1.2, ' stroke-dasharray="9 11" opacity="0.3"'),
-        *(glow(along(side, t, LANE), 26) for side in (0, 1) for t in lamps),
+        stroke(COURT.poly((SEAL - WALK, SEAL - WALK), (WALK - SEAL, SEAL - WALK), (WALK - SEAL, WALK - SEAL), (SEAL - WALK, WALK - SEAL)), CYAN, 1.2, ' stroke-dasharray="6 4" opacity="0.35"'),
+        seal(COURT.cu, COURT.cv, SEAL - 8, 0.115),
+        glow((WELL.cu, WELL.cv), 60),
+        path(swath(D0 + WALK, D1 - WALK), f'fill="#0f1b2a" stroke="{DIM}" stroke-width="1.5"'),
+        stroke(route(ground(-EDGE - mid, mid), ground(EDGE + mid, mid)), CYAN, 1.2, ' stroke-dasharray="9 11" opacity="0.3"'),
+        *(glow(spot, 26) for spot in lamps),
     )
+
+
+def verge(side, posts, end):
+    cuts = [24, *(t for a in sorted(abs(a) for a in posts if a * side > 0) for t in (a - 9, a + 9)), end]
+    spans = list(zip(*[iter(cuts)] * 2))
+    for index, (a0, a1) in enumerate(spans):
+        if index == 1:
+            yield from (tree(ground(side * (a0 + (a1 - a0) * k), D1 + 9), r, r * 1.3) for k, r in ((1 / 3, 7), (2 / 3, 9)))
+        else:
+            yield hedge(side * a0, side * (a1 - 12 * (index == len(spans) - 1)), D1 + 10)
+    yield cypress(ground(side * (spans[-1][1] - 4), D1 + 8))
 
 
 def fog(u, v):
@@ -779,34 +806,41 @@ def mask(key, gradient, top, height):
     return f'<mask id="{key}" maskUnits="userSpaceOnUse" {area}><rect {area} fill="url(#{gradient})"/></mask>'
 
 
-q0, q1 = WELLSPOT - SQUARE, WELLSPOT + SQUARE
-c0, c1 = q1 - 8, GU - REACH + 8
-LANES = {node: lane(side, offset(side, slot), min(size) - 8, b) for node, _, side, slot, size, b in NODES}
-links = [link(index, node, points) for index, (node, points) in enumerate(LANES.items())]
-links += [link(len(NODES) + index, node, [*LANES[host], *own[1:]], own) for index, (node, host, own) in enumerate((node, host, branch(*HOST[host], b)) for node, _, host, b in SUBNODES)]
+links = [link(index, node, LANES[node]) for index, (node, *_) in enumerate(NODES)]
+links += [link(len(NODES) + index, node, pulse, own) for index, (node, _, _, _, own, pulse) in enumerate(SUBNODES)]
 buildings = [(node, b, "".join(draw(b))) for node, draw, _, b in SITES]
 guides, routes = ("".join(part) for part in zip(*links))
 pit, well = abyss(WELL)
 patterns, barrier = blackwall()
 home = "".join(gatehouse(G))
-access = "".join(g('class="access-point" opacity="0.6" stroke-linejoin="round"', *access_point(B(*along(side, sum(SLOTS[:2]) / 2, REACH + 36)))) for side in (0, 1))
+access = "".join(g('class="access-point" opacity="0.6" stroke-linejoin="round"', *access_point(B(*ground(side * (EDGE + 30), 12)))) for side in (-1, 1))
 core = access + home + "".join(markup for *_, markup in buildings) + routes
-xs, ys = zip(*points(core), *(at(u, v) for u in (q0, q1) for v in (q0, q1)))
+corners = [COURT.spot(u, v) for u in (-SEAL, SEAL) for v in (-SEAL, SEAL)] + [ground(side * EDGE, 0) for side in (-1, 1)]
+xs, ys = zip(*points(core), *(at(*q) for q in corners))
 half = max(OX - min(xs), max(xs) - OX) + 6
 x, y = OX - half, math.floor(min(ys) - 6)
 w, h = 2 * half, math.ceil(max(ys) + 6) - y
-reach, edge = int(OX - REACH - x), x - FADE - OX + GU + REACH
-inside = lambda side, t, off: x + 12 <= at(*along(side, t, off))[0] <= x + w - 12
-lamps = [t for t in range(32, reach, 64) if inside(0, t, ROAD + 4)]
-scenery = [(shrub if i % 2 else palm)(along(side, t, VERGE)) for side in (0, 1) for i, t in enumerate(range(40, reach, 28)) if clear(t) and inside(side, t, VERGE)]
-scenery += [lamp(along(side, t, ROAD + 4), 36, flip(side, (0, -12))) for side in (0, 1) for t in lamps]
-scenery += [*planter((q0 + 10, q1 - 10)), *planter((q1 - 10, q0 + 10)), *edging(q0 + WALK / 2, q1 - WALK / 2)]
+edge = x - FADE - OX + GU + EDGE
+posts = [(q[2][0] - q[2][1]) / 2 for q in WALKS[:len(NODES)]]
+gates = [ground(side * 18, D0 + 3) for side in (-1, 1)]
+lamps = [ground(a, D1 - 2) for a in posts] + gates
+gaps = [(2 * side - 1) * (abs(b.cu - b.cv) / 2 - h - GAP / 2) for node, _, side, _, h, b in NODES if node not in ROOM]
+scenery = [item for a in gaps for item in (palm(ground(a - 5, D0 - 13), 44, 17, 4), palm(ground(a + 6, D0 - 6), 30, 13, -3))]
+scenery += [lamp(ground(a, D1 - 2), 36, flip(a > 0, (12, 0))) for a in posts]
+scenery += [lamp(spot, 26, flip(spot[0] > spot[1], (6, -6)), 3.6) for spot in gates]
+
+scenery += [item for side in (-1, 1) for item in verge(side, posts, min(EDGE + D1 - 8, (half - 12) / 2))]
+scenery += [item for side in (-1, 1) for item in (tree(ground(side * (EDGE - 4), D0 - 12)), cypress(ground(side * (EDGE - 12), 12)))]
+scenery += [*planter(COURT.spot(SEAL - 10, 10 - SEAL)), *planter(COURT.spot(10 - SEAL, SEAL - 10))]
 masses = [((GU, GU), g('class="home" stroke-linejoin="round"', home))]
 masses += [((b.cu, b.cv), g(f'class="building" data-node="{node}" stroke-linejoin="round"', markup)) for node, b, markup in buildings]
 masses += [(spot, g(f'opacity="{n(fog(*spot))}" stroke-linejoin="round"', *markup)) for spot, markup in scenery]
-walls = g('class="data-wall" mask="url(#reach)" stroke-linejoin="round"', *data_wall((GU - REACH, GU + REACH), (edge, GU + REACH)), *data_wall((GU + REACH, GU - REACH), (GU + REACH, edge)))
+walls = g('class="data-wall" mask="url(#reach)" stroke-linejoin="round"',
+    *data_wall(ground(-EDGE, 0), ground(-REACH, 0)), *data_wall(ground(REACH, 0), ground(EDGE, 0)),
+    *data_wall(ground(-EDGE, 0), (edge, GU + EDGE)), *data_wall(ground(EDGE, 0), (GU + EDGE, edge)))
 art = access + walls + "".join(markup for _, markup in sorted(masses, key=lambda item: -sum(item[0])))
 halos = "".join(halo(node, markup) for node, _, markup in buildings)
+
 
 svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="{n(x)} {y} {n(w)} {h}" preserveAspectRatio="xMidYMax">
   <defs>

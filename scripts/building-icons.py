@@ -181,7 +181,7 @@ def wellhouse():
         return face(seg(*hi), 0.75) + sides, seg(*hi[6:], *hi[:4], *lo[3:7])
 
     roof, beam = 26, 66
-    body = occlude(b.box(-24, 24, -24, 24, 0, roof), prism(15, roof, 29))
+    body = occlude(prism(8, 0, 30, 38, -10), prism(6, 30, 34, 38, -10), b.box(-24, 24, -24, 24, 0, roof), prism(15, roof, 29))
     body += face(seg(*ring(11, 29)), 0.9, 1)
     body += b.door((-24, 5), (-24, -5), 16)
     body += lines('stroke-width="0.8" opacity="0.6"', *(seg((-16, -24, z), (-4, -24, z)) for z in (10, 14, 18)))
@@ -192,7 +192,6 @@ def wellhouse():
     x, y = b.p(0, 0, beam + 19)
     body += lines('stroke-width="1.1"', xy((x, y), (x, 1.8)), xy((x - 2, 3.6), (x + 2, 3.6)))
     body += dot(x, 1.4, 1)
-    body += prism(8, 0, 30, 8, -36)[0] + prism(6, 30, 34, 8, -36)[0]
     body += lines('stroke-width="0.6" opacity="0.5"', "3,8 8,8", "3,11 6,11")
     return svg(body)
 

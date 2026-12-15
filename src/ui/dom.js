@@ -100,12 +100,13 @@ export const strictest = (specs) => specs.filter(Boolean).sort((a, b) => b.level
 export const marking = (spec, label = spec.marking) => Object.assign(tag({ label, tone: spec.tone }), { title: `${spec.marking}: ${spec.audience}` });
 export const portion = (label, spec, within = null) => spec && spec.level > (within?.level ?? 0) ? compose("span", "", marking(spec, spec.code), " ", label) : label;
 
-export const kickerOf = (rootEl) => rootEl.querySelector(".kicker").textContent;
+const headingOf = (rootEl) => rootEl.querySelector(".section-head-title > h2");
+export const kickerOf = (rootEl) => `${rootEl.closest("[data-title]").dataset.title} // ${headingOf(rootEl).textContent}`;
 
 export function classify(rootEl, spec) {
-  const kickerEl = rootEl.querySelector(".kicker");
-  if (kickerEl.nextElementSibling?.matches(".tag")) kickerEl.nextElementSibling.remove();
-  if (spec) kickerEl.after(marking(spec));
+  const titleEl = headingOf(rootEl);
+  if (titleEl.previousElementSibling?.matches(".tag")) titleEl.previousElementSibling.remove();
+  if (spec) titleEl.before(marking(spec));
 }
 
 export const tagList = (tags) => compose("ul", "tag-list", ...tags.map((spec) => tag(spec, "li")));

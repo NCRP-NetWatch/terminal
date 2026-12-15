@@ -1,10 +1,12 @@
-import { button, cell, classify, compose, fillGroups, groupHead, headRow, orEmpty, rowGroup, showOnly, strictest } from "./dom.js";
-import { compareText, formatCount } from "../rules/format.js";
+import { button, cell, classify, compose, element, fillGroups, groupHead, headRow, orEmpty, rowGroup, showOnly, strictest } from "./dom.js";
+import { formatCount } from "../rules/format.js";
 
 const mark = (node, active) => {
   node.classList.toggle("active", active);
   node.setAttribute("aria-current", active ? "page" : "false");
 };
+
+export const shortCode = (code) => code.replace(/^NODE-/, "");
 
 export function renderNavButtons(navEl, items, { activeId, onSelect }) {
   navEl.replaceChildren(...items.map((item) => {
@@ -12,6 +14,7 @@ export function renderNavButtons(navEl, items, { activeId, onSelect }) {
       for (const sibling of navEl.children) mark(sibling, sibling === node);
       onSelect(item.id);
     });
+    if (item.code) node.prepend(element("small", "nav-code", `${shortCode(item.code)} `));
     if (item.icon) node.dataset.icon = item.icon;
     if (item.node) node.dataset.node = item.node;
     mark(node, item.id === activeId);
@@ -64,7 +67,7 @@ export function createPicker({ keyOf, onPick }) {
 export function createSectionSwitcher({ sections, items, can, clearance, getCount = () => 0, onShow }) {
   let active;
   const held = (item) => [item.capability].flat().filter(can);
-  const available = () => items.filter((item) => held(item).length).sort((a, b) => Boolean(a.node) - Boolean(b.node) || compareText(a.label, b.label));
+  const available = () => items.filter((item) => held(item).length);
 
   function select(id) {
     const options = available();

@@ -7,10 +7,10 @@ import { createBreachLog } from "./breaches.js";
 import { createCodexSection } from "./codex.js";
 
 const SECTIONS = [
-  { id: "blackwall", icon: "blackwall", label: "BLACKWALL BREACHES", capability: "watchtower.record" },
   { id: "codex", icon: "codex", label: "DEEP DIVE CODEX", capability: "codex.view" },
   { id: "daemons", icon: "daemon", label: "DAEMONS", capability: "armory.view" },
-  { id: "deep-dive", icon: "deep-dive", label: "DEEP DIVE RECORDER", capability: "watchtower.record" }
+  { id: "deep-dive", icon: "deep-dive", label: "DEEP DIVE RECORDER", capability: "watchtower.record" },
+  { id: "blackwall", icon: "blackwall", label: "BLACKWALL BREACHES", capability: "watchtower.record" }
 ];
 const EMPTY = { items: [], daemons: [], control: false, notice: "Loading daemons…" };
 

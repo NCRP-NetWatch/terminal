@@ -701,10 +701,10 @@ ANNEXES = (("wellhouse", wellhouse, "watchtower", (24, 24)), ("callbox", callbox
 ROOM = {host: sum(sum(size) / 2 + GAP / 2 for *_, near, size in ANNEXES if near == host) for _, _, host, _ in ANNEXES}
 NODES = list(row(*(site(*plot) for plot in (
     ("watchtower", watchtower, 0, (68, 68), 0.5),
-    ("academy", academy, 0, (40, 40), 1.1, "u", 1.48),
     ("bridewell", bridewell, 0, (42, 56)),
     ("command", command, 1, (44, 44)),
     ("depot", depot, 1, (58, 37), 0.96, "v"),
+    ("academy", academy, 1, (40, 40), 1.1, "u", 1.48),
 ))))
 HOST = {node: (side, deep, b) for node, _, side, deep, _, b in NODES}
 EDGE = max(abs(b.cu - b.cv) / 2 + h for *_, h, b in NODES) + 14

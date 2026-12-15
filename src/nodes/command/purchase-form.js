@@ -1,4 +1,4 @@
-import { fillDatalist, keyList, part, writeTo } from "../../ui/dom.js";
+import { fillDatalist, part, writeTo } from "../../ui/dom.js";
 import { setOptions } from "../../ui/fields.js";
 import { attempt, showField } from "../../ui/forms.js";
 import { RELOAD_FAILED, reloaded } from "../../db.js";
@@ -22,8 +22,7 @@ export function createPurchaseForm({ rootEl, activeNodeNames, rpc, isFinanceUser
   const submitButton = part(form, "purchase-submit");
   const fundSuggestions = part(form, "purchase-fund-suggestions");
   const objectSuggestions = part(form, "object-suggestions");
-
-  keyList(part(rootEl, "object-code-key"), OBJECT_CODES.map((term) => ({ term })));
+  const actionNote = part(form, "action-note");
 
   const say = writeTo(message);
   const getOpenPurchase = (rowId) => getOpenCommitments().find((purchase) => purchase.id === rowId);
@@ -61,7 +60,9 @@ export function createPurchaseForm({ rootEl, activeNodeNames, rpc, isFinanceUser
     showField(form, "fund_code", !usesOpenPurchase);
     showField(form, "open_purchase", usesOpenPurchase);
     for (const name of ["division", "object_code"]) showField(form, name, DETAIL_ACTIONS.includes(action));
-    submitButton.textContent = finance ? actionInput.options[actionInput.selectedIndex].textContent : "Submit for approval";
+    const chosen = actionInput.options[actionInput.selectedIndex];
+    actionNote.textContent = chosen.dataset.note;
+    submitButton.textContent = finance ? chosen.textContent : "Submit for approval";
     submitButton.disabled = usesOpenPurchase && !openPurchaseInput.value;
     updateSummary();
   }

@@ -11,8 +11,8 @@ import { createDocumentsSection } from "../academy/documents.js";
 
 const SECTIONS = [
   { id: "agreements", icon: "documents", label: "AGREEMENTS", capability: "collator.view" },
-  { id: "badges", icon: "badges", label: "BADGE CUSTOMIZER", capability: "badges.view" },
-  { id: "correspondence", icon: "requests", label: "CORRESPONDENCE", capability: "documents.view" }
+  { id: "correspondence", icon: "requests", label: "CORRESPONDENCE", capability: "documents.view" },
+  { id: "badges", icon: "badges", label: "BADGE CUSTOMIZER", capability: "badges.view" }
 ];
 const EMPTY = { codes: createCodeBook(), agreements: [], groups: [], agents: [], notice: "Loading agreements…" };
 

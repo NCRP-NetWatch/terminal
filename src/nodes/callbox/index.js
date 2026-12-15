@@ -9,11 +9,11 @@ import { createTraining } from "./training.js";
 import { createBadge } from "./badge.js";
 
 const SECTIONS = [
-  { id: "badge", icon: "badges", label: "BADGE", capability: "callbox.view" },
   { id: "memoranda", icon: "documents", label: "MEMORANDA", capability: "callbox.view" },
   { id: "cases", icon: "database", label: "JOINT CASES", capability: "callbox.view" },
   { id: "training", icon: "instruction", label: "TRAINING SCHEDULE", capability: "callbox.view" },
-  { id: "roster", icon: "personnel", label: "NCPD ROSTER", capability: "callbox.manage" }
+  { id: "roster", icon: "personnel", label: "NCPD ROSTER", capability: "callbox.manage" },
+  { id: "badge", icon: "badges", label: "BADGE", capability: "callbox.view" }
 ];
 const READERS = ["callbox.view", "callbox.command"];
 

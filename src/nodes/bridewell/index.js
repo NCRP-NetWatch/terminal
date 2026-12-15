@@ -11,11 +11,11 @@ import { createCharges } from "./charges.js";
 import { arrestNote, missionNote } from "./field.js";
 
 const SECTIONS = [
+  { id: "wanted", icon: "personnel", label: "MOST WANTED", capability: "bridewell.view" },
+  { id: "missions", icon: "logistics", label: "MISSION PLANNING", capability: "bridewell.view" },
   { id: "traces", icon: "recorder", label: "ACCESS POINT TRACES", capability: "watchtower.record" },
   { id: "arrests", icon: "requests", label: "ARREST REPORTS", capability: "bridewell.view" },
-  { id: "charges", icon: "instruction", label: "CHARGES", capability: "watchtower.record" },
-  { id: "missions", icon: "logistics", label: "MISSION PLANNING", capability: "bridewell.view" },
-  { id: "wanted", icon: "personnel", label: "MOST WANTED", capability: "bridewell.view" }
+  { id: "charges", icon: "instruction", label: "CHARGES", capability: "watchtower.record" }
 ];
 const EMPTY = { wanted: [], arrests: [], missions: [], agents: [], charge_counts: {} };
 

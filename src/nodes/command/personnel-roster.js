@@ -52,7 +52,7 @@ export function createPersonnelRoster({ rootEl, dialog, rpc, getAccess, args, ra
     roster = await rpc("access_roster", args);
     if (legendEl) keyList(legendEl, getAccess().flagCatalog.map((item) => ({ term: tag(flagSpec(item.flag)), description: item.description })));
     render();
-    setStatus(`${plural(roster.length, "personnel record")} loaded.`);
+    setStatus("");
   }
 
   async function openHistory(person) {

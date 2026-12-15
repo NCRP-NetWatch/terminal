@@ -17,7 +17,8 @@ export function createBadge({ rootEl, getAccess }) {
       if (access !== getAccess()) return;
       badge = loaded;
       previewEl.innerHTML = badge?.svgText ?? "";
-      downloadEl.hidden = !badge;
+      previewEl.hidden = downloadEl.hidden = !badge;
+      if (!badge && loaded !== undefined) say("Your rank has no badge.");
     },
     reset() {
       badge = undefined;

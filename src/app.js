@@ -73,11 +73,15 @@ const nodeContext = {
   open: (nodeId, sectionId) => void renderNode(nodeId, sectionId)
 };
 const showTexts = () => document.querySelectorAll("[data-text]").forEach((el) => { el.textContent = access.text(el.dataset.text); });
-for (const node of NODES) Object.assign($(`${node.id}View`).querySelector(":scope > .node-title"), { textContent: node.label }).dataset.icon = node.icon;
+for (const node of NODES) {
+  const viewEl = $(`${node.id}View`);
+  viewEl.dataset.title = node.title;
+  viewEl.querySelector(":scope > .node-title").textContent = node.label;
+}
 const nodes = {};
 for (const node of HOSTS) {
   const viewEl = $(`${node.id}View`);
-  const subnodes = NODES.filter((child) => child.parent === node.id).map(({ id, icon, label }) => ({ id, icon, label, capability: `node.${id}`, node: id }));
+  const subnodes = NODES.filter((child) => child.parent === node.id).map(({ id, icon, code, title }) => ({ id, icon, code, label: title, capability: `node.${id}`, node: id }));
   nodes[node.id] = { viewEl, controller: NODE_FACTORIES[node.id]({ ...nodeContext, viewEl, subnodes }) };
 }
 for (const { controller } of Object.values(nodes)) controller.connect?.();
@@ -128,7 +132,7 @@ function clearTerminalData() {
 }
 
 function renderNodeNav(activeId) {
-  renderNavButtons(nodeNavEl, [{ id: "home", label: "HOME", icon: "gatehouse" }, ...access.nodes.filter((node) => !node.parent)], {
+  renderNavButtons(nodeNavEl, [{ id: "home", label: "HOME", icon: "gatehouse" }, ...access.nodes.filter((node) => !node.parent).map((node) => ({ ...node, label: node.title }))], {
     activeId,
     onSelect: (nodeId) => nodeId === "home" ? showHome() : void renderNode(nodeId)
   });

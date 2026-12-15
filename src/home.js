@@ -1,5 +1,6 @@
 import { getRankTone, loadGatehouseSvg, loadOwnBadge, titled } from "./badges/badges.js";
-import { button, card, compose, flagTags, part, toned } from "./ui/dom.js";
+import { button, card, compose, element, flagTags, part, toned } from "./ui/dom.js";
+import { shortCode } from "./ui/navigation.js";
 import { getWorldDateLabel, getWorldTimeLabel } from "./rules/dates.js";
 import { sumOf } from "./rules/format.js";
 
@@ -12,6 +13,7 @@ export function createHome({ viewEl, getAccess, getController, openNode, loadNod
   const gatehouseEl = part(viewEl, "gatehouse");
   const markersEl = part(viewEl, "markers");
   const markers = new Map();
+  const notices = new Map();
   const resized = new ResizeObserver(alignProjection);
   const write = (name, text) => { part(viewEl, name).textContent = text; };
 
@@ -86,31 +88,45 @@ export function createHome({ viewEl, getAccess, getController, openNode, loadNod
     });
   }
 
+  const ACTIVE = "[data-node]:is(:hover, :focus-visible, :has(:focus-visible))";
+
   function syncProjection() {
-    const lit = new Set([...viewEl.querySelectorAll("[data-node]:is(:hover, :has(:focus-visible))")].map((el) => el.dataset.node));
+    const lit = new Set([...viewEl.querySelectorAll(ACTIVE)].filter((el) => !el.querySelector(ACTIVE)).map((el) => el.dataset.node));
     for (const el of viewEl.querySelectorAll("[data-node]")) {
-      const markerEl = markers.get(el.dataset.node)?.markerEl;
-      const states = { locked: !markerEl, busy: markerEl?.ariaBusy === "true", lit: Boolean(markerEl) && lit.has(el.dataset.node) };
+      const entry = markers.get(el.dataset.node);
+      const states = { locked: !entry, busy: entry?.hostEl.ariaBusy === "true", lit: Boolean(entry) && lit.has(el.dataset.node) };
       for (const [state, on] of Object.entries(states)) el.toggleAttribute(`data-${state}`, on);
-      toned(el, markerEl?.dataset.tone);
+      if (el !== entry?.el) toned(el, entry?.tone);
     }
   }
 
-  function renderMarker(node) {
+  function entry(node, hostEl) {
+    const el = node.parent ? card({ label: shortCode(node.code), title: node.title, onClick: () => openNode(node.id) }) : hostEl;
+    if (node.parent) el.dataset.node = node.id;
+    markers.set(node.id, { el, hostEl, host: node.parent ?? node.id });
+    return el;
+  }
+
+  function renderMarker(node, subnodes) {
+    const markerEl = element("div", "marker");
     const noticeEl = Object.assign(button("", undefined, "tag"), { hidden: true });
-    const markerEl = compose("div", "marker", card({ label: node.code, title: node.title, onClick: () => openNode(node.id) }), noticeEl);
+    entry(node, markerEl);
+    const rows = subnodes.map((sub) => entry(sub, markerEl));
+    markerEl.append(card({ label: node.code, title: node.title, onClick: () => openNode(node.id) }), ...(rows.length ? [compose("div", "marker-subs", ...rows)] : []), noticeEl);
     markerEl.dataset.node = node.id;
-    markers.set(node.id, { markerEl, noticeEl });
+    notices.set(node.id, noticeEl);
     resized.observe(markerEl);
     return markerEl;
   }
 
-  const setBusy = (nodeId, busy) => { markers.get(nodeId).markerEl.ariaBusy = String(busy); syncProjection(); };
+  const group = (nodeId) => [...markers].filter(([, { host }]) => host === markers.get(nodeId).host);
+  const setBusy = (nodeId, busy) => { markers.get(nodeId).hostEl.ariaBusy = String(busy); syncProjection(); };
 
   function settle(nodeId, text, tone, onclick) {
-    const { markerEl, noticeEl } = markers.get(nodeId);
+    const { hostEl, host } = markers.get(nodeId);
+    const noticeEl = notices.get(host);
     Object.assign(noticeEl, { hidden: !text, textContent: text, onclick });
-    for (const node of [markerEl, noticeEl]) toned(node, text && tone);
+    for (const node of [hostEl, noticeEl]) toned(node, text && tone);
     setBusy(nodeId, false);
   }
 
@@ -129,17 +145,24 @@ export function createHome({ viewEl, getAccess, getController, openNode, loadNod
       markers.clear();
       resized.disconnect();
       resized.observe(gatehouseEl);
-      markersEl.replaceChildren(...access.nodes.map(renderMarker));
+      notices.clear();
+      markersEl.replaceChildren(...access.nodes.filter((node) => !node.parent).map((node) => renderMarker(node, access.nodes.filter((sub) => sub.parent === node.id))));
       viewEl.hidden = false;
       Promise.all([renderBadge(access), renderGatehouse()]).catch((error) => console.error("Could not load the home badge or projection", error));
     },
     load: (nodeId) => setBusy(nodeId, true),
     update(nodeId) {
-      const pending = getController(nodeId).pending();
+      const pending = group(nodeId).flatMap(([id, member]) => {
+        const list = getController(id).pending();
+        member.tone = sumOf(list, ({ count }) => count) ? "warning" : undefined;
+        if (member.el !== member.hostEl) toned(member.el, member.tone);
+        return list.map((item) => ({ ...item, node: id }));
+      });
       const waiting = sumOf(pending, ({ count }) => count);
-      settle(nodeId, waiting ? `${waiting} pending` : "", "warning", () => openNode(nodeId, pending[0].id));
+      settle(nodeId, waiting ? `${waiting} pending` : "", "warning", () => openNode(pending[0].node, pending[0].id));
     },
     fail(nodeId) {
+      for (const [, member] of group(nodeId)) member.tone = "danger";
       settle(nodeId, "Could not load · Retry", "danger", (event) => {
         event.target.textContent = "Loading…";
         loadNode(nodeId);

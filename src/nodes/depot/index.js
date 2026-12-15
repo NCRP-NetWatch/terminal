@@ -14,12 +14,12 @@ import { createRequestsSection } from "./requests-section.js";
 
 const SECTIONS = [
   { id: "armory", icon: "armory", label: "ARMORY", capability: "armory.view" },
-  { id: "daemons", icon: "daemon", label: "DAEMONS", capability: "armory.view" },
-  { id: "depot-log", icon: "depot-log", label: "DEPOT LOG", capability: "armory.manage" },
   { id: "garage", icon: "vehicle", label: "GARAGE", capability: "armory.view" },
-  { id: "parts", icon: "parts", label: "PARTS", capability: "armory.view" },
+  { id: "daemons", icon: "daemon", label: "DAEMONS", capability: "armory.view" },
   { id: "requests", icon: "requests", label: "REQUESTS", capability: ["armory.request", "armory.manage"] },
-  { id: "workshop", icon: "workshop", label: "WORKSHOP", capability: "armory.view" }
+  { id: "workshop", icon: "workshop", label: "WORKSHOP", capability: "armory.view" },
+  { id: "parts", icon: "parts", label: "PARTS", capability: "armory.view" },
+  { id: "depot-log", icon: "depot-log", label: "DEPOT LOG", capability: "armory.manage" }
 ];
 const EMPTY = { items: [], parts: [], orders: [], requests: [], purchases: [], ranks: [], control: false, assignees: [], log: [], daemons: [], codex: createCodex(), notice: "Loading the depot…" };
 

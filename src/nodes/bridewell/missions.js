@@ -1,8 +1,8 @@
-import { actionBar, blockHeading as heading, codedPick, compose, countStrip, element, kickerOf, listOr, part, readout, sheetHead, statList, tagList } from "../../ui/dom.js";
+import { actionBar, blockHeading as heading, codedPick, compose, countStrip, element, kickerOf, listOr, part, passage, phases, readout, sheetHead, tagList } from "../../ui/dom.js";
 import { createPicker, focusPressed } from "../../ui/navigation.js";
 import { historyBlock, notesList, timeline } from "../../ui/dialog.js";
 import { removalForm } from "../../ui/forms.js";
-import { fromWorldInput, getWorldDateTimeLabel, toWorldInput } from "../../rules/dates.js";
+import { fromWorldInput, getRelativeLabel, getWorldDateTimeLabel, toWorldInput } from "../../rules/dates.js";
 import { agentLabel, codedTitle, formatCount, groupByChoice, noneShown, plural, textMatcher, toOptions } from "../../rules/format.js";
 import { noteField } from "../../rules/watchtower.js";
 import { ACTIVE, MISSION_ENDS, namesFrom } from "../../rules/bridewell.js";
@@ -66,7 +66,12 @@ export function createMissions({ rootEl, dialog, can, text, write, wt, data, cod
   const openRemove = (mission) => openForm(codedTitle(mission), removalForm("mission", "Mission Planning", () => write("bridewell_mission_remove", { p_id: mission.id, p_seen: mission.updated_at })));
 
   function groupBlock(group) {
-    return compose("div", "stack", compose("div", "stat-row", wt().groupTag(group, group.name, () => openGroup(group)), element("span", "data-label", plural(group.members.length, "member"))), listOr(group.locations, (rows) => locationsReadout(rows, codeOf), "No locations recorded."));
+    return compose("section", "panel stack", compose("div", "stat-row", wt().groupTag(group, group.name, () => openGroup(group)), element("span", "data-label", plural(group.members.length, "member"))), listOr(group.locations, (rows) => locationsReadout(rows, codeOf), "No locations recorded."));
+  }
+
+  function steps(current) {
+    const [end] = MISSION_ENDS;
+    return options("mission_status").filter(({ value }) => !MISSION_ENDS.includes(value) || value === current || (value === end && !MISSION_ENDS.includes(current)));
   }
 
   function renderMission(mission) {
@@ -76,34 +81,29 @@ export function createMissions({ rootEl, dialog, can, text, write, wt, data, cod
     const ended = MISSION_ENDS.includes(mission.status);
     const log = (mission.notes ?? []).filter((note) => LOG_KINDS.has(note.kind)).map((note) => ({ ...note, title: codeOf("mission_log", note.kind).label, tone: note.kind === "STATUS" ? "case" : undefined }));
     detailEl.replaceChildren(
-      sheetHead(`${mission.code} // ${mission.statusOf.label}`, mission.title, tagList([{ label: mission.statusOf.label, tone: mission.statusOf.tone }])),
-      statList([
-        { label: "Starts", value: startLabel(mission) },
-        { label: "Lead", value: mission.lead_name ?? "Unassigned" },
-        { label: "Team", value: formatCount(mission.team.length) },
-        { label: "Targets", value: formatCount(mission.targets.length) },
-        { label: "Arrests", value: formatCount(mission.arrests.length) }
-      ]),
+      sheetHead(`${mission.code} // OPERATION ORDER`, mission.title, tagList([{ label: mission.statusOf.label, tone: mission.statusOf.tone }])),
+      phases(steps(mission.status), mission.status),
       ...actionBar([...(mission.can_log && !ended ? [["Log update", () => openLog(mission)]] : []), ...(mission.can_edit ? [["Edit", () => openPlan(mission)], ["Change status", () => openStatus(mission)], ["Remove", () => openRemove(mission)]] : [])]),
       compose("div", "case-sheet",
-        compose("aside", "rail stack case-rail",
+        compose("aside", "stack case-rail",
           heading("ORDERS"),
           readout([
             { term: "Objective", description: mission.objective },
+            { term: "Starts", description: mission.starts_at ? compose("span", "", startLabel(mission), element("small", "", getRelativeLabel(mission.starts_at))) : "Not set" },
             { term: "Where", description: placeOf(mission) },
+            { term: "Lead", description: mission.lead_name ?? "Unassigned" },
             { term: "Team", description: mission.team.map(({ agent_name: name }) => agentLabel(name)).join(", ") || "—" },
             ...(item ? [{ term: "Case", description: caseLinkButton(item, openCase) }] : []),
             { term: "Planned by", description: agentLabel(mission.filer_name) }
-          ], "readout readout-stack"),
-          heading("TARGETS"),
-          listOr(mission.targets, (rows) => compose("div", "card-grid", ...rows.map((target) => targetCard(target, wt))), "No targets named."),
-          heading("GROUPS"),
-          listOr(mission.groups, (rows) => compose("div", "stack", ...rows.map(groupBlock)), "No groups named.")
+          ], "readout readout-stack")
         ),
         compose("div", "stack",
-          heading("BRIEFING"),
-          element("p", "brief", mission.briefing || "No briefing written yet."),
-          ...(mission.debrief ? [heading("DEBRIEF"), element("p", "brief", mission.debrief)] : []),
+          ...passage("BRIEFING", mission.briefing || "No briefing written yet."),
+          ...(mission.debrief ? passage("DEBRIEF", mission.debrief) : []),
+          heading(`TARGETS (${formatCount(mission.targets.length)})`),
+          listOr(mission.targets, (rows) => compose("div", "card-grid", ...rows.map((target) => targetCard(target, wt))), "No targets named."),
+          heading("GROUPS"),
+          listOr(mission.groups, (rows) => compose("div", "card-grid", ...rows.map(groupBlock)), "No groups named."),
           heading("ARRESTS"),
           notesList(mission.arrests.map((arrest) => ({ title: `${arrest.code} · ${arrest.target?.name ?? "Target"}`, text: arrest.report?.narrative ?? "", addedAt: arrest.trace_at, tone: "case", onOpen: () => goTo("arrests", arrest.key), openLabel: `Open ${arrest.code}` })), "No arrests linked. Link one from its arrest report."),
           heading("MISSION LOG", mission.can_log && !ended && ["Log update", () => openLog(mission)]),

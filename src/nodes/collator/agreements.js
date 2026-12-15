@@ -1,18 +1,20 @@
-import { cell, codedPick, countStrip, element, kickerOf, part, statusCell, writeTo } from "../../ui/dom.js";
+import { actionBar, blockHeading as heading, codedPick, compose, countStrip, element, kickerOf, linkButton, marking, part, passage, recordGrid, recordHead, writeTo } from "../../ui/dom.js";
 import { createPicker, focusPressed } from "../../ui/navigation.js";
+import { historyBlock, notesList, timeline } from "../../ui/dialog.js";
 import { removalForm } from "../../ui/forms.js";
-import { fromWorldDateInput, fromWorldInput, getWorldDateLabel, toWorldDateInput } from "../../rules/dates.js";
-import { NONE, agentLabel, clipText, formatCount, groupByChoice, noneShown, personOptions, textMatcher, toOptions } from "../../rules/format.js";
+import { fromWorldDateInput, fromWorldInput, getRelativeLabel, getWorldDateLabel, toWorldDateInput } from "../../rules/dates.js";
+import { NONE, agentLabel, formatCount, groupByChoice, noneShown, personOptions, textMatcher, toOptions } from "../../rules/format.js";
 import { noteField } from "../../rules/watchtower.js";
-import { CLOSED_STANDINGS, agreementCode, agreementTitle, reviewDue } from "../../rules/collator.js";
+import { CLOSED_STANDINGS, agreementCode, reviewDue } from "../../rules/collator.js";
 
 export function createAgreements({ rootEl, dialog, can, clearance, text, write, getData, openLetter, composeLetter, openGroup }) {
   const searchEl = part(rootEl, "search");
   const addEl = part(rootEl, "add");
-  const tableEl = part(rootEl, "list");
+  const listEl = part(rootEl, "list");
+  const detailEl = part(rootEl, "detail");
   const say = writeTo(part(rootEl, "status"));
-  const kicker = kickerOf(rootEl);
-  const picker = createPicker({ keyOf: (row) => row.id, onPick: () => {} });
+  const openForm = dialog.formIn(kickerOf(rootEl));
+  const picker = createPicker({ keyOf: (row) => row.id, onPick: renderAgreement });
   const canManage = () => can("collator.manage");
   const codeOf = (category, code) => getData().codes.of(category, code);
   const groupOf = (row) => getData().groups.find((group) => group.id === row.group_id);
@@ -32,50 +34,47 @@ export function createAgreements({ rootEl, dialog, can, clearance, text, write, 
   ];
 
   const saveArgs = (row, values) => ({ p_id: row?.id ?? null, p_title: values.title, p_party: values.party, p_group: values.group ? Number(values.group) : null, p_status: values.status, p_purpose: values.purpose, p_terms: values.terms, p_contact: values.contact, p_lead: values.lead || null, p_effective: fromWorldDateInput(values.effective), p_review: fromWorldDateInput(values.review), p_seen: row?.updated_at ?? null });
+  const select = (id) => picker.select(id);
 
-  const openNew = () => dialog.formIn(kicker)("File agreement", { submitLabel: "File agreement", note: "Every later change is logged on the agreement.", fields: fields(), run: (values) => write("collator_agreement_save", saveArgs(null, values), (id) => picker.select(id)) });
+  const openEdit = (row) => openForm(row ? agreementCode(row.id) : "File agreement", { submitLabel: row ? "Save agreement" : "File agreement", note: row ? "Changes are logged on the agreement." : "Every later change is logged on the agreement.", fields: fields(row), run: (values) => write("collator_agreement_save", saveArgs(row, values), select) });
+  const openContact = (row) => openForm(agreementCode(row.id), { submitLabel: "Log contact", fields: [{ name: "with", label: "Spoke with", maxLength: 120, value: row.contact ?? "" }, { name: "occurred", label: "When (Pacific)", type: "datetime-local" }, noteField("What was said or agreed", { required: true, maxLength: 2000 })], run: (values) => write("collator_agreement_contact", { p_id: row.id, p_text: values.text, p_with: values.with, p_occurred: values.occurred ? fromWorldInput(values.occurred) : null }) });
+  const openRemove = (row) => openForm(agreementCode(row.id), removalForm("agreement", "the register", () => write("collator_agreement_remove", { p_id: row.id, p_seen: row.updated_at })));
 
-  function openDossier(row) {
+  function renderAgreement(row) {
+    detailEl.hidden = !row;
+    if (!row) return;
     const status = codeOf("agreement_status", row.status);
     const group = groupOf(row);
+    const due = reviewDue(row);
     const notes = (row.notes ?? []).map((note) => ({ ...note, title: [codeOf("agreement_log", note.kind).label, note.details?.with].filter(Boolean).join(" · "), meta: note.details?.occurred ? `Happened ${getWorldDateLabel(note.details.occurred)}` : "", tone: note.kind === "EDIT" ? "log" : "case" }));
-    dialog.open({
-      kicker,
-      title: agreementTitle(row),
-      layout: "dossier",
-      clearance: clearance("collator.view"),
-      tags: [{ label: status.label, tone: status.tone }, ...(reviewDue(row) ? [{ label: "Review due", tone: "warning" }] : [])],
-      stats: [{ label: "Contacts", value: formatCount(notes.filter((note) => note.kind === "CONTACT").length) }, { label: "Letters", value: formatCount(row.letters.length) }, { label: "Review by", value: dateLabel(row.review_on) }],
-      blocks: [
-        { type: "facts", area: "aside", heading: "Agreement", items: [
-          { label: "Other party", value: row.party },
-          { label: "Group on file", value: group?.name ?? "—" },
-          { label: "Their point of contact", value: row.contact || "—" },
-          { label: "NetWatch lead", value: row.lead_name ?? "Unassigned" },
-          { label: "In force from", value: dateLabel(row.effective_on) },
-          { label: "Filed by", value: agentLabel(row.filer_name) }
-        ] },
-        ...(group ? [{ type: "actions", area: "aside", actions: [["Open intelligence file", () => openGroup(group)]] }] : []),
-        { type: "notes", area: "aside", heading: "Letters", emptyText: "No letters filed against this agreement.", notes: row.letters.map((letter) => ({ title: letter.title, addedAt: letter.created_at, onOpen: () => openLetter(letter.id), openLabel: `Open ${letter.title}` })) },
-        { type: "facts", area: "main", heading: "Purpose and terms", items: [{ label: "Purpose", value: row.purpose || "—", wide: true }, { label: "Terms", value: row.terms || "No terms recorded.", wide: true }] },
-        { type: "notes", area: "main", timeline: true, heading: "Contact log", emptyText: "Nothing logged.", notes: notes.reverse() },
-        { type: "tabs", id: "agreement-ops", area: "ops", heading: "Operations", tabs: [
-          { id: "contact", label: "Log contact", block: dialog.form({ submitLabel: "Log contact", fields: [{ name: "with", label: "Spoke with", maxLength: 120, value: row.contact ?? "" }, { name: "occurred", label: "When (Pacific)", type: "datetime-local" }, noteField("What was said or agreed", { required: true, maxLength: 2000 })], run: (values) => write("collator_agreement_contact", { p_id: row.id, p_text: values.text, p_with: values.with, p_occurred: values.occurred ? fromWorldInput(values.occurred) : null }) }) },
-          ...(can("letters.write") ? [{ id: "letter", label: "Write letter", block: { type: "actions", actions: [["Write a letter for this agreement", () => composeLetter(row.id)]] } }] : []),
-          ...(canManage() ? [
-            { id: "edit", label: "Edit", block: dialog.form({ submitLabel: "Save agreement", note: "Changes are logged on the agreement.", fields: fields(row), run: (values) => write("collator_agreement_save", saveArgs(row, values)) }) },
-            { id: "remove", label: "Remove", block: dialog.form(removalForm("agreement", "the register", () => write("collator_agreement_remove", { p_id: row.id, p_seen: row.updated_at }))) }
-          ] : [])
-        ] }
-      ]
-    });
+    const contacts = notes.filter((note) => note.kind !== "EDIT");
+    const writeLetter = can("letters.write") && ["Write letter", () => composeLetter(row.id)];
+    detailEl.replaceChildren(
+      recordHead({ icon: "collator", kicker: "NETWATCH // COLLATOR // INTERCOOPERATION AGREEMENT", title: row.title, code: agreementCode(row.id), meta: `Filed ${dateLabel(row.created_at)}`, mark: status }),
+      compose("p", "record-parties", element("span", "", "NetWatch"), element("span", "data-label", "and"), element("span", "", row.party), clearance("collator.view") && marking(clearance("collator.view"))),
+      ...actionBar([["Log contact", () => openContact(row)], ...(writeLetter ? [writeLetter] : []), ...(group ? [["Open intelligence file", () => openGroup(group)]] : []), ...(canManage() ? [["Edit", () => openEdit(row)], ["Remove", () => openRemove(row)]] : [])]),
+      recordGrid([
+        { term: "Standing", description: status.label },
+        { term: "In force from", description: dateLabel(row.effective_on) },
+        { term: "Review by", description: row.review_on ? compose("span", "", dateLabel(row.review_on), element("small", "", due ? "Review due" : getRelativeLabel(row.review_on))) : "—", tone: due ? "warning" : undefined },
+        { term: "NetWatch lead", description: row.lead_name ?? "Unassigned" },
+        { term: "Their point of contact", description: row.contact || "—", wide: true },
+        { term: "Group on file", description: group ? linkButton(group.name, `Open intelligence file for ${group.name}`, () => openGroup(group)) : "—" },
+        { term: "Filed by", description: agentLabel(row.filer_name) },
+        { term: "Contacts", description: formatCount(contacts.length) },
+        { term: "Letters", description: formatCount(row.letters.length) }
+      ]),
+      ...passage("PURPOSE", row.purpose || "No purpose recorded."),
+      ...passage("TERMS", row.terms || "No terms recorded."),
+      heading("CONTACT LOG", ["Log contact", () => openContact(row)]),
+      timeline(contacts.toReversed(), "No contacts logged. Log every meeting or exchange so the next agent knows where things stand."),
+      heading("LETTERS", writeLetter),
+      notesList(row.letters.map((letter) => ({ title: letter.title, addedAt: letter.created_at, onOpen: () => openLetter(letter.id), openLabel: `Open ${letter.title}` })), "No letters filed against this agreement."),
+      historyBlock("RECORD HISTORY", notes.filter((note) => note.kind === "EDIT"))
+    );
   }
 
-  const entry = (row) => {
-    const node = codedPick({ title: row.title, detail: row.party, code: agreementCode(row.id), tone: codeOf("agreement_status", row.status).tone });
-    node.addEventListener("click", () => openDossier(row));
-    return node;
-  };
+  const entry = (row) => codedPick({ title: row.title, detail: [row.party, reviewDue(row) && "Review due"].filter(Boolean).join(" · "), code: agreementCode(row.id), tone: reviewDue(row) ? "warning" : codeOf("agreement_status", row.status).tone });
 
   function render() {
     part(rootEl, "intro").textContent = text(canManage() ? "collator.agreements.manage" : "collator.agreements");
@@ -85,28 +84,18 @@ export function createAgreements({ rootEl, dialog, can, clearance, text, write, 
     const shown = agreements.filter((row) => matches([agreementCode(row.id), row.title, row.party, row.contact, row.purpose, row.terms, row.lead_name, groupOf(row)?.name]));
     const standings = codes.list("agreement_status");
     countStrip([...standings.filter(({ value }) => !CLOSED_STANDINGS.includes(value)).map(({ value, label }) => [label, agreements.filter((row) => row.status === value).length]), ["Review due", agreements.filter((row) => reviewDue(row)).length]], part(rootEl, "stats"));
-    picker.drawTable(tableEl, {
-      head: ["Agreement", "Standing", "NetWatch lead", "Review by", "Last contact"],
-      groups: groupByChoice(standings, shown),
-      entry,
-      cells: (row) => {
-        const last = (row.notes ?? []).findLast((note) => note.kind === "CONTACT");
-        const status = codeOf("agreement_status", row.status);
-        return [statusCell(status.label, status.tone), cell(row.lead_name ?? "Unassigned"), cell(reviewDue(row) ? element("strong", "", dateLabel(row.review_on)) : dateLabel(row.review_on), "ledger-fit"), cell(last ? `${getWorldDateLabel(last.addedAt)} · ${clipText(last.text, 90)}` : "—", "ledger-note")];
-      },
-      emptyText: noneShown("agreements", agreements.length, notice)
-    });
+    picker.drawList(listEl, { groups: groupByChoice(standings, shown), entry, emptyText: noneShown("agreements", agreements.length, notice) });
   }
 
   function reveal(id) {
-    const row = getData().agreements.find((agreement) => agreement.id === id);
     searchEl.value = "";
     say("");
-    if (row) openDossier(row);
+    select(id);
+    render();
   }
 
   searchEl.addEventListener("input", render);
-  addEl.addEventListener("click", openNew);
+  addEl.addEventListener("click", () => openEdit());
 
-  return { render, reveal, openDossier, focus: () => focusPressed(tableEl), reset() { searchEl.value = ""; say(""); render(); } };
+  return { render, reveal, focus: () => focusPressed(listEl), reset() { searchEl.value = ""; say(""); render(); } };
 }

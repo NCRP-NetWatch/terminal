@@ -42,7 +42,7 @@ export function createCollator({ rootEl, navEl, dialog, getSupabaseClient, rpc, 
   const composeLetter = (agreement) => { dialog.close(); show("correspondence"); letters.compose({ agreement_id: agreement }); };
   const openGroup = (group) => peer("watchtower").intel.openGroup(group);
   const agreements = createAgreements({ rootEl: sections.agreements, dialog, can, clearance, text, write, getData: () => data, openLetter, composeLetter, openGroup });
-  const badges = createBadgeSection({ rootEl: sections.badges, canExport: () => can("badges.export"), text });
+  const badges = createBadgeSection({ rootEl: sections.badges, canExport: () => can("badges.export"), text, getAccess });
   const switcher = createSectionSwitcher({
     sections,
     items: SECTIONS,

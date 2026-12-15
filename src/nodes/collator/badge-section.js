@@ -4,7 +4,7 @@ import { createControl } from "../../ui/fields.js";
 import { getBadgeFields, loadBadgeEntries, renderBadgeSvg } from "../../badges/badges.js";
 import { downloadPng } from "../../badges/export.js";
 
-export function createBadgeSection({ rootEl, canExport, text }) {
+export function createBadgeSection({ rootEl, canExport, text, getAccess }) {
   const badgeNavEl = part(rootEl, "groups");
   const badgePromptEl = part(rootEl, "badge-prompt");
   const badgeWorkspaceEl = part(rootEl, "badge-workspace");
@@ -55,6 +55,7 @@ export function createBadgeSection({ rootEl, canExport, text }) {
   }
 
   function renderEntries() {
+    if (activeIndex < 0 && entries.length) activeIndex = Math.max(0, entries.findIndex((item) => item.id === getAccess().rankKey));
     renderNavButtons(badgeNavEl, entries.map((item, index) => ({ id: String(index), label: item.label })), {
       activeId: String(activeIndex),
       onSelect: (id) => selectEntry(Number(id))

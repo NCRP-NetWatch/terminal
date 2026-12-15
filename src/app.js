@@ -6,7 +6,7 @@ import { createHome } from "./home.js";
 import { createDialog } from "./ui/dialog.js";
 import { part, writeTo } from "./ui/dom.js";
 import { renderNavButtons } from "./ui/navigation.js";
-import { installTips } from "./ui/tips.js";
+import { installIntros, installTips } from "./ui/tips.js";
 import { installRails } from "./ui/rails.js";
 import { createAcademyNode } from "./nodes/academy/index.js";
 import { createBridewellNode } from "./nodes/bridewell/index.js";
@@ -73,7 +73,7 @@ const nodeContext = {
   open: (nodeId, sectionId) => void renderNode(nodeId, sectionId)
 };
 const showTexts = () => document.querySelectorAll("[data-text]").forEach((el) => { el.textContent = access.text(el.dataset.text); });
-for (const node of NODES) $(`${node.id}View`).querySelector(":scope > .node-title").textContent = node.label;
+for (const node of NODES) Object.assign($(`${node.id}View`).querySelector(":scope > .node-title"), { textContent: node.label }).dataset.icon = node.icon;
 const nodes = {};
 for (const node of HOSTS) {
   const viewEl = $(`${node.id}View`);
@@ -336,6 +336,7 @@ async function init() {
 
   supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
   installTips();
+  installIntros();
   installRails();
   signInBtn.addEventListener("click", () => void signInWithDiscord());
   for (const signOutButton of [authSignOutBtn, ...terminalAppEl.querySelectorAll(".disconnect")]) signOutButton.addEventListener("click", () => void signOut());

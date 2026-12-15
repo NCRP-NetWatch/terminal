@@ -1,9 +1,9 @@
-import { actionBar, blockHeading as heading, countStrip, element, itemVisual, kickerOf, orEmpty, part, readout, sheetHead, slot, statList, tagList } from "../../ui/dom.js";
+import { actionBar, blockHeading as heading, button, compose, countStrip, element, itemVisual, kickerOf, part, passage, readout, sheetHead, stage, tag, tagList, toned } from "../../ui/dom.js";
 import { createPicker, focusPressed } from "../../ui/navigation.js";
-import { notesList } from "../../ui/dialog.js";
+import { notesList, timeline } from "../../ui/dialog.js";
 import { setOptions } from "../../ui/fields.js";
-import { getWorldDateLabel } from "../../rules/dates.js";
-import { agentLabel, formatCount, noneShown, textMatcher } from "../../rules/format.js";
+import { getRelativeLabel, getWorldDateLabel } from "../../rules/dates.js";
+import { agentLabel, clipText, formatCount, groupByChoice, noneShown, plural, textMatcher } from "../../rules/format.js";
 import { TARGET_FIELDS, noteField } from "../../rules/watchtower.js";
 import { ACTIVE } from "../../rules/bridewell.js";
 import { arrestNote, caseLinkButton, idOrNull, lastSeen, locationsReadout } from "./field.js";
@@ -18,6 +18,8 @@ export function createMostWanted({ rootEl, dialog, can, text, write, wt, data, c
   const picker = createPicker({ keyOf: (entry) => entry.id, onPick: renderEntry });
   const canManage = () => can("bridewell.wanted");
   const order = (entry) => entry.priorityOf.order ?? 99;
+  const visualOf = (target) => itemVisual({ image: wt().groupFor(target?.affiliation)?.emblem, icon: "personnel" });
+  const lastTraced = (target) => target?.traceNotes.at(-1)?.addedAt;
 
   function openEntryForm(entry) {
     openForm(entry ? `${entry.code} · ${entry.target.name}` : "Add to Most Wanted", {
@@ -45,6 +47,10 @@ export function createMostWanted({ rootEl, dialog, can, text, write, wt, data, c
     run: ({ status, text: reason }) => write("bridewell_wanted_close", { p_id: entry.id, p_status: status, p_text: reason, p_seen: entry.updated_at })
   });
 
+  function engagement(status, code) {
+    return toned(compose("section", "callout", element("span", "data-label", "Rules of engagement"), tag({ label: code, tone: status?.tone ?? "neutral" }), element("p", "", status?.description ?? "No rules of engagement on file for this status.")), status?.tone ?? "neutral");
+  }
+
   function renderEntry(entry) {
     detailEl.hidden = !entry;
     if (!entry) return;
@@ -54,41 +60,50 @@ export function createMostWanted({ rootEl, dialog, can, text, write, wt, data, c
     const group = wt().groupFor(target.affiliation);
     const item = entry.case_id && caseLink(entry.case_id);
     const active = entry.status === ACTIVE;
+    const last = lastTraced(target);
     detailEl.replaceChildren(
-      sheetHead(`${entry.code} // ${entry.priorityOf.label}`, target.name, tagList([{ label: entry.priorityOf.label, tone: entry.priorityOf.tone }, { label: entry.statusOf.label, tone: entry.statusOf.tone }, { label: target.status, tone: status?.tone ?? "neutral" }])),
-      statList([
-        { label: "Times traced", value: formatCount(target.traces) },
-        { label: "Last traced", value: getWorldDateLabel(target.traceNotes.at(-1)?.addedAt, "—") },
-        { label: "Listed", value: getWorldDateLabel(entry.issued_at) },
-        { label: "Arrests", value: formatCount(entry.arrests.length) }
-      ]),
-      ...actionBar([["Open target file", () => wt().openTarget(target)], ...(active && canManage() ? [["Edit", () => openEntryForm(entry)], ["Take off the list", () => openClose(entry)]] : []), ...(active ? [["Plan mission", () => goTo("missions", { plan: target.name })]] : [])]),
-      readout([
-        { term: "Rules of engagement", description: status?.description ?? "—" },
-        { term: "Wanted for", description: entry.reason },
-        { term: "Identification", description: entry.identifiers || "None recorded." },
-        { term: "Affiliation", description: target.affiliation ? wt().groupLink(target.affiliation) : "—" },
-        { term: "Listed by", description: agentLabel(entry.issued_by_name) },
-        ...(item ? [{ term: "Case", description: caseLinkButton(item, openCase) }] : []),
-        ...(active ? [] : [{ term: entry.statusOf.label, description: `${entry.closing ?? ""} (${agentLabel(entry.closed_by_name)}, ${getWorldDateLabel(entry.closed_at)})` }])
-      ], "readout readout-stack"),
-      heading("LAST SEEN"),
-      notesList(lastSeen(target), "No traces recorded."),
-      ...(group?.locations.length ? [heading(`KNOWN ${group.name.toUpperCase()} LOCATIONS`), locationsReadout(group.locations, codeOf)] : []),
-      heading("ARRESTS"),
-      notesList(entry.arrests.map((arrest) => arrestNote(arrest, goTo, `${arrest.code} · ${getWorldDateLabel(arrest.trace_at)}`)), "No arrests on file.")
+      sheetHead(`${entry.code} // MOST WANTED`, target.name, tagList([{ label: entry.priorityOf.label, tone: entry.priorityOf.tone }, { label: entry.statusOf.label, tone: entry.statusOf.tone }])),
+      ...actionBar([["Open target file", () => wt().openTarget(target)], ...(active ? [["Plan mission", () => goTo("missions", { plan: target.name })]] : []), ...(active && canManage() ? [["Edit", () => openEntryForm(entry)], ["Take off the list", () => openClose(entry)]] : [])]),
+      compose("div", "case-sheet",
+        compose("aside", "stack case-rail",
+          stage({ visual: visualOf(target), code: entry.code, variant: "plan" }),
+          readout([
+            { term: "Times traced", description: formatCount(target.traces) },
+            { term: "Last traced", description: last ? compose("span", "", getWorldDateLabel(last), element("small", "", getRelativeLabel(last))) : "—" },
+            { term: "Affiliation", description: target.affiliation ? wt().groupLink(target.affiliation) : "—" },
+            ...(target.role ? [{ term: "Role", description: target.roleLabel }] : []),
+            { term: "Arrests", description: formatCount(entry.arrests.length) },
+            { term: "Listed", description: compose("span", "", getWorldDateLabel(entry.issued_at), element("small", "", `by ${agentLabel(entry.issued_by_name)}`)) },
+            ...(item ? [{ term: "Case", description: caseLinkButton(item, openCase) }] : []),
+            ...(active ? [] : [{ term: entry.statusOf.label, description: compose("span", "", getWorldDateLabel(entry.closed_at), element("small", "", [entry.closing, agentLabel(entry.closed_by_name)].filter(Boolean).join(" · "))) }])
+          ], "readout readout-stack")
+        ),
+        compose("div", "stack",
+          engagement(status, target.status),
+          ...passage("WANTED FOR", entry.reason),
+          ...passage("IDENTIFICATION", entry.identifiers || "No identification recorded. Add appearance, vehicles, crew, and habits so agents can recognize this target."),
+          heading("LAST SEEN"),
+          timeline(lastSeen(target, 5), "No traces recorded."),
+          ...(group?.locations.length ? [heading(`KNOWN ${group.name.toUpperCase()} LOCATIONS`), locationsReadout(group.locations, codeOf)] : []),
+          heading("ARRESTS"),
+          notesList(entry.arrests.map((arrest) => arrestNote(arrest, goTo, `${arrest.code} · ${getWorldDateLabel(arrest.trace_at)}`)), "No arrests on file.")
+        )
+      )
     );
   }
 
-  const slotEntry = (entry) => slot({
-    title: entry.target?.name ?? "Target not loaded",
-    label: `${entry.target?.name ?? "Target"}, ${entry.priorityOf.label}`,
-    tone: entry.priorityOf.tone,
-    visual: itemVisual({ image: wt().groupFor(entry.target?.affiliation)?.emblem, icon: "personnel" }),
-    detail: element("span", "data-label", [entry.priorityOf.label, entry.target?.status].filter(Boolean).join(" · ")),
-    count: formatCount(entry.target?.traces ?? 0),
-    total: entry.target?.traces === 1 ? " trace" : " traces"
-  });
+  function poster(entry) {
+    const { target } = entry;
+    const last = lastTraced(target);
+    const node = toned(button("", null, "pick poster"), entry.priorityOf.tone);
+    node.setAttribute("aria-label", `${target?.name ?? "Target"}, ${entry.priorityOf.label}`);
+    node.append(
+      visualOf(target),
+      compose("span", "pick-name", element("strong", "", target?.name ?? "Target not loaded"), element("span", "data-label", [target?.status, plural(target?.traces ?? 0, "trace"), last && `seen ${getRelativeLabel(last)}`].filter(Boolean).join(" · "))),
+      element("span", "poster-reason", clipText(entry.reason ?? "", 150))
+    );
+    return node;
+  }
 
   function render() {
     part(rootEl, "intro").textContent = text("bridewell.wanted");
@@ -100,7 +115,7 @@ export function createMostWanted({ rootEl, dialog, can, text, write, wt, data, c
       .sort((a, b) => order(a) - order(b) || Date.parse(b.issued_at) - Date.parse(a.issued_at));
     const active = all.filter((entry) => entry.status === ACTIVE);
     countStrip([["On the list", active.length], ...options("wanted_priority").map(({ value, label }) => [label, active.filter((entry) => entry.priority === value).length]), ["Apprehended", all.filter((entry) => entry.status === "APPREHENDED").length]], part(rootEl, "stats"));
-    listEl.replaceChildren(...orEmpty(picker.draw(rows, slotEntry), noneShown("Most Wanted entries", all.length, "")));
+    picker.drawList(listEl, { groups: groupByChoice(options("wanted_priority"), rows, (entry) => entry.priority), entry: poster, emptyText: noneShown("Most Wanted entries", all.length, "") });
   }
 
   function reveal(id) {

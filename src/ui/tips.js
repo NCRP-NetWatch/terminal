@@ -1,4 +1,4 @@
-import { element } from "./dom.js";
+import { button, element } from "./dom.js";
 
 const GAP = 6;
 
@@ -32,4 +32,24 @@ export function installTips(root = document) {
   root.addEventListener("pointerout", (event) => { if (!event.relatedTarget?.closest?.("[data-hint]")) hide(); });
   root.addEventListener("focusout", hide);
   addEventListener("scroll", hide, true);
+}
+
+export function installIntros(root = document) {
+  const toggles = new Map();
+  const fit = (intro) => { toggles.get(intro).hidden = !intro.hasAttribute("data-open") && intro.scrollHeight <= intro.clientHeight + 1; };
+  const resized = new ResizeObserver((entries) => entries.forEach(({ target }) => fit(target)));
+  const edited = new MutationObserver((records) => records.forEach(({ target }) => fit(target.closest?.(".intro") ?? target.parentElement)));
+  for (const intro of root.querySelectorAll(".section-head > .intro")) {
+    const toggle = button("More", () => {
+      const open = intro.toggleAttribute("data-open");
+      toggle.textContent = open ? "Less" : "More";
+      toggle.setAttribute("aria-expanded", String(open));
+    }, "link-button intro-toggle");
+    toggle.setAttribute("aria-expanded", "false");
+    toggles.set(intro, toggle);
+    intro.after(toggle);
+    resized.observe(intro);
+    edited.observe(intro, { childList: true, characterData: true, subtree: true });
+    fit(intro);
+  }
 }

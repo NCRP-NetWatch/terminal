@@ -78,8 +78,8 @@ export function statList(stats, list = element("dl", "stat-strip")) {
 export const countStrip = (counts, list) => statList(counts.map(([label, value]) => ({ label, value: String(value) })), list);
 
 export function keyList(list, items) {
-  list.replaceChildren(...items.map(({ term, description, tone }) => {
-    const item = element("div", "key-item");
+  list.replaceChildren(...items.map(({ term, description, tone, wide }) => {
+    const item = element("div", wide ? "key-item key-wide" : "key-item");
     item.append(toned(element("dt", "", term), tone));
     if (description != null) item.append(element("dd", "", description));
     return item;
@@ -148,6 +148,19 @@ export function stage({ title, meta, code, visual, variant }) {
 }
 
 export const sheetHead = (code, title, ...extra) => compose("header", "sheet-head", element("span", "data-label", code), element("h3", "", title), ...extra);
+export const stamp = ({ label, tone }) => toned(element("span", "stamp", label), tone);
+export const recordHead = ({ icon, kicker, title, code, meta, mark }) => compose("header", "record-head", itemVisual({ icon }), compose("div", "record-title", element("p", "kicker", kicker), element("h3", "", title)), compose("div", "record-ref", code && element("b", "", code), meta && element("span", "data-label", meta)), mark && stamp(mark));
+export const recordGrid = (items) => readout(items, "record-grid");
+export function phases(steps, current) {
+  const at = steps.findIndex((step) => step.value === current);
+  return compose("ol", "phases", ...steps.map((step, index) => {
+    const node = toned(element("li", "", step.label), index === at ? step.tone : undefined);
+    if (index <= at) node.dataset.state = index === at ? "current" : "done";
+    if (index === at) node.setAttribute("aria-current", "step");
+    return node;
+  }));
+}
+export const passage = (label, text, ...actions) => [blockHeading(label, ...actions), element("p", "brief", text)];
 export const portrait = (image) => image ? [stage({ visual: itemVisual({ image }), variant: "art" })] : [];
 export const orEmpty = (nodes, text) => nodes.length ? nodes : [stage({ visual: element("p", "intro", text), variant: "plan" })];
 export const listOr = (rows, draw, emptyText) => rows.length ? draw(rows) : element("p", "form-note", emptyText);

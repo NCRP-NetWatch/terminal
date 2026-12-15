@@ -1,8 +1,9 @@
-import { button, card, classify, compose, element, kickerOf, marking, part } from "../../ui/dom.js";
+import { button, classify, compose, element, groupHead, kickerOf, marking, part } from "../../ui/dom.js";
 import { removalForm, renderForm } from "../../ui/forms.js";
 import { unwrap, writer } from "../../db.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
-import { NONE, asOptions, recordCode, slugOf } from "../../rules/format.js";
+import { NONE, asOptions, plural, recordCode, slugOf } from "../../rules/format.js";
+import { agreementCode } from "../../rules/collator.js";
 import { renderMarkdown } from "../../ui/markdown.js";
 import { LETTER_TEXT, letterFonts, renderLetter } from "../collator/letterhead.js";
 import { downloadPng } from "../../badges/export.js";
@@ -39,20 +40,20 @@ export function createDocumentsSection({ rootEl, dialog, getSupabaseClient, rpc,
     composing = false;
   }
 
+  function indexEntry(doc) {
+    const from = doc.letterhead ? `From ${doc.letterhead.rank} ${doc.letterhead.agent_name}` : doc.description;
+    const node = button("", () => openDocument(doc), "pick");
+    node.append(...[compose("span", "pick-name", element("strong", "", doc.title), element("span", "data-label", [from, doc.agreement_id && agreementCode(doc.agreement_id), updatedLabel(doc)].filter(Boolean).join(" · "))), markOf(doc) && marking(markOf(doc)), element("span", "pick-code", `[${recordCode(letters ? "LTR" : "DOC", doc.id)}]`)].filter(Boolean));
+    return node;
+  }
+
   function showCatalog() {
     closeDocument();
     const actions = [letters ? canWrite() && button("Write a new letter", () => openComposer(), "button-primary") : canManage() && button("Add document", () => openEditor(), "button-primary")].filter(Boolean);
     const tools = actions.length ? [compose("div", "document-toolbar", ...actions)] : [];
     if (!documents.length) return contentEl.replaceChildren(...tools, element("p", "panel intro", notice || `No ${letters ? "letters" : "documents"} recorded.`));
 
-    const catalog = element("div", "card-grid");
-    catalog.append(...documents.map((doc) => card({
-      label: markOf(doc) ? compose("span", "", marking(markOf(doc)), " ", updatedLabel(doc)) : updatedLabel(doc),
-      title: doc.title,
-      description: doc.description ?? (doc.letterhead ? `Letter from ${doc.letterhead.rank} ${doc.letterhead.agent_name}` : "Official field office document"),
-      action: "OPEN DOCUMENT →",
-      onClick: () => openDocument(doc)
-    })));
+    const catalog = compose("div", "pick-list", groupHead({ label: letters ? "OUTBOUND TRAY" : "ARCHIVE INDEX", count: plural(documents.length, letters ? "letter" : "document") }, "h3"), ...documents.map(indexEntry));
     contentEl.replaceChildren(...tools, catalog);
   }
 

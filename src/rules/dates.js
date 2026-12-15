@@ -39,6 +39,16 @@ export const getWorldDateLabel = (value, fallback = value ?? "") => getWorldDate
 export const getWorldDateTimeLabel = (value, fallback = value ?? "") => getWorldDateTimePresentation(value)?.label ?? fallback;
 export const getWorldTimeLabel = (value) => presentWorldDate(value, WORLD_TIME_FORMATTER)?.label ?? value;
 
+const RELATIVE_FORMATTER = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
+const SPANS = [["day", 86_400_000], ["hour", 3_600_000], ["minute", 60_000]];
+export function getRelativeLabel(value, now = Date.now()) {
+  const date = parseSourceDate(value);
+  if (!date) return "";
+  const delta = date - now;
+  const [unit, size] = SPANS.find(([, span]) => Math.abs(delta) >= span) ?? SPANS.at(-1);
+  return RELATIVE_FORMATTER.format(Math.round(delta / size), unit);
+}
+
 export function toWorldInput(value) {
   const date = parseSourceDate(value);
   if (!date) return "";

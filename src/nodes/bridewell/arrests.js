@@ -1,4 +1,5 @@
-import { actionBar, blockHeading as heading, button, codedPick, compose, countStrip, element, kickerOf, linkButton, part, passage, recordGrid, recordHead, tag } from "../../ui/dom.js";
+import { actionBar, blockHeading as heading, button, codedPick, compose, countStrip, element, kickerOf, linkButton, part, recordGrid, recordHead, tag } from "../../ui/dom.js";
+import { passage } from "../../ui/markdown.js";
 import { createPicker, focusPressed } from "../../ui/navigation.js";
 import { historyBlock, notesList } from "../../ui/dialog.js";
 import { setOptions } from "../../ui/fields.js";
@@ -38,7 +39,7 @@ export function createArrestReports({ rootEl, dialog, can, text, write, wt, data
         { name: "mission", label: "Mission", type: "select", value: report?.mission_id ? String(report.mission_id) : "", options: missionOptions() },
         { name: "case", label: "Case", type: "select", value: report?.case_id ? String(report.case_id) : "", options: caseOptions() },
         { name: "officers", label: "Arresting agents", type: "checkboxes", value: report?.officers.map(({ user_id: id }) => id) ?? [], options: agentOptions() },
-        noteField("Narrative: approach, contact, custody", { name: "narrative", value: report?.narrative ?? sanctionReason(arrest.text), required: true }),
+        noteField("Narrative: approach, contact, custody", { name: "narrative", value: report?.narrative ?? sanctionReason(arrest.text), required: true, rich: true }),
         noteField("Seized: shards, cyberware, weapons, eddies", { name: "seized", value: report?.seized ?? "" }),
         ...(wanted ? [{ name: "apprehend", label: `${wanted.code} is on Most Wanted`, type: "checkboxes", value: ["yes"], options: [{ value: "yes", label: "Take them off the list as apprehended" }] }] : [])
       ],

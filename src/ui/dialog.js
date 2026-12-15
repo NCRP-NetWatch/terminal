@@ -1,6 +1,7 @@
 import { getWorldStampPresentation } from "../rules/dates.js";
 import { actionBar, button, classify, compose, element, linkButton, part, statList, tagList, timeTag, toned } from "./dom.js";
 import { renderForm } from "./forms.js";
+import { prose } from "./markdown.js";
 
 function renderNote(note) {
   const item = toned(element("li"), note.tone);
@@ -13,7 +14,7 @@ function renderNote(note) {
     if (note.addedAt) head.append(timeTag(date?.label ?? note.addedAt, date?.iso ?? note.addedAt, "note-date"));
     item.append(head);
   }
-  item.append(element("p", "note-text", note.text || ""));
+  item.append(prose(note.text, "note-text"));
   if (note.visual) item.append(note.visual);
   const details = [note.author, note.meta].filter(Boolean).join(" · ");
   if (details) item.append(element("span", "note-meta", details));
@@ -162,5 +163,13 @@ export function createDialog(dialogEl) {
 
   const formIn = (kicker) => (title, block) => open({ kicker, title, blocks: [form(block)] });
 
-  return { open, close, form, formIn };
+  async function reopen(run, find, show) {
+    const notice = await run();
+    if (notice) return notice;
+    const record = find();
+    if (record) show(record);
+    else close();
+  }
+
+  return { open, close, form, formIn, reopen };
 }

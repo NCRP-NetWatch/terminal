@@ -57,7 +57,7 @@ export const codexOptions = (codex, kind, first = `Choose ${codex.kind(kind)?.no
 
 const FORM = {
   text: (field) => ({ maxLength: field.max }),
-  textarea: (field) => ({ type: "textarea", rows: 3, maxLength: field.max }),
+  textarea: (field) => ({ type: "textarea", rows: 3, maxLength: field.max, rich: true }),
   number: (field) => ({ label: `${field.label} (${field.min}–${field.max})`, type: "number", inputMode: "numeric", min: field.min, max: field.max, step: 1, required: true }),
   select: (field, codex) => ({ type: "select", options: choicesOf(codex, field).map(({ value, label }) => ({ value: String(value), label })) }),
   names: (field, codex, entry) => ({ type: "checkboxes", value: entry?.[field.key] ?? [], options: codex.entries(field.ref).filter((other) => other !== entry).map(({ name }) => ({ value: name, label: name })) })

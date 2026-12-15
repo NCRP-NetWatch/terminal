@@ -1,9 +1,11 @@
-import { actionBar, blockHeading as heading, button, compose, countStrip, element, itemVisual, kickerOf, part, passage, readout, sheetHead, stage, tag, tagList, toned } from "../../ui/dom.js";
+import { actionBar, blockHeading as heading, button, compose, countStrip, element, itemVisual, kickerOf, part, readout, sheetHead, stage, tag, tagList, toned } from "../../ui/dom.js";
+import { passage } from "../../ui/markdown.js";
 import { createPicker, focusPressed } from "../../ui/navigation.js";
 import { notesList, timeline } from "../../ui/dialog.js";
 import { setOptions } from "../../ui/fields.js";
 import { getRelativeLabel, getWorldDateLabel } from "../../rules/dates.js";
-import { agentLabel, clipText, formatCount, groupByChoice, noneShown, plural, textMatcher } from "../../rules/format.js";
+import { agentLabel, formatCount, groupByChoice, noneShown, plural, textMatcher } from "../../rules/format.js";
+import { excerpt } from "../../rules/markdown.js";
 import { TARGET_FIELDS, noteField } from "../../rules/watchtower.js";
 import { ACTIVE } from "../../rules/bridewell.js";
 import { arrestNote, caseLinkButton, idOrNull, lastSeen, locationsReadout } from "./field.js";
@@ -100,7 +102,7 @@ export function createMostWanted({ rootEl, dialog, can, text, write, wt, data, c
     node.append(
       visualOf(target),
       compose("span", "pick-name", element("strong", "", target?.name ?? "Target not loaded"), element("span", "data-label", [target?.status, plural(target?.traces ?? 0, "trace"), last && `seen ${getRelativeLabel(last)}`].filter(Boolean).join(" · "))),
-      element("span", "poster-reason", clipText(entry.reason ?? "", 150))
+      element("span", "poster-reason", excerpt(entry.reason, 150))
     );
     return node;
   }

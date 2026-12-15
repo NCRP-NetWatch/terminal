@@ -2,6 +2,7 @@ import { button, cell, compose, countStrip, fillDays, kickerOf, linkButton, logT
 import { editTabs } from "../../ui/dialog.js";
 import { setOptions } from "../../ui/fields.js";
 import { attempt, removalForm } from "../../ui/forms.js";
+import { prose } from "../../ui/markdown.js";
 import { fromWorldInput, toWorldInput } from "../../rules/dates.js";
 import { agentLabel, choices, formatList, noneShown, plural, sumOf } from "../../rules/format.js";
 
@@ -26,7 +27,7 @@ export function createTraining({ rootEl, dialog, can, clearance, getAccess, read
     { name: "starts", label: "Starts (Pacific)", type: "datetime-local", value: shift ? toWorldInput(shift.starts_at) : "", required: true },
     { name: "minutes", label: "Length in minutes (15–480)", type: "number", inputMode: "numeric", min: 15, max: 480, step: 15, value: shift?.minutes ?? 60, required: true },
     readersField(shift?.required_capability),
-    { name: "details", label: "Details", type: "textarea", rows: 4, maxLength: 1000, value: shift?.details ?? "" }
+    { name: "details", label: "Details", type: "textarea", rows: 4, maxLength: 1000, value: shift?.details ?? "", rich: true }
   ];
 
   const save = (shift) => ({ topic, starts, minutes, readers: chosen, details }) => write("callbox_shift_save", { p_id: shift?.id ?? null, p_topic: topic, p_details: details, p_readers: chosen, p_starts: fromWorldInput(starts), p_minutes: Number(minutes), p_seen: shift?.updated_at ?? null });
@@ -59,7 +60,7 @@ export function createTraining({ rootEl, dialog, can, clearance, getAccess, read
       cell(lengthOf(shift.minutes), "ledger-fit"),
       cell(agentLabel(shift.supervisor_name), "ledger-fit"),
       cell(compose("span", "", names || "—", ...(can("ncpd.train") && endOf(shift) > Date.now() ? [" ", signUp(shift)] : []))),
-      cell(shift.details ?? "", "ledger-note")
+      cell(prose(shift.details), "ledger-note")
     );
   }
 

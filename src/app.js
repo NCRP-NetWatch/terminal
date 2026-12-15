@@ -155,11 +155,15 @@ const isFresh = (id) => Date.now() - loadedAt.get(id) <= STALE_AFTER;
 async function loadHomeNode(nodeId) {
   const generation = sessionGeneration;
   const hostId = hostOf(nodeId);
-  if (loadedAt.has(hostId)) home.update(nodeId);
-  if (isFresh(hostId) && !loading.has(hostId)) return;
+  const countId = `${hostId}:count`;
+  const { count } = nodes[hostId].controller;
+  if (!count) return home.update(nodeId);
+  if (loadedAt.has(hostId) || loadedAt.has(countId)) home.update(nodeId);
+  const busy = loading.get(hostId) ?? loading.get(countId);
+  if (!busy && (isFresh(hostId) || isFresh(countId))) return;
   home.load(nodeId);
   try {
-    await loadData(hostId);
+    await (busy ?? loadData(countId, { load: count }));
     if (generation === sessionGeneration) home.update(nodeId);
   } catch (error) {
     console.error(error);
@@ -179,7 +183,7 @@ function loadData(id, controller = nodes[id].controller) {
 }
 
 function refreshIfStale() {
-  const editing = document.activeElement?.matches("input:not([type=search]), select, textarea");
+  const editing = document.activeElement?.matches("input:not([type=search]), select, textarea, [contenteditable=true]");
   if (editing || document.hidden) return;
   if (activeNodeId === "home") return refreshHome();
   if (!loadedAt.has(activeNodeId) || isFresh(activeNodeId)) return;
@@ -331,7 +335,12 @@ function toggleFullscreen() {
   (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch((error) => console.error("Could not toggle full screen", error));
 }
 
+const markIdle = () => document.documentElement.toggleAttribute("data-idle", document.hidden || !document.hasFocus());
+
 async function init() {
+  for (const type of ["focus", "blur"]) window.addEventListener(type, markIdle);
+  document.addEventListener("visibilitychange", markIdle);
+  markIdle();
   if (!window.supabase?.createClient) return showAuthGate("The Supabase client could not be loaded. Refresh the page and try again.", { signOut: false });
 
   supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);

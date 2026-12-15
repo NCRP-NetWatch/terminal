@@ -1,5 +1,6 @@
 import { card, linkButton, readout, toned } from "../../ui/dom.js";
 import { clipText, codedTitle } from "../../rules/format.js";
+import { excerpt } from "../../rules/markdown.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
 import { traceBody, traceMeta, traceText } from "../../rules/watchtower.js";
 
@@ -18,7 +19,7 @@ export function targetCard(target, wt) {
   return toned(card({
     label: [target.status, wanted && `MOST WANTED · ${wanted.label}`].filter(Boolean).join(" · "),
     title: target.name,
-    description: [status?.description && clipText(status.description, 160), last && `Last seen ${getWorldDateLabel(last.addedAt)}: ${clipText(traceText(last) || "no notes", 120)}`].filter(Boolean).join(" — "),
+    description: [status?.description && clipText(status.description, 160), last && `Last seen ${getWorldDateLabel(last.addedAt)}: ${excerpt(traceText(last) || "no notes", 120)}`].filter(Boolean).join(" — "),
     action: "Open target file",
     onClick: () => wt().openTarget(target)
   }), wanted ? "danger" : status?.tone);

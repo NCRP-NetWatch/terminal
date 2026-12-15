@@ -2,6 +2,7 @@ import { cell, compose, countStrip, fillDays, kickerOf, linkButton, logTimeCell,
 import { setOptions } from "../../ui/fields.js";
 import { removalForm } from "../../ui/forms.js";
 import { editTabs } from "../../ui/dialog.js";
+import { prose } from "../../ui/markdown.js";
 import { agentLabel, formatCount, formatList, noneShown, recordCode, sumOf, textMatcher } from "../../rules/format.js";
 import { noteField } from "../../rules/watchtower.js";
 import { codexOptions } from "../../rules/codex.js";
@@ -55,7 +56,7 @@ export function createBreachLog({ rootEl, dialog, can, text, getCodes, getCodex,
       cell(breach.relay),
       cell(breach.hostiles == null ? "—" : formatCount(breach.hostiles), "ledger-count ledger-mid"),
       cell(formatList(agentNames(breach)) || "—"),
-      cell(breach.notes ?? ""),
+      cell(prose(breach.notes)),
       cell(agentLabel(breach.recorder_name), "ledger-fit")
     );
   }

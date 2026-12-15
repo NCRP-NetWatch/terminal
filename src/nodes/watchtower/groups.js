@@ -4,6 +4,7 @@ import { setOptions } from "../../ui/fields.js";
 import { historyBlock, notesList, timeline } from "../../ui/dialog.js";
 import { rail } from "../../ui/rails.js";
 import { removalForm } from "../../ui/forms.js";
+import { prose } from "../../ui/markdown.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
 import { formatCount, formatList, noneShown, plural, textMatcher, toOptions } from "../../rules/format.js";
 import { MEMBER_ROLE, TARGET_FIELDS, noteField, provenanceFields, readProvenance, traceBody, traceMeta } from "../../rules/watchtower.js";
@@ -50,7 +51,7 @@ export function createCyberintel({ rootEl, dialog, can, clearance, text, getStat
         { name: "threat", label: "Street threat", type: "select", options: threatOptions() },
         { name: "net_threat", label: "Net threat", type: "select", options: threatOptions() },
         { name: "turf", label: "Turf", maxLength: 160, wide: true, placeholder: "District: sub-districts" },
-        noteField("Overview", { name: "overview", rows: 6 })
+        noteField("Overview", { name: "overview", rows: 6, rich: true })
       ].map((field) => ({ ...field, value: values[field.name] ?? "" })),
       run: (values) => write("watchtower_group_save", {
         p_id: group?.id ?? null,
@@ -174,7 +175,7 @@ export function createCyberintel({ rootEl, dialog, can, clearance, text, getStat
         stage({ visual: groupEmblem(group), code: groupCode(group.id), variant: "plan" }),
         compose("div", "stack",
           sheetHead(`${groupCode(group.id)} // ${choice("kind", group.kind).label}`, group.name, tagList(threats)),
-          element("p", "brief", group.overview || "No overview recorded."),
+          prose(group.overview || "No overview recorded.", "brief"),
           group.aliases.length > 0 && element("p", "form-note", `Also filed as ${formatList(group.aliases)}.`),
           ...actionBar(investigate ? [["Edit", () => openGroupForm(group)], ...(can("watchtower.control") ? [["Remove", () => openRemove(group)]] : [])] : [])
         ),

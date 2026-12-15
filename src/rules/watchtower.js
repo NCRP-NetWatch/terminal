@@ -78,7 +78,7 @@ export const TARGET_FIELDS = Object.freeze({
   role: Object.freeze({ name: "role", label: "Group role", type: "select" }),
   status: Object.freeze({ name: "status", label: "Status", type: "select" })
 });
-export const noteField = (label, options) => ({ name: "text", label, type: "textarea", maxLength: NOTE_MAX_LENGTH, ...options });
+export const noteField = (label, options) => ({ name: "text", label, type: "textarea", maxLength: NOTE_MAX_LENGTH, rich: true, ...options });
 
 export const UNSETTLED = new Set(["UNVERIFIED", "DISPUTED"]);
 export const provenanceFields = (codes) => [

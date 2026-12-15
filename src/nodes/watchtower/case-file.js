@@ -1,6 +1,7 @@
 import { showField } from "../../ui/forms.js";
 import { getWorldDateLabel as dateLabel, getWorldDateTimePresentation } from "../../rules/dates.js";
-import { clipText, titleCase } from "../../rules/format.js";
+import { titleCase } from "../../rules/format.js";
+import { excerpt } from "../../rules/markdown.js";
 import { MEMBER_ROLE, NOTE_KINDS, TARGET_FIELDS, VALUE_FIELDS, isLogNote, noteField, traceBody, traceMeta, traceText } from "../../rules/watchtower.js";
 import { caseNote, underInvestigation } from "../../rules/cases.js";
 
@@ -23,7 +24,7 @@ export const fileLink = (record, onOpen, kind = "target file") => record ? { onO
 const noteTab = (actions) => formTab("note", "Add note", "Add note", { fields: [noteField("Note", { required: true })], onSubmit: ({ text }) => actions.onAddEntry(NOTE_KINDS.NOTE, text, null) });
 
 function referTab(row, grounds, actions) {
-  const traces = row.traceNotes.toReversed().map((note) => ({ value: note.addedAt, label: [getWorldDateTimePresentation(note.addedAt)?.label ?? note.addedAt, clipText(traceText(note) || "No notes", 60)].join(" · ") }));
+  const traces = row.traceNotes.toReversed().map((note) => ({ value: note.addedAt, label: [getWorldDateTimePresentation(note.addedAt)?.label ?? note.addedAt, excerpt(traceText(note) || "No notes", 60)].join(" · ") }));
   return formTab("refer", "Refer", "Refer for investigation", {
     note: "Refers this target to INVESTIGATIONS flag holders under SOP D.2. Follow the referral under Cases.",
     fields: [

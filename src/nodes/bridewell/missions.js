@@ -1,4 +1,5 @@
-import { actionBar, blockHeading as heading, codedPick, compose, countStrip, element, kickerOf, listOr, part, passage, phases, readout, sheetHead, tagList } from "../../ui/dom.js";
+import { actionBar, blockHeading as heading, codedPick, compose, countStrip, element, kickerOf, listOr, part, phases, readout, sheetHead, tagList } from "../../ui/dom.js";
+import { passage } from "../../ui/markdown.js";
 import { createPicker, focusPressed } from "../../ui/navigation.js";
 import { historyBlock, notesList, timeline } from "../../ui/dialog.js";
 import { removalForm } from "../../ui/forms.js";
@@ -32,7 +33,7 @@ export function createMissions({ rootEl, dialog, can, text, write, wt, data, cod
         { name: "location", label: "Location", value: mission?.location ?? "", maxLength: 160 },
         { name: "case", label: "Case", type: "select", value: mission?.case_id ? String(mission.case_id) : "", options: caseOptions() },
         noteField("Objective", { name: "objective", value: mission?.objective ?? "", required: true }),
-        noteField("Briefing: approach, roles, rules of engagement, fallback", { name: "briefing", value: mission?.briefing ?? "", rows: 6 }),
+        noteField("Briefing: approach, roles, rules of engagement, fallback", { name: "briefing", value: mission?.briefing ?? "", rows: 6, rich: true }),
         { name: "targets", label: "Targets", type: "textarea", value: names.join("\n"), rows: 3 },
         { name: "groups", label: "Groups", type: "checkboxes", value: mission?.group_ids.map(String) ?? [], options: toOptions(wt().groups(), (group) => group.name) },
         { name: "team", label: "Team", type: "checkboxes", value: mission?.team.map(({ user_id: id }) => id) ?? [], options: agentOptions() }

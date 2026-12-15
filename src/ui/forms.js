@@ -1,5 +1,15 @@
 import { button, compose, element, statusLine, submitButton, tableWrap, writeTo } from "./dom.js";
 import { createControl, createEntryTable } from "./fields.js";
+import { formatCount } from "../rules/format.js";
+
+let serial = 0;
+
+function renderRich(field) {
+  const control = createControl({ ...field, required: false });
+  control.id = `field-${field.name}-${serial += 1}`;
+  import("./editor.js").then(({ attachEditor }) => attachEditor(control)).catch(console.error);
+  return compose("div", "field field-wide", Object.assign(element("label", "", field.label), { htmlFor: control.id }), control);
+}
 
 function renderRows(field) {
   const bodyEl = element("tbody");
@@ -14,6 +24,7 @@ function renderRows(field) {
 
 function renderField(field) {
   if (field.type === "rows") return renderRows(field);
+  if (field.type === "textarea" && field.rich) return renderRich(field);
   if (field.type === "checkboxes") {
     const group = element("fieldset", "field field-checks");
     group.append(element("legend", "", field.label));
@@ -87,6 +98,8 @@ export function renderForm(block) {
     const values = readFormValues(form, block.fields);
     const missing = block.fields.find((field) => field.required && !form.elements[field.name]?.disabled && !(Array.isArray(values[field.name]) ? values[field.name].length : values[field.name]));
     if (missing) return say(`${missing.label} is required.`);
+    const long = block.fields.find((field) => field.maxLength && typeof values[field.name] === "string" && values[field.name].length > field.maxLength);
+    if (long) return say(`${long.label} is over ${formatCount(long.maxLength)} characters.`);
     const saved = await attempt([submit], say, "Saving…", "Not saved.", () => block.onSubmit(values));
     if (!saved) return;
     say(saved.result ?? "");

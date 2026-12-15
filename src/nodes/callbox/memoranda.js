@@ -32,7 +32,7 @@ export function createMemoranda({ rootEl, dialog, can, clearance, getAccess, get
   const fields = (memo, kind) => [
     { name: "subject", label: "Subject", maxLength: 120, value: memo?.subject ?? "", required: true, wide: true },
     readersField(memo?.required_capability),
-    { name: "body", label: kind === TIP ? "Tip" : "Memorandum", type: "textarea", rows: 14, maxLength: 8000, value: memo?.body ?? "", required: true }
+    { name: "body", label: kind === TIP ? "Tip" : "Memorandum", type: "textarea", rows: 14, maxLength: 8000, value: memo?.body ?? "", required: true, rich: true }
   ];
 
   const save = (memo, kind) => async ({ subject, readers: chosen, body }) => {
@@ -62,7 +62,7 @@ export function createMemoranda({ rootEl, dialog, can, clearance, getAccess, get
       submitLabel: manage ? "Save" : "Send reply",
       fields: [
         ...(manage ? [{ name: "status", label: "Status", type: "select", value: memo.status, options: getCodes().list("memo_status") }] : []),
-        { name: "text", label: "Reply", type: "textarea", rows: 5, maxLength: 1000, required: !manage }
+        { name: "text", label: "Reply", type: "textarea", rows: 5, maxLength: 1000, required: !manage, rich: true }
       ],
       run: ({ text, status }) => write("callbox_memo_reply", { p_id: memo.id, p_text: text, p_status: status ?? null })
     });
@@ -76,7 +76,7 @@ export function createMemoranda({ rootEl, dialog, can, clearance, getAccess, get
     detailEl.hidden = !memo;
     if (!memo) return;
     const actions = [button("Reply", () => openReply(memo)), ...(canEdit(memo) ? [button("Edit", () => openEdit(memo))] : [])];
-    const article = element("article", "document-page");
+    const article = element("article", "document-page prose");
     article.setAttribute("aria-label", memo.subject);
     article.append(
       element("h2", "", memo.subject),

@@ -2,6 +2,7 @@ import { actionBar, cell, classify, element, kickerOf, meter, part, pick, portio
 import { createPicker, focusPressed, renderNavButtons } from "../../ui/navigation.js";
 import { editTabs } from "../../ui/dialog.js";
 import { removalForm } from "../../ui/forms.js";
+import { prose } from "../../ui/markdown.js";
 import { formatCount, textMatcher, titleCase } from "../../rules/format.js";
 import { codexFields, codexImageOf, codexSearchFields, groupsOf, headOf, scaleOf, specOf, valueLabel } from "../../rules/codex.js";
 
@@ -39,7 +40,7 @@ export function createCodexSection({ rootEl, dialog, can, clearance, text, getCo
   const shown = (kind, field, entry) => field.type === "number" ? meter(entry[field.key], scaleOf(kind, field)) : field.type === "names" ? links(field, entry[field.key]) : valueLabel(codex, field, entry);
   const labelOf = (field) => portion(field.label, clearance(field.required_capability), clearance(current()?.required_capability));
   const linked = (field) => codex.kind(field.ref).fields.filter((spec) => spec.type === "textarea");
-  const block = (field, holder) => [element("h4", "block-heading", labelOf(field)), field.type === "names" ? links(field, holder[field.key]) : element("p", "note-text", holder[field.key] || "—")];
+  const block = (field, holder) => [element("h4", "block-heading", labelOf(field)), field.type === "names" ? links(field, holder[field.key]) : prose(holder[field.key] || "—", "note-text")];
   const columnCell = (kind, field, entry) => field.type === "number" ? cell(formatCount(entry[field.key]), "ledger-count") : cell(shown(kind, field, entry));
 
   function detail(kind, entry) {

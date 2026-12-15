@@ -3,6 +3,7 @@ import { agentLabel, clipText, formatCents, personLabel, plural } from "../../..
 import { getEntryLabel, getReferenceLabel, ledgerMemo } from "../../../src/rules/budget.js";
 import { describeSanction } from "../../../src/rules/watchtower.js";
 import { memoCode } from "../../../src/rules/cases.js";
+import { plainText } from "../../../src/rules/markdown.js";
 import { describeShift, logChanges, logReason, mergeLog, withCount, withSerial } from "../../../src/rules/armory.js";
 import { DISCORD_EMBED_COLOR, FIELDS_PER_EMBED, chunkFieldEmbeds, continuedTitle, escapeDiscordText as text } from "./discord.js";
 
@@ -46,14 +47,14 @@ function traceEmbeds(rows, at) {
     const detailsBudget = Math.max(0, perRecordBudget - FIXED_VALUE_LENGTH - (hasNote ? "\nN: ".length : 0) - (sanction ? `\nX: ${sanction}`.length : 0) - (route ? `\n${route}`.length : 0));
     const status = text(record.status, Math.min(40, Math.floor(detailsBudget * 0.3)));
     const affiliation = text(record.affiliation, Math.min(60, Math.floor((detailsBudget - status.length) * 0.45)));
-    const note = hasNote ? text(record.note, Math.max(0, detailsBudget - status.length - affiliation.length)) : "";
+    const note = hasNote ? text(plainText(record.note), Math.max(0, detailsBudget - status.length - affiliation.length)) : "";
     const value = [`S: ${status}`, `A: ${affiliation}`, ...(route ? [route] : []), ...(sanction ? [`X: ${sanction}`] : []), ...(note ? [`N: ${note}`] : []), DIVIDER].join("\n").slice(0, perRecordBudget);
     return { name: fieldNames[index], value };
   });
   return chunkFieldEmbeds({ title: TRACE_TITLE, description, fields });
 }
 
-const sanctionEmbed = (row, at) => embed("WATCHTOWER // SANCTION", `${actor(row)} recorded ${sanctionOf(row)} on ${bold(row.target_name, 100)} (trace ${row.trace})${stamp(at)}.`, { fields: [field("Reason", text(row.note, 1000))] });
+const sanctionEmbed = (row, at) => embed("WATCHTOWER // SANCTION", `${actor(row)} recorded ${sanctionOf(row)} on ${bold(row.target_name, 100)} (trace ${row.trace})${stamp(at)}.`, { fields: [field("Reason", text(plainText(row.note), 1000))] });
 
 function accessEmbed(row) {
   const change = ACCESS[row.change];

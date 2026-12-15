@@ -63,6 +63,7 @@ export function createCollator({ rootEl, navEl, dialog, getSupabaseClient, rpc, 
   return {
     connect: () => peer("watchtower")?.intel.extend("group", { load: refresh, blocks: groupBlock }),
     load: () => Promise.all([refresh(), can("documents.view") && letters.load()]),
+    count: refresh,
     reset() {
       loadId += 1;
       data = EMPTY;

@@ -51,13 +51,7 @@ export function createAnnouncements({ rootEl, dialog, getSupabaseClient, rpc, ca
 
   const write = writer(rpc, load);
 
-  async function change(name, args) {
-    const notice = await write(name, args);
-    if (notice) return notice;
-    const saved = announcements.find(({ id }) => id === args.p_id);
-    if (saved) openAnnouncement(saved);
-    else dialog.close();
-  }
+  const change = (name, args) => dialog.reopen(() => write(name, args), () => announcements.find(({ id }) => id === args.p_id), openAnnouncement);
 
   const open = (title, ...blocks) => dialog.open({ kicker: "NCFO // ANNOUNCEMENT", title, blocks });
 
@@ -67,7 +61,7 @@ export function createAnnouncements({ rootEl, dialog, getSupabaseClient, rpc, ca
       submitLabel: entry ? "Save announcement" : "Post announcement",
       fields: [
         { name: "title", label: "Title", maxLength: 80, value: entry?.title ?? "", required: true, wide: true },
-        { name: "body", label: "Announcement", type: "textarea", rows: 8, maxLength: 4000, value: entry?.body ?? "", required: true }
+        { name: "body", label: "Announcement", type: "textarea", rows: 8, maxLength: 4000, value: entry?.body ?? "", required: true, rich: true }
       ],
       onSubmit: ({ title, body }) => change("announcement_save", { p_id: entry?.id ?? null, p_title: title, p_body: body, p_seen: entry?.updated_at ?? null })
     });

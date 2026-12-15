@@ -110,6 +110,12 @@ export function createDepotNode({ viewEl, subNavEl, dialog, rpc, getAccess, can,
 
   return {
     load: refresh,
+    async count() {
+      if (!canManage()) return;
+      const id = loadId;
+      const requests = await rpc("armory_requests");
+      if (id === loadId) data.requests = requests;
+    },
     reset() {
       loadId += 1;
       setData(EMPTY);

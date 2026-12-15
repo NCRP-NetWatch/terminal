@@ -8,7 +8,8 @@ import { fromWorldDateInput, getWorldDateLabel, toWorldDateInput } from "../../r
 import { NONE, agentLabel, clipText, codedTitle, formatCount, formatEddies, groupByChoice, noneShown, personOptions, plural, textMatcher, toOptions } from "../../rules/format.js";
 import { CASE_STATUS, EVIDENCE, SITREP, TIP, caseCode, caseSearchFields, entryCode, imagesOf, memoCode, names, prepareCases } from "../../rules/cases.js";
 import { createCodeBook, noteField, provenanceFields, readProvenance } from "../../rules/watchtower.js";
-import { renderMarkdown } from "../../ui/markdown.js";
+import { prose, renderMarkdown } from "../../ui/markdown.js";
+import { excerpt } from "../../rules/markdown.js";
 
 const LOADING = "Loading cases…";
 const BUCKET = "case-files";
@@ -79,7 +80,7 @@ export function createCases({ rootEl, dialog, getSupabaseClient, can, clearance,
     fields: [
       { name: "title", label: "Title", maxLength: 120, required: true, wide: true, value: item?.title ?? tip?.subject ?? "" },
       { name: "grounds", label: "Grounds (SOP D.2)", type: "checkboxes", options: options("case_ground"), value: item?.grounds ?? [], required: true },
-      noteField("Summary", { name: "summary", required: true, value: item?.summary ?? clipText(tip?.body ?? "", 1000) }),
+      noteField("Summary", { name: "summary", required: true, value: item?.summary ?? clipText(tip?.body ?? "", 1000), rich: true }),
       { name: "lead", label: "Case lead", type: "select", value: item?.lead ?? getAccess().userId, options: agents.filter((agent) => agent.can_lead).map((agent) => ({ value: agent.user_id, label: agent.agent_name })) },
       { name: "due", label: "Deadline", type: "date", value: toWorldDateInput(item?.due_on) },
       { name: "budget", label: "Budget (€$)", type: "number", min: 1, step: 0.01, value: item?.budget ?? "" },
@@ -208,7 +209,7 @@ export function createCases({ rootEl, dialog, getSupabaseClient, can, clearance,
         { name: "seized", label: "Item seized", maxLength: 120 },
         { name: "quantity", label: "Quantity", type: "number", min: 1, max: 9999, step: 1, value: "1" },
         noteField("Entry", { required: true }),
-        ...(cited.length ? [{ name: "cites", label: "Based on entries", type: "checkboxes", options: cited.map((note) => ({ value: note.id, label: `${note.title}: ${clipText(note.text, 60)}` })) }] : []),
+        ...(cited.length ? [{ name: "cites", label: "Based on entries", type: "checkboxes", options: cited.map((note) => ({ value: note.id, label: `${note.title}: ${excerpt(note.text, 60)}` })) }] : []),
         { name: "image", label: "Image", type: "file", accept: "image/png, image/jpeg, image/webp", wide: true }
       ],
       onChange: ({ kind: chosen }, form) => {
@@ -307,7 +308,7 @@ export function createCases({ rootEl, dialog, getSupabaseClient, can, clearance,
     ];
   }
 
-  const memoEntry = (memo) => ({ title: `${memoCode(memo.id)} · ${memo.subject}`, addedAt: memo.created_at, text: clipText(memo.body, 280), author: agentLabel(memo.filer_name), meta: [codeOf("memo_kind", memo.kind).label, codeOf("memo_status", memo.status).label].join(" · "), tone: codeOf("memo_kind", memo.kind).tone });
+  const memoEntry = (memo) => ({ title: `${memoCode(memo.id)} · ${memo.subject}`, addedAt: memo.created_at, text: excerpt(memo.body, 280), author: agentLabel(memo.filer_name), meta: [codeOf("memo_kind", memo.kind).label, codeOf("memo_status", memo.status).label].join(" · "), tone: codeOf("memo_kind", memo.kind).tone });
 
   function originEntry({ origin }) {
     const record = findTarget(origin.name);
@@ -351,7 +352,7 @@ export function createCases({ rootEl, dialog, getSupabaseClient, can, clearance,
           ...(item.origin ? [heading("ORIGIN"), notesList([originEntry(item)], "")] : [])
         ),
         compose("div", "stack",
-          element("p", "brief", item.summary),
+          prose(item.summary, "brief"),
           ...(item.conclusion ? [heading("CONCLUSION"), notesList([{ ...item.conclusion, tone: "case" }], "")] : []),
           heading("CURRENT SITUATION", item.can_log && ["Update", () => openEntry(item, SITREP)]),
           item.situation ? notesList([logEntry(item, item.situation)], "") : element("p", "form-note", "No situation report yet. Say where the case stands so the next agent can pick it up."),
@@ -365,7 +366,7 @@ export function createCases({ rootEl, dialog, getSupabaseClient, can, clearance,
   }
 
   function renderTip(memo) {
-    const page = compose("article", "document-page", renderMarkdown(memo.body));
+    const page = compose("article", "document-page prose", renderMarkdown(memo.body));
     page.setAttribute("aria-label", memo.subject);
     detailEl.replaceChildren(
       sheetHead(`${memoCode(memo.id)} // ${codeOf("memo_kind", memo.kind).label}`, memo.subject, compose("div", "tag-list", tag(codeOf("memo_status", memo.status)), marking(clearance(memo.required_capability)))),

@@ -1,109 +1,60 @@
-import { element } from "./dom.js";
+import { blockHeading, cell, compose, element, tableWrap } from "./dom.js";
+import { parseMarkdown, safeHref } from "../rules/markdown.js";
 
-const INLINE_TOKEN = /(`[^`]+`|\*\*.+?\*\*|\*[^*]+\*)/g;
-const HEADING = /^(#{1,6})\s+(.+)$/;
-const LIST_ITEM = /^\s*([-*+]\s+|\d+[.)]\s+)(.*)$/;
-const RULE = /^(---+|\*\*\*+|___+)$/;
-const TABLE_DIVIDER = /^\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?$/;
+const WRAPS = [["code", "code"], ["italic", "em"], ["bold", "strong"], ["strike", "s"], ["underline", "u"]];
 
-function appendInline(parent, value) {
-  let lastIndex = 0;
-  for (const match of value.matchAll(INLINE_TOKEN)) {
-    const token = match[0];
-    const tag = token.startsWith("`") ? "code" : token.startsWith("**") ? "strong" : "em";
-    const marker = tag === "strong" ? 2 : 1;
-    parent.append(value.slice(lastIndex, match.index), element(tag, "", token.slice(marker, -marker)));
-    lastIndex = match.index + token.length;
+function inline(runs, parent = document.createDocumentFragment()) {
+  let anchor = null;
+  for (const { insert, attributes = {} } of runs) {
+    const node = WRAPS.reduce((child, [mark, tag]) => attributes[mark] ? compose(tag, "", child) : child, document.createTextNode(insert));
+    const href = attributes.link && safeHref(attributes.link);
+    if (!href) anchor = null;
+    else if (anchor?.getAttribute("href") !== href) parent.append(anchor = Object.assign(element("a"), { href, target: "_blank", rel: "noopener noreferrer nofollow" }));
+    (anchor ?? parent).append(node);
   }
-  parent.append(value.slice(lastIndex));
   return parent;
 }
 
-const tableCells = (line) => line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((value) => value.trim());
-const listItem = (line) => {
-  const match = line.match(LIST_ITEM);
-  return match?.[2] ? match : null;
+const lines = (rows, parent) => {
+  rows.forEach((runs, index) => parent.append(...(index ? [element("br")] : []), inline(runs)));
+  return parent;
 };
-const indentOf = (line) => line.match(/^\s*/)[0].replace(/\t/g, "    ").length;
-const isOrdered = (item) => /^\d/.test(item[1]);
+const groups = (rows) => rows.reduce((all, runs) => (runs.length ? all.at(-1).push(runs) : all.at(-1).length && all.push([]), all), [[]]).filter((group) => group.length);
+const pad = (row, width) => Array.from({ length: width }, (_, index) => row[index] ?? []);
 
-function renderTable(lines, index) {
-  const headers = tableCells(lines[index]);
-  const head = element("thead");
-  const headerRow = head.appendChild(element("tr"));
-  for (const value of headers) {
-    const header = appendInline(element("th"), value);
-    header.scope = "col";
-    headerRow.append(header);
-  }
-
-  const body = element("tbody");
-  for (index += 2; index < lines.length && lines[index].trim().startsWith("|"); index += 1) {
-    const values = tableCells(lines[index]);
-    body.appendChild(element("tr")).append(...headers.map((_, cellIndex) => appendInline(element("td"), values[cellIndex] ?? "")));
-  }
-
-  const wrapper = element("div", "table-wrap");
-  wrapper.appendChild(element("table")).append(head, body);
-  return { element: wrapper, nextIndex: index };
+function list({ ordered, start, items }) {
+  const node = element(ordered ? "ol" : "ul");
+  if (ordered && start !== 1) node.start = start;
+  node.append(...items.map((item) => compose("li", "", inline(item.runs), ...item.lists.map(list))));
+  return node;
 }
 
-function renderList(lines, index) {
-  const first = listItem(lines[index]);
-  const indent = indentOf(lines[index]);
-  const ordered = isOrdered(first);
-  const list = element(ordered ? "ol" : "ul");
-  if (ordered) list.start = Number.parseInt(first[1], 10);
-  for (let item; index < lines.length && (item = listItem(lines[index])) && indentOf(lines[index]) >= indent;) {
-    if (indentOf(lines[index]) > indent) {
-      const nested = renderList(lines, index);
-      list.lastElementChild.append(nested.element);
-      index = nested.nextIndex;
-      continue;
-    }
-    if (isOrdered(item) !== ordered) break;
-    list.append(appendInline(element("li"), item[2]));
-    index += 1;
-  }
-  return { element: list, nextIndex: index };
+function table({ head, rows }) {
+  const width = Math.max(head.length, ...rows.map((row) => row.length));
+  return tableWrap(pad(head, width).map((runs) => inline(runs)), compose("tbody", "", ...rows.map((row) => compose("tr", "", ...pad(row, width).map((runs) => cell(inline(runs)))))));
 }
 
-function blockAt(lines, index) {
-  const line = lines[index];
-  const trimmed = line.trim();
-  const heading = trimmed.match(HEADING);
-  if (heading) return () => ({ element: appendInline(element(`h${Math.min(6, heading[1].length + 1)}`), heading[2]), nextIndex: index + 1 });
-  if (RULE.test(trimmed)) return () => ({ element: element("hr"), nextIndex: index + 1 });
-  if (trimmed.startsWith("|") && TABLE_DIVIDER.test(lines[index + 1]?.trim() ?? "")) return () => renderTable(lines, index);
-  return listItem(line) ? () => renderList(lines, index) : null;
+function heading(block, level) {
+  const node = inline(block.runs, element(`h${Math.min(6, level + block.level - 1)}`));
+  node.dataset.level = block.level;
+  return node;
 }
 
-export function renderMarkdown(markdown) {
-  const lines = markdown.replace(/\r\n?/g, "\n").split("\n");
+const BLOCKS = {
+  heading,
+  paragraph: (block) => lines(block.lines, element("p")),
+  quote: (block) => compose("blockquote", "", ...groups(block.lines).map((rows) => lines(rows, element("p")))),
+  code: (block) => compose("pre", "", element("code", "", block.text)),
+  rule: () => element("hr"),
+  list,
+  table
+};
+
+export function renderMarkdown(source, level = 2) {
   const output = document.createDocumentFragment();
-  let index = 0;
-
-  while (index < lines.length) {
-    if (!lines[index].trim()) {
-      index += 1;
-      continue;
-    }
-
-    const render = blockAt(lines, index);
-    if (render) {
-      const block = render();
-      output.append(block.element);
-      index = block.nextIndex;
-      continue;
-    }
-
-    const paragraph = element("p");
-    for (; index < lines.length && lines[index].trim() && !blockAt(lines, index); index += 1) {
-      if (paragraph.childNodes.length) paragraph.append(" ");
-      appendInline(paragraph, lines[index].trim());
-    }
-    output.append(paragraph);
-  }
-
+  for (const block of parseMarkdown(source)) output.append(BLOCKS[block.type](block, level));
   return output;
 }
+
+export const prose = (source, className = "", level = 5) => compose("div", `prose ${className}`.trim(), renderMarkdown(source, level));
+export const passage = (label, text, ...actions) => [blockHeading(label, ...actions), prose(text, "brief")];

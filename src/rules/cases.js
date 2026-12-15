@@ -1,5 +1,6 @@
 import { getTodayIso } from "./dates.js";
-import { clipText, codedTitle, recordCode, sumOf } from "./format.js";
+import { codedTitle, recordCode, sumOf } from "./format.js";
+import { excerpt } from "./markdown.js";
 import { UNSETTLED, provenanceOf } from "./watchtower.js";
 
 export const caseCode = (id) => recordCode("CASE", id);
@@ -67,7 +68,7 @@ export function prepareCases(rows, codes) {
 
 export const caseNote = (item, onOpen, involvement) => ({
   title: codedTitle(item),
-  text: clipText(item.summary, 160),
+  text: excerpt(item.summary, 160),
   meta: [item.statusOf.label, involvement, item.lead_name && `Lead: ${item.lead_name}`].filter(Boolean).join(" · "),
   tone: item.statusOf.tone,
   onOpen: () => onOpen(item.id),

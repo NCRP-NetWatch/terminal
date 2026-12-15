@@ -1,4 +1,5 @@
-import { actionBar, blockHeading as heading, codedPick, compose, countStrip, element, kickerOf, linkButton, marking, part, passage, recordGrid, recordHead, writeTo } from "../../ui/dom.js";
+import { actionBar, blockHeading as heading, codedPick, compose, countStrip, element, kickerOf, linkButton, marking, part, recordGrid, recordHead, writeTo } from "../../ui/dom.js";
+import { passage } from "../../ui/markdown.js";
 import { createPicker, focusPressed } from "../../ui/navigation.js";
 import { historyBlock, notesList, timeline } from "../../ui/dialog.js";
 import { removalForm } from "../../ui/forms.js";
@@ -29,8 +30,8 @@ export function createAgreements({ rootEl, dialog, can, clearance, text, write, 
     { name: "contact", label: "Their point of contact", value: row?.contact ?? "", maxLength: 200 },
     { name: "effective", label: "In force from", type: "date", value: toWorldDateInput(row?.effective_on) },
     { name: "review", label: "Review by", type: "date", value: toWorldDateInput(row?.review_on) },
-    noteField("Purpose: what each side wants from it", { name: "purpose", value: row?.purpose ?? "", maxLength: 2000 }),
-    { name: "terms", label: "Terms", type: "textarea", rows: 8, maxLength: 8000, value: row?.terms ?? "" }
+    noteField("Purpose: what each side wants from it", { name: "purpose", value: row?.purpose ?? "", maxLength: 2000, rich: true }),
+    { name: "terms", label: "Terms", type: "textarea", rows: 8, maxLength: 8000, value: row?.terms ?? "", rich: true }
   ];
 
   const saveArgs = (row, values) => ({ p_id: row?.id ?? null, p_title: values.title, p_party: values.party, p_group: values.group ? Number(values.group) : null, p_status: values.status, p_purpose: values.purpose, p_terms: values.terms, p_contact: values.contact, p_lead: values.lead || null, p_effective: fromWorldDateInput(values.effective), p_review: fromWorldDateInput(values.review), p_seen: row?.updated_at ?? null });

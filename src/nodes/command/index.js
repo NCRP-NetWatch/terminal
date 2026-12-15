@@ -137,6 +137,7 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
       if (isFinanceUser()) modifyBudget.ensureRows();
       if (can("budget.request") || isFinanceUser()) await purchaseRequests.load();
     },
+    count: () => Promise.all([can("node.callbox") && callbox.count(), can("node.collator") && collator.count(), isFinanceUser() && purchaseRequests.load()]),
     reset() {
       roster.reset();
       agentNames = new Map();

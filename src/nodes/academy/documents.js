@@ -77,12 +77,12 @@ export function createDocumentsSection({ rootEl, dialog, getSupabaseClient, rpc,
     if (doc?.letterhead) return openComposer(doc);
     openForm(doc ? doc.title : "Add document", {
       submitLabel: doc ? "Save document" : "Add document",
-      note: "Write the document in Markdown. The version it replaces is kept in the database.",
+      note: "Formatting is saved as Markdown. The version it replaces is kept in the database.",
       fields: [
         { name: "title", label: "Title", maxLength: 120, value: doc?.title ?? "", required: true, wide: true },
         { name: "description", label: "Card description", maxLength: 200, value: doc?.description ?? "", wide: true },
         { name: "readers", label: "Readers", type: "select", value: doc?.required_capability ?? "", options: READERS, wide: true },
-        { name: "body", label: "Document", type: "textarea", rows: 13, value: doc?.body ?? "", required: true }
+        { name: "body", label: "Document", type: "textarea", rows: 13, value: doc?.body ?? "", required: true, rich: true }
       ],
       run: (values) => save(doc, values)
     });
@@ -103,7 +103,7 @@ export function createDocumentsSection({ rootEl, dialog, getSupabaseClient, rpc,
         { name: "font", label: "Font", type: "select", value: start.font ?? LETTER_TEXT.font, options: asOptions([...letterFonts().keys()]) },
         { name: "size", label: "Text size", type: "number", min: LETTER_TEXT.min, max: LETTER_TEXT.max, step: 1, value: start.size ?? LETTER_TEXT.size },
         ...(agreements().length ? [{ name: "agreement", label: "Agreement", type: "select", value: start.agreement_id ? String(start.agreement_id) : "", options: [NONE, ...agreements()], wide: true }] : []),
-        { name: "body", label: "Letter", type: "textarea", rows: 16, value: start.body ?? "", required: true }
+        { name: "body", label: "Letter", type: "textarea", rows: 16, value: start.body ?? "", required: true, rich: true }
       ],
       onSubmit: async (values) => {
         const result = await save(doc, values, true);
@@ -155,7 +155,7 @@ export function createDocumentsSection({ rootEl, dialog, getSupabaseClient, rpc,
     const toolbar = element("div", "document-toolbar");
     toolbar.append(indexButton(), doc.letterhead ? letterDownload(doc) : documentDownload(doc), ...(canEdit(doc) ? [button("Edit", () => openEditor(doc)), button("Remove", () => openRemove(doc))] : []), element("span", "data-label", updatedLabel(doc)));
 
-    const article = element("article", doc.letterhead ? "document-letter" : "document-page");
+    const article = element("article", doc.letterhead ? "document-letter" : "document-page prose");
     article.setAttribute("aria-label", doc.title);
     if (doc.letterhead) letterOf(doc).then((svgText) => { article.innerHTML = svgText; }, (error) => { article.textContent = `Could not draw the letter. ${error.message ?? "Try again."}`; });
     else article.append(renderMarkdown(doc.body));

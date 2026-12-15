@@ -160,7 +160,6 @@ export function phases(steps, current) {
     return node;
   }));
 }
-export const passage = (label, text, ...actions) => [blockHeading(label, ...actions), element("p", "brief", text)];
 export const portrait = (image) => image ? [stage({ visual: itemVisual({ image }), variant: "art" })] : [];
 export const orEmpty = (nodes, text) => nodes.length ? nodes : [stage({ visual: element("p", "intro", text), variant: "plan" })];
 export const listOr = (rows, draw, emptyText) => rows.length ? draw(rows) : element("p", "form-note", emptyText);

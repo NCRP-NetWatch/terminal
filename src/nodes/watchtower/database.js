@@ -1,6 +1,7 @@
 import { underInvestigation } from "../../rules/cases.js";
 import { button, cell, compose, element, fillDatalist, fillRows, linkButton, part, portion, statusCell, toned } from "../../ui/dom.js";
-import { clipText, compareText, foldText, formatCount, sortByControl, textMatcher } from "../../rules/format.js";
+import { compareText, foldText, formatCount, sortByControl, textMatcher } from "../../rules/format.js";
+import { excerpt } from "../../rules/markdown.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
 import { isKnownAffiliation, traceText } from "../../rules/watchtower.js";
 import { describe } from "../../ui/tips.js";
@@ -42,13 +43,7 @@ export function createWatchtowerDatabase({
   const findByName = (name, except) => records.find((record) => record !== except && foldText(record.name) === foldText(name));
   const wantedOf = (row) => row.wanted && getCodes().of("wanted_priority", row.wanted);
 
-  async function reopenAfter(row, write) {
-    const notice = await write();
-    if (notice) return notice;
-    const fresh = records.find((record) => record.id === row.id);
-    if (fresh) openTarget(fresh);
-    else dialog.close();
-  }
+  const reopenAfter = (row, write) => dialog.reopen(write, () => records.find((record) => record.id === row.id), openTarget);
 
   const groupLink = (affiliation) => {
     const group = findGroup(affiliation);
@@ -121,7 +116,7 @@ export function createWatchtowerDatabase({
     const note = latest(row);
     if (!note) return cell("—", "data-label");
     const text = traceText(note);
-    return compose("td", "latest-trace", element("b", "", getWorldDateLabel(note.addedAt, "—")), text && element("span", "", clipText(text, LATEST_LENGTH)), note.route && element("small", "data-label", note.route));
+    return compose("td", "latest-trace", element("b", "", getWorldDateLabel(note.addedAt, "—")), text && element("span", "", excerpt(text, LATEST_LENGTH)), note.route && element("small", "data-label", note.route));
   }
 
   function renderRows() {

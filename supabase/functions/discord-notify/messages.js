@@ -16,7 +16,8 @@ const ACCESS = {
   FLAGS: { title: "COMMAND // FLAG CHANGE", noun: "'s flags", empty: "no flags" },
   NAME: { title: "COMMAND // NAME CHANGE", noun: "", empty: "Unnamed agent" },
   TITLE: { title: "COMMAND // TITLE CHANGE", noun: "'s title", empty: "no title" },
-  STATUS: { title: "COMMAND // STATUS CHANGE", noun: "'s status", empty: "Active" }
+  STATUS: { title: "COMMAND // STATUS CHANGE", noun: "'s status", empty: "Active" },
+  POST: { title: "COMMAND // POST CHANGE", noun: "'s leadership post", empty: "no post" }
 };
 const REQUESTED = { ENCUMBRANCE: "a hold", PURCHASE: "a paid purchase", ISSUE: "issue", REPAIR: "repair" };
 

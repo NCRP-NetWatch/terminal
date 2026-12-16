@@ -10,6 +10,7 @@ export const NODES = [
 ].map((node) => ({ ...node, label: `${node.code}-${node.title}` }));
 
 export const hostOf = (id) => NODES.find((node) => node.id === id)?.parent ?? id;
+export const postLabel = (post) => `${NODES.find((node) => node.id === post.node)?.title ?? post.node} · ${post.label}`;
 
 export const NO_ACCESS = createAccess({});
 
@@ -31,6 +32,7 @@ function createAccess(record) {
     assignableRanks: record.assignable_ranks ?? [],
     assignableFlags: record.assignable_flags ?? [],
     flagCatalog: record.flag_catalog ?? [],
+    leadershipPosts: record.leadership_posts ?? [],
     can,
     clearance: (capability) => record.clearances?.[capability] ?? null,
     text: (key, values = {}) => (record.texts?.[key] ?? "").replace(/\{(\w+)\}/g, (token, name) => values[name] ?? token),

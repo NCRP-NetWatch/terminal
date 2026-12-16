@@ -2,10 +2,11 @@ import { button, cell, element, flagSpec, flagTags, keyList, linkButton, part, t
 import { createControl } from "../../ui/fields.js";
 import { attempt } from "../../ui/forms.js";
 import { RELOAD_FAILED, reloadIfRefused, reloaded } from "../../db.js";
+import { postLabel } from "../../access.js";
 import { agentLabel, asOptions, formatList, personLabel, plural, titleCase } from "../../rules/format.js";
 
 const EMPTY_FLAG = "—";
-const CHANGES = { RANK: { title: "RANK CHANGE", empty: "Unassigned" }, FLAGS: { title: "FLAG CHANGE", empty: EMPTY_FLAG }, NAME: { title: "NAME CHANGE", empty: EMPTY_FLAG }, TITLE: { title: "TITLE CHANGE", empty: EMPTY_FLAG }, STATUS: { title: "STATUS CHANGE", empty: EMPTY_FLAG } };
+const CHANGES = { RANK: { title: "RANK CHANGE", empty: "Unassigned" }, FLAGS: { title: "FLAG CHANGE", empty: EMPTY_FLAG }, NAME: { title: "NAME CHANGE", empty: EMPTY_FLAG }, TITLE: { title: "TITLE CHANGE", empty: EMPTY_FLAG }, STATUS: { title: "STATUS CHANGE", empty: EMPTY_FLAG }, POST: { title: "POST CHANGE", empty: "None" } };
 const sameFlags = (a, b) => [...a].sort().join() === [...b].sort().join();
 
 export function createPersonnelRoster({ rootEl, dialog, rpc, getAccess, args, ranks = () => getAccess().assignableRanks, titles, kicker = "COMMAND // ACCESS LOG" }) {
@@ -60,11 +61,12 @@ export function createPersonnelRoster({ rootEl, dialog, rpc, getAccess, args, ra
     if (!data) return;
     const fields = [
       ...(person.can_rename ? [{ name: "agent_name", label: "Agent name", maxLength: 40, value: person.agent_name ?? "", required: true }] : []),
-      ...(person.can_set_flags ? [{ name: "flags", label: "Flags", type: "checkboxes", value: assignableFlags(person), options: asOptions(getAccess().assignableFlags) }] : [])
+      ...(person.can_set_flags ? [{ name: "flags", label: "Flags", type: "checkboxes", value: assignableFlags(person), options: asOptions(getAccess().assignableFlags) }] : []),
+      ...(person.can_set_post ? [{ name: "post", label: "Leadership post", type: "select", value: person.post ?? "", options: [{ value: "", label: "None" }, ...getAccess().leadershipPosts.map((post) => ({ value: post.key, label: postLabel(post) }))] }] : [])
     ];
     const history = {
       type: "notes",
-      emptyText: "No rank, flag, or name changes recorded.",
+      emptyText: "No rank, flag, name, or post changes recorded.",
       notes: data.map((entry) => ({
         title: CHANGES[entry.change].title,
         text: [entry.old_value, entry.new_value].map((value) => value || CHANGES[entry.change].empty).join(" → "),
@@ -85,16 +87,17 @@ export function createPersonnelRoster({ rootEl, dialog, rpc, getAccess, args, ra
     setStatus(`${displayName(person)} ${person.active ? "set inactive" : "reactivated"}.${holdingsNote(person, data)}${await reloadNote()}`);
   }
 
-  async function saveRecord(person, { agent_name: name, flags }) {
+  async function saveRecord(person, { agent_name: name, flags, post }) {
     const changes = [
       person.can_rename && name !== (person.agent_name ?? "") && ["set_agent_name", { p_target_user_id: person.user_id, p_name: name }, "name changed"],
-      person.can_set_flags && !sameFlags(flags, assignableFlags(person)) && ["set_flags", { p_target_user_id: person.user_id, p_flags: flags }, "flags updated"]
+      person.can_set_flags && !sameFlags(flags, assignableFlags(person)) && ["set_flags", { p_target_user_id: person.user_id, p_flags: flags }, "flags updated"],
+      person.can_set_post && post !== (person.post ?? "") && ["set_post", { p_target_user_id: person.user_id, p_post: post || null }, "post updated"]
     ].filter(Boolean);
     if (!changes.length) throw new Error("No changes to save.");
     const saved = [];
     let failure;
     try {
-      for (const [name, args, label] of changes) await write(name, args).then(() => saved.push(label));
+      for (const [name, args, label] of changes) await write(name, args).then((result) => saved.push(result?.replaced ? `${label} (replacing ${personLabel(result.replaced)})` : label));
     } catch (error) {
       if (!saved.length) throw error;
       failure = error;

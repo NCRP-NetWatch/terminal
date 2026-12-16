@@ -4,7 +4,7 @@ import { attempt, showField } from "../../ui/forms.js";
 import { RELOAD_FAILED, reloaded } from "../../db.js";
 import { getWorldFiscalYear } from "../../rules/dates.js";
 import { compareText, formatCents, normalizeCode } from "../../rules/format.js";
-import { OBJECT_CODES, getReferenceLabel, nodeOptions } from "../../rules/budget.js";
+import { getReferenceLabel, nodeOptions } from "../../rules/budget.js";
 
 const REQUEST_ACTIONS = ["commit", "payNow"];
 const OPEN_PURCHASE_ACTIONS = ["pay", "cancel"];
@@ -13,7 +13,7 @@ const ACTION_ENTRY_TYPES = { commit: "ENCUMBRANCE", payNow: "PURCHASE", pay: "PU
 const NO_DEPOSIT_MESSAGE = "Choose a fund with an initial deposit.";
 const NO_HOLD_MESSAGE = "Choose an open hold.";
 
-export function createPurchaseForm({ rootEl, activeNodeNames, rpc, isFinanceUser, getLedgerRows, getFunds, getOpenCommitments, postLedgerEntries, reloadBudget, reloadPurchaseRequests }) {
+export function createPurchaseForm({ rootEl, activeNodeNames, rpc, isFinanceUser, getLedgerRows, getObjectCodes, getFunds, getOpenCommitments, postLedgerEntries, reloadBudget, reloadPurchaseRequests }) {
   const form = part(rootEl, "budget-form");
   const { budget_action: actionInput, fund_code: fundInput, division: nodeInput, object_code: objectInput, open_purchase: openPurchaseInput, amount: amountInput, reason: reasonInput } = form.elements;
   const newPurchaseFields = part(form, "new-purchase-fields");
@@ -68,8 +68,9 @@ export function createPurchaseForm({ rootEl, activeNodeNames, rpc, isFinanceUser
   }
 
   function renderSuggestions() {
-    const used = getLedgerRows().map((row) => row.object_code).filter((value) => value && !OBJECT_CODES.includes(value)).sort(compareText);
-    fillDatalist(objectSuggestions, [...new Set([...OBJECT_CODES, ...used])]);
+    const listed = getObjectCodes().map(({ value }) => value);
+    const used = getLedgerRows().map((row) => row.object_code).filter((value) => value && !listed.includes(value)).sort(compareText);
+    fillDatalist(objectSuggestions, [...new Set([...listed, ...used])]);
     fundSuggestions.replaceChildren(...getFunds().map((fund) => new Option(`${fund.fund_code} · ${fund.node || "NODE unassigned"}`, fund.fund_code)));
     setOptions(nodeInput, nodeOptions(activeNodeNames));
     setOptions(openPurchaseInput, [{ value: "", label: "Choose open hold" }, ...getOpenCommitments().map((purchase) => ({

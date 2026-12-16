@@ -272,24 +272,6 @@
           <aside class="dock"><div class="panel stack" data-part="detail" hidden></div></aside>
         </div>
       </section>
-      <section data-section="depot-log" hidden aria-labelledby="depotLogTitle">
-        <div class="section-head">
-          <div class="section-head-title">
-            <h2 id="depotLogTitle" class="node-title">DEPOT LOG</h2>
-          </div>
-          <p class="intro" data-text="depot.log"></p>
-          <dl class="stat-strip" data-part="stats" aria-live="polite"></dl>
-        </div>
-        <div class="filter-bar">
-          <input class="field-search" data-part="search" name="depot_log_search" type="search" autocomplete="off" aria-label="Search depot log" placeholder="Search item, serial, agent, action, or reason…" />
-          <label>Show <select class="field-compact" data-part="view" name="depot_log_view" autocomplete="off"></select></label>
-        </div>
-        <div class="table-wrap">
-          <table class="ledger" aria-label="Depot log" data-part="list">
-            <thead><tr><th class="ledger-fit" scope="col">Time</th><th class="ledger-fit" scope="col">Action</th><th class="ledger-main" scope="col">Item</th><th scope="col">Change</th><th class="ledger-note" scope="col">Reason</th><th class="ledger-fit" scope="col">Recorded By</th></tr></thead>
-          </table>
-        </div>
-      </section>
       <section data-section="garage" hidden aria-labelledby="garageTitle">
         <div class="section-head">
           <div class="section-head-title">
@@ -599,6 +581,28 @@
           </div>
           <p class="status-line" data-part="ledger-entry-message" role="status"></p>
         </form>
+      </section>
+
+      <section data-section="datafort" hidden aria-labelledby="datafortTitle">
+        <div class="section-head">
+          <div class="section-head-title">
+            <h2 id="datafortTitle" class="node-title">DATAFORT LOGS</h2>
+          </div>
+          <p class="intro" data-text="command.datafort"></p>
+          <dl class="stat-strip" data-part="stats" aria-live="polite"></dl>
+        </div>
+        <div class="filter-bar">
+          <nav class="sub-nav" data-part="sources" aria-label="Logs"></nav>
+          <input class="field-search" data-part="search" name="datafort_search" type="search" autocomplete="off" aria-label="Search logs" placeholder="Search record, agent, action, or change…" />
+          <label>Show <select class="field-compact" data-part="view" name="datafort_view" autocomplete="off"></select></label>
+        </div>
+        <div class="stat-row"><p class="status-line" data-part="status" role="status"></p></div>
+        <div class="table-wrap">
+          <table class="ledger" aria-label="Datafort logs" data-part="list">
+            <thead><tr><th class="ledger-fit" scope="col">Time</th><th class="ledger-fit" scope="col">Action</th><th class="ledger-main" scope="col">Record</th><th scope="col">Change</th><th class="ledger-note" scope="col">Reason</th><th class="ledger-fit" scope="col">Recorded By</th></tr></thead>
+          </table>
+        </div>
+        <div class="form-actions"><button type="button" data-part="more" hidden>Load older entries</button></div>
       </section>
 
       <section id="callboxView" data-section="callbox" data-subnode hidden>

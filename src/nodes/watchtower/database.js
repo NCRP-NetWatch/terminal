@@ -56,7 +56,7 @@ export function createWatchtowerDatabase({
       can,
       clearance,
       statuses: getStatuses(),
-      roles: getCodes().list("role"),
+      roles: getCodes().list("role", row.role),
       grounds: getCodes().list("case_ground"),
       charges: getCharges(),
       wanted: wantedOf(row),
@@ -106,7 +106,7 @@ export function createWatchtowerDatabase({
       chip("", "All targets", records.length),
       chip(RECENT_FILTER, `Traced in ${RECENT_DAYS} days`, countOf(RECENT_FILTER), "case", "Targets with a trace in the last week."),
       chip(WANTED_FILTER, "Most Wanted", countOf(WANTED_FILTER), "danger", "Targets on NODE-04-BRIDEWELL's Most Wanted list."),
-      ...getStatuses().list.map((status) => chip(status.code, status.code, records.filter((row) => row.status === status.code).length, status.tone, status.description)),
+      ...getStatuses().list.map((status) => [status, records.filter((row) => row.status === status.code).length]).filter(([status, count]) => count || !status.retired).map(([status, count]) => chip(status.code, status.code, count, status.tone, status.description)),
       ...(investigate ? [chip(CASE_FILTER, portion("Under investigation", clearance("watchtower.investigate")), countOf(CASE_FILTER), "case")] : [])
     );
     if (focused !== null) [...totalsEl.children].find((node) => node.dataset.value === focused)?.focus();

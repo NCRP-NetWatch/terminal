@@ -1,4 +1,4 @@
-import { asOptions, foldText, formatCount, formatEddies, normalizeCode, plural, sumOf, titleCase } from "./format.js";
+import { asOptions, choices, foldText, formatCount, formatEddies, normalizeCode, plural, sumOf, titleCase } from "./format.js";
 import { fromWorldInput, getWorldDateTimePresentation } from "./dates.js";
 
 export const NOTE_KINDS = Object.freeze(Object.fromEntries(["NOTE", "TRACE", "EDIT", "SANCTION"].map((kind) => [kind, kind])));
@@ -30,26 +30,30 @@ export const prepareTargets = (rows, codes) => rows.map((row) => {
 
 const bySortOrder = (a, b) => a.sort_order - b.sort_order;
 
+export const offered = (keep) => (entry) => !entry.retired || [keep].flat().includes(entry.value ?? entry.code);
+
 export function createCodeBook(rows = []) {
   const sets = new Map();
-  for (const { category, code, label, tone, sort_order } of [...rows].sort(bySortOrder)) {
+  for (const { category, code, label, tone, sort_order, retired_at } of [...rows].sort(bySortOrder)) {
     if (!sets.has(category)) sets.set(category, new Map());
-    sets.get(category).set(code, { value: code, label, tone, order: sort_order });
+    sets.get(category).set(code, { value: code, label, tone, order: sort_order, retired: Boolean(retired_at) });
   }
   const get = (category, code) => sets.get(category)?.get(code);
-  return { get, of: (category, code) => get(category, code) ?? { label: code ? titleCase(code) : "—" }, label: (category, code) => get(category, code)?.label, list: (category) => [...sets.get(category)?.values() ?? []] };
+  const all = (category) => [...sets.get(category)?.values() ?? []];
+  return { get, all, of: (category, code) => get(category, code) ?? { label: code ? titleCase(code) : "—" }, label: (category, code) => get(category, code)?.label, list: (category, keep) => all(category).filter(offered(keep)) };
 }
 
 export function createStatusRegistry(rows = []) {
-  const list = [...rows].sort(bySortOrder);
+  const list = [...rows].sort(bySortOrder).map((status) => ({ ...status, retired: Boolean(status.retired_at) }));
   const byCode = new Map(list.map((status) => [status.code, status]));
   const get = (code) => byCode.get(normalizeCode(code));
   return {
     list,
+    active: list.filter((status) => !status.retired),
     get,
     toneOf: (code) => get(code)?.tone,
     defaultCode: list.find((status) => status.is_default)?.code ?? "",
-    options: () => asOptions(list.map((status) => status.code))
+    options: (keep) => asOptions(list.filter(offered(keep)).map((status) => status.code))
   };
 }
 
@@ -60,6 +64,7 @@ const VALUE_KINDS = Object.freeze({
   minutes: { describe: (minutes) => plural(Number(minutes), "minute"), format: formatCount, label: () => "Minutes in prison", placeholder: "Minutes", total: () => "Time in prison" }
 });
 export const VALUE_FIELDS = Object.freeze(Object.keys(VALUE_KINDS));
+export const VALUE_CHOICES = choices([["", "Nothing"], ["amount", "An amount in eddies"], ["minutes", "Minutes in prison"]]);
 const valueField = (charge) => {
   const kind = VALUE_KINDS[charge.value_key];
   return { name: charge.value_key, label: `${kind.label(charge)} (${kind.format(charge.value_min)}–${kind.format(charge.value_max)})`, rangeLabel: `${kind.format(charge.value_min)}–${kind.format(charge.value_max)}`, type: "number", inputMode: "numeric", min: charge.value_min, max: charge.value_max, step: 1, placeholder: kind.placeholder };
@@ -100,9 +105,9 @@ export function describeSanction(sanction, details = {}, charges) {
 }
 
 export function createChargeBook(rows = []) {
-  const list = [...rows].sort(bySortOrder).map((row) => ({ ...row, field: row.value_key ? valueField(row) : null }));
+  const list = [...rows].sort(bySortOrder).map((row) => ({ ...row, retired: Boolean(row.retired_at), field: row.value_key ? valueField(row) : null }));
   const get = (code) => list.find((charge) => charge.code === code);
-  const forMethod = (method) => list.filter((charge) => !method || !charge.method || charge.method === method);
+  const forMethod = (method) => list.filter((charge) => !charge.retired && (!method || !charge.method || charge.method === method));
   const book = {
     list,
     get,

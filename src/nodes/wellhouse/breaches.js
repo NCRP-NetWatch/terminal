@@ -28,7 +28,7 @@ export function createBreachLog({ rootEl, dialog, can, text, getCodes, getCodex,
     const roster = [...agents, ...(breach?.agents ?? []).filter((entry) => !agents.some(({ user_id: id }) => id === entry.user_id))];
     return [
       { name: "relay", label: "Relay", type: "select", value: breach?.relay ?? "", options: [first, ...relays], required: true },
-      { name: "outcome", label: "Outcome", type: "select", value: breach?.outcome, options: getCodes().list("breach") },
+      { name: "outcome", label: "Outcome", type: "select", value: breach?.outcome, options: getCodes().list("breach", breach?.outcome) },
       { name: "hostiles", label: "Hostile runners (0–99)", type: "number", inputMode: "numeric", min: 0, max: 99, step: 1, required: true, value: breach?.hostiles ?? "" },
       { name: "agents", label: "Agents on the wall", type: "checkboxes", value: breach?.agents.map(({ user_id: id }) => id) ?? [getUserId()], options: roster.map(({ user_id: value, agent_name: name }) => ({ value, label: agentLabel(name) })) },
       noteField("Notes", { value: breach?.notes ?? "" })
@@ -76,7 +76,7 @@ export function createBreachLog({ rootEl, dialog, can, text, getCodes, getCodex,
       breaches = rows;
       agents = roster;
       notice = "";
-      setOptions(viewEl, [{ value: "", label: "All outcomes" }, ...getCodes().list("breach")]);
+      setOptions(viewEl, [{ value: "", label: "All outcomes" }, ...getCodes().list("breach", rows.map((breach) => breach.outcome))]);
       render();
     },
     reset() {

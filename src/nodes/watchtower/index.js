@@ -3,7 +3,6 @@ import { keyList, part, sectionsOf, tag } from "../../ui/dom.js";
 import { rowsIf, unwrap, writer } from "../../db.js";
 import { createChargeBook, createCodeBook, createStatusRegistry, prepareTargets } from "../../rules/watchtower.js";
 import { createCodex, loadCodex } from "../../rules/codex.js";
-import { TONES } from "../../rules/format.js";
 import { createTraceRecorder } from "./recorder.js";
 import { createWatchtowerDatabase } from "./database.js";
 import { createCyberintel, groupTag } from "./groups.js";
@@ -15,9 +14,9 @@ const SECTIONS = [
   { id: "groups", icon: "groups", label: "CYBERINTELLIGENCE", capability: "watchtower.view" },
   { id: "cases", icon: "documents", label: "CASES", capability: "watchtower.note" }
 ];
-const CHARGE_COLUMNS = "code, label, tone, description, method, value_key, value_min, value_max, reason_required, sort_order";
+const CHARGE_COLUMNS = "code, label, tone, description, method, value_key, value_min, value_max, reason_required, sort_order, retired_at";
 
-export function createWatchtowerNode({ viewEl, subNavEl, subnodeNavEl, subnodes, dialog, getSupabaseClient, rpc, getAccess, can, clearance, text, open }) {
+export function createWatchtowerNode({ viewEl, subNavEl, subnodeNavEl, subnodes, dialog, getSupabaseClient, rpc, getAccess, can, clearance, text, open, lists }) {
   const sections = sectionsOf(viewEl);
   const suggestionLists = {
     name: part(viewEl, "name-suggestions"),
@@ -36,26 +35,14 @@ export function createWatchtowerNode({ viewEl, subNavEl, subnodeNavEl, subnodes,
   const getCodes = () => codes;
   const getCharges = () => charges;
   const getCodex = () => codex;
-  const canControl = () => can("watchtower.control");
   const extraBlocks = (kind) => (item) => extensions[kind].flatMap((extension) => extension.blocks(item) ?? []);
-  const renderStatusKey = (list) => keyList(list, statuses.list.map((status) => ({ term: tag({ label: status.code, tone: status.tone, ...(canControl() && { onClick: () => openStatus(status), ariaLabel: `Edit ${status.code}` }) }), description: status.description })));
-
-  const openStatus = ({ code, description, notice, tone }) => dialog.formIn("WATCHTOWER // STATUS KEY")(code, {
-    submitLabel: "Save status",
-    note: "Changes what every target with this status shows.",
-    fields: [
-      { name: "description", label: "Description", type: "textarea", rows: 4, maxLength: 600, value: description, required: true },
-      { name: "notice", label: "Notice shown when recording a trace", maxLength: 120, value: notice ?? "" },
-      { name: "tone", label: "Color", type: "select", value: tone, options: TONES }
-    ],
-    run: (values) => write("watchtower_status_update", { p_code: code, p_description: values.description, p_notice: values.notice, p_tone: values.tone })
-  });
+  const renderStatusKey = (list) => keyList(list, statuses.active.map((status) => ({ term: tag({ label: status.code, tone: status.tone, ...(lists.can("statuses") && { onClick: () => void lists.edit("statuses", status.code), ariaLabel: `Edit ${status.code}` }) }), description: status.description })));
 
   async function load() {
     const id = ++loadId;
     const deep = can("node.wellhouse");
     const [[chargeRows, statusRows, codeRows, rows, groups, breachRows, agentRows, items, daemonRows, nextCodex, caseData]] = await Promise.all([Promise.all([
-      ...[["bridewell_charges", CHARGE_COLUMNS], ["watchtower_statuses", "code, tone, description, notice, sort_order, is_default"], ["watchtower_codes", "category, code, label, tone, sort_order"]]
+      ...[["bridewell_charges", CHARGE_COLUMNS], ["watchtower_statuses", "code, tone, description, notice, sort_order, is_default, retired_at"], ["watchtower_codes", "category, code, label, tone, sort_order, retired_at"]]
         .map(([name, columns]) => rowsIf(can("watchtower.view") || can("watchtower.record"), () => unwrap(getSupabaseClient().from(name).select(columns)))),
       ...["watchtower_targets", "watchtower_groups"].map((name) => rowsIf(can("watchtower.view"), () => rpc(name))),
       ...["watchtower_breaches", "watchtower_agents"].map((name) => rowsIf(deep && can("watchtower.record"), () => rpc(name))),

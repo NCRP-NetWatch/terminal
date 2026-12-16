@@ -33,6 +33,7 @@ function createAccess(record) {
     assignableFlags: record.assignable_flags ?? [],
     flagCatalog: record.flag_catalog ?? [],
     leadershipPosts: record.leadership_posts ?? [],
+    lists: record.lists ?? [],
     can,
     clearance: (capability) => record.clearances?.[capability] ?? null,
     text: (key, values = {}) => (record.texts?.[key] ?? "").replace(/\{(\w+)\}/g, (token, name) => values[name] ?? token),

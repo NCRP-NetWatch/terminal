@@ -19,7 +19,7 @@ const SECTIONS = [
 ];
 const EMPTY = { wanted: [], arrests: [], missions: [], agents: [], charge_counts: {} };
 
-export function createBridewellNode({ viewEl, subNavEl, dialog, rpc, can, clearance, text, peer, ensure, open }) {
+export function createBridewellNode({ viewEl, subNavEl, dialog, rpc, can, clearance, text, peer, ensure, open, lists }) {
   const sections = sectionsOf(viewEl);
   const wt = () => peer("watchtower").intel;
   let raw = EMPTY;
@@ -29,7 +29,8 @@ export function createBridewellNode({ viewEl, subNavEl, dialog, rpc, can, cleara
   let recorder;
 
   const codeOf = (category, code) => wt().getCodes().of(category, code);
-  const options = (category) => wt().getCodes().list(category);
+  const options = (category, keep) => wt().getCodes().list(category, keep);
+  const choicesOf = (category) => wt().getCodes().all(category);
 
   function prepare() {
     const target = (id) => wt().findTargetById(id);
@@ -65,7 +66,7 @@ export function createBridewellNode({ viewEl, subNavEl, dialog, rpc, can, cleara
     subs[section].focus();
   }
 
-  const context = { dialog, can, clearance, text, write, wt, data: () => data, raw: () => raw, codeOf, options, caseOptions, missionOptions, agentOptions, caseLink, openCase, openGroup, goTo: reveal };
+  const context = { dialog, can, clearance, text, lists, write, wt, data: () => data, raw: () => raw, codeOf, options, choicesOf, caseOptions, missionOptions, agentOptions, caseLink, openCase, openGroup, goTo: reveal };
   const subs = {
     wanted: createMostWanted({ ...context, rootEl: sections.wanted }),
     arrests: createArrestReports({ ...context, rootEl: sections.arrests }),

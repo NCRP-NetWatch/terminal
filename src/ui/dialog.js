@@ -46,7 +46,7 @@ const BLOCK_RENDERERS = {
     const tablist = element("div", "notes-tablist");
     tablist.setAttribute("role", "tablist");
     tablist.setAttribute("aria-label", block.heading);
-    const remembered = state.tabs.get(block.id);
+    const remembered = state.tabs.get(block.id) ?? block.active;
     const active = block.tabs.some((tab) => tab.id === remembered) ? remembered : block.tabs[0].id;
     const buttons = [];
     const panels = [];

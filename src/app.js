@@ -1,6 +1,6 @@
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "./config.js";
 import { NODES, NO_ACCESS, hostOf, loadAccess } from "./access.js";
-import { unwrap } from "./db.js";
+import { reloaded, unwrap } from "./db.js";
 import { createAnnouncements } from "./announcements.js";
 import { createHome } from "./home.js";
 import { createRoster } from "./roster.js";
@@ -9,6 +9,7 @@ import { part, writeTo } from "./ui/dom.js";
 import { renderNavButtons } from "./ui/navigation.js";
 import { installIntros, installTips } from "./ui/tips.js";
 import { installRails } from "./ui/rails.js";
+import { createLists } from "./ui/lists.js";
 import { createAcademyNode } from "./nodes/academy/index.js";
 import { createBridewellNode } from "./nodes/bridewell/index.js";
 import { createCommandNode } from "./nodes/command/index.js";
@@ -58,7 +59,9 @@ const rpc = (name, args) => {
   return reads.get(name);
 };
 const dialog = createDialog($("dialog"));
+const lists = createLists({ dialog, rpc, getAccess: () => access, reload: (list) => reloaded(() => reloadAfterChange(list)) });
 const nodeContext = {
+  lists,
   subNavEl,
   subnodeNavEl,
   dialog,
@@ -73,7 +76,10 @@ const nodeContext = {
   ensure: (id) => isFresh(id) && !loading.has(id) ? Promise.resolve() : loadData(id),
   open: (nodeId, sectionId) => void renderNode(nodeId, sectionId)
 };
-const showTexts = () => document.querySelectorAll("[data-text]").forEach((el) => { el.textContent = access.text(el.dataset.text); });
+function applyAccess() {
+  document.querySelectorAll("[data-text]").forEach((el) => { el.textContent = access.text(el.dataset.text); });
+  lists.sync();
+}
 for (const node of NODES) {
   const viewEl = $(`${node.id}View`);
   viewEl.dataset.title = node.title;
@@ -123,7 +129,7 @@ function clearTerminalData() {
   sessionGeneration += 1;
   nodeRenderRequestId += 1;
   access = NO_ACCESS;
-  showTexts();
+  applyAccess();
   reads.clear();
   loadedAt.clear();
   loading.clear();
@@ -188,6 +194,15 @@ function loadData(id, controller = nodes[id].controller) {
   });
   loading.set(id, request);
   return request;
+}
+
+async function reloadAfterChange(list) {
+  reads.clear();
+  loadedAt.clear();
+  if (list.kind === "post") return activateSession({ user: { id: activeUserId } });
+  if (activeNodeId === "home") return;
+  await loadData(activeNodeId);
+  nodes[activeNodeId].controller.show();
 }
 
 function refreshIfStale() {
@@ -259,7 +274,7 @@ async function activateSession(session) {
   if (!sessionAccess) return showAuthGate("Your personnel record was not found. Contact an administrator.");
 
   access = sessionAccess;
-  showTexts();
+  applyAccess();
 
   if (!access.active) return showAuthGate("Your personnel record is inactive. Contact an administrator.");
   if (!access.agentName) {

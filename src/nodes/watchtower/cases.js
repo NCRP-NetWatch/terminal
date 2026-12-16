@@ -49,7 +49,7 @@ export function createCases({ rootEl, dialog, getSupabaseClient, can, clearance,
   let notice = LOADING;
 
   const codeOf = (category, code) => codes.of(category, code);
-  const options = (category) => codes.list(category);
+  const options = (category, keep) => codes.list(category, keep);
   const formIn = dialog.formIn(kicker);
   const openForm = (title, heading, block) => formIn(title, { heading, ...block });
   const shared = () => joint ? cases.filter((item) => item.joint) : cases;
@@ -79,7 +79,7 @@ export function createCases({ rootEl, dialog, getSupabaseClient, can, clearance,
     note: item ? "Every change is logged to the case." : "Opens the case with you or the chosen lead in charge.",
     fields: [
       { name: "title", label: "Title", maxLength: 120, required: true, wide: true, value: item?.title ?? tip?.subject ?? "" },
-      { name: "grounds", label: "Grounds (SOP D.2)", type: "checkboxes", options: options("case_ground"), value: item?.grounds ?? [], required: true },
+      { name: "grounds", label: "Grounds (SOP D.2)", type: "checkboxes", options: options("case_ground", item?.grounds), value: item?.grounds ?? [], required: true },
       noteField("Summary", { name: "summary", required: true, value: item?.summary ?? clipText(tip?.body ?? "", 1000), rich: true }),
       { name: "lead", label: "Case lead", type: "select", value: item?.lead ?? getAccess().userId, options: agents.filter((agent) => agent.can_lead).map((agent) => ({ value: agent.user_id, label: agent.agent_name })) },
       { name: "due", label: "Deadline", type: "date", value: toWorldDateInput(item?.due_on) },
@@ -152,7 +152,7 @@ export function createCases({ rootEl, dialog, getSupabaseClient, can, clearance,
   }
 
   function openSubject(item, subject, file) {
-    const edit = dialog.form({ submitLabel: "Save involvement", fields: [{ name: "involvement", label: "Involvement", type: "select", value: subject.involvement, options: options("involvement") }], run: ({ involvement }) => subjectCall(item, { p_subject: subject.id, p_involvement: involvement }) });
+    const edit = dialog.form({ submitLabel: "Save involvement", fields: [{ name: "involvement", label: "Involvement", type: "select", value: subject.involvement, options: options("involvement", subject.involvement) }], run: ({ involvement }) => subjectCall(item, { p_subject: subject.id, p_involvement: involvement }) });
     const remove = dialog.form(removalForm("subject", item.code, () => subjectCall(item, { p_subject: subject.id, p_remove: true }), `Take ${subject.name} off ${item.code}? The case log keeps the record.`));
     dialog.open({
       kicker,
@@ -242,7 +242,7 @@ export function createCases({ rootEl, dialog, getSupabaseClient, can, clearance,
           heading: `Reassess ${entryCode(note.no)}`,
           submitLabel: "Save assessment",
           note: "The case history keeps the earlier assessment and your reason.",
-          fields: [{ name: "reliability", label: "Reliability", type: "select", value: note.details.reliability, options: options("reliability") }, noteField("Reason", { required: true })],
+          fields: [{ name: "reliability", label: "Reliability", type: "select", value: note.details.reliability, options: options("reliability", note.details.reliability) }, noteField("Reason", { required: true })],
           run: ({ reliability, text: reason }) => write("watchtower_case_assess", { p_case: item.id, p_entry: note.id, p_reliability: reliability, p_text: reason })
         })
       ]

@@ -33,7 +33,7 @@ export function createArrestReports({ rootEl, dialog, can, text, write, wt, data
       note: `Arrest recorded ${getWorldDateLabel(arrest.trace_at)} by ${agentLabel(arrest.author)}${arrest.minutes ? ` for ${plural(arrest.minutes, "minute")}` : ""}. The report adds what the trace could not hold.`,
       fields: [
         { name: "occurred", label: "Arrest made (Pacific)", type: "datetime-local", value: toWorldInput(report?.occurred_at ?? arrest.trace_at) },
-        { name: "force", label: "Force used", type: "select", value: report?.force, options: options("force") },
+        { name: "force", label: "Force used", type: "select", value: report?.force, options: options("force", report?.force) },
         { name: "district", label: "District", value: report?.district ?? "", maxLength: 80, list: "watchtowerDistrictSuggestions" },
         { name: "location", label: "Location", value: report?.location ?? "", maxLength: 160 },
         { name: "mission", label: "Mission", type: "select", value: report?.mission_id ? String(report.mission_id) : "", options: missionOptions() },

@@ -10,7 +10,7 @@ import { TARGET_FIELDS, noteField } from "../../rules/watchtower.js";
 import { ACTIVE } from "../../rules/bridewell.js";
 import { arrestNote, caseLinkButton, idOrNull, lastSeen, locationsReadout } from "./field.js";
 
-export function createMostWanted({ rootEl, dialog, can, text, write, wt, data, codeOf, options, caseOptions, caseLink, openCase, goTo }) {
+export function createMostWanted({ rootEl, dialog, can, text, write, wt, data, codeOf, options, choicesOf, caseOptions, caseLink, openCase, goTo }) {
   const searchEl = part(rootEl, "search");
   const viewEl = part(rootEl, "view");
   const addEl = part(rootEl, "add");
@@ -29,7 +29,7 @@ export function createMostWanted({ rootEl, dialog, can, text, write, wt, data, c
       note: entry ? "A priority change is logged to the target file." : "Choose a target on file; targets are filed when a trace is recorded. The entry is logged to the target file.",
       fields: [
         ...(entry ? [] : [{ ...TARGET_FIELDS.name, required: true }]),
-        { name: "priority", label: "Priority", type: "select", value: entry?.priority, options: options("wanted_priority") },
+        { name: "priority", label: "Priority", type: "select", value: entry?.priority, options: options("wanted_priority", entry?.priority) },
         { name: "case", label: "Case", type: "select", value: entry?.case_id ? String(entry.case_id) : "", options: caseOptions() },
         noteField("Why NetWatch wants this target", { name: "reason", value: entry?.reason ?? "", required: true }),
         noteField("Identification: appearance, vehicles, crew, habits", { name: "identifiers", value: entry?.identifiers ?? "" })
@@ -117,7 +117,7 @@ export function createMostWanted({ rootEl, dialog, can, text, write, wt, data, c
       .sort((a, b) => order(a) - order(b) || Date.parse(b.issued_at) - Date.parse(a.issued_at));
     const active = all.filter((entry) => entry.status === ACTIVE);
     countStrip([["On the list", active.length], ...options("wanted_priority").map(({ value, label }) => [label, active.filter((entry) => entry.priority === value).length]), ["Apprehended", all.filter((entry) => entry.status === "APPREHENDED").length]], part(rootEl, "stats"));
-    picker.drawList(listEl, { groups: groupByChoice(options("wanted_priority"), rows, (entry) => entry.priority), entry: poster, emptyText: noneShown("Most Wanted entries", all.length, "") });
+    picker.drawList(listEl, { groups: groupByChoice(choicesOf("wanted_priority"), rows, (entry) => entry.priority), entry: poster, emptyText: noneShown("Most Wanted entries", all.length, "") });
   }
 
   function reveal(id) {

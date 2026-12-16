@@ -6,7 +6,6 @@ import { ITEM_VIEWS, categoriesOf, itemSearchFields, prepareItems, sectionOf, vi
 import { createCodex, loadCodex } from "../../rules/codex.js";
 import { createDaemonsSection } from "./daemons-section.js";
 import { createGarageSection } from "./garage-section.js";
-import { createLogSection } from "./log-section.js";
 import { createOrdersSection } from "./orders-section.js";
 import { createPartsSection } from "./parts-section.js";
 import { createRacksSection } from "./racks-section.js";
@@ -18,12 +17,11 @@ const SECTIONS = [
   { id: "daemons", icon: "daemon", label: "DAEMONS", capability: "armory.view" },
   { id: "requests", icon: "requests", label: "REQUESTS", capability: ["armory.request", "armory.manage"] },
   { id: "workshop", icon: "workshop", label: "WORKSHOP", capability: "armory.view" },
-  { id: "parts", icon: "parts", label: "PARTS", capability: "armory.view" },
-  { id: "depot-log", icon: "depot-log", label: "DEPOT LOG", capability: "armory.manage" }
+  { id: "parts", icon: "parts", label: "PARTS", capability: "armory.view" }
 ];
-const EMPTY = { items: [], parts: [], orders: [], requests: [], purchases: [], ranks: [], control: false, assignees: [], log: [], daemons: [], codex: createCodex(), notice: "Loading the depot…" };
+const EMPTY = { items: [], parts: [], orders: [], requests: [], purchases: [], ranks: [], control: false, assignees: [], daemons: [], codex: createCodex(), notice: "Loading the depot…" };
 
-export function createDepotNode({ viewEl, subNavEl, dialog, rpc, getAccess, can, clearance, text }) {
+export function createDepotNode({ viewEl, subNavEl, dialog, rpc, getAccess, can, clearance, text, open }) {
   const sections = sectionsOf(viewEl);
   const data = { ...EMPTY };
   const suggestions = { items: part(viewEl, "item-suggestions"), parts: part(viewEl, "part-suggestions") };
@@ -39,19 +37,18 @@ export function createDepotNode({ viewEl, subNavEl, dialog, rpc, getAccess, can,
   async function load() {
     const id = ++loadId;
     const list = (name, allowed = true) => rowsIf(allowed, () => rpc(name));
-    const [items, parts, orders, requests, purchases, assignees, log, daemons, codex] = await Promise.all([
+    const [items, parts, orders, requests, purchases, assignees, daemons, codex] = await Promise.all([
       list("armory_items"),
       list("armory_parts"),
       list("armory_orders"),
       list("armory_requests", canManage() || can("armory.request")),
       list("armory_purchases", canManage() || can("budget.view")),
       list("armory_assignees", canManage()),
-      list("armory_log", canManage()),
       list("armory_daemons"),
       loadCodex(rpc, can("codex.view"))
     ]);
     if (id !== loadId) return;
-    setData({ items: prepareItems(items, orders, requests), parts, orders, requests, purchases, ranks: getAccess().ncfoRanks, control: can("armory.control"), assignees, log, daemons, codex, notice: "" });
+    setData({ items: prepareItems(items, orders, requests), parts, orders, requests, purchases, ranks: getAccess().ncfoRanks, control: can("armory.control"), assignees, daemons, codex, notice: "" });
   }
 
   async function refresh() {
@@ -94,7 +91,6 @@ export function createDepotNode({ viewEl, subNavEl, dialog, rpc, getAccess, can,
   const controllers = {
     armory: createRacksSection(itemContext("armory", categoriesOf("armory"))),
     daemons: createDaemonsSection({ ...contextFor("daemons"), groups: categoriesOf("daemons") }),
-    "depot-log": createLogSection(contextFor("depot-log")),
     garage: createGarageSection(itemContext("garage", categoriesOf("garage"))),
     parts: createPartsSection(contextFor("parts")),
     requests: createRequestsSection(contextFor("requests")),
@@ -125,6 +121,16 @@ export function createDepotNode({ viewEl, subNavEl, dialog, rpc, getAccess, can,
     showError(message) {
       data.notice = message;
       controllers[switcher.active]?.render();
+    },
+    openEntry(id) {
+      const order = data.orders.find((entry) => entry.id === id);
+      const item = data.items.find((entry) => entry.id === id);
+      const target = order ? ["workshop", order] : item && [sectionOf(item.category), item];
+      if (!target) return false;
+      controllers[target[0]].reveal(target[1]);
+      open("depot", target[0]);
+      controllers[target[0]].focusSelected();
+      return true;
     },
     pending: switcher.pending,
     show: (id) => switcher.show(subNavEl, id)

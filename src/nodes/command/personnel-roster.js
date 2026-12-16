@@ -37,7 +37,7 @@ export function createPersonnelRoster({ rootEl, dialog, rpc, getAccess, args, ra
       const titleCells = titles ? [cell(person.can_change_rank ? undefined : person.title || EMPTY_FLAG)] : [];
       const actionCell = element("td");
       if (person.can_change_rank) {
-        const selects = [choose(person, "rank", ranks(), "Unassigned"), ...(titles ? [choose(person, "title", titles(), "None")] : [])];
+        const selects = [choose(person, "rank", ranks(), "Unassigned"), ...(titles ? [choose(person, "title", titles(person), "None")] : [])];
         const save = button("Save rank", () => void saveRank(person, selects, save));
         [rankCell, ...titleCells].forEach((target, index) => target.append(selects[index]));
         actionCell.append(save);

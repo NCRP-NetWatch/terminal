@@ -5,7 +5,6 @@ const PURCHASE_ACTIONS = new Set(["ENCUMBRANCE", "LIQUIDATION", "PURCHASE", "CRE
 const cents = (amount) => Math.round(Number(amount) * 100) || 0;
 const dollars = (amount) => amount / 100;
 const INITIAL_DEPOSIT_MARKER = "[INITIAL DEPOSIT]";
-export const OBJECT_CODES = Object.freeze(["EQUIPMENT", "MEDIA", "SERVICES", "VEHICLES", "WEAPONS", "OTHER"]);
 export const MAX_LEDGER_BATCH = 30;
 export const nodeOptions = (names) => [{ value: "", label: "Choose NODE" }, ...asOptions(names)];
 

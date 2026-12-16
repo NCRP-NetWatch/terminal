@@ -15,7 +15,7 @@ export const groupFor = (groups, affiliation) => groupKey(affiliation) && groups
 const newestFirst = (a, b) => (Date.parse(b.note.addedAt) || 0) - (Date.parse(a.note.addedAt) || 0);
 
 export function prepareGroups(rows, targets, codes) {
-  const kinds = Object.fromEntries([...codes.list("intel").map(({ value }) => value), ...Object.keys(LOG_ENTRIES)].map((kind) => [kind, kind]));
+  const kinds = Object.fromEntries([...codes.all("intel").map(({ value }) => value), ...Object.keys(LOG_ENTRIES)].map((kind) => [kind, kind]));
   const ranked = (category, key) => (a, b) => (codes.get(category, a[key])?.order ?? 0) - (codes.get(category, b[key])?.order ?? 0) || compareText(a.name, b.name);
   const toEntry = (note) => {
     const intel = codes.get("intel", note.kind);

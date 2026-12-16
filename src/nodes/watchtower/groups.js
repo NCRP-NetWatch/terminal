@@ -21,10 +21,10 @@ export const groupTag = (group, label, onClick) => tag({ label, tone: group.embl
 
 export function createCyberintel({ rootEl, dialog, can, clearance, text, getStatuses, getCodes, openTarget, targetLink, findTarget, updateTarget, write, casesFor, openCase, extraBlocks }) {
   const kicker = kickerOf(rootEl);
-  const listOf = (category) => getCodes().list(category);
+  const listOf = (category, keep) => getCodes().list(category, keep);
   const choice = (category, code) => getCodes().of(category, code);
   const threatOf = (code) => getCodes().get("threat", code) ?? NOT_ASSESSED;
-  const threatOptions = () => [{ value: "", label: NOT_ASSESSED.label }, ...listOf("threat")];
+  const threatOptions = (keep) => [{ value: "", label: NOT_ASSESSED.label }, ...listOf("threat", keep)];
   const searchEl = part(rootEl, "search");
   const viewEl = part(rootEl, "view");
   const addEl = part(rootEl, "add");
@@ -47,9 +47,9 @@ export function createCyberintel({ rootEl, dialog, can, clearance, text, getStat
       fields: [
         { name: "name", label: "Name", maxLength: 60, list: "watchtowerAffiliationSuggestions", required: true },
         { name: "aliases", label: "Other names, comma-separated", maxLength: 400, wide: true },
-        { name: "kind", label: "Type", type: "select", options: listOf("kind") },
-        { name: "threat", label: "Street threat", type: "select", options: threatOptions() },
-        { name: "net_threat", label: "Net threat", type: "select", options: threatOptions() },
+        { name: "kind", label: "Type", type: "select", options: listOf("kind", group?.kind) },
+        { name: "threat", label: "Street threat", type: "select", options: threatOptions(group?.threat) },
+        { name: "net_threat", label: "Net threat", type: "select", options: threatOptions(group?.net_threat) },
         { name: "turf", label: "Turf", maxLength: 160, wide: true, placeholder: "District: sub-districts" },
         noteField("Overview", { name: "overview", rows: 6, rich: true })
       ].map((field) => ({ ...field, value: values[field.name] ?? "" })),
@@ -90,7 +90,7 @@ export function createCyberintel({ rootEl, dialog, can, clearance, text, getStat
       fields: [
         { name: "place", label: "Location", maxLength: 80, required: true, wide: true, value: location?.place ?? "" },
         { name: "district", label: "District", maxLength: 60, list: "watchtowerDistrictSuggestions", value: location?.district ?? "" },
-        { name: "type", label: "Type", type: "select", value: location?.type, options: listOf("location") },
+        { name: "type", label: "Type", type: "select", value: location?.type, options: listOf("location", location?.type) },
         noteField("Notes")
       ],
       run: ({ place, district, type, text }) => addEntry(group, "LOCATION", text, { place, district, type })
@@ -250,7 +250,7 @@ export function createCyberintel({ rootEl, dialog, can, clearance, text, getStat
     names: () => groups.map(({ name }) => name),
     setData(rows, targets) {
       groups = prepareGroups(rows, targets, getCodes());
-      setOptions(viewEl, [{ value: "", label: "All groups" }, ...listOf("kind")]);
+      setOptions(viewEl, [{ value: "", label: "All groups" }, ...listOf("kind", groups.map((group) => group.kind))]);
       fillDatalist(part(rootEl, "district-suggestions"), listOf("district").map(({ label }) => label));
       notice = "";
       render();

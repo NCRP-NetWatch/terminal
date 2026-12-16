@@ -24,7 +24,7 @@ export function createCallbox({ rootEl, navEl, dialog, getSupabaseClient, rpc, g
   let loadId = 0;
 
   const getCodes = () => codes;
-  const titles = () => codes.list("ncpd_title").map(({ label }) => label);
+  const titles = (person) => codes.all("ncpd_title").filter((title) => !title.retired || title.label === person.title).map(({ label }) => label);
   const awaiting = () => can("callbox.manage") ? memos.filter((memo) => memo.status === codes.list("memo_status")[0]?.value && getAccess().ncpdRanks.includes(memo.filer_rank)).length : 0;
   const readersField = (value) => ({ name: "readers", label: "Distribution", type: "select", value, options: READERS.filter(can).map((option) => ({ value: option, label: clearance(option).audience.replace(/\.$/, "") })), wide: true });
 

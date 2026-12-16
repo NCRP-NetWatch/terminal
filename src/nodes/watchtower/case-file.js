@@ -38,17 +38,20 @@ function referTab(row, grounds, actions) {
 
 function investigationTabs(row, { can, statuses, roles, charges, actions }) {
   const canControl = can("watchtower.control");
-  const valued = charges.list.filter(({ field }) => field);
+  const valued = charges.forMethod().filter(({ field }) => field);
+  const keys = VALUE_FIELDS.filter((name) => valued.some(({ value_key: key }) => key === name));
   return [
     formTab("sanction", "Sanction", "Record sanction", {
       note: "For sanctions not recorded with a trace. Fines are deposited the same way as fines recorded with a trace.",
       fields: [
         { name: "sanction", label: "Sanction", type: "select", options: charges.options() },
-        ...VALUE_FIELDS.map((name) => valued.find(({ value_key: key }) => key === name)?.field).filter(Boolean),
+        ...keys.map((name) => valued.find(({ value_key: key }) => key === name).field),
         noteField("Reason", { rows: 2, required: true })
       ],
       onChange: (values, form) => {
-        for (const charge of valued) showField(form, charge.value_key, values.sanction === charge.code);
+        const chosen = charges.get(values.sanction);
+        for (const name of keys) showField(form, name, chosen?.value_key === name);
+        if (chosen?.field) Object.assign(form.elements[chosen.value_key], { min: chosen.value_min, max: chosen.value_max }).closest("label").firstChild.textContent = chosen.field.label;
       },
       onSubmit: ({ text, ...values }) => {
         const problem = charges.validate({ ...values, reason: text });
@@ -62,7 +65,7 @@ function investigationTabs(row, { can, statuses, roles, charges, actions }) {
         { ...TARGET_FIELDS.name, value: row.name, required: true },
         { ...TARGET_FIELDS.affiliation, value: row.affiliation },
         { ...TARGET_FIELDS.role, value: row.role ?? MEMBER_ROLE, options: roles },
-        { ...TARGET_FIELDS.status, value: row.status, options: statuses.options(), required: true },
+        { ...TARGET_FIELDS.status, value: row.status, options: statuses.options(row.status), required: true },
         ...(canControl ? [{ name: "traces", label: "Times traced", type: "number", min: 0, max: 9999, step: 1, value: String(row.traces), required: true }] : [])
       ],
       onSubmit: actions.onUpdateTarget

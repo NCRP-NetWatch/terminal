@@ -735,7 +735,8 @@ td textarea { min-height: calc(var(--control-h) + var(--sp-3)); }
 .preview svg { max-width: 100%; max-height: 72vh; }
 
 .notes-dialog { position: fixed; width: min(680px, calc(100vw - 2 * var(--dialog-gutter))); max-height: var(--dialog-max-h); padding: 0; overflow: hidden; background: var(--dialog-fill); color: var(--text); }
-.notes-dialog:has(.roster-split) { width: min(960px, calc(100vw - 2 * var(--dialog-gutter))); }.notes-dialog::backdrop { background: var(--scrim); backdrop-filter: blur(2px); }
+.notes-dialog:has(.roster-split) { width: fit-content; max-width: min(960px, calc(100vw - 2 * var(--dialog-gutter))); }
+.notes-dialog::backdrop { background: var(--scrim); backdrop-filter: blur(2px); }
 .notes-panel { max-height: var(--dialog-max-h); padding: var(--panel-pad); overflow: auto; }
 
 .notes-heading { display: flex; align-items: start; justify-content: space-between; gap: var(--sp-4); }

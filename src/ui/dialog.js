@@ -1,5 +1,5 @@
 import { getWorldStampPresentation } from "../rules/dates.js";
-import { actionBar, button, classify, compose, element, linkButton, part, readout, statList, tagList, tagsOr, timeTag, toned } from "./dom.js";
+import { actionBar, button, classify, compose, element, linkButton, part, statList, tagList, timeTag, toned } from "./dom.js";
 import { renderForm } from "./forms.js";
 import { prose } from "./markdown.js";
 
@@ -38,8 +38,7 @@ const BLOCK_RENDERERS = {
     }
     return list;
   },
-  tags: (block) => tagsOr(block.tags, block.emptyText),
-  readout: (block) => readout(block.items, block.className),
+  content: (block) => block.content,
   form: renderForm,
   actions: (block) => actionBar(block.actions)[0],
   tabs(block, state) {
@@ -90,14 +89,6 @@ const BLOCK_RENDERERS = {
   }
 };
 
-function renderBlock(block, state) {
-  const section = toned(element("section", "notes-block"), block.tone);
-  section.dataset.type = block.type;
-  if (block.heading) section.append(element("h3", "block-heading", block.heading));
-  section.append(BLOCK_RENDERERS[block.type](block, state));
-  return section;
-}
-
 const DOSSIER_AREAS = ["aside", "main", "ops"];
 
 function renderHeaderStrip(view) {
@@ -117,6 +108,14 @@ export function createDialog(dialogEl) {
   let edited = false;
   let pressedOutside = false;
 
+  function renderBlock(block) {
+    const section = toned(element("section", "notes-block"), block.tone);
+    section.dataset.type = block.type;
+    if (block.heading) section.append(element("h3", "block-heading", block.heading));
+    section.append(BLOCK_RENDERERS[block.type](block, state));
+    return section;
+  }
+
 
   function open(view) {
     kickerEl.textContent = view.kicker ?? "";
@@ -135,11 +134,11 @@ export function createDialog(dialogEl) {
     if (dossier) {
       bodyEl.replaceChildren(...DOSSIER_AREAS.map((area) => {
         const region = element("div", `notes-region notes-region-${area}`);
-        region.append(...blocks.filter((block) => (block.area ?? "main") === area).map((block) => renderBlock(block, state)));
+        region.append(...blocks.filter((block) => (block.area ?? "main") === area).map(renderBlock));
         return region;
       }));
     } else {
-      bodyEl.replaceChildren(...blocks.map((block) => renderBlock(block, state)));
+      bodyEl.replaceChildren(...blocks.map(renderBlock));
     }
     edited = false;
     if (!dialogEl.open) dialogEl.showModal();

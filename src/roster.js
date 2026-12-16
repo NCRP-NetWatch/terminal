@@ -1,31 +1,35 @@
 import { NODES } from "./access.js";
-import { getRankTone } from "./badges/badges.js";
-import { getWorldDateLabel } from "./rules/dates.js";
-import { tagList } from "./ui/dom.js";
+import { cell, compose, element, fillGroups, headRow, noteRow, rowGroup } from "./ui/dom.js";
+import { plural } from "./rules/format.js";
 
-const KICKER = "NCFO // FIELD OFFICE ROSTER";
-const TITLE = "Night City Field Office";
+const HEAD = ["Agent", "Rank", "Post"];
+const EMPTY = "—";
 
 export function createRoster({ dialog, rpc, getAccess }) {
-  const show = (blocks, stats) => dialog.open({ kicker: KICKER, title: TITLE, stats, blocks });
-  const nameTag = (person, prefix) => ({ label: prefix ? `${prefix} · ${person.agent_name}` : person.agent_name, tone: getRankTone(person.rank_key) });
+  const show = (blocks, stats) => dialog.open({ kicker: "NCFO // ROSTER", title: "Night City Field Office", stats, blocks });
+  const row = (person, post) => compose("tr", "", cell(person?.agent_name ?? element("span", "data-label", "Vacant")), cell(person?.rank ?? EMPTY), cell(post ?? EMPTY));
+  const group = (label, icon, rows, count) => rowGroup({ label, icon, count: plural(count, "agent"), columns: HEAD.length }, rows.length ? rows : [noteRow("None", HEAD.length)]);
 
   function render(roster) {
     const { leadershipPosts: posts, ncfoRanks } = getAccess();
     const hasPosts = (node) => posts.some((post) => post.node === node.id);
     const holders = (post) => roster.filter((person) => person.post === post.key);
-    const seats = (post) => post.seats ? Array.from({ length: post.seats }, (_, index) => holders(post)[index]).map((person) => person ? nameTag(person, post.label) : { label: `${post.label} · Vacant`, tone: "neutral" }) : holders(post).map((person) => nameTag(person, post.label));
-    const leadership = NODES.filter(hasPosts).map((node) => ({
-      term: [node, ...NODES.filter((sub) => sub.parent === node.id && !hasPosts(sub))].map((member) => `${member.parent ? "SUB" : ""}${member.label}`).join(" · "),
-      description: tagList(posts.filter((post) => post.node === node.id).flatMap(seats))
-    }));
+    const seats = (post) => post.seats ? Array.from({ length: post.seats }, (_, index) => holders(post)[index]) : holders(post);
+    const leadership = NODES.filter(hasPosts).map((node) => {
+      const nodePosts = posts.filter((post) => post.node === node.id);
+      const label = [node, ...NODES.filter((sub) => sub.parent === node.id && !hasPosts(sub))].map((member) => `${member.parent ? "SUB" : ""}${member.label}`).join("; ");
+      return group(label, node.icon, nodePosts.flatMap((post) => seats(post).map((person) => row(person, post.label))), nodePosts.reduce((total, post) => total + holders(post).length, 0));
+    });
+    const field = roster.filter((person) => !posts.some((post) => post.key === person.post));
+    const ranks = ncfoRanks.toReversed().map((rank) => {
+      const people = field.filter((person) => person.rank === rank);
+      return group(rank, undefined, people.map((person) => row(person)), people.length);
+    });
+    const table = compose("table", "", compose("thead", "", headRow(HEAD)));
+    fillGroups(table, [...leadership, ...ranks], "No agents on file.");
     const seated = posts.filter((post) => post.seats);
     const filled = seated.reduce((total, post) => total + Math.min(post.seats, holders(post).length), 0);
-    const field = roster.filter((person) => !posts.some((post) => post.key === person.post));
-    show([
-      { type: "readout", heading: "Leadership", className: "readout readout-stack", items: leadership },
-      ...ncfoRanks.toReversed().map((rank) => ({ type: "tags", heading: `${rank}(s)`, emptyText: "None", tags: field.filter((person) => person.rank === rank).map((person) => nameTag(person)) }))
-    ], [{ label: "Agents", value: String(roster.length) }, { label: "Seats filled", value: `${filled} / ${seated.reduce((total, post) => total + post.seats, 0)}` }, { label: "As of", value: getWorldDateLabel(new Date().toISOString()) }]);
+    show([{ type: "content", content: compose("div", "table-wrap", table) }], [{ label: "Agents", value: String(roster.length) }, { label: "Seats filled", value: `${filled} / ${seated.reduce((total, post) => total + post.seats, 0)}` }]);
   }
 
   async function open(buttonEl) {

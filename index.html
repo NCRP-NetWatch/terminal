@@ -485,69 +485,68 @@
         </div>
       </section>
 
-      <section data-section="budget-ledger" hidden aria-labelledby="budgetLedgerTitle">
+      <section data-section="budget" hidden aria-labelledby="budgetTitle">
         <div class="section-head">
           <div class="section-head-title">
-            <h2 id="budgetLedgerTitle" class="node-title">BUDGET LEDGER</h2>
+            <h2 id="budgetTitle" class="node-title">BUDGET</h2>
+            <p class="intro" data-text="command.budget"></p>
           </div>
           <dl class="stat-strip" data-part="budget-totals" aria-live="polite"></dl>
         </div>
-        <div class="filter-bar">
-          <label>Fund <input class="field-compact" data-part="budget-fund" name="fund_filter" list="budgetFundSuggestions" autocomplete="off" placeholder="All funds" /></label>
-          <input class="field-search" data-part="budget-search" name="fund_search" type="search" autocomplete="off" aria-label="Search budget funds" placeholder="Search fund or NODE…" />
-          <label>Sort by <select class="field-compact" data-part="budget-sort" name="budget_sort" autocomplete="off">
-            <option value="fund_code-asc">Fund (A–Z)</option>
-            <option value="available-asc">Available Funds (lowest first)</option>
-            <option value="available-desc">Available Funds (highest first)</option>
-          </select></label>
-        </div>
-        <p class="status-line" data-part="budget-status" role="status"></p>
-        <div class="table-wrap">
-          <table aria-label="Budget ledger">
-            <thead><tr><th scope="col">Fund</th><th scope="col">NODE</th><th scope="col">Cash Balance</th><th scope="col">Held Funds</th><th scope="col">Available Funds</th><th scope="col">Status</th></tr></thead>
-            <tbody data-part="budget-body"></tbody>
-          </table>
-        </div>
-      </section>
-
-      <section data-section="budget-form" hidden aria-labelledby="budgetFormTitle">
-        <div class="section-head">
-          <div class="section-head-title">
-            <h2 id="budgetFormTitle" class="node-title">BUDGET FORM</h2>
-          </div>
-        </div>
-        <form class="panel budget-entry" data-part="budget-form">
-          <datalist id="budgetObjectSuggestions" data-part="object-suggestions"></datalist>
-          <datalist id="purchaseFundSuggestions" data-part="purchase-fund-suggestions"></datalist>
-          <div class="field-grid">
-            <label class="field field-wide">Action
-              <select class="field-compact" name="budget_action" autocomplete="off">
-                <option value="addMoney" data-note="Add money to a fund.">Add money</option>
-                <option value="commit" data-note="Set funds aside for future purchases, including purchases paid on delivery.">Hold funds</option>
-                <option value="payNow" data-note="Record a purchase already paid from the fund.">Record paid purchase</option>
-                <option value="pay" data-note="Pay an open hold and record the payment.">Pay held funds</option>
-                <option value="cancel" data-note="Release an open hold without recording a purchase.">Cancel held funds</option>
-                <option value="credit" data-note="Take money directly out of a fund.">Withdraw money</option>
-              </select>
-            </label>
-            <p class="form-note field-wide" data-part="action-note"></p>
-            <div class="field-grid field-wide" data-part="new-purchase-fields">
-              <label class="field">Fund <input class="field-compact" name="fund_code" list="purchaseFundSuggestions" autocomplete="off" maxlength="40" required /></label>
-              <label class="field">NODE <select class="field-compact" name="division" autocomplete="off" required></select></label>
-              <label class="field">OBJCODE <input class="field-compact" name="object_code" list="budgetObjectSuggestions" autocomplete="off" maxlength="80" required /></label>
+        <div class="split-layout budget-layout">
+          <div class="stack" data-part="funds">
+            <datalist id="budgetFundSuggestions" data-part="fund-suggestions"></datalist>
+            <div class="filter-bar">
+              <label>Fund <input class="field-compact" data-part="budget-fund" name="fund_filter" list="budgetFundSuggestions" autocomplete="off" placeholder="All funds" /></label>
+              <input class="field-search" data-part="budget-search" name="fund_search" type="search" autocomplete="off" aria-label="Search budget funds" placeholder="Search fund or NODE…" />
+              <label>Sort by <select class="field-compact" data-part="budget-sort" name="budget_sort" autocomplete="off">
+                <option value="fund_code-asc">Fund (A–Z)</option>
+                <option value="available-asc">Available Funds (lowest first)</option>
+                <option value="available-desc">Available Funds (highest first)</option>
+              </select></label>
             </div>
-            <label class="field field-wide" hidden>Open Hold <select class="field-compact" name="open_purchase" autocomplete="off" disabled required></select></label>
-            <label class="field">Amount (€$) <input class="field-compact" name="amount" type="number" autocomplete="off" min="0.01" step="0.01" required /></label>
-            <label class="field">Reason <input class="field-compact" name="reason" autocomplete="off" maxlength="500" required /></label>
-          </div>
-          <p class="status-line" data-part="purchase-summary" role="status"></p>
-          <div class="form-actions">
-            <div class="button-row">
-              <button class="button-primary" data-part="purchase-submit" type="submit">Hold funds</button>
+            <p class="status-line" data-part="budget-status" role="status"></p>
+            <div class="table-wrap">
+              <table aria-label="Funds">
+                <thead><tr><th scope="col">Fund</th><th scope="col">NODE</th><th scope="col">Cash Balance</th><th scope="col">Held Funds</th><th scope="col">Available Funds</th><th scope="col">Status</th></tr></thead>
+                <tbody data-part="budget-body"></tbody>
+              </table>
             </div>
           </div>
-          <p class="status-line" data-part="purchase-message" role="status"></p>
-        </form>
+          <aside class="panel" aria-labelledby="budgetActionTitle">
+            <h3 id="budgetActionTitle" class="block-heading" data-part="action-heading">BUDGET ACTION</h3>
+            <form data-part="budget-form">
+              <datalist id="budgetObjectSuggestions" data-part="object-suggestions"></datalist>
+              <datalist id="purchaseFundSuggestions" data-part="purchase-fund-suggestions"></datalist>
+              <div class="field-grid">
+                <label class="field field-wide">Action
+                  <select name="budget_action" autocomplete="off">
+                    <option value="commit" data-note="Set funds aside for future purchases, including purchases paid on delivery.">Hold funds</option>
+                    <option value="payNow" data-note="Record a purchase already paid from the fund.">Record paid purchase</option>
+                    <option value="pay" data-note="Pay an open hold and record the payment.">Pay held funds</option>
+                    <option value="cancel" data-note="Release an open hold without recording a purchase.">Cancel held funds</option>
+                    <option value="addMoney" data-note="Add money to a fund.">Add money</option>
+                    <option value="credit" data-note="Take money directly out of a fund.">Withdraw money</option>
+                    <option value="openFund" data-note="Open a new fund under a NODE with its first cash balance. A fund is opened once and cannot be reopened.">Open fund</option>
+                    <option value="setCash" data-note="Correct a fund's cash balance before held funds are deducted.">Set cash balance</option>
+                  </select>
+                </label>
+                <p class="form-note field-wide" data-part="action-note"></p>
+                <label class="field field-wide">Fund <input name="fund_code" list="purchaseFundSuggestions" autocomplete="off" maxlength="40" required /></label>
+                <label class="field">NODE <select class="field-compact" name="division" autocomplete="off" required></select></label>
+                <label class="field">OBJCODE <input class="field-compact" name="object_code" list="budgetObjectSuggestions" autocomplete="off" maxlength="80" required /></label>
+                <label class="field field-wide" hidden>Open Hold <select name="open_purchase" autocomplete="off" disabled required></select></label>
+                <label class="field">Amount (€$) <input class="field-compact" name="amount" type="number" autocomplete="off" min="0" step="0.01" required /></label>
+                <label class="field field-wide">Reason <input name="reason" autocomplete="off" maxlength="480" required /></label>
+              </div>
+              <p class="status-line" data-part="purchase-summary" role="status"></p>
+              <div class="form-actions">
+                <button class="button-primary" data-part="purchase-submit" type="submit">Hold funds</button>
+              </div>
+              <p class="status-line" data-part="purchase-message" role="status"></p>
+            </form>
+          </aside>
+        </div>
         <section class="log-block" aria-labelledby="budgetRequestsTitle">
           <h3 id="budgetRequestsTitle" class="block-heading">BUDGET REQUESTS</h3>
           <div class="table-wrap">
@@ -557,30 +556,6 @@
             </table>
           </div>
         </section>
-      </section>
-
-      <section data-section="modify-budget" hidden aria-labelledby="modifyBudgetTitle">
-        <div class="section-head">
-          <div class="section-head-title">
-            <h2 id="modifyBudgetTitle" class="node-title">MODIFY BUDGET</h2>
-          </div>
-        </div>
-        <form data-part="ledger-entry-form">
-          <datalist id="budgetFundSuggestions" data-part="fund-suggestions"></datalist>
-          <div class="table-wrap">
-            <table aria-label="Modify budget">
-              <thead><tr><th scope="col">Fiscal Year</th><th scope="col">Fund</th><th scope="col">Budget Action</th><th scope="col">Amount (€$)</th><th scope="col">Reason</th><th scope="col">Action</th></tr></thead>
-              <tbody data-part="ledger-entry-rows"></tbody>
-            </table>
-          </div>
-          <div class="form-actions">
-            <div class="button-row">
-              <button data-part="add-ledger-row" type="button">Add row</button>
-              <button class="button-primary" type="submit" data-part="ledger-submit">Save changes</button>
-            </div>
-          </div>
-          <p class="status-line" data-part="ledger-entry-message" role="status"></p>
-        </form>
       </section>
 
       <section data-section="datafort" hidden aria-labelledby="datafortTitle">

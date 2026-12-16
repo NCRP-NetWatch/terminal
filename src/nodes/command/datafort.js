@@ -4,10 +4,10 @@ import { renderNavButtons } from "../../ui/navigation.js";
 import { agentLabel, compareText, formatEddies, noneShown, plural, textMatcher, titleCase } from "../../rules/format.js";
 import { ACTION_TONES, LOG_VIEWS, categoryName, logChanges, logReason, mergeLog, withCount, withSerial } from "../../rules/armory.js";
 
-export const DATAFORT_READERS = ["personnel.view", "armory.manage", "watchtower.control", "bridewell.control", "collator.manage", "callbox.manage", "budget.manage", "codex.manage", "documents.manage", "announcements.manage"];
+export const DATAFORT_READERS = ["personnel.view", "armory.manage", "watchtower.control", "bridewell.control", "collator.manage", "callbox.manage", "budget.manage", "codex.manage", "documents.manage", "announcements.manage", "classifications.manage"];
 
 const MANUAL = "Database (manual edit)";
-const TONES = { ...ACTION_TONES, RETIRED: "warning", RESTORED: "case", RANK: "case", FLAGS: "case", STATUS: "warning", TRACE: "neutral" };
+const TONES = { ...ACTION_TONES, RETIRED: "warning", RESTORED: "case", RECLASSIFIED: "danger", RANK: "case", FLAGS: "case", STATUS: "warning", TRACE: "neutral" };
 const EMPTY_VALUES = { RANK: "Unassigned", POST: "None" };
 const ALL = { value: "", label: "All", match: () => true };
 
@@ -47,9 +47,9 @@ export function createDatafort({ rootEl, rpc, can, peer, ensure }) {
   const SOURCES = [
     {
       id: "changes", label: "Changes", capability: DATAFORT_READERS, at: "at",
-      stats: counts([["Added", "ADDED"], ["Edited", "EDITED"], ["Retired", "RETIRED"], ["Removed", "REMOVED"]]),
+      stats: counts([["Added", "ADDED"], ["Edited", "EDITED"], ["Reclassified", "RECLASSIFIED"], ["Retired", "RETIRED"], ["Removed", "REMOVED"]]),
       views: (rows) => valuesOf(rows, (row) => row.area),
-      row: (entry) => ({ at: entry.at, action: entry.action, area: entry.area, record: recordCell(entry.subject, entry.area), changes: parseChanges(entry.changes), actor: actorOf(entry), search: [entry.subject, entry.area, entry.changes] })
+      row: (entry) => ({ at: entry.at, action: entry.action, area: entry.area, record: recordCell(entry.subject, entry.area), changes: parseChanges(entry.changes), reason: entry.reason, actor: actorOf(entry), search: [entry.subject, entry.area, entry.changes, entry.reason] })
     },
     {
       id: "access", label: "Access", capability: "personnel.view", at: "at",

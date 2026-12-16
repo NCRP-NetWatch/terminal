@@ -15,7 +15,6 @@ const SECTIONS = [
   { id: "roster", icon: "personnel", label: "NCPD ROSTER", capability: "callbox.manage" },
   { id: "badge", icon: "badges", label: "BADGE", capability: "callbox.view" }
 ];
-const READERS = ["callbox.view", "callbox.command"];
 
 export function createCallbox({ rootEl, navEl, dialog, getSupabaseClient, rpc, getAccess, can, clearance, text }) {
   const sections = sectionsOf(rootEl);
@@ -26,7 +25,6 @@ export function createCallbox({ rootEl, navEl, dialog, getSupabaseClient, rpc, g
   const getCodes = () => codes;
   const titles = (person) => codes.all("ncpd_title").filter((title) => !title.retired || title.label === person.title).map(({ label }) => label);
   const awaiting = () => can("callbox.manage") ? memos.filter((memo) => memo.status === codes.list("memo_status")[0]?.value && getAccess().ncpdRanks.includes(memo.filer_rank)).length : 0;
-  const readersField = (value) => ({ name: "readers", label: "Distribution", type: "select", value, options: READERS.filter(can).map((option) => ({ value: option, label: clearance(option).audience.replace(/\.$/, "") })), wide: true });
 
   async function refresh() {
     const id = ++loadId;
@@ -40,7 +38,7 @@ export function createCallbox({ rootEl, navEl, dialog, getSupabaseClient, rpc, g
   }
 
   const write = writer(rpc, refresh);
-  const context = { dialog, can, clearance, text, getAccess, getCodes, readersField, write };
+  const context = { dialog, can, clearance, text, getAccess, getCodes, write };
   const memoranda = createMemoranda({ ...context, rootEl: sections.memoranda });
   const cases = createCases({ ...context, rootEl: sections.cases, getSupabaseClient, joint: true });
   const training = createTraining({ ...context, rootEl: sections.training });

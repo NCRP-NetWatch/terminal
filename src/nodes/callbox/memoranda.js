@@ -6,12 +6,13 @@ import { getWorldDateLabel } from "../../rules/dates.js";
 import { agentLabel, codedTitle, groupByChoice, noneShown, textMatcher } from "../../rules/format.js";
 import { TIP, caseCode, memoCode as codeOf } from "../../rules/cases.js";
 import { renderMarkdown } from "../../ui/markdown.js";
+import { classificationField, reclassifyTab } from "../../ui/classification.js";
 
 const LOADING = "Loading memoranda…";
 const MEMO = "MEMO";
 const memoCode = (memo) => codeOf(memo.id);
 
-export function createMemoranda({ rootEl, dialog, can, clearance, getAccess, getCodes, readersField, write }) {
+export function createMemoranda({ rootEl, dialog, can, getAccess, getCodes, write }) {
   const searchEl = part(rootEl, "search");
   const addEl = part(rootEl, "add");
   const tipEl = part(rootEl, "tip");
@@ -31,13 +32,13 @@ export function createMemoranda({ rootEl, dialog, can, clearance, getAccess, get
 
   const fields = (memo, kind) => [
     { name: "subject", label: "Subject", maxLength: 120, value: memo?.subject ?? "", required: true, wide: true },
-    readersField(memo?.required_capability),
+    ...(memo ? [] : [classificationField(getAccess(), "memos")]),
     { name: "body", label: kind === TIP ? "Tip" : "Memorandum", type: "textarea", rows: 14, maxLength: 8000, value: memo?.body ?? "", required: true, rich: true }
   ];
 
-  const save = (memo, kind) => async ({ subject, readers: chosen, body }) => {
+  const save = (memo, kind) => async ({ subject, classification = memo?.classification, body }) => {
     let saved;
-    return await write("callbox_memo_save", { p_id: memo?.id ?? null, p_subject: subject, p_body: body, p_readers: chosen, p_seen: memo?.updated_at ?? null, p_kind: kind }, (id) => {
+    return await write("callbox_memo_save", { p_id: memo?.id ?? null, p_subject: subject, p_body: body, p_readers: classification, p_seen: memo?.updated_at ?? null, p_kind: kind }, (id) => {
       saved = id;
       picker.select(id);
     }) ?? say(`${memoCode({ id: saved })} ${memo ? "saved" : "filed"}.`);
@@ -52,7 +53,7 @@ export function createMemoranda({ rootEl, dialog, can, clearance, getAccess, get
     dialog.open({
       kicker,
       title: memoCode(memo),
-      blocks: [editTabs("memo", "Memo", memoForm(memo), dialog.form(removalForm("memo", "the Callbox", () => write("callbox_memo_remove", { p_id: memo.id, p_seen: memo.updated_at }))))]
+      blocks: [editTabs("memo", "Memo", memoForm(memo), dialog.form(removalForm("memo", "the Callbox", () => write("callbox_memo_remove", { p_id: memo.id, p_seen: memo.updated_at }))), "Remove", [reclassifyTab(dialog, getAccess(), "memos", memo, write)])]
     });
   }
 
@@ -85,7 +86,7 @@ export function createMemoranda({ rootEl, dialog, can, clearance, getAccess, get
         { term: "Type", description: tag(kindOf(memo.kind)) },
         { term: "Status", description: statusTag(memo.status) },
         ...(memo.case ? [{ term: "NetWatch case", description: codedTitle(memo.case, caseCode(memo.case.id)) }] : []),
-        { term: "Distribution", description: marking(clearance(memo.required_capability)) },
+        { term: "Distribution", description: marking(getAccess().classification(memo.classification)) },
         { term: "From", description: [agentLabel(memo.filer_name), memo.filer_rank].filter(Boolean).join(", ") },
         { term: "Filed", description: getWorldDateLabel(memo.created_at) }
       ]),

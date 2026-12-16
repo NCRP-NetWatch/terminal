@@ -6,7 +6,6 @@ import { aggregateBudgetRows, getOpenCommitments, toLedgerEntry, validateLedgerB
 import { createCodeBook } from "../../rules/watchtower.js";
 import { createBudgetView } from "./budget-view.js";
 import { DATAFORT_READERS, createDatafort } from "./datafort.js";
-import { createModifyBudget } from "./modify-budget.js";
 import { createPersonnelRoster } from "./personnel-roster.js";
 import { createPurchaseForm } from "./purchase-form.js";
 import { createPurchaseRequests } from "./purchase-requests.js";
@@ -15,17 +14,16 @@ import { createCollator } from "../collator/index.js";
 
 const SECTIONS = [
   { id: "personnel", icon: "personnel", label: "PERSONNEL ROSTER", capability: "personnel.view" },
-  { id: "budget-ledger", icon: "budget-ledger", label: "BUDGET LEDGER", capability: "budget.view" },
-  { id: "budget-form", icon: "budget-form", label: "BUDGET FORM", capability: ["budget.request", "budget.manage"] },
-  { id: "modify-budget", icon: "modify-budget", label: "MODIFY BUDGET", capability: "budget.manage" },
+  { id: "budget", icon: "budget-ledger", label: "BUDGET", capability: ["budget.view", "budget.request", "budget.manage"] },
   { id: "datafort", icon: "depot-log", label: "DATAFORT LOGS", capability: DATAFORT_READERS }
 ];
-const BUDGET_READERS = ["budget.view", "budget.request", "budget.manage"];
+const BUDGET_READERS = SECTIONS[1].capability;
 
 export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, dialog, activeNodeNames, getSupabaseClient, rpc, getAccess, can, clearance, text, peer, ensure, open }) {
   const sections = sectionsOf(viewEl);
-  const budgetFormEl = sections["budget-form"];
-  const fundListEl = part(sections["modify-budget"], "fund-suggestions");
+  const budgetEl = sections.budget;
+  const fundsEl = part(budgetEl, "funds");
+  const fundListEl = part(budgetEl, "fund-suggestions");
   let codes = createCodeBook();
   let ledgerRows = [];
   let agentNames = new Map();
@@ -47,11 +45,11 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
     sections,
     items: [...SECTIONS, ...subnodes],
     can, clearance,
-    getCount: (id) => id === "budget-form" && isFinanceUser() ? purchaseRequests.getPending().length : 0,
+    getCount: (id) => id === "budget" && isFinanceUser() ? purchaseRequests.getPending().length : 0,
     onShow: (id) => {
       hideInners();
       if (inners[id]) return inners[id].show(inner);
-      if (id === "budget-ledger") budgetView.render();
+      if (id === "budget") renderBudget();
       if (id === "datafort") datafort.render();
     }
   });
@@ -80,7 +78,13 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
     replaceLedgerRows(rows);
     purchaseRecords = new Map(purchases.map((purchase) => [purchase.purchase_id, purchase.records]));
     purchaseForm.renderSuggestions();
-    if (switcher.active === "budget-ledger") budgetView.render();
+    if (switcher.active === "budget") renderBudget();
+  }
+
+  function renderBudget() {
+    fundsEl.hidden = !can("budget.view");
+    if (fundsEl.hidden) part(budgetEl, "budget-totals").replaceChildren();
+    else budgetView.render();
   }
 
   async function loadFunds() {
@@ -97,7 +101,7 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
 
   async function postLedgerEntries(entries, messageElement, submitButton, successText, afterPost) {
     const say = writeTo(messageElement);
-    if (!isFinanceUser()) return say("FINANCE authority is required to modify the budget.");
+    if (!isFinanceUser()) return say("COMMAND authority is required to change the budget.");
     const validation = validateLedgerBatch(entries, ledgerRows, activeNodeNames);
     if (!validation.valid) return say(validation.errors.join(" "));
 
@@ -111,17 +115,16 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
 
   const roster = createPersonnelRoster({ rootEl: sections.personnel, dialog, rpc, getAccess });
   const budgetView = createBudgetView({
-    rootEl: sections["budget-ledger"],
+    rootEl: budgetEl,
     dialog,
     getLedgerRows: () => ledgerRows,
     getBudgetSummary: () => budgetSummary,
     getPurchaseRecords: (purchaseId) => purchaseRecords.get(purchaseId) ?? [],
     getAgentName
   });
-  const modifyBudget = createModifyBudget({ rootEl: sections["modify-budget"], activeNodeNames, postLedgerEntries });
   const purchaseRequests = createPurchaseRequests({
-    bodyEl: part(budgetFormEl, "purchase-requests"),
-    messageEl: part(budgetFormEl, "purchase-message"),
+    bodyEl: part(budgetEl, "purchase-requests"),
+    messageEl: part(budgetEl, "purchase-message"),
     getSupabaseClient,
     rpc,
     getAgentName,
@@ -131,7 +134,7 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
     onLoad: () => { if (!viewEl.hidden) switcher.show(subNavEl); }
   });
   const purchaseForm = createPurchaseForm({
-    rootEl: budgetFormEl,
+    rootEl: budgetEl,
     activeNodeNames,
     rpc,
     isFinanceUser,
@@ -148,7 +151,6 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
     async load() {
       await Promise.all([can("personnel.view") && roster.load(), can("budget.view") && loadAgentNames(), loadBudget(), loadCodes(), can("node.callbox") && callbox.load(), can("node.collator") && collator.load()]);
       datafort.reload();
-      if (isFinanceUser()) modifyBudget.ensureRows();
       if (can("budget.request") || isFinanceUser()) await purchaseRequests.load();
     },
     count: () => Promise.all([can("node.callbox") && callbox.count(), can("node.collator") && collator.count(), isFinanceUser() && purchaseRequests.load()]),
@@ -161,7 +163,6 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
       replaceLedgerRows([]);
       purchaseRecords = new Map();
       purchaseRequests.clear();
-      modifyBudget.clear();
       callbox.reset();
       collator.reset();
       switcher.reset();

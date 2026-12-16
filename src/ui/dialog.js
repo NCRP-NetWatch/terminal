@@ -21,7 +21,7 @@ function renderNote(note) {
   return item;
 }
 
-export const editTabs = (id, heading, edit, remove, removeLabel = "Remove") => ({ type: "tabs", id, heading, tabs: [{ id: "edit", label: "Edit", block: edit }, { id: "remove", label: removeLabel, block: remove }] });
+export const editTabs = (id, heading, edit, remove, removeLabel = "Remove", extra = []) => ({ type: "tabs", id, heading, tabs: [{ id: "edit", label: "Edit", block: edit }, ...extra, { id: "remove", label: removeLabel, block: remove }] });
 
 export const notesList = (notes, emptyText, className = "notes-list") => compose("ol", className, ...(notes.length ? notes.map(renderNote) : [element("li", "", emptyText)]));
 export const timeline = (notes, emptyText) => notesList(notes, emptyText, "notes-list timeline");

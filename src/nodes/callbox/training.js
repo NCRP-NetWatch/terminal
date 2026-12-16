@@ -5,13 +5,14 @@ import { attempt, removalForm } from "../../ui/forms.js";
 import { prose } from "../../ui/markdown.js";
 import { fromWorldInput, toWorldInput } from "../../rules/dates.js";
 import { agentLabel, choices, formatList, noneShown, plural, sumOf } from "../../rules/format.js";
+import { classificationField, reclassifyTab } from "../../ui/classification.js";
 
 const LOADING = "Loading the training schedule…";
 const VIEWS = choices([["upcoming", "Upcoming shifts"], ["past", "Past shifts"]]);
 const endOf = (shift) => Date.parse(shift.starts_at) + shift.minutes * 60_000;
 const lengthOf = (minutes) => minutes % 60 ? `${minutes} min` : plural(minutes / 60, "hour");
 
-export function createTraining({ rootEl, dialog, can, clearance, getAccess, readersField, write }) {
+export function createTraining({ rootEl, dialog, can, getAccess, write }) {
   const viewEl = part(rootEl, "view");
   const addEl = part(rootEl, "add");
   const tableEl = part(rootEl, "list");
@@ -26,11 +27,11 @@ export function createTraining({ rootEl, dialog, can, clearance, getAccess, read
     { name: "topic", label: "Training", maxLength: 120, value: shift?.topic ?? "", required: true, wide: true },
     { name: "starts", label: "Starts (Pacific)", type: "datetime-local", value: shift ? toWorldInput(shift.starts_at) : "", required: true },
     { name: "minutes", label: "Length in minutes (15–480)", type: "number", inputMode: "numeric", min: 15, max: 480, step: 15, value: shift?.minutes ?? 60, required: true },
-    readersField(shift?.required_capability),
+    ...(shift ? [] : [classificationField(getAccess(), "shifts")]),
     { name: "details", label: "Details", type: "textarea", rows: 4, maxLength: 1000, value: shift?.details ?? "", rich: true }
   ];
 
-  const save = (shift) => ({ topic, starts, minutes, readers: chosen, details }) => write("callbox_shift_save", { p_id: shift?.id ?? null, p_topic: topic, p_details: details, p_readers: chosen, p_starts: fromWorldInput(starts), p_minutes: Number(minutes), p_seen: shift?.updated_at ?? null });
+  const save = (shift) => ({ topic, starts, minutes, classification = shift?.classification, details }) => write("callbox_shift_save", { p_id: shift?.id ?? null, p_topic: topic, p_details: details, p_readers: classification, p_starts: fromWorldInput(starts), p_minutes: Number(minutes), p_seen: shift?.updated_at ?? null });
   const shiftForm = (shift) => dialog.form({ submitLabel: shift ? "Save shift" : "Schedule shift", fields: fields(shift), run: save(shift) });
 
   function openShift(shift) {
@@ -38,7 +39,7 @@ export function createTraining({ rootEl, dialog, can, clearance, getAccess, read
     dialog.open({
       kicker,
       title: shift.topic,
-      blocks: [editTabs("shift", "Shift", shiftForm(shift), dialog.form(removalForm("shift", "the training schedule", () => write("callbox_shift_remove", { p_id: shift.id, p_seen: shift.updated_at }))))]
+      blocks: [editTabs("shift", "Shift", shiftForm(shift), dialog.form(removalForm("shift", "the training schedule", () => write("callbox_shift_remove", { p_id: shift.id, p_seen: shift.updated_at }))), "Remove", [reclassifyTab(dialog, getAccess(), "shifts", shift, write)])]
     });
   }
 
@@ -56,7 +57,7 @@ export function createTraining({ rootEl, dialog, can, clearance, getAccess, read
     const topic = can("callbox.manage") ? linkButton(shift.topic, `Edit ${shift.topic}`, () => openShift(shift)) : shift.topic;
     return compose("tr", "",
       logTimeCell(shift.starts_at),
-      cell(portion(topic, clearance(shift.required_capability), clearance("callbox.view"))),
+      cell(portion(topic, getAccess().classification(shift.classification), getAccess().classification(getAccess().classified.shifts?.default))),
       cell(lengthOf(shift.minutes), "ledger-fit"),
       cell(agentLabel(shift.supervisor_name), "ledger-fit"),
       cell(compose("span", "", names || "—", ...(can("ncpd.train") && endOf(shift) > Date.now() ? [" ", signUp(shift)] : []))),

@@ -369,7 +369,7 @@ export function createCases({ rootEl, dialog, getSupabaseClient, can, clearance,
     const page = compose("article", "document-page prose", renderMarkdown(memo.body));
     page.setAttribute("aria-label", memo.subject);
     detailEl.replaceChildren(
-      sheetHead(`${memoCode(memo.id)} // ${codeOf("memo_kind", memo.kind).label}`, memo.subject, compose("div", "tag-list", tag(codeOf("memo_status", memo.status)), marking(clearance(memo.required_capability)))),
+      sheetHead(`${memoCode(memo.id)} // ${codeOf("memo_kind", memo.kind).label}`, memo.subject, compose("div", "tag-list", tag(codeOf("memo_status", memo.status)), marking(getAccess().classification(memo.classification)))),
       readout([{ term: "From", description: agentLabel(memo.filer_name) }, { term: "Filed", description: getWorldDateLabel(memo.created_at) }]),
       page,
       ...actionBar([["Open case", () => openCaseForm(null, memo)], ...(linkable().length ? [["Link to case", () => openLinkTip(memo)]] : [])])

@@ -7,12 +7,12 @@ import { agreementCode } from "../../rules/collator.js";
 import { renderMarkdown } from "../../ui/markdown.js";
 import { LETTER_TEXT, letterFonts, renderLetter } from "../collator/letterhead.js";
 import { downloadPng } from "../../badges/export.js";
+import { classificationField, reclassifyForm } from "../../ui/classification.js";
 
-const readersFor = (place) => [{ value: "", label: `Everyone with ${place} access` }, { value: "documents.command", label: "COMMAND flag holders only" }];
 const LOADING = "Loading documents…";
 const updatedLabel = (doc) => `Updated ${getWorldDateLabel(doc.updated_at)}`;
 
-export function createDocumentsSection({ rootEl, dialog, getSupabaseClient, rpc, canManage, clearance, getAccess, letters = false, place = "ACADEMY", agreements = () => [], onLoad = () => {} }) {
+export function createDocumentsSection({ rootEl, dialog, getSupabaseClient, rpc, canManage, getAccess, letters = false, place = "ACADEMY", agreements = () => [], onLoad = () => {} }) {
   const contentEl = part(rootEl, "documents");
   let documents = [];
   let notice = LOADING;
@@ -22,15 +22,15 @@ export function createDocumentsSection({ rootEl, dialog, getSupabaseClient, rpc,
   let activeDownloadUrl;
   let loadId = 0;
 
-  const READERS = readersFor(place);
+  const type = letters ? "letters" : "documents";
   const kicker = kickerOf(rootEl);
-  const markOf = (doc) => clearance(doc.required_capability);
+  const markOf = (doc) => getAccess().classification(doc.classification);
   const indexButton = () => button("← DOCUMENT INDEX", showCatalog);
   const ownLetterhead = ({ agentName, rank, rankKey } = getAccess()) => ({ agent_name: agentName, rank, rank_key: rankKey });
   const canWrite = () => getAccess().can("letters.write");
   const canEdit = (doc) => canManage() || (canWrite() && doc.letterhead?.user_id === getAccess().userId);
-  const letterOf = ({ id, letterhead = ownLetterhead(), font = letterhead.font, size = letterhead.size, created_at: createdAt = new Date().toISOString(), title, body, required_capability: readers }) =>
-    renderLetter({ letterhead, font, size, title, body, date: getWorldDateLabel(createdAt), reference: id ? recordCode("LTR", id) : "UNFILED", marking: clearance(readers) });
+  const letterOf = ({ id, letterhead = ownLetterhead(), font = letterhead.font, size = letterhead.size, created_at: createdAt = new Date().toISOString(), title, body, classification }) =>
+    renderLetter({ letterhead, font, size, title, body, date: getWorldDateLabel(createdAt), reference: id ? recordCode("LTR", id) : "UNFILED", marking: getAccess().classification(classification) });
 
   function closeDocument() {
     classify(rootEl, null);
@@ -59,9 +59,9 @@ export function createDocumentsSection({ rootEl, dialog, getSupabaseClient, rpc,
 
   const write = writer(rpc, load);
 
-  async function change(name, args) {
+  async function change(name, args, id) {
     let saved;
-    const notice = await write(name, args, (id) => { saved = id; });
+    const notice = await write(name, args, (result) => { saved = result ?? id; });
     if (notice) return notice;
     dialog.close();
     const doc = documents.find((entry) => entry.id === saved);
@@ -69,7 +69,7 @@ export function createDocumentsSection({ rootEl, dialog, getSupabaseClient, rpc,
     else showCatalog();
   }
 
-  const save = (doc, { title, description, readers, body, font, size, agreement }, letter = false) => change("schoolhouse_document_save", { p_id: doc?.id ?? null, p_title: title, p_description: description ?? doc?.description ?? null, p_body: body, p_required_capability: readers, p_seen: doc?.updated_at ?? null, p_letter: letter, p_font: font ?? null, p_size: size ? Number(size) : null, p_agreement: agreement ? Number(agreement) : null });
+  const save = (doc, { title, description, classification = doc?.classification, body, font, size, agreement }, letter = false) => change("schoolhouse_document_save", { p_id: doc?.id ?? null, p_title: title, p_description: description ?? doc?.description ?? null, p_body: body, p_required_capability: classification ?? null, p_seen: doc?.updated_at ?? null, p_letter: letter, p_font: font ?? null, p_size: size ? Number(size) : null, p_agreement: agreement ? Number(agreement) : null });
 
   const openForm = dialog.formIn(kicker);
 
@@ -81,7 +81,7 @@ export function createDocumentsSection({ rootEl, dialog, getSupabaseClient, rpc,
       fields: [
         { name: "title", label: "Title", maxLength: 120, value: doc?.title ?? "", required: true, wide: true },
         { name: "description", label: "Card description", maxLength: 200, value: doc?.description ?? "", wide: true },
-        { name: "readers", label: "Readers", type: "select", value: doc?.required_capability ?? "", options: READERS, wide: true },
+        ...(doc ? [] : [classificationField(getAccess(), type)]),
         { name: "body", label: "Document", type: "textarea", rows: 13, value: doc?.body ?? "", required: true, rich: true }
       ],
       run: (values) => save(doc, values)
@@ -99,7 +99,7 @@ export function createDocumentsSection({ rootEl, dialog, getSupabaseClient, rpc,
       note: "Name, rank, and badge come from the author's personnel record when the letter is first filed. Line breaks are kept, and the page grows with the letter.",
       fields: [
         { name: "title", label: "Subject", maxLength: 120, value: start.title ?? "", required: true, wide: true },
-        { name: "readers", label: "Readers", type: "select", value: start.required_capability ?? "", options: READERS, wide: true },
+        ...(doc ? [] : [classificationField(getAccess(), type, start.classification)]),
         { name: "font", label: "Font", type: "select", value: start.font ?? LETTER_TEXT.font, options: asOptions([...letterFonts().keys()]) },
         { name: "size", label: "Text size", type: "number", min: LETTER_TEXT.min, max: LETTER_TEXT.max, step: 1, value: start.size ?? LETTER_TEXT.size },
         ...(agreements().length ? [{ name: "agreement", label: "Agreement", type: "select", value: start.agreement_id ? String(start.agreement_id) : "", options: [NONE, ...agreements()], wide: true }] : []),
@@ -114,8 +114,8 @@ export function createDocumentsSection({ rootEl, dialog, getSupabaseClient, rpc,
 
     async function draw() {
       const id = ++drawId;
-      const { title, body, readers, font, size } = form.elements;
-      const values = { title: title.value, body: body.value, required_capability: readers.value || null, font: font.value, size: size.value };
+      const { title, body, classification, font, size } = form.elements;
+      const values = { title: title.value, body: body.value, classification: classification ? classification.value || null : doc.classification, font: font.value, size: size.value };
       if (!doc) draft = values;
       const svgText = await letterOf({ ...doc, ...values });
       if (id === drawId) previewEl.innerHTML = svgText;
@@ -127,6 +127,7 @@ export function createDocumentsSection({ rootEl, dialog, getSupabaseClient, rpc,
     contentEl.replaceChildren(compose("div", "document-toolbar", indexButton()), compose("div", "split-layout badge-layout", previewEl, editor));
   }
 
+  const openReclassify = (doc) => openForm(doc.title, reclassifyForm(getAccess(), type, doc, (args) => change("reclassify", args, doc.id)));
   const openRemove = (doc) => openForm(doc.title, removalForm(letters ? "letter" : "document", place, () => change("schoolhouse_document_remove", { p_id: doc.id, p_seen: doc.updated_at })));
 
   function letterDownload(doc) {
@@ -153,7 +154,7 @@ export function createDocumentsSection({ rootEl, dialog, getSupabaseClient, rpc,
     openId = doc.id;
     if (!doc.letterhead) classify(rootEl, markOf(doc));
     const toolbar = element("div", "document-toolbar");
-    toolbar.append(indexButton(), doc.letterhead ? letterDownload(doc) : documentDownload(doc), ...(canEdit(doc) ? [button("Edit", () => openEditor(doc)), button("Remove", () => openRemove(doc))] : []), element("span", "data-label", updatedLabel(doc)));
+    toolbar.append(indexButton(), doc.letterhead ? letterDownload(doc) : documentDownload(doc), ...(canEdit(doc) ? [button("Edit", () => openEditor(doc)), button("Reclassify", () => openReclassify(doc)), button("Remove", () => openRemove(doc))] : []), element("span", "data-label", updatedLabel(doc)));
 
     const article = element("article", doc.letterhead ? "document-letter" : "document-page prose");
     article.setAttribute("aria-label", doc.title);
@@ -167,7 +168,7 @@ export function createDocumentsSection({ rootEl, dialog, getSupabaseClient, rpc,
 
   async function load() {
     const id = ++loadId;
-    const data = await unwrap(getSupabaseClient().from("schoolhouse_documents").select("id, title, description, body, required_capability, letterhead, agreement_id, created_at, updated_at").order("title", { ascending: true }));
+    const data = await unwrap(getSupabaseClient().from("schoolhouse_documents").select("id, title, description, body, classification, letterhead, agreement_id, created_at, updated_at").order("title", { ascending: true }));
     const own = data.filter((doc) => Boolean(doc.letterhead) === letters);
     if (id !== loadId || (!notice && JSON.stringify(own) === JSON.stringify(documents))) return;
     documents = own;

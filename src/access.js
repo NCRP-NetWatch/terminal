@@ -17,6 +17,7 @@ export const NO_ACCESS = createAccess({});
 function createAccess(record) {
   const capabilities = new Set(record.capabilities);
   const can = (capability) => capabilities.has(capability);
+  const classifications = record.classifications ?? [];
   return Object.freeze({
     signature: JSON.stringify(record),
     userId: record.user_id,
@@ -36,6 +37,9 @@ function createAccess(record) {
     lists: record.lists ?? [],
     can,
     clearance: (capability) => record.clearances?.[capability] ?? null,
+    classifications,
+    classified: record.classified ?? {},
+    classification: (key) => classifications.find((entry) => entry.key === key) ?? null,
     text: (key, values = {}) => (record.texts?.[key] ?? "").replace(/\{(\w+)\}/g, (token, name) => values[name] ?? token),
     nodes: NODES.filter((node) => can(`node.${node.id}`) && can(`node.${hostOf(node.id)}`))
   });

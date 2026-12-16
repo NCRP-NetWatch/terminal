@@ -199,7 +199,7 @@ function loadData(id, controller = nodes[id].controller) {
 async function reloadAfterChange(list) {
   reads.clear();
   loadedAt.clear();
-  if (list.kind === "post") return activateSession({ user: { id: activeUserId } });
+  if (["post", "classification", "classified"].includes(list.kind)) return activateSession({ user: { id: activeUserId } });
   if (activeNodeId === "home") return;
   await loadData(activeNodeId);
   nodes[activeNodeId].controller.show();

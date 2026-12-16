@@ -53,6 +53,23 @@ const KINDS = {
     ],
     retireNote: "Retiring a post clears everyone who holds it. Their access history records the change.",
     describe: (row) => element("span", "data-label", [nodeTitle(row.node), row.seats ? plural(row.seats, "seat") : "Any number", plural(row.holders, "holder")].join(" · "))
+  },
+  classification: {
+    fields: (row, extra) => [
+      { name: "marking", label: "Marking", maxLength: 60, value: row?.marking ?? "", required: true, wide: true },
+      { name: "code", label: "Short code", maxLength: 12, value: row?.code ?? "", required: true },
+      toneField(row?.tone ?? "warning"),
+      { name: "level", label: "Sensitivity (1–9)", type: "number", min: 1, max: 9, step: 1, value: row?.level ?? 2, required: true },
+      { name: "audience", label: "Who may read it", type: "textarea", rows: 2, maxLength: 300, value: row?.audience ?? "", required: true },
+      { name: "capabilities", label: "Readers hold any of", type: "checkboxes", value: row?.capabilities ?? [], options: extra.capability_options.map((name) => ({ value: name, label: name })) },
+      { name: "applies_to", label: "Offered for", type: "checkboxes", value: row?.applies_to ?? [], options: extra.record_types }
+    ],
+    retireNote: "Retired classifications stay on records that already carry them and keep protecting them, but are no longer offered.",
+    describe: (row, extra) => compose("span", "", row.audience, element("small", "", [`Level ${row.level}`, row.applies_to.length ? `Offered for ${row.applies_to.map((key) => extra.record_types.find(({ value }) => value === key)?.label ?? key).join(", ")}` : "Not offered for records", `${plural(Object.values(row.usage).reduce((sum, count) => sum + count, 0), "record")} classified`].join(" · ")))
+  },
+  classified: {
+    fields: (row, extra) => [{ name: "default", label: "Default classification", type: "select", value: row.default ?? "", wide: true, options: [...(row.optional ? [{ value: "", label: "Unclassified" }] : []), ...extra.classification_options.filter(({ applies_to: types, value }) => types.includes(row.key) || value === row.default)] }],
+    describe: (row, extra) => element("span", "data-label", `Default: ${extra.classification_options.find(({ value }) => value === row.default)?.label ?? (row.default ? row.default : "Unclassified")}`)
   }
 };
 

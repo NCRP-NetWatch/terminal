@@ -201,8 +201,6 @@ button[data-icon] { justify-content: center; }
 [data-icon="instruction"] { --icon: url("../assets/icons/instruction.svg"); }
 [data-icon="personnel"] { --icon: url("../assets/icons/personnel.svg"); }
 [data-icon="budget-ledger"] { --icon: url("../assets/icons/budget-ledger.svg"); }
-[data-icon="budget-form"] { --icon: url("../assets/icons/budget-form.svg"); }
-[data-icon="modify-budget"] { --icon: url("../assets/icons/modify-budget.svg"); }
 [data-icon="disconnect"] { --icon: url("../assets/icons/disconnect.svg"); }
 [data-icon="fullscreen"] { --icon: url("../assets/icons/fullscreen.svg"); }
 [data-icon="maintenance"] { --icon: url("../assets/icons/maintenance.svg"); }
@@ -350,7 +348,8 @@ td textarea { min-height: calc(var(--control-h) + var(--sp-3)); }
 .node-card-action::after { flex: 1; height: 7px; opacity: .5; background: var(--barcode) right center / 22px 7px no-repeat, linear-gradient(var(--line), var(--line)) left center / calc(100% - 28px) 1px no-repeat; content: ""; }
 
 .split-layout { display: grid; grid-template-columns: minmax(0, 1fr) var(--aside, minmax(220px, 280px)); align-items: start; gap: var(--sp-4); }
-.budget-entry { max-width: var(--measure); }
+.budget-layout { --aside: minmax(340px, 420px); }
+.budget-layout:has(> [data-part="funds"][hidden]) { grid-template-columns: minmax(0, var(--measure)); }
 .badge-layout { --aside: minmax(300px, 420px); }
 .inspect-layout { --aside: minmax(300px, 360px); }
 .bay-layout { align-items: stretch; }

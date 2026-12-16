@@ -5,7 +5,6 @@ const PURCHASE_ACTIONS = new Set(["ENCUMBRANCE", "LIQUIDATION", "PURCHASE", "CRE
 const cents = (amount) => Math.round(Number(amount) * 100) || 0;
 const dollars = (amount) => amount / 100;
 const INITIAL_DEPOSIT_MARKER = "[INITIAL DEPOSIT]";
-export const MAX_LEDGER_BATCH = 30;
 export const nodeOptions = (names) => [{ value: "", label: "Choose NODE" }, ...asOptions(names)];
 
 function isInitialDeposit(row) {
@@ -102,8 +101,8 @@ export function getAuditTrail(rows, fundCode) {
 
 export function validateLedgerBatch(entries, existing, activeNodeNames) {
   const errors = [];
-  const failAt = (index) => (message) => errors.push(`Row ${entries[index].row ?? index + 1}: ${message}`);
-  const normalized = entries.map(({ row, ...entry }) => ({
+  const failAt = (index) => (message) => errors.push(entries.length > 1 ? `Row ${index + 1}: ${message}` : message[0].toUpperCase() + message.slice(1));
+  const normalized = entries.map((entry) => ({
     ...entry,
     fiscal_year: Number(entry.fiscal_year),
     fund_code: normalizeCode(entry.fund_code),

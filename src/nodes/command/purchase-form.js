@@ -9,14 +9,14 @@ import { getReferenceLabel, nodeOptions } from "../../rules/budget.js";
 const REQUEST_ACTIONS = ["commit", "payNow"];
 const OPEN_PURCHASE_ACTIONS = ["pay", "cancel"];
 const DETAIL_ACTIONS = ["commit", "payNow", "credit"];
-const ACTION_ENTRY_TYPES = { commit: "ENCUMBRANCE", payNow: "PURCHASE", pay: "PURCHASE", cancel: "LIQUIDATION", credit: "CREDIT", addMoney: "DEPOSIT" };
+const BALANCE_ACTIONS = ["openFund", "setCash"];
+const ACTION_ENTRY_TYPES = { commit: "ENCUMBRANCE", payNow: "PURCHASE", pay: "PURCHASE", cancel: "LIQUIDATION", credit: "CREDIT", addMoney: "DEPOSIT", openFund: "INITIAL_DEPOSIT", setCash: "ACTUAL" };
 const NO_DEPOSIT_MESSAGE = "Choose a fund with an initial deposit.";
 const NO_HOLD_MESSAGE = "Choose an open hold.";
 
 export function createPurchaseForm({ rootEl, activeNodeNames, rpc, isFinanceUser, getLedgerRows, getObjectCodes, getFunds, getOpenCommitments, postLedgerEntries, reloadBudget, reloadPurchaseRequests }) {
   const form = part(rootEl, "budget-form");
   const { budget_action: actionInput, fund_code: fundInput, division: nodeInput, object_code: objectInput, open_purchase: openPurchaseInput, amount: amountInput, reason: reasonInput } = form.elements;
-  const newPurchaseFields = part(form, "new-purchase-fields");
   const summary = part(form, "purchase-summary");
   const message = part(form, "purchase-message");
   const submitButton = part(form, "purchase-submit");
@@ -30,9 +30,10 @@ export function createPurchaseForm({ rootEl, activeNodeNames, rpc, isFinanceUser
   const exceedsNote = (exceeds) => exceeds ? " · Amount exceeds balance" : "";
 
   function summaryText() {
-    if (!isFinanceUser()) return "This budget request will be sent to a FINANCE reviewer for approval.";
+    if (!isFinanceUser()) return "This budget request will be sent to a COMMAND reviewer for approval.";
     const action = actionInput.value;
     const amount = Number(amountInput.value);
+    if (action === "openFund") return getFund(fundInput.value) ? `Fund ${normalizeCode(fundInput.value)} is already open.` : "";
     if (OPEN_PURCHASE_ACTIONS.includes(action)) {
       const purchase = getOpenPurchase(openPurchaseInput.value);
       if (!purchase) return NO_HOLD_MESSAGE;
@@ -42,7 +43,7 @@ export function createPurchaseForm({ rootEl, activeNodeNames, rpc, isFinanceUser
     }
     const fund = getFund(fundInput.value);
     if (!fund) return NO_DEPOSIT_MESSAGE;
-    const addsCash = action === "addMoney";
+    const addsCash = action === "addMoney" || action === "setCash";
     const exceeds = DETAIL_ACTIONS.includes(action) && amount > fund.available;
     return `${addsCash ? "Cash" : "Available"} ${formatCents(addsCash ? fund.actuals : fund.available)}${exceedsNote(exceeds)}`;
   }
@@ -56,10 +57,12 @@ export function createPurchaseForm({ rootEl, activeNodeNames, rpc, isFinanceUser
 
     const action = actionInput.value;
     const usesOpenPurchase = OPEN_PURCHASE_ACTIONS.includes(action);
-    newPurchaseFields.hidden = usesOpenPurchase;
     showField(form, "fund_code", !usesOpenPurchase);
     showField(form, "open_purchase", usesOpenPurchase);
-    for (const name of ["division", "object_code"]) showField(form, name, DETAIL_ACTIONS.includes(action));
+    showField(form, "division", DETAIL_ACTIONS.includes(action) || action === "openFund");
+    showField(form, "object_code", DETAIL_ACTIONS.includes(action));
+    reasonInput.maxLength = action === "openFund" ? 480 : 500;
+    amountInput.min = BALANCE_ACTIONS.includes(action) ? "0" : "0.01";
     const chosen = actionInput.options[actionInput.selectedIndex];
     actionNote.textContent = chosen.dataset.note;
     submitButton.textContent = finance ? chosen.textContent : "Submit for approval";
@@ -113,7 +116,7 @@ export function createPurchaseForm({ rootEl, activeNodeNames, rpc, isFinanceUser
     resetForm();
     const approved = submitted.result[0].final_status === "APPROVED";
     if (!await reloaded(reloadPurchaseRequests, approved && reloadBudget)) return say(RELOAD_FAILED);
-    say(approved ? `Budget request ${purchaseId} approved and posted automatically.` : `Budget request ${purchaseId} submitted for FINANCE approval.`);
+    say(approved ? `Budget request ${purchaseId} approved and posted automatically.` : `Budget request ${purchaseId} submitted for COMMAND approval.`);
   }
 
   function buildFinanceEntry(action, amount, reason) {
@@ -132,13 +135,18 @@ export function createPurchaseForm({ rootEl, activeNodeNames, rpc, isFinanceUser
       };
     }
 
+    if (action === "openFund") {
+      const fundCode = normalizeCode(fundInput.value);
+      return { entry: { ...base, fund_code: fundCode, division: nodeInput.value, object_code: "", ref_id: null }, successText: `Fund ${fundCode} opened.` };
+    }
+
     const fund = getFund(fundInput.value);
     if (!fund) return { error: NO_DEPOSIT_MESSAGE };
 
-    if (action === "addMoney") {
+    if (action === "addMoney" || action === "setCash") {
       return {
         entry: { ...base, fund_code: fund.fund_code, division: fund.node, object_code: "", ref_id: null },
-        successText: `Money added to ${fund.fund_code}.`
+        successText: action === "setCash" ? `Cash balance for ${fund.fund_code} set.` : `Money added to ${fund.fund_code}.`
       };
     }
 
@@ -157,10 +165,10 @@ export function createPurchaseForm({ rootEl, activeNodeNames, rpc, isFinanceUser
     const action = actionInput.value;
     const amount = Number(amountInput.value);
     const reason = reasonInput.value.trim();
-    if (!Number.isFinite(amount) || amount <= 0) return say("Enter an amount greater than zero.");
+    if (!Number.isFinite(amount) || amount < 0 || (amount === 0 && !BALANCE_ACTIONS.includes(action))) return say("Enter an amount greater than zero.");
     if (!reason) return say("Enter a reason.");
     if (REQUEST_ACTIONS.includes(action)) return submitRequest(action, amount, reason);
-    if (!isFinanceUser()) return say("FINANCE authority is required for this budget action.");
+    if (!isFinanceUser()) return say("COMMAND authority is required for this budget action.");
     const { entry, successText, error } = buildFinanceEntry(action, amount, reason);
     if (error) return say(error);
     await postLedgerEntries([entry], message, submitButton, successText, resetForm);

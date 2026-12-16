@@ -34,7 +34,7 @@ export function createBridewellNode({ viewEl, subNavEl, dialog, rpc, can, cleara
   function prepare() {
     const target = (id) => wt().findTargetById(id);
     const missions = raw.missions.map((row) => ({ ...row, code: missionCode(row.id), statusOf: codeOf("mission_status", row.status), targets: row.target_ids.map(target).filter(Boolean), groups: row.group_ids.map((id) => wt().groupById(id)).filter(Boolean) }));
-    const arrests = raw.arrests.map((row) => ({ ...row, key: arrestKey(row), code: row.report ? arrestCode(row.report.id) : "UNREPORTED", target: target(row.target_id), mission: row.report?.mission_id ? missions.find((mission) => mission.id === row.report.mission_id) : null }));
+    const arrests = raw.arrests.map((row) => ({ ...row, reports_since: raw.reports_since, key: arrestKey(row), code: row.report ? arrestCode(row.report.id) : "UNREPORTED", target: target(row.target_id), mission: row.report?.mission_id ? missions.find((mission) => mission.id === row.report.mission_id) : null }));
     const wanted = raw.wanted.map((row) => ({ ...row, code: wantedCode(row.id), target: target(row.target_id), priorityOf: codeOf("wanted_priority", row.priority), statusOf: row.status === ACTIVE ? { label: "Active", tone: "danger" } : codeOf("wanted_close", row.status), arrests: arrests.filter((arrest) => arrest.target_id === row.target_id) }));
     for (const mission of missions) mission.arrests = arrests.filter((arrest) => arrest.mission === mission);
     data = { wanted, arrests, missions };

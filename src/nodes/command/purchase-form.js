@@ -14,7 +14,7 @@ const ACTION_ENTRY_TYPES = { commit: "ENCUMBRANCE", payNow: "PURCHASE", pay: "PU
 const NO_DEPOSIT_MESSAGE = "Choose a fund with an initial deposit.";
 const NO_HOLD_MESSAGE = "Choose an open hold.";
 
-export function createPurchaseForm({ rootEl, activeNodeNames, rpc, isFinanceUser, getLedgerRows, getObjectCodes, getFunds, getOpenCommitments, postLedgerEntries, reloadBudget, reloadPurchaseRequests }) {
+export function createPurchaseForm({ rootEl, activeNodeNames, rpc, canPostBudget, getLedgerRows, getObjectCodes, getFunds, getOpenCommitments, postLedgerEntries, reloadBudget, reloadPurchaseRequests }) {
   const form = part(rootEl, "budget-form");
   const { budget_action: actionInput, fund_code: fundInput, division: nodeInput, object_code: objectInput, open_purchase: openPurchaseInput, amount: amountInput, reason: reasonInput } = form.elements;
   const summary = part(form, "purchase-summary");
@@ -30,7 +30,7 @@ export function createPurchaseForm({ rootEl, activeNodeNames, rpc, isFinanceUser
   const exceedsNote = (exceeds) => exceeds ? " · Amount exceeds balance" : "";
 
   function summaryText() {
-    if (!isFinanceUser()) return "This budget request will be sent to a COMMAND reviewer for approval.";
+    if (!canPostBudget()) return "This budget request will be sent to a COMMAND reviewer for approval.";
     const action = actionInput.value;
     const amount = Number(amountInput.value);
     if (action === "openFund") return getFund(fundInput.value) ? `Fund ${normalizeCode(fundInput.value)} is already open.` : "";
@@ -51,9 +51,9 @@ export function createPurchaseForm({ rootEl, activeNodeNames, rpc, isFinanceUser
   const updateSummary = () => { summary.textContent = summaryText(); };
 
   function updateFields() {
-    const finance = isFinanceUser();
-    for (const option of actionInput.options) option.hidden = !finance && !REQUEST_ACTIONS.includes(option.value);
-    if (!finance && !REQUEST_ACTIONS.includes(actionInput.value)) actionInput.value = "commit";
+    const poster = canPostBudget();
+    for (const option of actionInput.options) option.hidden = !poster && !REQUEST_ACTIONS.includes(option.value);
+    if (!poster && !REQUEST_ACTIONS.includes(actionInput.value)) actionInput.value = "commit";
 
     const action = actionInput.value;
     const usesOpenPurchase = OPEN_PURCHASE_ACTIONS.includes(action);
@@ -65,7 +65,7 @@ export function createPurchaseForm({ rootEl, activeNodeNames, rpc, isFinanceUser
     amountInput.min = BALANCE_ACTIONS.includes(action) ? "0" : "0.01";
     const chosen = actionInput.options[actionInput.selectedIndex];
     actionNote.textContent = chosen.dataset.note;
-    submitButton.textContent = finance ? chosen.textContent : "Submit for approval";
+    submitButton.textContent = poster ? chosen.textContent : "Submit for approval";
     submitButton.disabled = usesOpenPurchase && !openPurchaseInput.value;
     updateSummary();
   }
@@ -99,7 +99,7 @@ export function createPurchaseForm({ rootEl, activeNodeNames, rpc, isFinanceUser
     if (!objectCode) return say("Enter an OBJCODE.");
     const fund = getFund(fundCode);
     if (!fund) return say(NO_DEPOSIT_MESSAGE);
-    if (isFinanceUser() && amount > fund.available) return say("Amount exceeds the fund's available balance.");
+    if (canPostBudget() && amount > fund.available) return say("Amount exceeds the fund's available balance.");
 
     const purchaseId = createPurchaseId("P");
     const submitted = await attempt([submitButton], say, "Submitting budget request…", "Could not submit the budget request.", () => rpc("submit_command_purchase_request", {
@@ -119,7 +119,7 @@ export function createPurchaseForm({ rootEl, activeNodeNames, rpc, isFinanceUser
     say(approved ? `Budget request ${purchaseId} approved and posted automatically.` : `Budget request ${purchaseId} submitted for COMMAND approval.`);
   }
 
-  function buildFinanceEntry(action, amount, reason) {
+  function buildLedgerEntry(action, amount, reason) {
     const base = { fiscal_year: getWorldFiscalYear(), entry_type: ACTION_ENTRY_TYPES[action], amount, memo: reason };
 
     if (OPEN_PURCHASE_ACTIONS.includes(action)) {
@@ -168,8 +168,8 @@ export function createPurchaseForm({ rootEl, activeNodeNames, rpc, isFinanceUser
     if (!Number.isFinite(amount) || amount < 0 || (amount === 0 && !BALANCE_ACTIONS.includes(action))) return say("Enter an amount greater than zero.");
     if (!reason) return say("Enter a reason.");
     if (REQUEST_ACTIONS.includes(action)) return submitRequest(action, amount, reason);
-    if (!isFinanceUser()) return say("COMMAND authority is required for this budget action.");
-    const { entry, successText, error } = buildFinanceEntry(action, amount, reason);
+    if (!canPostBudget()) return say("COMMAND authority is required for this budget action.");
+    const { entry, successText, error } = buildLedgerEntry(action, amount, reason);
     if (error) return say(error);
     await postLedgerEntries([entry], message, submitButton, successText, resetForm);
   }

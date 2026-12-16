@@ -8,7 +8,7 @@ import { formatCents, personLabel } from "../../rules/format.js";
 const ACTION_NAMES = { ENCUMBRANCE: "Hold funds", PURCHASE: "Record paid purchase" };
 const NOTE_FIELD = { name: "review_note", maxLength: 500, placeholder: "Optional review note" };
 
-export function createPurchaseRequests({ bodyEl, messageEl, getSupabaseClient, rpc, getAgentName, getUserId, isFinanceUser, reloadBudget, onLoad }) {
+export function createPurchaseRequests({ bodyEl, messageEl, getSupabaseClient, rpc, getAgentName, getUserId, canPostBudget, reloadBudget, onLoad }) {
   let pending = [];
   const say = writeTo(messageEl);
 
@@ -19,7 +19,7 @@ export function createPurchaseRequests({ bodyEl, messageEl, getSupabaseClient, r
     if (isPending(request) && request.requested_by === getUserId()) {
       const withdraw = button("Withdraw", () => void withdrawRequest(request, withdraw));
       actions.push(withdraw);
-    } else if (isPending(request) && isFinanceUser()) {
+    } else if (isPending(request) && canPostBudget()) {
       const note = createControl(NOTE_FIELD, { label: `Review note for ${request.purchase_id}` });
       for (const [decision, label] of [["APPROVED", "Approve"], ["REJECTED", "Reject"]]) {
         const decide = button(label, () => void review(request, decision, note, decide));

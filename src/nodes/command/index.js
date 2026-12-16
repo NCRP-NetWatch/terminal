@@ -33,7 +33,7 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
   let openCommitments = getOpenCommitments(ledgerRows);
   let inner;
 
-  const isFinanceUser = () => can("budget.manage");
+  const canPostBudget = () => can("budget.manage");
   const getFunds = () => can("budget.view") ? budgetSummary.rows.filter((row) => row.status !== "NO INITIAL DEPOSIT") : fundDirectory;
   const getAgentName = (userId) => agentNames.get(userId) || (userId === getAccess().userId ? getAccess().agentName : undefined);
   const callbox = createCallbox({ rootEl: sections.callbox, navEl: subnodeNavEl, dialog, getSupabaseClient, rpc, getAccess, can, clearance, text });
@@ -45,7 +45,7 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
     sections,
     items: [...SECTIONS, ...subnodes],
     can, clearance,
-    getCount: (id) => id === "budget" && isFinanceUser() ? purchaseRequests.getPending().length : 0,
+    getCount: (id) => id === "budget" && canPostBudget() ? purchaseRequests.getPending().length : 0,
     onShow: (id) => {
       hideInners();
       if (inners[id]) return inners[id].show(inner);
@@ -101,7 +101,7 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
 
   async function postLedgerEntries(entries, messageElement, submitButton, successText, afterPost) {
     const say = writeTo(messageElement);
-    if (!isFinanceUser()) return say("COMMAND authority is required to change the budget.");
+    if (!canPostBudget()) return say("COMMAND authority is required to change the budget.");
     const validation = validateLedgerBatch(entries, ledgerRows, activeNodeNames);
     if (!validation.valid) return say(validation.errors.join(" "));
 
@@ -129,7 +129,7 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
     rpc,
     getAgentName,
     getUserId: () => getAccess().userId,
-    isFinanceUser,
+    canPostBudget,
     reloadBudget: loadBudget,
     onLoad: () => { if (!viewEl.hidden) switcher.show(subNavEl); }
   });
@@ -137,7 +137,7 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
     rootEl: budgetEl,
     activeNodeNames,
     rpc,
-    isFinanceUser,
+    canPostBudget,
     getLedgerRows: () => ledgerRows,
     getObjectCodes: () => codes.list("object_code"),
     getFunds,
@@ -151,9 +151,9 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
     async load() {
       await Promise.all([can("personnel.view") && roster.load(), can("budget.view") && loadAgentNames(), loadBudget(), loadCodes(), can("node.callbox") && callbox.load(), can("node.collator") && collator.load()]);
       datafort.reload();
-      if (can("budget.request") || isFinanceUser()) await purchaseRequests.load();
+      if (can("budget.request") || canPostBudget()) await purchaseRequests.load();
     },
-    count: () => Promise.all([can("node.callbox") && callbox.count(), can("node.collator") && collator.count(), isFinanceUser() && purchaseRequests.load()]),
+    count: () => Promise.all([can("node.callbox") && callbox.count(), can("node.collator") && collator.count(), canPostBudget() && purchaseRequests.load()]),
     reset() {
       roster.reset();
       datafort.reset();

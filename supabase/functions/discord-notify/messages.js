@@ -88,7 +88,7 @@ const ledgerField = (reasonLength) => (entry) => {
 function budgetEmbeds(rows, at) {
   const entries = ofTable(rows, "command_budget_ledger");
   return [
-    ...batchEmbeds("COMMAND // BUDGET LEDGER", entries, `posted ${plural(entries.length, "ledger entry", "ledger entries")}`, ledgerField(Math.min(150, Math.floor(2200 / entries.length))), at),
+    ...batchEmbeds("COMMAND // BUDGET", entries, `posted ${plural(entries.length, "ledger entry", "ledger entries")}`, ledgerField(Math.min(150, Math.floor(2200 / entries.length))), at),
     ...ofTable(rows, "command_budget_purchase_requests").map((row) => requestEmbed("COMMAND // BUDGET REQUEST", row, `${REQUESTED[row.entry_type]} of ${formatCents(row.amount)} from fund ${bold(row.fund_code, 40)}`, [ledgerField(500)({ ...row, ref_id: row.purchase_id })]))
   ];
 }
@@ -103,7 +103,7 @@ function depotEmbeds(rows, at) {
   ];
 }
 
-const isPublic = (doc) => Boolean(doc) && !doc.required_capability;
+const isPublic = (doc) => Boolean(doc) && !(doc.classification ?? doc.required_capability);
 const DOCUMENT_EVENTS = { published: "PUBLISHED", updated: "UPDATED", withdrew: "WITHDRAWN" };
 
 function documentEmbed(row) {

@@ -9,7 +9,7 @@ const SECTIONS = [
 
 export function createAcademyNode({ viewEl, subNavEl, dialog, getSupabaseClient, rpc, getAccess, can, clearance, text }) {
   const sections = sectionsOf(viewEl);
-  const documents = createDocumentsSection({ rootEl: sections.documents, dialog, getSupabaseClient, rpc, canManage: () => can("documents.manage"), clearance, getAccess });
+  const documents = createDocumentsSection({ rootEl: sections.documents, dialog, getSupabaseClient, rpc, canManage: () => can("documents.manage"), getAccess });
   const switcher = createSectionSwitcher({
     sections,
     items: SECTIONS,

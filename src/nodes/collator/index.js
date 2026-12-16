@@ -33,7 +33,7 @@ export function createCollator({ rootEl, navEl, dialog, getSupabaseClient, rpc, 
   const write = writer(rpc, refresh);
   const show = (section) => open("collator", section);
   const letters = createDocumentsSection({
-    rootEl: sections.correspondence, dialog, getSupabaseClient, rpc, clearance, getAccess, letters: true, place: "COLLATOR",
+    rootEl: sections.correspondence, dialog, getSupabaseClient, rpc, getAccess, letters: true, place: "COLLATOR",
     canManage: () => can("collator.manage"),
     agreements: () => toOptions(data.agreements, agreementTitle),
     onLoad: (_, first) => first || data.notice || refresh().catch(console.error)

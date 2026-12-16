@@ -146,7 +146,7 @@ export function createLists({ dialog, rpc, getAccess, reload }) {
     const list = listOf(key);
     const data = list && await rowsOf([list], list.label.toUpperCase());
     const row = data?.[key].find((entry) => entry.key === code);
-    if (row) edit(list, row, { ...data, rows: data[key] });
+    if (row || (data && code === null && list.open)) edit(list, row ?? null, { ...data, rows: data[key] });
   }
 
   function sync() {

@@ -1,0 +1,11 @@
+#bridewellView { --corner-w: 15px; --corner-h: 15px; --corner: linear-gradient(var(--blue), var(--blue)) top / 100% 3px no-repeat, linear-gradient(var(--blue), var(--blue)) left / 3px 100% no-repeat, repeating-linear-gradient(90deg, var(--blue-dim) 0 1px, transparent 0 4px) 6px 6px / 9px 9px no-repeat; --mark-w: 10px; --mark: repeating-linear-gradient(90deg, var(--blue) 0 2px, transparent 0 4px); --rule-end: repeating-linear-gradient(90deg, var(--blue-dim) 0 2px, transparent 0 5px) right center / 22px 5px no-repeat; --head-rule: 2px solid var(--rule); }
+#bridewellView > [data-section]::after { mask-image: url("../../assets/icons/bridewell.svg"); content: ""; }
+#bridewellView::after { bottom: auto; height: 200px; background: linear-gradient(var(--line), var(--line)) 0 0 / 100% 4px no-repeat, linear-gradient(var(--rule), var(--rule)) 0 88px / 100% 3px no-repeat, repeating-linear-gradient(90deg, transparent 0 26px, var(--rule) 26px 27px, var(--line) 27px 32px, transparent 32px 40px); mask: linear-gradient(90deg, transparent 48%, var(--black) 82%), linear-gradient(var(--black) 25%, transparent); mask-composite: intersect; opacity: .55; }
+
+.poster { --item-visual: 52px; display: grid; grid-template-columns: 60px minmax(0, 1fr); align-items: center; gap: var(--sp-1) var(--sp-3); padding: var(--sp-2) var(--sp-3) var(--sp-2) var(--sp-4); background: linear-gradient(90deg, var(--tone-tint, var(--tint)), transparent 80%), var(--fill-idle); }
+.poster > .item-visual { grid-row: span 2; align-self: start; }
+.poster .pick-name strong { font-size: var(--type-lead); }
+.poster-reason { color: var(--text-soft); font-size: var(--type-meta); line-height: var(--lh-snug); }
+
+.charge-book { --aside: minmax(260px, 360px); }
+.charge-methods { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: var(--sp-3); }

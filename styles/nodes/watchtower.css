@@ -1,0 +1,17 @@
+#watchtowerView { --mark-w: 6px; --mark: linear-gradient(var(--blue), var(--blue)) left / 2px 100% no-repeat, linear-gradient(var(--blue-hi), var(--blue-hi)) left center / 6px 2px no-repeat; --rule-end: repeating-linear-gradient(90deg, var(--line) 0 1px, transparent 0 4px) right center / 25px 3px no-repeat, linear-gradient(var(--blue), var(--blue)) right 12px center / 1px 5px no-repeat; }
+#watchtowerView > [data-section]:not([data-subnode])::after { mask-image: url("../../assets/icons/watchtower.svg"); content: ""; }
+@property --reach { syntax: "<length>"; inherits: false; initial-value: 300px; }
+#watchtowerView::after { --reach: 560px; background: repeating-radial-gradient(circle at 100% 0, transparent 0 55px, var(--line) 55px 56px), conic-gradient(from 180deg at 100% 0, transparent 0 22deg, var(--blue-dim) 0 22.15deg, transparent 0 58deg, var(--line) 0 58.2deg, transparent 0); mask: radial-gradient(circle at 100% 0, var(--black) 30%, transparent var(--reach)); opacity: .5; transition: --reach 700ms ease-out; }
+#watchtowerView:has(> [data-section="groups"]:not([hidden]))::after { --reach: 430px; }
+#watchtowerView:has(> [data-section="cases"]:not([hidden]))::after { --reach: 300px; }
+
+.emblem-rail { --item-visual: clamp(52px, 4vw, 76px); display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: var(--sp-2); margin-bottom: var(--sp-3); }
+.emblem-rail .slot { padding: var(--sp-1) var(--sp-2) var(--sp-1) var(--sp-3); }
+.emblem-rail .slot > strong { overflow: hidden; font-size: var(--type-meta); text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; }
+
+.faction { display: grid; gap: var(--sp-3); }
+.faction-hero { display: grid; grid-template-columns: clamp(120px, 10vw, 150px) minmax(0, 1fr); align-items: start; gap: var(--sp-4); }
+.faction-hero > .stage { --item-visual: clamp(72px, 6vw, 100px); min-height: 0; padding: var(--sp-3); }
+.faction-hero .stat-strip > .stat { flex: 1 1 0; min-width: 120px; }
+.faction > .panel > .document-sheet { margin-top: 0; }
+@container (width < 760px) { .faction-hero { grid-template-columns: minmax(0, 1fr); } }

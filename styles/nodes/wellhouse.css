@@ -1,0 +1,6 @@
+.wellhouse { --corner-w: 16px; --corner-h: 16px; --corner: linear-gradient(var(--blue), var(--blue)) top / 100% 2px no-repeat, linear-gradient(var(--blue), var(--danger)) left / 2px 100% no-repeat; --depth: 1; --mark-w: 3px; --mark: linear-gradient(var(--blue), var(--danger)); --rule-end: repeating-linear-gradient(90deg, var(--danger) 0 1px, transparent 0 4px) right center / 25px 5px no-repeat; --head-rule: 1px solid color-mix(in srgb, var(--danger) 26%, var(--black)); }
+#wellhouseView > [data-section]::after { mask-image: url("../../assets/icons/wellhouse.svg"); content: ""; }
+.wellhouse:has(> [data-depth="2"]:not([hidden])) { --depth: 2; }
+.wellhouse:has(> [data-depth="3"]:not([hidden])) { --depth: 3; }
+.wellhouse:has(> [data-depth="4"]:not([hidden])) { --depth: 4; }
+#wellhouseView::after { position: fixed; inset: auto 0 0; height: calc(110px + var(--depth) * 24px); background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--danger) calc(var(--depth) * 13%), transparent) 0 1px, transparent 0 5px), repeating-linear-gradient(90deg, var(--danger-tint) 0 9px, transparent 0 23px), repeating-linear-gradient(90deg, var(--danger-tint) 0 14px, transparent 0 37px); mask: linear-gradient(transparent, var(--black) 85%); animation: pulse 4s ease-in-out infinite alternate; }

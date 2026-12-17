@@ -288,5 +288,9 @@ const PLAIN = {
   table: (block) => [block.head, ...block.rows].map((row) => row.map(textOf).join(" | "))
 };
 
+export const DOCUMENT_LIMIT = 100000;
+export const ENTRY_LIMIT = 10000;
+export const documentField = (name, label, options) => ({ name, label, type: "textarea", rich: true, document: true, maxLength: DOCUMENT_LIMIT, ...options });
+
 export const plainText = (source) => parseMarkdown(source).map((block) => PLAIN[block.type](block).join("\n")).filter(Boolean).join("\n").trim();
 export const excerpt = (source, length) => clipText(plainText(source).replace(/\s+/g, " "), length);

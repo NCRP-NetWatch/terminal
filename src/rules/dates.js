@@ -61,3 +61,5 @@ export function fromWorldInput(value) {
   const wall = Date.UTC(year - WORLD_YEAR_OFFSET, month - 1, day, hour, minute);
   return new Date(wall - offsetAt(wall - offsetAt(wall))).toISOString();
 }
+
+export const fromWorldInputKeeping = (value, original) => !value ? null : original && toWorldInput(original) === value ? original : fromWorldInput(value);

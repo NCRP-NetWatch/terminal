@@ -2,7 +2,7 @@ import { showField } from "../../ui/forms.js";
 import { getWorldDateLabel as dateLabel, getWorldDateTimePresentation } from "../../rules/dates.js";
 import { titleCase } from "../../rules/format.js";
 import { excerpt } from "../../rules/markdown.js";
-import { MEMBER_ROLE, NOTE_KINDS, TARGET_FIELDS, VALUE_FIELDS, isLogNote, noteField, traceBody, traceMeta, traceText } from "../../rules/watchtower.js";
+import { MEMBER_ROLE, NOTE_KINDS, TARGET_FIELDS, VALUE_FIELDS, entryField, isLogNote, noteField, traceBody, traceMeta, traceText } from "../../rules/watchtower.js";
 import { caseNote, underInvestigation } from "../../rules/cases.js";
 
 const kindLabel = (kind) => kind === NOTE_KINDS.EDIT ? "Record edit" : titleCase(kind);
@@ -21,7 +21,7 @@ function traceLog(notes, charges) {
 
 export const fileLink = (record, onOpen, kind = "target file") => record ? { onOpen: () => onOpen(record), openLabel: `Open ${kind} for ${record.name}` } : {};
 
-const noteTab = (actions) => formTab("note", "Add note", "Add note", { fields: [noteField("Note", { required: true })], onSubmit: ({ text }) => actions.onAddEntry(NOTE_KINDS.NOTE, text, null) });
+const noteTab = (actions) => formTab("note", "Add note", "Add note", { fields: [entryField("Note", { required: true })], onSubmit: ({ text }) => actions.onAddEntry(NOTE_KINDS.NOTE, text, null) });
 
 function referTab(row, grounds, actions) {
   const traces = row.traceNotes.toReversed().map((note) => ({ value: note.addedAt, label: [getWorldDateTimePresentation(note.addedAt)?.label ?? note.addedAt, excerpt(traceText(note) || "No notes", 60)].join(" · ") }));
@@ -36,8 +36,19 @@ function referTab(row, grounds, actions) {
   });
 }
 
-function investigationTabs(row, { can, statuses, roles, charges, actions }) {
+const needsAgreement = (statuses, code) => Boolean(statuses.get(code)?.requires_agreement);
+
+function agreementField(row, statuses, agreements) {
+  if (!statuses.list.some((status) => status.requires_agreement)) return {};
+  return {
+    field: { name: "agreement", label: "Protective agreement (SOP F.2)", type: "select", value: row.agreement_id ? String(row.agreement_id) : "", options: [{ value: "", label: agreements.length ? "Choose an agreement in force" : "No agreement in force" }, ...agreements], wide: true },
+    onChange: (values, form) => showField(form, "agreement", needsAgreement(statuses, values.status))
+  };
+}
+
+function investigationTabs(row, { can, statuses, roles, charges, agreements, actions }) {
   const canControl = can("watchtower.control");
+  const agreement = agreementField(row, statuses, agreements);
   const valued = charges.forMethod().filter(({ field }) => field);
   const keys = VALUE_FIELDS.filter((name) => valued.some(({ value_key: key }) => key === name));
   return [
@@ -66,8 +77,10 @@ function investigationTabs(row, { can, statuses, roles, charges, actions }) {
         { ...TARGET_FIELDS.affiliation, value: row.affiliation },
         { ...TARGET_FIELDS.role, value: row.role ?? MEMBER_ROLE, options: roles },
         { ...TARGET_FIELDS.status, value: row.status, options: statuses.options(row.status), required: true },
+        ...(agreement.field ? [agreement.field] : []),
         ...(canControl ? [{ name: "traces", label: "Times traced", type: "number", min: 0, max: 9999, step: 1, value: String(row.traces), required: true }] : [])
       ],
+      onChange: agreement.onChange,
       onSubmit: actions.onUpdateTarget
     }),
     ...(canControl ? [formTab("merge", "Merge", "Merge files", {
@@ -80,13 +93,14 @@ function investigationTabs(row, { can, statuses, roles, charges, actions }) {
 
 const caseNotes = (row, cases, onOpenCase) => cases.map((item) => caseNote(item, onOpenCase, item.subjects.find((subject) => subject.target_id === row.id)?.involvementOf.label));
 
-export function buildTargetFileView(row, { can, clearance, statuses, roles, grounds, charges, wanted, cases, affiliation, extraBlocks = [], actions }) {
+export function buildTargetFileView(row, { can, clearance, statuses, roles, grounds, charges, wanted, cases, affiliation, extraBlocks = [], agreements = [], actions }) {
   const { notes, openCases, traceNotes } = row;
   const investigate = can("watchtower.investigate");
   const statusTone = statuses.toneOf(row.status);
   const profile = [
     { label: "Status", value: row.status, tone: statusTone },
     { label: "Rules of engagement", value: statuses.get(row.status)?.description, tone: statusTone, wide: true },
+    ...(needsAgreement(statuses, row.status) && !row.agreement_id ? [{ label: "Protective agreement", value: "None in force. Link an approved agreement or change the status (SOP F.2).", tone: "warning", wide: true }] : []),
     { label: "Affiliation", value: affiliation || "—" },
     ...(row.role ? [{ label: "Group role", value: row.roleLabel }] : []),
     { label: "First trace", value: dateLabel(traceNotes[0]?.addedAt, "—") },
@@ -113,7 +127,7 @@ export function buildTargetFileView(row, { can, clearance, statuses, roles, grou
       emptyText: "No sanctions recorded.",
       notes: sanctions.map((note) => ({ ...note, title: charges.describe(note.details.sanction, note.details), tone: "warning" })).reverse()
     });
-    tabs.push(...investigationTabs(row, { can, statuses, roles, charges, actions }));
+    tabs.push(...investigationTabs(row, { can, statuses, roles, charges, agreements, actions }));
   }
 
   blocks.push({ type: "notes", area: "main", timeline: true, heading: "Trace log", emptyText: "No traces or notes recorded.", notes: traceLog(notes, charges).reverse() });

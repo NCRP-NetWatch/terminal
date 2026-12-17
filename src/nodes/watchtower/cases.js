@@ -1,15 +1,15 @@
-import { actionBar, blockHeading as heading, button, card, cell, codedPick, compose, countStrip, element, fillRows, gauge, itemVisual, kickerOf, listOr, marking, part, readout, sheetHead, statList, tableWrap, tag, toned, writeTo } from "../../ui/dom.js";
+import { actionBar, blockHeading as heading, button, card, cell, codedPick, compose, countStrip, element, fillRows, gauge, itemVisual, kickerOf, listOr, marking, part, readout, sheetHead, tableWrap, tag, toned, writeTo } from "../../ui/dom.js";
 import { createPicker, focusPressed } from "../../ui/navigation.js";
 import { editTabs, historyBlock, notesList, timeline } from "../../ui/dialog.js";
 import { describe } from "../../ui/tips.js";
 import { rail } from "../../ui/rails.js";
-import { removalForm, showField } from "../../ui/forms.js";
+import { removalForm, revisionForm, showField } from "../../ui/forms.js";
 import { fromWorldDateInput, getWorldDateLabel, toWorldDateInput } from "../../rules/dates.js";
-import { NONE, agentLabel, clipText, codedTitle, formatCount, formatEddies, groupByChoice, noneShown, personOptions, plural, textMatcher, toOptions } from "../../rules/format.js";
+import { NONE, agentLabel, clipText, codedTitle, formatCount, formatEddies, groupByChoice, noneShown, personOptions, plural, recordCode, textMatcher, toOptions } from "../../rules/format.js";
 import { CASE_STATUS, EVIDENCE, SITREP, TIP, caseCode, caseSearchFields, entryCode, imagesOf, memoCode, names, prepareCases } from "../../rules/cases.js";
-import { createCodeBook, noteField, provenanceFields, readProvenance } from "../../rules/watchtower.js";
-import { prose, renderMarkdown } from "../../ui/markdown.js";
-import { excerpt } from "../../rules/markdown.js";
+import { createCodeBook, entryField, noteField, provenanceFields, readProvenance, revisionOf } from "../../rules/watchtower.js";
+import { documentBlock, documentSheet } from "../../ui/markdown.js";
+import { documentField, excerpt } from "../../rules/markdown.js";
 
 const LOADING = "Loading cases…";
 const BUCKET = "case-files";
@@ -76,16 +76,16 @@ export function createCases({ rootEl, dialog, getSupabaseClient, can, clearance,
 
   const caseForm = (item, tip) => ({
     submitLabel: item ? "Save case" : "Open case",
-    note: item ? "Every change is logged to the case." : "Opens the case with you or the chosen lead in charge.",
+    note: item ? "Every change is logged to the case. The case document is edited from the case itself." : "Opens the case with you or the chosen lead in charge.",
     fields: [
       { name: "title", label: "Title", maxLength: 120, required: true, wide: true, value: item?.title ?? tip?.subject ?? "" },
       { name: "grounds", label: "Grounds (SOP D.2)", type: "checkboxes", options: options("case_ground", item?.grounds), value: item?.grounds ?? [], required: true },
-      noteField("Summary", { name: "summary", required: true, value: item?.summary ?? clipText(tip?.body ?? "", 1000), rich: true }),
       { name: "lead", label: "Case lead", type: "select", value: item?.lead ?? getAccess().userId, options: agents.filter((agent) => agent.can_lead).map((agent) => ({ value: agent.user_id, label: agent.agent_name })) },
       { name: "due", label: "Deadline", type: "date", value: toWorldDateInput(item?.due_on) },
       { name: "budget", label: "Budget (€$)", type: "number", min: 1, step: 0.01, value: item?.budget ?? "" },
       { name: "team", label: "Case team", type: "checkboxes", options: memberOptions(false), value: ids(item?.agents ?? []) },
-      ...(can("callbox.manage") ? [{ name: "ncpd", label: "NCPD access", type: "checkboxes", options: memberOptions(true), value: ids(item?.ncpd ?? []) }] : [])
+      ...(can("callbox.manage") ? [{ name: "ncpd", label: "NCPD access", type: "checkboxes", options: memberOptions(true), value: ids(item?.ncpd ?? []) }] : []),
+      ...(item ? [] : [documentField("summary", "Case document", { required: true, value: tip?.body ?? "" })])
     ],
     run: async (values) => {
       let id;
@@ -93,7 +93,7 @@ export function createCases({ rootEl, dialog, getSupabaseClient, can, clearance,
         p_id: item?.id ?? null,
         p_title: values.title,
         p_grounds: values.grounds,
-        p_summary: values.summary,
+        p_summary: item ? null : values.summary,
         p_due: fromWorldDateInput(values.due),
         p_budget: values.budget ? Number(values.budget) : null,
         p_lead: values.lead || null,
@@ -112,7 +112,7 @@ export function createCases({ rootEl, dialog, getSupabaseClient, can, clearance,
   const statusChange = (item, status, label, field, extra = []) => openForm(item.code, label, {
     submitLabel: label,
     note: field.note,
-    fields: [...extra, noteField(field.label, { required: field.required })],
+    fields: [...extra, entryField(field.label, { required: field.required })],
     run: ({ text: note, into }) => write("watchtower_case_status", { p_id: item.id, p_status: status, p_text: note, p_into: into ? Number(into) : null, p_seen: item.updated_at })
   });
 
@@ -159,7 +159,7 @@ export function createCases({ rootEl, dialog, getSupabaseClient, can, clearance,
       title: subject.name,
       blocks: [
         file && { type: "actions", actions: [[file.label, file.open]] },
-        { type: "notes", heading: `Entries on ${item.code}`, emptyText: "No entries name this subject.", notes: item.entries.filter((note) => Number(note.details.subject) === subject.id).map((note) => logEntry(item, note)).reverse() },
+        { type: "notes", heading: `Entries on ${item.code}`, emptyText: "No entries name this subject.", notes: item.entries.filter((note) => Number(note.details.subject) === subject.id).map((note) => logEntry(item, note)) },
         ...(item.can_log ? [editTabs("case-subject", item.code, edit, remove)] : [])
       ]
     });
@@ -201,14 +201,14 @@ export function createCases({ rootEl, dialog, getSupabaseClient, can, clearance,
     const cited = item.entries.filter((note) => note.kind !== SITREP).toReversed();
     openForm(item.code, kind === SITREP ? "Update situation" : "Log entry", {
       submitLabel: "Add entry",
-      note: kind === SITREP ? "Say where the case stands and what the next agent should do. The latest situation report shows at the top of the case." : "Record what happened, where it came from, and how far it can be trusted. Images are kept with the case for its readers only.",
+      note: kind === SITREP ? "Say where the case stands, what is unresolved, and what the next agent should do. The latest situation report shows under the case document." : "Record a later development, where it came from, and how far it can be trusted. Add lasting findings to the case document. Images are kept with the case for its readers only.",
       fields: [
         { name: "kind", label: "Entry type", type: "select", value: kind, options: options("case_entry") },
         { name: "subject", label: "Subject", type: "select", options: [NONE, ...toOptions(item.subjects, (subject) => subject.name)] },
         ...provenanceFields(codes),
         { name: "seized", label: "Item seized", maxLength: 120 },
         { name: "quantity", label: "Quantity", type: "number", min: 1, max: 9999, step: 1, value: "1" },
-        noteField("Entry", { required: true }),
+        entryField("Entry", { required: true }),
         ...(cited.length ? [{ name: "cites", label: "Based on entries", type: "checkboxes", options: cited.map((note) => ({ value: note.id, label: `${note.title}: ${excerpt(note.text, 60)}` })) }] : []),
         { name: "image", label: "Image", type: "file", accept: "image/png, image/jpeg, image/webp", wide: true }
       ],
@@ -231,6 +231,16 @@ export function createCases({ rootEl, dialog, getSupabaseClient, can, clearance,
       }
     });
   }
+
+  const canWrite = (item) => item.can_log && (can("watchtower.investigate") || !item.ncpd.some((member) => member.user_id === getAccess().userId));
+
+  const openDocument = (item) => openForm(item.code, "Case document", revisionForm({
+    submitLabel: "Save document",
+    note: "Keep the whole case here: summary, narrative, interviews, evidence analysis and findings, organized with headings. Log entries record later developments.",
+    field: documentField("text", "Case document", { required: true }),
+    base: item.summary,
+    save: (body, base) => write("watchtower_case_document", { p_id: item.id, p_text: body, p_base: base })
+  }));
 
   function openAssess(item, note) {
     dialog.open({
@@ -321,58 +331,51 @@ export function createCases({ rootEl, dialog, getSupabaseClient, can, clearance,
   function renderCase(item) {
     detailEl.replaceChildren(
       sheetHead(`${item.code} // ${item.statusOf.label}`, item.title, compose("div", "tag-list", tag({ label: item.statusOf.label, tone: item.statusOf.tone }), marking(clearance(item.joint ? "callbox.view" : "watchtower.investigate")))),
-      statList([
-        { label: "Lead", value: item.lead_name ?? "Unassigned" },
-        { label: "Team", value: formatCount(item.team.length), meta: item.joint ? `${formatCount(item.ncpd.length)} NCPD` : "" },
-        { label: "Subjects", value: formatCount(item.subjects.length) },
-        { label: "Entries", value: formatCount(item.entries.length), meta: item.unsettled ? `${formatCount(item.unsettled)} unverified` : "" },
-        { label: "Objectives", value: `${item.done}/${item.objectives.length}` },
-        { label: "Deadline", value: item.due_on ? getWorldDateLabel(item.due_on) : "None", meta: item.overdue ? "Overdue" : "" },
-        { label: "Last activity", value: getWorldDateLabel(item.updated_at) }
-      ]),
       ...actionBar(caseActions(item)),
-      compose("div", "case-sheet",
+      documentSheet(
         rail("case-file", "case file", "stack case-rail",
           heading("CASE FILE"),
           readout([
+            { term: "Lead", description: item.lead_name ?? "Unassigned" },
+            { term: "Deadline", description: item.due_on ? compose("span", "", getWorldDateLabel(item.due_on), item.overdue && element("small", "", "Overdue")) : "None", tone: item.overdue ? "danger" : undefined },
             { term: "Grounds", description: compose("span", "", ...item.grounds.map((ground) => element("small", "", codeOf("case_ground", ground).label))) },
-            { term: item.status === CASE_STATUS.REFERRED ? "Referred by" : "Filed by", description: agentLabel(item.filer_name) },
-            { term: "Filed", description: getWorldDateLabel(item.created_at) },
+            { term: item.status === CASE_STATUS.REFERRED ? "Referred by" : "Filed by", description: compose("span", "", agentLabel(item.filer_name), element("small", "", getWorldDateLabel(item.created_at))) },
             ...(item.closed_at ? [{ term: "Closed", description: getWorldDateLabel(item.closed_at) }] : []),
             { term: "Team", description: memberNames(item.agents) || "—" },
-            { term: "NCPD access", description: memberNames(item.ncpd) || "Not shared" }
+            { term: "NCPD access", description: compose("span", "", memberNames(item.ncpd) || "Not shared", "release" in item && element("small", "", item.release ? `Release ${recordCode("REG", item.release.id)}${item.release.ends_at ? ` · until ${getWorldDateLabel(item.release.ends_at)}` : ""}` : "No release approval in effect")) },
+            { term: "Last activity", description: getWorldDateLabel(item.updated_at) }
           ], "readout readout-stack"),
-          heading("SUBJECTS", item.can_log && ["Add", () => openAddSubject(item)]),
+          heading(`SUBJECTS (${formatCount(item.subjects.length)})`, item.can_log && ["Add", () => openAddSubject(item)]),
           listOr(item.subjects, (rows) => compose("div", "card-grid", ...rows.map((subject) => subjectCard(item, subject))), "No subjects named."),
-          heading("OBJECTIVES", item.can_manage && ["Add", () => openObjective(item)]),
+          heading(`OBJECTIVES (${item.done}/${item.objectives.length})`, item.can_manage && ["Add", () => openObjective(item)]),
           listOr(item.objectives, (rows) => compose("div", "field-checks objective-list", ...rows.map((objective) => objectiveRow(item, objective))), "No objectives recorded."),
           ...budgetBlock(item),
           heading("CALLBOX", item.can_manage && ["Link", () => openMemo(item)]),
           notesList(item.memos.map(memoEntry), "No memos or tips linked."),
           ...(item.origin ? [heading("ORIGIN"), notesList([originEntry(item)], "")] : [])
         ),
-        compose("div", "stack",
-          prose(item.summary, "brief"),
+        [documentBlock({ label: "CASE DOCUMENT", title: `${item.code} case document`, text: item.summary, empty: "No case document recorded.", stamp: revisionOf(item.history), actions: [canWrite(item) && ["Edit document", () => openDocument(item)]] })],
+        [
           ...(item.conclusion ? [heading("CONCLUSION"), notesList([{ ...item.conclusion, tone: "case" }], "")] : []),
           heading("CURRENT SITUATION", item.can_log && ["Update", () => openEntry(item, SITREP)]),
           item.situation ? notesList([logEntry(item, item.situation)], "") : element("p", "form-note", "No situation report yet. Say where the case stands so the next agent can pick it up."),
+          heading(`CASE LOG (${formatCount(item.entries.length)})`, item.can_log && ["Log entry", () => openEntry(item)]),
+          timeline(item.entries.map((note) => logEntry(item, note)), "No entries recorded."),
           ...(item.evidence.length ? [heading("EVIDENCE LOCKER"), evidenceTable(item)] : []),
-          heading("CASE LOG", item.can_log && ["Log entry", () => openEntry(item)]),
-          timeline(item.entries.map((note) => logEntry(item, note)).reverse(), "No entries recorded."),
           historyBlock("CASE HISTORY", item.history)
-        )
+        ]
       )
     );
   }
 
   function renderTip(memo) {
-    const page = compose("article", "document-page prose", renderMarkdown(memo.body));
-    page.setAttribute("aria-label", memo.subject);
     detailEl.replaceChildren(
       sheetHead(`${memoCode(memo.id)} // ${codeOf("memo_kind", memo.kind).label}`, memo.subject, compose("div", "tag-list", tag(codeOf("memo_status", memo.status)), marking(getAccess().classification(memo.classification)))),
-      readout([{ term: "From", description: agentLabel(memo.filer_name) }, { term: "Filed", description: getWorldDateLabel(memo.created_at) }]),
-      page,
-      ...actionBar([["Open case", () => openCaseForm(null, memo)], ...(linkable().length ? [["Link to case", () => openLinkTip(memo)]] : [])])
+      ...actionBar([["Open case", () => openCaseForm(null, memo)], ...(linkable().length ? [["Link to case", () => openLinkTip(memo)]] : [])]),
+      documentSheet(
+        rail("case-file", "tip details", "stack case-rail", heading("TIP"), readout([{ term: "From", description: agentLabel(memo.filer_name) }, { term: "Filed", description: getWorldDateLabel(memo.created_at) }], "readout readout-stack")),
+        [documentBlock({ label: "REPORT", title: memo.subject, text: memo.body })]
+      )
     );
   }
 

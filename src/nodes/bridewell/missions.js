@@ -1,15 +1,18 @@
 import { actionBar, blockHeading as heading, codedPick, compose, countStrip, element, kickerOf, listOr, part, phases, readout, sheetHead, tagList } from "../../ui/dom.js";
-import { passage } from "../../ui/markdown.js";
+import { documentBlock, documentSheet, passage } from "../../ui/markdown.js";
+import { documentField, excerpt } from "../../rules/markdown.js";
+import { rail } from "../../ui/rails.js";
 import { createPicker, focusPressed } from "../../ui/navigation.js";
 import { historyBlock, notesList, timeline } from "../../ui/dialog.js";
 import { removalForm } from "../../ui/forms.js";
 import { fromWorldInput, getRelativeLabel, getWorldDateTimeLabel, toWorldInput } from "../../rules/dates.js";
 import { agentLabel, codedTitle, formatCount, groupByChoice, noneShown, plural, textMatcher, toOptions } from "../../rules/format.js";
-import { noteField } from "../../rules/watchtower.js";
+import { entryField, noteField } from "../../rules/watchtower.js";
 import { ACTIVE, MISSION_ENDS, namesFrom } from "../../rules/bridewell.js";
 import { caseLinkButton, idOrNull, locationsReadout, placeOf, targetCard } from "./field.js";
 
-const LOG_KINDS = new Set(["UPDATE", "STATUS"]);
+const ACK = "ACK";
+const LOG_KINDS = new Set(["UPDATE", "STATUS", ACK]);
 
 export function createMissions({ rootEl, dialog, can, text, write, wt, data, codeOf, options, caseOptions, agentOptions, caseLink, openCase, openGroup, goTo }) {
   const searchEl = part(rootEl, "search");
@@ -33,10 +36,10 @@ export function createMissions({ rootEl, dialog, can, text, write, wt, data, cod
         { name: "location", label: "Location", value: mission?.location ?? "", maxLength: 160 },
         { name: "case", label: "Case", type: "select", value: mission?.case_id ? String(mission.case_id) : "", options: caseOptions() },
         noteField("Objective", { name: "objective", value: mission?.objective ?? "", required: true }),
-        noteField("Briefing: approach, roles, rules of engagement, fallback", { name: "briefing", value: mission?.briefing ?? "", rows: 6, rich: true }),
         { name: "targets", label: "Targets", type: "textarea", value: names.join("\n"), rows: 3 },
         { name: "groups", label: "Groups", type: "checkboxes", value: mission?.group_ids.map(String) ?? [], options: toOptions(wt().groups(), (group) => group.name) },
-        { name: "team", label: "Team", type: "checkboxes", value: mission?.team.map(({ user_id: id }) => id) ?? [], options: agentOptions() }
+        { name: "team", label: "Team", type: "checkboxes", value: mission?.team.map(({ user_id: id }) => id) ?? [], options: agentOptions() },
+        documentField("briefing", "Briefing: approach, roles, rules of engagement, fallback", { value: mission?.briefing ?? "" })
       ],
       run: (values) => {
         const listed = namesFrom(values.targets);
@@ -53,16 +56,24 @@ export function createMissions({ rootEl, dialog, can, text, write, wt, data, cod
 
   const openLog = (mission) => openForm(codedTitle(mission), {
     submitLabel: "Log update",
-    fields: [noteField("Update", { required: true })],
+    fields: [entryField("Update", { required: true })],
     run: ({ text: entry }) => write("bridewell_mission_log", { p_id: mission.id, p_text: entry })
   });
 
   const openStatus = (mission) => openForm(codedTitle(mission), {
     submitLabel: "Change status",
     note: "Completing or aborting a mission needs a debrief: what happened and what the next team should know.",
-    fields: [{ name: "status", label: "Status", type: "select", value: mission.status, options: options("mission_status").filter(({ value }) => value !== mission.status) }, noteField("Debrief or reason")],
+    fields: [{ name: "status", label: "Status", type: "select", value: mission.status, options: options("mission_status").filter(({ value }) => value !== mission.status) }, entryField("Debrief or reason")],
     run: ({ status, text: entry }) => write("bridewell_mission_status", { p_id: mission.id, p_status: status, p_text: entry, p_seen: mission.updated_at })
   });
+
+  const openAck = (mission) => openForm(codedTitle(mission), {
+    submitLabel: "Acknowledge brief",
+    note: text("bridewell.missions.ack"),
+    fields: [entryField("Acknowledgment (optional)", { maxLength: 1000 })],
+    run: ({ text: entry }) => write("bridewell_mission_ack", { p_id: mission.id, p_text: entry || null })
+  });
+  const acksOf = (mission) => (mission.notes ?? []).filter((note) => note.kind === ACK);
 
   const openRemove = (mission) => openForm(codedTitle(mission), removalForm("mission", "Mission Planning", () => write("bridewell_mission_remove", { p_id: mission.id, p_seen: mission.updated_at })));
 
@@ -80,37 +91,42 @@ export function createMissions({ rootEl, dialog, can, text, write, wt, data, cod
     if (!mission) return;
     const item = mission.case_id && caseLink(mission.case_id);
     const ended = MISSION_ENDS.includes(mission.status);
-    const log = (mission.notes ?? []).filter((note) => LOG_KINDS.has(note.kind)).map((note) => ({ ...note, title: codeOf("mission_log", note.kind).label, tone: note.kind === "STATUS" ? "case" : undefined }));
+    const log = (mission.notes ?? []).filter((note) => LOG_KINDS.has(note.kind)).map((note) => ({ ...note, title: codeOf("mission_log", note.kind).label, meta: note.details?.post, tone: note.kind === "UPDATE" ? undefined : "case" }));
+    const notice = Boolean(text("bridewell.missions.ack"));
+    const acks = acksOf(mission);
     detailEl.replaceChildren(
       sheetHead(`${mission.code} // OPERATION ORDER`, mission.title, tagList([{ label: mission.statusOf.label, tone: mission.statusOf.tone }])),
       phases(steps(mission.status), mission.status),
-      ...actionBar([...(mission.can_log && !ended ? [["Log update", () => openLog(mission)]] : []), ...(mission.can_edit ? [["Edit", () => openPlan(mission)], ["Change status", () => openStatus(mission)], ["Remove", () => openRemove(mission)]] : [])]),
-      compose("div", "case-sheet",
-        compose("aside", "stack case-rail",
+      ...actionBar([...(mission.can_edit ? [["Edit", () => openPlan(mission)], ["Change status", () => openStatus(mission)], ["Remove", () => openRemove(mission)]] : []), ...(notice && !ended && can("bridewell.acknowledge") ? [["Acknowledge brief", () => openAck(mission)]] : [])]),
+      documentSheet(
+        rail("mission-orders", "orders", "stack case-rail",
           heading("ORDERS"),
           readout([
-            { term: "Objective", description: mission.objective },
             { term: "Starts", description: mission.starts_at ? compose("span", "", startLabel(mission), element("small", "", getRelativeLabel(mission.starts_at))) : "Not set" },
             { term: "Where", description: placeOf(mission) },
             { term: "Lead", description: mission.lead_name ?? "Unassigned" },
             { term: "Team", description: mission.team.map(({ agent_name: name }) => agentLabel(name)).join(", ") || "—" },
             ...(item ? [{ term: "Case", description: caseLinkButton(item, openCase) }] : []),
-            { term: "Planned by", description: agentLabel(mission.filer_name) }
-          ], "readout readout-stack")
-        ),
-        compose("div", "stack",
-          ...passage("BRIEFING", mission.briefing || "No briefing written yet."),
-          ...(mission.debrief ? passage("DEBRIEF", mission.debrief) : []),
+            { term: "Planned by", description: agentLabel(mission.filer_name) },
+            ...(notice ? [{ term: "Acknowledged by", description: acks.map((note) => [note.author, note.details?.post].filter(Boolean).join(" · ")).join("; ") || "Not yet acknowledged", tone: acks.length ? undefined : "warning" }] : [])
+          ], "readout readout-stack"),
+          ...passage("OBJECTIVE", mission.objective),
           heading(`TARGETS (${formatCount(mission.targets.length)})`),
           listOr(mission.targets, (rows) => compose("div", "card-grid", ...rows.map((target) => targetCard(target, wt))), "No targets named."),
           heading("GROUPS"),
-          listOr(mission.groups, (rows) => compose("div", "card-grid", ...rows.map(groupBlock)), "No groups named."),
-          heading("ARRESTS"),
-          notesList(mission.arrests.map((arrest) => ({ title: `${arrest.code} · ${arrest.target?.name ?? "Target"}`, text: arrest.report?.narrative ?? "", addedAt: arrest.trace_at, tone: "case", onOpen: () => goTo("arrests", arrest.key), openLabel: `Open ${arrest.code}` })), "No arrests linked. Link one from its arrest report."),
+          listOr(mission.groups, (rows) => compose("div", "card-grid", ...rows.map(groupBlock)), "No groups named.")
+        ),
+        [
+          documentBlock({ label: "BRIEFING", title: `${mission.code} briefing`, text: mission.briefing, empty: "No briefing written yet." }),
+          mission.debrief && documentBlock({ label: "DEBRIEF", title: `${mission.code} debrief`, text: mission.debrief })
+        ],
+        [
           heading("MISSION LOG", mission.can_log && !ended && ["Log update", () => openLog(mission)]),
-          timeline(log.reverse(), "Nothing logged yet."),
+          timeline(log, "Nothing logged yet."),
+          heading("ARRESTS"),
+          notesList(mission.arrests.map((arrest) => ({ title: `${arrest.code} · ${arrest.target?.name ?? "Target"}`, text: excerpt(arrest.report?.narrative ?? "", 280), addedAt: arrest.trace_at, tone: "case", onOpen: () => goTo("arrests", arrest.key), openLabel: `Open ${arrest.code}` })), "No arrests linked. Link one from its arrest report."),
           historyBlock("MISSION HISTORY", (mission.notes ?? []).filter((note) => !LOG_KINDS.has(note.kind)))
-        )
+        ]
       )
     );
   }

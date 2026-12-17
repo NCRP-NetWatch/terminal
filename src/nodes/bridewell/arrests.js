@@ -1,5 +1,7 @@
-import { actionBar, blockHeading as heading, button, codedPick, compose, countStrip, element, kickerOf, linkButton, part, recordGrid, recordHead, tag } from "../../ui/dom.js";
-import { passage } from "../../ui/markdown.js";
+import { actionBar, blockHeading as heading, button, codedPick, compose, countStrip, element, kickerOf, linkButton, part, readout, recordHead, tag } from "../../ui/dom.js";
+import { documentBlock, documentSheet, passage } from "../../ui/markdown.js";
+import { rail } from "../../ui/rails.js";
+import { documentField } from "../../rules/markdown.js";
 import { createPicker, focusPressed } from "../../ui/navigation.js";
 import { historyBlock, notesList } from "../../ui/dialog.js";
 import { setOptions } from "../../ui/fields.js";
@@ -39,9 +41,9 @@ export function createArrestReports({ rootEl, dialog, can, text, write, wt, data
         { name: "mission", label: "Mission", type: "select", value: report?.mission_id ? String(report.mission_id) : "", options: missionOptions() },
         { name: "case", label: "Case", type: "select", value: report?.case_id ? String(report.case_id) : "", options: caseOptions() },
         { name: "officers", label: "Arresting agents", type: "checkboxes", value: report?.officers.map(({ user_id: id }) => id) ?? [], options: agentOptions() },
-        noteField("Narrative: approach, contact, custody", { name: "narrative", value: report?.narrative ?? sanctionReason(arrest.text), required: true, rich: true }),
         noteField("Seized: shards, cyberware, weapons, eddies", { name: "seized", value: report?.seized ?? "" }),
-        ...(wanted ? [{ name: "apprehend", label: `${wanted.code} is on Most Wanted`, type: "checkboxes", value: ["yes"], options: [{ value: "yes", label: "Take them off the list as apprehended" }] }] : [])
+        ...(wanted ? [{ name: "apprehend", label: `${wanted.code} is on Most Wanted`, type: "checkboxes", value: ["yes"], options: [{ value: "yes", label: "Take them off the list as apprehended" }] }] : []),
+        documentField("narrative", "Narrative: approach, contact, custody", { value: report?.narrative ?? sanctionReason(arrest.text), required: true })
       ],
       run: (values) => write("bridewell_arrest_save", {
         p_id: report?.id ?? null, p_target: arrest.target_id, p_trace_at: arrest.trace_at, p_occurred: fromWorldInput(values.occurred), p_district: values.district, p_location: values.location,
@@ -64,24 +66,32 @@ export function createArrestReports({ rootEl, dialog, can, text, write, wt, data
     detailEl.replaceChildren(
       recordHead({ icon: "bridewell", kicker: "NETWATCH // BRIDEWELL // ARREST REPORT", title: nameOf(arrest), code: report && arrest.code, meta: getWorldDateLabel(arrest.trace_at), mark: markOf(arrest) }),
       ...actionBar([...(target ? [["Open target file", () => wt().openTarget(target)]] : []), ...(!report && can("bridewell.view") ? [["File report", () => openReport(arrest)]] : []), ...(report?.can_edit ? [["Edit report", () => openReport(arrest)], ["Remove report", () => openRemove(arrest)]] : [])]),
-      recordGrid([
-        { term: "Subject", description: target ? linkButton(target.name, `Open target file for ${target.name}`, () => wt().openTarget(target)) : nameOf(arrest) },
-        { term: "Status", description: target ? tag({ label: target.status, tone: status?.tone ?? "neutral" }) : "—" },
-        { term: "Prison time", description: prisonTime(arrest) },
-        { term: "Times traced", description: String(target?.traces ?? "—") },
-        { term: "Arrest made", description: getWorldDateTimeLabel(report?.occurred_at ?? arrest.trace_at) },
-        ...(report ? [{ term: "Where", description: placeOf(report) }, { term: "Force used", description: tag(codeOf("force", report.force)) }] : []),
-        { term: "Recorded by", description: agentLabel(arrest.author) },
-        ...(report ? [{ term: "Arresting agents", description: report.officers.map(({ agent_name: name }) => agentLabel(name)).join(", ") || "—", wide: true }] : []),
-        ...(arrest.mission ? [{ term: "Mission", description: linkButton(codedTitle(arrest.mission), `Open ${arrest.mission.code}`, () => goTo("missions", arrest.mission.id)), wide: !item }] : []),
-        ...(item ? [{ term: "Case", description: caseLinkButton(item, openCase), wide: !arrest.mission }] : []),
-        ...(report ? [{ term: "Report filed by", description: agentLabel(report.filer_name), wide: true }] : [])
-      ]),
-      ...(report ? [...passage("NARRATIVE", report.narrative), ...passage("SEIZED", report.seized || "Nothing recorded.")] : [compose("div", "callout", element("p", "", reportDue(arrest) ? "This arrest has no report yet. File one while the agents who made it can still remember it." : "This arrest was recorded without a report."), can("bridewell.view") && button("File report", () => openReport(arrest), "button-primary"))]),
-      ...passage("TRACE", trace ? traceBody(trace) : "—"),
-      ...(reason && reason !== traceText(trace ?? { text: "" }) ? passage("SANCTION", reason) : []),
-      ...(arrest.mission ? [heading("MISSION"), notesList([missionNote(arrest.mission, goTo)], "")] : []),
-      ...(report ? [historyBlock("REPORT HISTORY", report.notes ?? [])] : [])
+      documentSheet(
+        rail("arrest-record", "arrest record", "stack case-rail",
+          heading("ARREST RECORD"),
+          readout([
+            { term: "Subject", description: target ? linkButton(target.name, `Open target file for ${target.name}`, () => wt().openTarget(target)) : nameOf(arrest) },
+            { term: "Status", description: target ? tag({ label: target.status, tone: status?.tone ?? "neutral" }) : "—" },
+            { term: "Prison time", description: prisonTime(arrest) },
+            { term: "Times traced", description: String(target?.traces ?? "—") },
+            { term: "Arrest made", description: getWorldDateTimeLabel(report?.occurred_at ?? arrest.trace_at) },
+            ...(report ? [{ term: "Where", description: placeOf(report) }, { term: "Force used", description: tag(codeOf("force", report.force)) }] : []),
+            ...(report ? [{ term: "Arresting agents", description: report.officers.map(({ agent_name: name }) => agentLabel(name)).join(", ") || "—" }] : []),
+            ...(arrest.mission ? [{ term: "Mission", description: linkButton(codedTitle(arrest.mission), `Open ${arrest.mission.code}`, () => goTo("missions", arrest.mission.id)) }] : []),
+            ...(item ? [{ term: "Case", description: caseLinkButton(item, openCase) }] : []),
+            { term: "Recorded by", description: agentLabel(arrest.author) },
+            ...(report ? [{ term: "Report filed by", description: agentLabel(report.filer_name) }] : [])
+          ], "readout readout-stack"),
+          ...(report ? passage("SEIZED", report.seized || "Nothing recorded.") : [])
+        ),
+        [report ? documentBlock({ label: "NARRATIVE", title: `${arrest.code} narrative`, text: report.narrative }) : compose("div", "callout", element("p", "", reportDue(arrest) ? "This arrest has no report yet. File one while the agents who made it can still remember it." : "This arrest was recorded without a report."), can("bridewell.view") && button("File report", () => openReport(arrest), "button-primary"))],
+        [
+          ...passage("TRACE", trace ? traceBody(trace) : "—"),
+          ...(reason && reason !== traceText(trace ?? { text: "" }) ? passage("SANCTION", reason) : []),
+          ...(arrest.mission ? [heading("MISSION"), notesList([missionNote(arrest.mission, goTo)], "")] : []),
+          report && historyBlock("REPORT HISTORY", report.notes ?? [])
+        ]
+      )
     );
   }
 

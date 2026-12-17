@@ -4,7 +4,8 @@ import { unwrap, writer } from "../../db.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
 import { NONE, asOptions, plural, recordCode, slugOf } from "../../rules/format.js";
 import { agreementCode } from "../../rules/collator.js";
-import { renderMarkdown } from "../../ui/markdown.js";
+import { documentPage } from "../../ui/markdown.js";
+import { documentField } from "../../rules/markdown.js";
 import { LETTER_TEXT, letterFonts, renderLetter } from "../collator/letterhead.js";
 import { downloadPng } from "../../badges/export.js";
 import { classificationField, reclassifyForm } from "../../ui/classification.js";
@@ -77,12 +78,12 @@ export function createDocumentsSection({ rootEl, dialog, getSupabaseClient, rpc,
     if (doc?.letterhead) return openComposer(doc);
     openForm(doc ? doc.title : "Add document", {
       submitLabel: doc ? "Save document" : "Add document",
-      note: "Formatting is saved as Markdown. The version it replaces is kept in the database.",
+      note: "The version it replaces is kept in the database.",
       fields: [
         { name: "title", label: "Title", maxLength: 120, value: doc?.title ?? "", required: true, wide: true },
         { name: "description", label: "Card description", maxLength: 200, value: doc?.description ?? "", wide: true },
         ...(doc ? [] : [classificationField(getAccess(), type)]),
-        { name: "body", label: "Document", type: "textarea", rows: 13, value: doc?.body ?? "", required: true, rich: true }
+        documentField("body", "Document", { value: doc?.body ?? "", required: true, maxLength: undefined })
       ],
       run: (values) => save(doc, values)
     });
@@ -156,10 +157,11 @@ export function createDocumentsSection({ rootEl, dialog, getSupabaseClient, rpc,
     const toolbar = element("div", "document-toolbar");
     toolbar.append(indexButton(), doc.letterhead ? letterDownload(doc) : documentDownload(doc), ...(canEdit(doc) ? [button("Edit", () => openEditor(doc)), button("Reclassify", () => openReclassify(doc)), button("Remove", () => openRemove(doc))] : []), element("span", "data-label", updatedLabel(doc)));
 
-    const article = element("article", doc.letterhead ? "document-letter" : "document-page prose");
-    article.setAttribute("aria-label", doc.title);
-    if (doc.letterhead) letterOf(doc).then((svgText) => { article.innerHTML = svgText; }, (error) => { article.textContent = `Could not draw the letter. ${error.message ?? "Try again."}`; });
-    else article.append(renderMarkdown(doc.body));
+    const article = doc.letterhead ? element("article", "document-letter") : documentPage(doc.body, doc.title);
+    if (doc.letterhead) {
+      article.setAttribute("aria-label", doc.title);
+      letterOf(doc).then((svgText) => { article.innerHTML = svgText; }, (error) => { article.textContent = `Could not draw the letter. ${error.message ?? "Try again."}`; });
+    }
     contentEl.replaceChildren(toolbar, article);
     return article;
   }

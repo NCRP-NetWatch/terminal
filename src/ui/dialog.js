@@ -157,8 +157,8 @@ export function createDialog(dialogEl) {
   dialogEl.addEventListener("click", (event) => { if (event.target === dialogEl && pressedOutside && !edited) close(); });
   window.addEventListener("beforeunload", (event) => { if (edited) event.preventDefault(); });
 
-  const form = ({ run, ...block }) => ({ type: "form", ...block, onSubmit: async (values) => {
-    const notice = await run(values);
+  const form = ({ run, ...block }) => ({ type: "form", ...block, onSubmit: async (values, formEl) => {
+    const notice = await run(values, formEl);
     if (!notice) close();
     return notice;
   } });

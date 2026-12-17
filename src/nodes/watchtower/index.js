@@ -36,13 +36,14 @@ export function createWatchtowerNode({ viewEl, subNavEl, subnodeNavEl, subnodes,
   const getCharges = () => charges;
   const getCodex = () => codex;
   const extraBlocks = (kind) => (item) => extensions[kind].flatMap((extension) => extension.blocks(item) ?? []);
+  const agreements = () => extensions.target.flatMap((extension) => extension.agreements?.() ?? []);
   const renderStatusKey = (list) => keyList(list, statuses.active.map((status) => ({ term: tag({ label: status.code, tone: status.tone, ...(lists.can("statuses") && { onClick: () => void lists.edit("statuses", status.code), ariaLabel: `Edit ${status.code}` }) }), description: status.description })));
 
   async function load() {
     const id = ++loadId;
     const deep = can("node.wellhouse");
     const [[chargeRows, statusRows, codeRows, rows, groups, breachRows, agentRows, items, daemonRows, nextCodex, caseData]] = await Promise.all([Promise.all([
-      ...[["bridewell_charges", CHARGE_COLUMNS], ["watchtower_statuses", "code, tone, description, notice, sort_order, is_default, retired_at"], ["watchtower_codes", "category, code, label, tone, sort_order, retired_at"]]
+      ...[["bridewell_charges", CHARGE_COLUMNS], ["watchtower_statuses", "*"], ["watchtower_codes", "category, code, label, tone, sort_order, retired_at"]]
         .map(([name, columns]) => rowsIf(can("watchtower.view") || can("watchtower.record"), () => unwrap(getSupabaseClient().from(name).select(columns)))),
       ...["watchtower_targets", "watchtower_groups"].map((name) => rowsIf(can("watchtower.view"), () => rpc(name))),
       ...["watchtower_breaches", "watchtower_agents"].map((name) => rowsIf(deep && can("watchtower.record"), () => rpc(name))),
@@ -82,6 +83,7 @@ export function createWatchtowerNode({ viewEl, subNavEl, subnodeNavEl, subnodes,
     p_affiliation: values.affiliation,
     p_status: values.status,
     p_role: values.role,
+    ...(statuses.get(values.status)?.requires_agreement && { p_agreement: values.agreement ? Number(values.agreement) : null }),
     ...(values.traces === undefined || Number(values.traces) === row.traces ? {} : { p_traces: Number(values.traces) })
   });
 
@@ -102,6 +104,7 @@ export function createWatchtowerNode({ viewEl, subNavEl, subnodeNavEl, subnodes,
     can,
     clearance,
     extraBlocks: extraBlocks("target"),
+    agreements,
     findGroup: (affiliation) => intel.groupFor(affiliation),
     onOpenGroup: openGroup,
     onAddNote: (row, text, kind, details) => write("watchtower_add_note", { p_trace_id: row.id, p_text: text, p_kind: kind, p_details: details }),
@@ -147,7 +150,7 @@ export function createWatchtowerNode({ viewEl, subNavEl, subnodeNavEl, subnodes,
     recorders.add(recorder);
     return recorder;
   }
-  const wellhouse = createWellhouse({ rootEl: sections.wellhouse, navEl: subnodeNavEl, dialog, rpc, getAccess, can, clearance, text, getCodes, getCodex, write, reload: load, createRecorder });
+  const wellhouse = createWellhouse({ rootEl: sections.wellhouse, navEl: subnodeNavEl, dialog, rpc, getAccess, can, clearance, text, getCodes, getCodex, getCases: () => cases.all(), openCase, write, reload: load, createRecorder });
   const switcher = createSectionSwitcher({
     sections,
     items: [...SECTIONS, ...subnodes],

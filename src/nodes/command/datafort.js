@@ -57,7 +57,7 @@ export function createDatafort({ rootEl, rpc, can, peer, ensure }) {
       views: (rows) => valuesOf(rows, (row) => row.action, titleCase),
       row: (entry) => {
         const empty = EMPTY_VALUES[entry.action] ?? "—";
-        return { at: entry.at, action: entry.action, record: recordCell(entry.subject), changes: [shift(titleCase(entry.action), entry.from || empty, entry.to || empty)], actor: actorOf(entry), search: [entry.subject, entry.from, entry.to] };
+        return { at: entry.at, action: entry.action, record: recordCell(entry.subject), changes: [shift(titleCase(entry.action), entry.from || empty, entry.to || empty)], reason: entry.reason, actor: actorOf(entry), search: [entry.subject, entry.from, entry.to, entry.reason] };
       }
     },
     {

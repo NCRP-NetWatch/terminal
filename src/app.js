@@ -10,6 +10,7 @@ import { renderNavButtons } from "./ui/navigation.js";
 import { installIntros, installTips } from "./ui/tips.js";
 import { installRails } from "./ui/rails.js";
 import { createLists } from "./ui/lists.js";
+import { getWorldDateTimeLabel } from "./rules/dates.js";
 import { createAcademyNode } from "./nodes/academy/index.js";
 import { createBridewellNode } from "./nodes/bridewell/index.js";
 import { createCommandNode } from "./nodes/command/index.js";
@@ -26,6 +27,7 @@ const NODE_FACTORIES = {
 
 const STALE_AFTER = 60_000;
 const READ_ONLY_RECORD = "Your personnel record is read-only. Ask an administrator to set your agent name.";
+const restrictionNotice = ({ scope, review_due: due, grounds }) => `Your ${scope.toLowerCase()} is restricted pending review by ${getWorldDateTimeLabel(due)}. ${grounds ? `Grounds: ${grounds}` : "COMMAND will give you the grounds when it is safe to do so."} You may respond, or ask for reconsideration, through COMMAND on a secure channel outside the Terminal. Your rank, flags, and post are unchanged.`;
 
 const $ = (id) => document.getElementById(id);
 const authGateEl = $("authGate");
@@ -277,6 +279,7 @@ async function activateSession(session) {
   applyAccess();
 
   if (!access.active) return showAuthGate("Your personnel record is inactive. Contact an administrator.");
+  if (access.restriction) return showAuthGate(restrictionNotice(access.restriction));
   if (!access.agentName) {
     if (!access.can("profile.rename")) return showAuthGate(READ_ONLY_RECORD);
     agentNameInputEl.value = "";

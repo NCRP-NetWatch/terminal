@@ -4,8 +4,7 @@ import { notesList } from "../../ui/dialog.js";
 import { writer } from "../../db.js";
 import { createCodeBook } from "../../rules/watchtower.js";
 import { toOptions } from "../../rules/format.js";
-import { agreementCode, agreementTitle, reviewDue } from "../../rules/collator.js";
-import { createAgreements } from "./agreements.js";
+import { IN_FORCE, agreementCode, agreementTitle, reviewDue } from "../../rules/collator.js";import { createAgreements } from "./agreements.js";
 import { createBadgeSection } from "./badge-section.js";
 import { createClassifications } from "./classifications.js";
 import { createDocumentsSection } from "../academy/documents.js";
@@ -18,7 +17,7 @@ const SECTIONS = [
 ];
 const EMPTY = { codes: createCodeBook(), agreements: [], groups: [], agents: [], notice: "Loading agreements…" };
 
-export function createCollator({ rootEl, navEl, dialog, getSupabaseClient, rpc, getAccess, can, clearance, text, peer, open, lists }) {
+export function createCollator({ rootEl, navEl, dialog, getSupabaseClient, rpc, getAccess, can, clearance, text, peer, ensure, open, lists }) {
   const sections = sectionsOf(rootEl);
   let data = EMPTY;
   let loadId = 0;
@@ -43,7 +42,13 @@ export function createCollator({ rootEl, navEl, dialog, getSupabaseClient, rpc, 
   const openLetter = (id) => { dialog.close(); show("correspondence"); letters.open(id); };
   const composeLetter = (agreement) => { dialog.close(); show("correspondence"); letters.compose({ agreement_id: agreement }); };
   const openGroup = (group) => peer("watchtower").intel.openGroup(group);
-  const agreements = createAgreements({ rootEl: sections.agreements, dialog, can, clearance, text, write, getData: () => data, openLetter, composeLetter, openGroup });
+  async function openTarget(id) {
+    await ensure("watchtower");
+    const intel = peer("watchtower").intel;
+    const record = intel.findTargetById(id);
+    if (record) intel.openTarget(record);
+  }
+  const agreements = createAgreements({ rootEl: sections.agreements, dialog, can, clearance, text, write, getData: () => data, openLetter, composeLetter, openGroup, openTarget });
   const badges = createBadgeSection({ rootEl: sections.badges, canExport: () => can("badges.export"), text, getAccess });
   const classifications = createClassifications({ rootEl: sections.classifications, rpc, lists });
   const switcher = createSectionSwitcher({
@@ -57,14 +62,21 @@ export function createCollator({ rootEl, navEl, dialog, getSupabaseClient, rpc, 
     }
   });
 
+  const agreementNote = (row) => ({ title: agreementTitle(row), text: row.purpose ?? "", meta: data.codes.label("agreement_status", row.status), onOpen: () => { dialog.close(); show("agreements"); agreements.reveal(row.id); }, openLabel: `Open ${agreementCode(row.id)}` });
+  const visible = (keep) => can("collator.view") ? data.agreements.filter(keep) : [];
   const groupBlock = (group) => {
-    if (!can("collator.view")) return [];
-    const rows = data.agreements.filter((row) => row.group_id === group.id);
-    return rows.length ? [blockHeading("AGREEMENTS"), notesList(rows.map((row) => ({ title: agreementTitle(row), text: row.purpose ?? "", meta: data.codes.label("agreement_status", row.status), onOpen: () => { show("agreements"); agreements.reveal(row.id); }, openLabel: `Open ${agreementCode(row.id)}` })), "")] : [];
+    const rows = visible((row) => row.group_id === group.id);
+    return rows.length ? [blockHeading("AGREEMENTS"), notesList(rows.map(agreementNote), "")] : [];
   };
+  const targetBlock = (target) => visible((row) => row.id === target.agreement_id).map((row) => ({ type: "notes", heading: "Protective agreement", notes: [agreementNote(row)] }));
+  const inForce = () => toOptions(visible((row) => row.status === IN_FORCE), agreementTitle);
 
   return {
-    connect: () => peer("watchtower")?.intel.extend("group", { load: refresh, blocks: groupBlock }),
+    connect() {
+      const intel = peer("watchtower")?.intel;
+      intel?.extend("group", { load: refresh, blocks: groupBlock });
+      intel?.extend("target", { blocks: targetBlock, agreements: inForce });
+    },
     load: () => Promise.all([refresh(), can("documents.view") && letters.load(), can("classifications.manage") && classifications.load()]),
     count: refresh,
     reset() {

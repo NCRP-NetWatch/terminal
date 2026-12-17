@@ -22,6 +22,7 @@ function createAccess(record) {
     signature: JSON.stringify(record),
     userId: record.user_id,
     active: record.active !== false,
+    restriction: record.restriction ?? null,
     agentName: String(record.agent_name ?? "").trim(),
     rank: record.rank ?? null,
     rankKey: record.rank_key ?? null,

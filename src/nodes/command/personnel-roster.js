@@ -1,13 +1,26 @@
-import { button, cell, element, flagSpec, flagTags, keyList, linkButton, part, tag, writeTo } from "../../ui/dom.js";
+import { button, cell, compose, element, flagSpec, flagTags, gauge, keyList, linkButton, part, tag, toned, writeTo } from "../../ui/dom.js";
 import { createControl } from "../../ui/fields.js";
 import { attempt } from "../../ui/forms.js";
 import { RELOAD_FAILED, reloadIfRefused, reloaded } from "../../db.js";
 import { postLabel } from "../../access.js";
 import { agentLabel, asOptions, formatList, personLabel, plural, titleCase } from "../../rules/format.js";
+import { getRelativeLabel, getWorldDateTimeLabel } from "../../rules/dates.js";
 
 const EMPTY_FLAG = "—";
 const CHANGES = { RANK: { title: "RANK CHANGE", empty: "Unassigned" }, FLAGS: { title: "FLAG CHANGE", empty: EMPTY_FLAG }, NAME: { title: "NAME CHANGE", empty: EMPTY_FLAG }, TITLE: { title: "TITLE CHANGE", empty: EMPTY_FLAG }, STATUS: { title: "STATUS CHANGE", empty: EMPTY_FLAG }, POST: { title: "POST CHANGE", empty: "None" } };
 const sameFlags = (a, b) => [...a].sort().join() === [...b].sort().join();
+const RESTRICTION_KINDS = { EMERGENCY: "Emergency suspension", REVIEW: "Terminal access restricted pending review" };
+const restrictionTag = (restriction) => restriction.expired ? { label: "RESTRICTION EXPIRED", tone: "warning" } : { label: restriction.kind === "EMERGENCY" ? "SUSPENDED" : "RESTRICTED", tone: "danger" };
+const REVIEW_WINDOW = 86_400_000;
+const reviewClock = (restriction) => {
+  const left = Date.parse(restriction.review_due) - Date.now();
+  return toned(compose("div", "callout review-clock",
+    element("span", "data-label", restriction.expired ? "Review deadline passed" : `Review due ${getRelativeLabel(restriction.review_due)}`),
+    gauge(Math.min(REVIEW_WINDOW, Math.max(0, REVIEW_WINDOW - left)), REVIEW_WINDOW),
+    element("b", "", getWorldDateTimeLabel(restriction.review_due))
+  ), restriction.expired ? "warning" : "danger");
+};
+const RESTRICT_NOTE = "A restriction withholds Terminal access but keeps rank, flags, and post. It lapses at the 24-hour review deadline unless an uninvolved COMMAND Deputy or Assistant Chief continues it, and it does not settle succession or the underlying complaint (SOP B.2.5).";
 
 export function createPersonnelRoster({ rootEl, dialog, rpc, getAccess, args, ranks = () => getAccess().assignableRanks, titles, kicker = "COMMAND // ACCESS LOG" }) {
   const bodyEl = part(rootEl, "roster-body");
@@ -33,6 +46,7 @@ export function createPersonnelRoster({ rootEl, dialog, rpc, getAccess, args, ra
       const row = element("tr");
       const agentCell = cell(linkButton(displayName(person), `Access history for ${displayName(person)}`, () => void openHistory(person)));
       if (!person.active) agentCell.append(" ", tag({ label: "INACTIVE", tone: "neutral" }));
+      if (person.restriction) agentCell.append(" ", tag(restrictionTag(person.restriction)));
       const rankCell = cell(person.can_change_rank ? undefined : person.rank || "Unassigned");
       const titleCells = titles ? [cell(person.can_change_rank ? undefined : person.title || EMPTY_FLAG)] : [];
       const actionCell = element("td");
@@ -71,14 +85,53 @@ export function createPersonnelRoster({ rootEl, dialog, rpc, getAccess, args, ra
         title: CHANGES[entry.change].title,
         text: [entry.old_value, entry.new_value].map((value) => value || CHANGES[entry.change].empty).join(" → "),
         addedAt: entry.created_at,
-        author: entry.actor_id ? agentLabel(entry.actor_name) : "Database (manual edit)"
+        author: entry.actor_id ? agentLabel(entry.actor_name) : "Database (manual edit)",
+        meta: entry.reason
       }))
     };
     const blocks = [
       fields.length && { type: "form", heading: "Personnel record", submitLabel: "Save record", fields, onSubmit: (values) => saveRecord(person, values) },
-      person.can_set_status && { type: "form", heading: "Status", submitLabel: person.active ? "Set inactive" : "Reactivate", note: person.active ? `Set ${displayName(person)} inactive? They lose all Terminal access; rank and flags stay on record.` : `Reactivate ${displayName(person)}? Their rank and flags apply again.`, fields: [], onSubmit: () => saveStatus(person) }
+      person.can_set_status && { type: "form", heading: "Status", submitLabel: person.active ? "Set inactive" : "Reactivate", note: person.active ? `Set ${displayName(person)} inactive? They lose all Terminal access; rank and flags stay on record.` : `Reactivate ${displayName(person)}? Their rank and flags apply again.`, fields: [], onSubmit: () => saveStatus(person) },
+      ...restrictionBlocks(person)
     ].filter(Boolean);
     dialog.open({ kicker, title: displayName(person), blocks: [...blocks, { ...history, ...(blocks.length && { heading: "Access history" }) }] });
+  }
+
+  function restrictionBlocks(person) {
+    const restriction = person.restriction;
+    if (!restriction) {
+      const kinds = [person.can_restrict && "EMERGENCY", person.can_restrict_review && "REVIEW"].filter(Boolean);
+      return kinds.length ? [{ type: "form", heading: "Restrict access", submitLabel: "Restrict access", note: RESTRICT_NOTE, fields: [
+        { name: "kind", label: "Restriction", type: "select", value: kinds[0], options: kinds.map((value) => ({ value, label: RESTRICTION_KINDS[value] })), wide: true },
+        { name: "grounds", label: "Grounds: the specific facts, shown to the member", type: "textarea", rows: 3, maxLength: 1000, required: true },
+        { name: "scope", label: "Scope", value: "Terminal access", maxLength: 200, wide: true },
+        { name: "withhold", label: "Safety reason to withhold the grounds for now (optional)", maxLength: 500, wide: true }
+      ], onSubmit: (values) => saveRestriction(person, "access_restrict", { p_target: person.user_id, p_kind: values.kind, p_grounds: values.grounds, p_scope: values.scope, p_withhold: values.withhold || null }, "Access restricted") }] : [];
+    }
+    const decisions = [{ value: "LIFT", label: restriction.expired ? "Record the expiry" : "Lift the restriction" }, ...(!restriction.expired ? [{ value: "CONTINUE", label: "Continue for 24 hours" }] : [])];
+    return [
+      { type: "content", heading: "Access restriction", content: reviewClock(restriction) },
+      { type: "facts", items: [
+        { label: "Restriction", value: RESTRICTION_KINDS[restriction.kind] },
+        { label: "Grounds", value: restriction.grounds, wide: true },
+        { label: "Scope", value: restriction.scope },
+        { label: "Imposed", value: `${getWorldDateTimeLabel(restriction.imposed_at)} by ${agentLabel(restriction.imposer_name)}` },
+        ...(restriction.withheld ? [{ label: "Grounds withheld from the member", value: restriction.withheld, wide: true }] : [])
+      ] },
+      restriction.notes.length > 0 && { type: "notes", heading: "Reviews", notes: restriction.notes.map((note) => ({ ...note, title: note.details?.decision ?? "Review", meta: [note.details?.response && `Member's response: ${note.details.response}`, note.details?.next_review && `Next review ${getWorldDateTimeLabel(note.details.next_review)}`].filter(Boolean).join(" · ") })) },
+      restriction.can_review && { type: "form", heading: "Review", submitLabel: "Record review", note: "Decide on specific facts. Continuing needs documented reasons; repeating the original allegation does not extend the deadline (SOP B.2.5).", fields: [
+        { name: "decision", label: "Decision", type: "select", value: decisions[0].value, options: decisions, wide: true },
+        { name: "reasons", label: "Reasons", type: "textarea", rows: 3, maxLength: 1000, required: true },
+        { name: "response", label: "Member's response, if any", type: "textarea", rows: 2, maxLength: 1000 },
+        ...(restriction.withheld ? [{ name: "disclose", label: "Notice", type: "checkboxes", value: [], options: [{ value: "yes", label: "The risk has passed: show the grounds to the member" }] }] : [])
+      ], onSubmit: (values) => saveRestriction(person, "access_review", { p_id: restriction.id, p_decision: values.decision, p_reasons: values.reasons, p_response: values.response || null, p_disclose: Boolean(values.disclose?.length) }, "Review recorded") }
+    ];
+  }
+
+  async function saveRestriction(person, name, args, done) {
+    await write(name, args);
+    dialog.close();
+    setStatus(`${done} for ${displayName(person)}.${await reloadNote()}`);
   }
 
   async function saveStatus(person) {

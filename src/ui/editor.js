@@ -1,5 +1,5 @@
 import { deltaToMarkdown, markdownToDelta } from "../rules/delta.js";
-import { formatCount } from "../rules/format.js";
+import { formatCount, plural } from "../rules/format.js";
 import { safeHref } from "../rules/markdown.js";
 import { button, compose, element, toned } from "./dom.js";
 import { describe } from "./tips.js";
@@ -33,7 +33,8 @@ const TOOLS = {
   tableDelete: { label: "× Table", name: "Delete table", inTable: true, run: (bar) => bar.tables.deleteTable() },
   clear: { label: "Tx", name: "Clear formatting", keys: "Ctrl+\\", run: (bar, range) => bar.clear(range) },
   undo: { label: "↶", name: "Undo", keys: "Ctrl+Z", native: true, run: (bar) => bar.quill.history.undo() },
-  redo: { label: "↷", name: "Redo", keys: "Ctrl+Y", native: true, run: (bar) => bar.quill.history.redo() }
+  redo: { label: "↷", name: "Redo", keys: "Ctrl+Y", native: true, run: (bar) => bar.quill.history.redo() },
+  expand: { label: "⤢", name: "Expand editor", run: (bar) => bar.expand() }
 };
 
 const TOOLBAR = [
@@ -41,8 +42,10 @@ const TOOLBAR = [
   ["h1", "h2", "h3"],
   ["bullet", "ordered", "outdent", "indent", "quote", "block"],
   ["divider", "table", "rowBelow", "columnRight", "rowDelete", "columnDelete", "tableDelete"],
-  ["clear", "undo", "redo"]
+  ["clear", "undo", "redo"],
+  ["expand"]
 ];
+const SYNC_DELAY = 150;
 const ALLOWED = new Set(FORMATS);
 const keyOf = ({ code, key }) => /^Digit\d$/.test(code) ? code.slice(5) : code === "Backslash" ? "\\" : key.length === 1 ? key.toUpperCase() : key;
 
@@ -54,12 +57,33 @@ class Markdown {
     Object.assign(this, { quill, field });
     quill.clipboard.addMatcher(Node.ELEMENT_NODE, (node, delta) => node.matches("script, style, template, noscript") ? new (Quill.import("delta"))() : this.filter(delta));
     quill.root.addEventListener("paste", (event) => this.paste(event), true);
-    quill.on("text-change", () => this.sync());
+    quill.root.addEventListener("keydown", (event) => this.save(event));
+    quill.on("text-change", () => this.schedule());
+    field.form?.addEventListener("submit", () => this.flush(), true);
     field.form?.addEventListener("reset", () => setTimeout(() => this.load()));
+    field.addEventListener("reload", () => this.load());
     this.load();
   }
 
+  save(event) {
+    if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== "s" || !this.field.form) return;
+    event.preventDefault();
+    this.flush();
+    this.field.form.requestSubmit();
+  }
+
+  schedule() {
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => this.sync(), SYNC_DELAY);
+  }
+
+  flush() {
+    if (this.timer) this.sync();
+  }
+
   load() {
+    clearTimeout(this.timer);
+    this.timer = null;
     this.value = this.field.value;
     this.quill.setContents(markdownToDelta(this.value), "silent");
     this.quill.root.classList.toggle("ql-blank", this.quill.getLength() <= 1);
@@ -68,6 +92,8 @@ class Markdown {
   }
 
   sync() {
+    clearTimeout(this.timer);
+    this.timer = null;
     this.value = deltaToMarkdown(this.quill.getContents());
     this.quill.emitter.emit("markdown-change", this.value);
     if (this.field.value === this.value) return;
@@ -94,6 +120,8 @@ class Markdown {
     event.stopImmediatePropagation();
     const last = pasted.ops.at(-1);
     if (last.insert === "\n" && !last.attributes) pasted.ops.pop();
+    const lead = pasted.ops.find(({ insert }) => typeof insert !== "string" || insert.includes("\n"));
+    if (this.quill.getLine(range.index)[1] > 0 && (typeof lead?.insert !== "string" || lead.attributes)) pasted.ops.unshift({ insert: "\n" });
     const Delta = Quill.import("delta");
     const insert = this.filter(new Delta(pasted.ops));
     this.quill.updateContents(new Delta().retain(range.index).delete(range.length).concat(insert), "user");
@@ -109,20 +137,17 @@ class Counter {
     this.update();
   }
 
-  calculate() {
-    return this.quill.getModule("markdown").value.length;
-  }
-
   update() {
-    const used = this.calculate();
-    this.container.textContent = `${formatCount(used)} / ${formatCount(this.max)}`;
-    toned(this.container, used > this.max ? "danger" : used > this.max * 0.9 ? "warning" : undefined);
+    const used = this.quill.getModule("markdown").value.length;
+    const near = this.max && used > this.max * 0.75;
+    this.container.textContent = [plural(this.quill.getText().match(/\S+/g)?.length ?? 0, "word"), near && `${formatCount(used)} / ${formatCount(this.max)} characters`].filter(Boolean).join(" · ");
+    toned(this.container, near && used > this.max ? "danger" : near && used > this.max * 0.9 ? "warning" : undefined);
   }
 }
 
 class Toolbar {
   constructor(quill, { container, label }) {
-    Object.assign(this, { quill, container, tables: quill.getModule("table") });
+    Object.assign(this, { quill, container, box: container.parentElement, tables: quill.getModule("table") });
     this.buttons = new Map(TOOLBAR.flat().map((id) => [id, this.button(id)]));
     this.chords = new Map(TOOLBAR.flat().filter((id) => TOOLS[id].keys && !TOOLS[id].native).map((id) => [TOOLS[id].keys, id]));
     this.linkInput = Object.assign(element("input"), { type: "text", inputMode: "url", placeholder: "https://" });
@@ -146,7 +171,7 @@ class Toolbar {
     node.dataset.tool = id;
     node.tabIndex = -1;
     node.setAttribute("aria-label", tool.name);
-    if (tool.format) node.setAttribute("aria-pressed", "false");
+    if (tool.format || id === "expand") node.setAttribute("aria-pressed", "false");
     node.addEventListener("mousedown", (event) => event.preventDefault());
     return node;
   }
@@ -173,6 +198,7 @@ class Toolbar {
       if (tool.inTable) node.hidden = !format.table;
       if (id === "table") node.hidden = Boolean(format.table);
     }
+    this.buttons.get("expand").setAttribute("aria-pressed", String(this.box.hasAttribute("data-expanded")));
     if (![...this.buttons.values()].some((node) => node.tabIndex === 0 && !node.hidden && !node.disabled)) this.focusable().forEach((node, index) => { node.tabIndex = index ? -1 : 0; });
   }
 
@@ -198,6 +224,12 @@ class Toolbar {
     event.preventDefault();
     event.stopImmediatePropagation();
     this.run(id);
+  }
+
+  expand() {
+    this.box.toggleAttribute("data-expanded");
+    this.quill.focus();
+    this.quill.scrollSelectionIntoView();
   }
 
   indent(step) {
@@ -320,9 +352,10 @@ export async function attachEditor(field) {
   const bar = element("div", "editor-toolbar");
   const host = element("div");
   const meta = element("span", "data-label editor-count");
-  const box = compose("div", "editor", bar, host, field.maxLength > 0 && meta);
+  const box = compose("div", "editor", bar, host, meta);
   const focused = document.activeElement === field;
   box.style.setProperty("--rows", field.rows);
+  box.toggleAttribute("data-expanded", "document" in field.dataset);
   field.before(box);
   box.append(field);
   field.hidden = true;
@@ -336,7 +369,7 @@ export async function attachEditor(field) {
       table: true,
       markdown: { field },
       toolbar: { container: bar, label: `${label} formatting` },
-      ...(field.maxLength > 0 && { counter: { container: meta, max: field.maxLength } })
+      counter: { container: meta, max: Math.max(0, field.maxLength) }
     }
   });
   for (const [name, value] of Object.entries({ role: "textbox", "aria-multiline": "true", "aria-label": label })) quill.root.setAttribute(name, value);

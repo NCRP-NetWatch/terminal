@@ -7,6 +7,7 @@ import { createCodeBook } from "../../rules/watchtower.js";
 import { createBudgetView } from "./budget-view.js";
 import { DATAFORT_READERS, createDatafort } from "./datafort.js";
 import { createPersonnelRoster } from "./personnel-roster.js";
+import { createRegister } from "./register.js";
 import { createPurchaseForm } from "./purchase-form.js";
 import { createPurchaseRequests } from "./purchase-requests.js";
 import { createCallbox } from "../callbox/index.js";
@@ -14,10 +15,11 @@ import { createCollator } from "../collator/index.js";
 
 const SECTIONS = [
   { id: "personnel", icon: "personnel", label: "PERSONNEL ROSTER", capability: "personnel.view" },
+  { id: "register", icon: "documents", label: "REGISTER", capability: "register.view" },
   { id: "budget", icon: "budget-ledger", label: "BUDGET", capability: ["budget.view", "budget.request", "budget.manage"] },
   { id: "datafort", icon: "depot-log", label: "DATAFORT LOGS", capability: DATAFORT_READERS }
 ];
-const BUDGET_READERS = SECTIONS[1].capability;
+const BUDGET_READERS = SECTIONS.find((section) => section.id === "budget").capability;
 
 export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, dialog, activeNodeNames, getSupabaseClient, rpc, getAccess, can, clearance, text, peer, ensure, open, lists }) {
   const sections = sectionsOf(viewEl);
@@ -38,7 +40,9 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
   const getAgentName = (userId) => agentNames.get(userId) || (userId === getAccess().userId ? getAccess().agentName : undefined);
   const callbox = createCallbox({ rootEl: sections.callbox, navEl: subnodeNavEl, dialog, getSupabaseClient, rpc, getAccess, can, clearance, text });
   const datafort = createDatafort({ rootEl: sections.datafort, rpc, can, peer, ensure });
-  const collator = createCollator({ rootEl: sections.collator, navEl: subnodeNavEl, dialog, getSupabaseClient, rpc, getAccess, can, clearance, text, peer, open, lists });
+  const openCase = async (id) => { await ensure("watchtower"); peer("watchtower").intel.openCase(id); };
+  const register = createRegister({ rootEl: sections.register, dialog, rpc, can, text, getAccess, openCase });
+  const collator = createCollator({ rootEl: sections.collator, navEl: subnodeNavEl, dialog, getSupabaseClient, rpc, getAccess, can, clearance, text, peer, ensure, open, lists });
   const inners = { callbox, collator };
   const hideInners = () => Object.values(inners).forEach((controller) => controller.hide());
   const switcher = createSectionSwitcher({
@@ -51,6 +55,7 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
       if (inners[id]) return inners[id].show(inner);
       if (id === "budget") renderBudget();
       if (id === "datafort") datafort.render();
+      if (id === "register") register.render();
     }
   });
 
@@ -149,13 +154,14 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
 
   return {
     async load() {
-      await Promise.all([can("personnel.view") && roster.load(), can("budget.view") && loadAgentNames(), loadBudget(), loadCodes(), can("node.callbox") && callbox.load(), can("node.collator") && collator.load()]);
+      await Promise.all([register.load(), can("personnel.view") && roster.load(), can("budget.view") && loadAgentNames(), loadBudget(), loadCodes(), can("node.callbox") && callbox.load(), can("node.collator") && collator.load()]);
       datafort.reload();
       if (can("budget.request") || canPostBudget()) await purchaseRequests.load();
     },
     count: () => Promise.all([can("node.callbox") && callbox.count(), can("node.collator") && collator.count(), canPostBudget() && purchaseRequests.load()]),
     reset() {
       roster.reset();
+      register.reset();
       datafort.reset();
       codes = createCodeBook();
       agentNames = new Map();

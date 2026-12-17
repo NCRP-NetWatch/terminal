@@ -26,6 +26,7 @@ export function createWatchtowerDatabase({
   findGroup,
   onOpenGroup,
   extraBlocks,
+  agreements,
   onAddNote,
   onUpdateTarget,
   onMergeTargets,
@@ -63,6 +64,7 @@ export function createWatchtowerDatabase({
       cases: casesFor(row),
       affiliation: row.affiliation && groupLink(row.affiliation),
       extraBlocks: extraBlocks(row),
+      agreements: agreements(),
       actions: {
         onUpdateTarget: (values) => reopenAfter(row, () => onUpdateTarget(row, values)),
         onAddEntry: (kind, text, details) => reopenAfter(row, () => onAddNote(row, text, kind, details)),

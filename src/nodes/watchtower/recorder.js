@@ -26,6 +26,7 @@ function describeResults(results) {
   ];
   for (const result of results) {
     if (result.statusResult === "kept") lines.push(`Row ${result.row} (${result.name}): status stays ${result.status}; ${result.requestedStatus} needs the rank that set it or higher.`);
+    if (result.statusResult === "agreement") lines.push(`Row ${result.row} (${result.name}): status is ${result.status}; set ${result.requestedStatus} from the target file with its protective agreement (SOP F.2).`);
     if (result.affiliationResult === "kept") lines.push(`Row ${result.row} (${result.name}): affiliation stays ${result.affiliation}; a WATCHTOWER flag holder can change it from the target file.`);
   }
   return lines;
@@ -33,7 +34,7 @@ function describeResults(results) {
 
 export function createTraceRecorder({ rootEl, intro, submitLabel, method = null, initialRows = 10, text, findRecord, getStatuses, getCodes, getCharges, getCodex, canLookup, renderStatusKey, followUp = () => [], onSubmitTraceBatch }) {
   const options = {
-    status: () => [{ value: "", label: "—" }, ...getStatuses().options()],
+    status: () => [{ value: "", label: "—" }, ...getStatuses().options().filter(({ value }) => !getStatuses().get(value).requires_agreement)],
     sanction: () => [NONE, ...getCharges().options(method ?? ACCESS_POINT)],
     ...(method && { relay: () => codexOptions(getCodex(), "relay") })
   };

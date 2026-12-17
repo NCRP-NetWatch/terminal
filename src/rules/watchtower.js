@@ -1,5 +1,6 @@
 import { asOptions, choices, foldText, formatCount, formatEddies, normalizeCode, plural, sumOf, titleCase } from "./format.js";
-import { fromWorldInput, getWorldDateTimePresentation } from "./dates.js";
+import { fromWorldInput, getWorldDateTimePresentation, getWorldStampPresentation } from "./dates.js";
+import { ENTRY_LIMIT } from "./markdown.js";
 
 export const NOTE_KINDS = Object.freeze(Object.fromEntries(["NOTE", "TRACE", "EDIT", "SANCTION"].map((kind) => [kind, kind])));
 export const MEMBER_ROLE = "MEMBER";
@@ -84,6 +85,11 @@ export const TARGET_FIELDS = Object.freeze({
   status: Object.freeze({ name: "status", label: "Status", type: "select" })
 });
 export const noteField = (label, options) => ({ name: "text", label, type: "textarea", maxLength: NOTE_MAX_LENGTH, rich: true, ...options });
+export const entryField = (label, options) => noteField(label, { rows: 6, maxLength: ENTRY_LIMIT, ...options });
+export function revisionOf(notes) {
+  const note = notes.findLast((entry) => entry.details?.document);
+  return note ? `Revised by ${note.author || "Unknown agent"} · ${getWorldStampPresentation(note.addedAt)?.label ?? note.addedAt}` : "";
+}
 
 export const UNSETTLED = new Set(["UNVERIFIED", "DISPUTED"]);
 export const provenanceFields = (codes) => [

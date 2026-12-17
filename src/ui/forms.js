@@ -1,12 +1,14 @@
 import { button, compose, element, statusLine, submitButton, tableWrap, writeTo } from "./dom.js";
 import { createControl, createEntryTable } from "./fields.js";
-import { formatCount } from "../rules/format.js";
+import { formatCount, plural } from "../rules/format.js";
+import { mergeText } from "../rules/merge.js";
 
 let serial = 0;
 
 function renderRich(field) {
   const control = createControl({ ...field, required: false });
   control.id = `field-${field.name}-${serial += 1}`;
+  if (field.document) control.dataset.document = "";
   import("./editor.js").then(({ attachEditor }) => attachEditor(control)).catch(console.error);
   return compose("div", "field field-wide", Object.assign(element("label", "", field.label), { htmlFor: control.id }), control);
 }
@@ -80,6 +82,28 @@ export async function attempt(controls, say, pending, failure, call) {
   }
 }
 
+const CONFLICT = "40001";
+const MERGE_TRIES = 3;
+
+export function revisionForm({ field, base = "", save, ...block }) {
+  let current = base;
+  return { ...block, fields: [{ ...field, value: base }], run: async (_, form) => {
+    const control = form.elements[field.name];
+    for (let tries = 1; ; tries += 1) {
+      try {
+        return await save(control.value.trim(), current);
+      } catch (error) {
+        if (error.code !== CONFLICT || tries >= MERGE_TRIES) throw error;
+        const merged = mergeText(current, control.value, error.details, (theirs, yours) => [`**${error.hint}'s version**`, "", ...theirs, "", "**Your version**", "", ...yours]);
+        current = error.details ?? "";
+        control.value = merged.text;
+        control.dispatchEvent(new Event("reload"));
+        if (merged.clashes) throw new Error(`${error.hint} changed ${plural(merged.clashes, "passage")} you also changed. Both versions are now in the editor, marked; keep one of each, then save.`);
+      }
+    }
+  } };
+}
+
 export const removalForm = (noun, place, run, note = `Remove this ${noun} from ${place}? A copy stays in the database.`) => ({ submitLabel: `Remove ${noun}`, note, fields: [], run });
 
 export function renderForm(block) {
@@ -90,7 +114,7 @@ export function renderForm(block) {
   const fields = element("div", "field-grid");
   fields.append(...block.fields.map(renderField));
   if (block.note) form.append(element("p", "form-note", block.note));
-  form.append(fields, submit, message);
+  form.append(fields, compose("div", "form-submit", submit, message));
 
   form.addEventListener("change", () => block.onChange?.(readFormValues(form, block.fields), form));
   form.addEventListener("submit", async (event) => {
@@ -100,7 +124,7 @@ export function renderForm(block) {
     if (missing) return say(`${missing.label} is required.`);
     const long = block.fields.find((field) => field.maxLength && typeof values[field.name] === "string" && values[field.name].length > field.maxLength);
     if (long) return say(`${long.label} is over ${formatCount(long.maxLength)} characters.`);
-    const saved = await attempt([submit], say, "Saving…", "Not saved.", () => block.onSubmit(values));
+    const saved = await attempt([submit], say, "Saving…", "Not saved.", () => block.onSubmit(values, form));
     if (!saved) return;
     say(saved.result ?? "");
     submit.disabled = Boolean(saved.result);

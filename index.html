@@ -60,7 +60,7 @@
         <nav class="markers" data-part="markers" aria-label="NODEs"></nav>
         <span class="stage-code" aria-hidden="true">GATEHOUSE_PROJECTION_02</span>
         <div class="bulletin">
-          <p class="count-line"><b data-part="time"></b><span class="data-label" data-part="date"></span><button type="button" class="ncfo_roster" data-part="roster" data-icon="personnel" title="Field office roster" aria-label="Field office roster"></button><button type="button" class="fullscreen" data-icon="fullscreen" aria-pressed="false" title="Full screen"></button><button type="button" class="disconnect" data-icon="disconnect">Disconnect</button></p>
+          <p class="count-line"><b data-part="time"></b><span class="data-label" data-part="date"></span><button type="button" class="ncfo-roster" data-part="roster" data-icon="personnel" title="Field office roster" aria-label="Field office roster"></button><button type="button" class="fullscreen" data-icon="fullscreen" aria-pressed="false" title="Full screen"></button><button type="button" class="disconnect" data-icon="disconnect">Disconnect</button></p>
           <section data-part="announcements" aria-labelledby="homeAnnouncementsTitle" hidden>
             <div class="stat-row">
               <h2 id="homeAnnouncementsTitle" class="block-heading">ANNOUNCEMENTS</h2>
@@ -482,6 +482,26 @@
             <h3 id="flagLegendTitle" class="block-heading">FLAG KEY</h3>
             <dl class="key-list" data-part="flag-legend"></dl>
           </aside>
+        </div>
+      </section>
+
+      <section data-section="register" hidden aria-labelledby="registerTitle">
+        <div class="section-head">
+          <div class="section-head-title">
+            <h2 id="registerTitle" class="node-title">REGISTER</h2>
+          </div>
+          <p class="intro" data-text="command.register"></p>
+          <dl class="stat-strip" data-part="stats" aria-live="polite"></dl>
+        </div>
+        <div class="filter-bar">
+          <input class="field-search" data-part="search" name="register_search" type="search" autocomplete="off" aria-label="Search the register" placeholder="Search entry, authority, member, or case…" />
+          <label>Show <select class="field-compact" data-part="view" name="register_view" autocomplete="off"></select></label>
+          <button class="button-primary" type="button" data-part="add" hidden>File entry</button>
+        </div>
+        <div class="chip-row" data-part="kinds" role="group" aria-label="Entry kinds"></div>
+        <div class="journal">
+          <div class="rail" data-rail="command-register" data-label="register"><div class="journal-list" data-part="list"></div></div>
+          <article class="panel stack record" data-part="detail" hidden></article>
         </div>
       </section>
 

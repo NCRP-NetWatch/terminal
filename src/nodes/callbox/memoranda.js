@@ -1,11 +1,14 @@
-import { button, codedPick, compose, element, kickerOf, marking, part, readout, tag, writeTo } from "../../ui/dom.js";
+import { actionBar, blockHeading, codedPick, compose, kickerOf, marking, part, readout, sheetHead, tag, writeTo } from "../../ui/dom.js";
 import { createPicker } from "../../ui/navigation.js";
-import { editTabs, notesList } from "../../ui/dialog.js";
+import { editTabs, timeline } from "../../ui/dialog.js";
+import { rail } from "../../ui/rails.js";
 import { removalForm } from "../../ui/forms.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
-import { agentLabel, codedTitle, groupByChoice, noneShown, textMatcher } from "../../rules/format.js";
+import { agentLabel, codedTitle, formatCount, groupByChoice, noneShown, textMatcher } from "../../rules/format.js";
 import { TIP, caseCode, memoCode as codeOf } from "../../rules/cases.js";
-import { renderMarkdown } from "../../ui/markdown.js";
+import { documentBlock, documentSheet } from "../../ui/markdown.js";
+import { documentField } from "../../rules/markdown.js";
+import { entryField } from "../../rules/watchtower.js";
 import { classificationField, reclassifyTab } from "../../ui/classification.js";
 
 const LOADING = "Loading memoranda…";
@@ -33,7 +36,7 @@ export function createMemoranda({ rootEl, dialog, can, getAccess, getCodes, writ
   const fields = (memo, kind) => [
     { name: "subject", label: "Subject", maxLength: 120, value: memo?.subject ?? "", required: true, wide: true },
     ...(memo ? [] : [classificationField(getAccess(), "memos")]),
-    { name: "body", label: kind === TIP ? "Tip" : "Memorandum", type: "textarea", rows: 14, maxLength: 8000, value: memo?.body ?? "", required: true, rich: true }
+    documentField("body", kind === TIP ? "Tip" : "Memorandum", { value: memo?.body ?? "", required: true })
   ];
 
   const save = (memo, kind) => async ({ subject, classification = memo?.classification, body }) => {
@@ -46,7 +49,7 @@ export function createMemoranda({ rootEl, dialog, can, getAccess, getCodes, writ
 
   const memoForm = (memo, kind = memo?.kind ?? MEMO) => {
     const noun = kind === TIP ? "tip" : "memo";
-    return dialog.form({ submitLabel: memo ? `Save ${noun}` : `File ${noun}`, note: `Write the ${noun} in Markdown.`, fields: fields(memo, kind), run: save(memo, kind) });
+    return dialog.form({ submitLabel: memo ? `Save ${noun}` : `File ${noun}`, fields: fields(memo, kind), run: save(memo, kind) });
   };
 
   function openEdit(memo) {
@@ -63,7 +66,7 @@ export function createMemoranda({ rootEl, dialog, can, getAccess, getCodes, writ
       submitLabel: manage ? "Save" : "Send reply",
       fields: [
         ...(manage ? [{ name: "status", label: "Status", type: "select", value: memo.status, options: getCodes().list("memo_status") }] : []),
-        { name: "text", label: "Reply", type: "textarea", rows: 5, maxLength: 1000, required: !manage, rich: true }
+        entryField("Reply", { required: !manage })
       ],
       run: ({ text, status }) => write("callbox_memo_reply", { p_id: memo.id, p_text: text, p_status: status ?? null })
     });
@@ -76,26 +79,23 @@ export function createMemoranda({ rootEl, dialog, can, getAccess, getCodes, writ
   function renderMemo(memo) {
     detailEl.hidden = !memo;
     if (!memo) return;
-    const actions = [button("Reply", () => openReply(memo)), ...(canEdit(memo) ? [button("Edit", () => openEdit(memo))] : [])];
-    const article = element("article", "document-page prose");
-    article.setAttribute("aria-label", memo.subject);
-    article.append(
-      element("h2", "", memo.subject),
-      readout([
-        { term: "Reference", description: memoCode(memo) },
-        { term: "Type", description: tag(kindOf(memo.kind)) },
-        { term: "Status", description: statusTag(memo.status) },
-        ...(memo.case ? [{ term: "NetWatch case", description: codedTitle(memo.case, caseCode(memo.case.id)) }] : []),
-        { term: "Distribution", description: marking(getAccess().classification(memo.classification)) },
-        { term: "From", description: [agentLabel(memo.filer_name), memo.filer_rank].filter(Boolean).join(", ") },
-        { term: "Filed", description: getWorldDateLabel(memo.created_at) }
-      ]),
-      element("hr"),
-      renderMarkdown(memo.body),
-      element("h3", "", "Replies"),
-      notesList(memo.notes.map(replyNote), "No replies recorded.")
+    detailEl.replaceChildren(
+      sheetHead(`${memoCode(memo)} // ${kindOf(memo.kind).label}`, memo.subject, compose("div", "tag-list", statusTag(memo.status), marking(getAccess().classification(memo.classification)))),
+      ...actionBar(canEdit(memo) ? [["Edit", () => openEdit(memo)]] : []),
+      documentSheet(
+        rail("memo-record", "memo details", "stack case-rail",
+          blockHeading("MEMO"),
+          readout([
+            { term: "Type", description: tag(kindOf(memo.kind)) },
+            ...(memo.case ? [{ term: "NetWatch case", description: codedTitle(memo.case, caseCode(memo.case.id)) }] : []),
+            { term: "From", description: [agentLabel(memo.filer_name), memo.filer_rank].filter(Boolean).join(", ") },
+            { term: "Filed", description: getWorldDateLabel(memo.created_at) }
+          ], "readout readout-stack")
+        ),
+        [documentBlock({ label: "MEMORANDUM", title: memo.subject, text: memo.body })],
+        [blockHeading(`REPLIES (${formatCount(memo.notes.length)})`, ["Reply", () => openReply(memo)]), timeline(memo.notes.map(replyNote), "No replies recorded.")]
+      )
     );
-    detailEl.replaceChildren(compose("div", "document-toolbar", ...actions), article);
   }
 
   const memoEntry = (memo) => codedPick({ title: memo.subject, detail: [memo.kind === TIP && kindOf(memo.kind).label, agentLabel(memo.filer_name), getWorldDateLabel(memo.created_at)].filter(Boolean).join(" · "), code: memoCode(memo), tone: statusOf(memo.status).tone });

@@ -21,7 +21,7 @@ const SECTIONS = [
 ];
 const BUDGET_READERS = SECTIONS.find((section) => section.id === "budget").capability;
 
-export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, dialog, activeNodeNames, getSupabaseClient, rpc, getAccess, can, clearance, text, peer, ensure, open, lists }) {
+export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, dialog, activeNodeNames, getSupabaseClient, rpc, getAccess, can, clearance, text, peer, ensure, open, lists, documents }) {
   const sections = sectionsOf(viewEl);
   const budgetEl = sections.budget;
   const fundsEl = part(budgetEl, "funds");
@@ -42,7 +42,7 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
   const datafort = createDatafort({ rootEl: sections.datafort, rpc, can, peer, ensure });
   const openCase = async (id) => { await ensure("watchtower"); peer("watchtower").intel.openCase(id); };
   const register = createRegister({ rootEl: sections.register, dialog, rpc, can, text, getAccess, openCase });
-  const collator = createCollator({ rootEl: sections.collator, navEl: subnodeNavEl, dialog, getSupabaseClient, rpc, getAccess, can, clearance, text, peer, ensure, open, lists });
+  const collator = createCollator({ rootEl: sections.collator, navEl: subnodeNavEl, dialog, rpc, getAccess, can, clearance, text, peer, ensure, open, lists, documents });
   const inners = { callbox, collator };
   const hideInners = () => Object.values(inners).forEach((controller) => controller.hide());
   const switcher = createSectionSwitcher({

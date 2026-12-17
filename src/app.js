@@ -6,7 +6,8 @@ import { createHome } from "./home.js";
 import { createRoster } from "./roster.js";
 import { createDialog } from "./ui/dialog.js";
 import { part, writeTo } from "./ui/dom.js";
-import { renderNavButtons } from "./ui/navigation.js";
+import { installPlacement, renderNavButtons } from "./ui/navigation.js";
+import { createDocumentFeed, createPlacedDocuments } from "./nodes/academy/documents.js";
 import { installIntros, installTips } from "./ui/tips.js";
 import { installRails } from "./ui/rails.js";
 import { createLists } from "./ui/lists.js";
@@ -62,8 +63,11 @@ const rpc = (name, args) => {
 };
 const dialog = createDialog($("dialog"));
 const lists = createLists({ dialog, rpc, getAccess: () => access, reload: (list) => reloaded(() => reloadAfterChange(list)) });
+const documents = createDocumentFeed(() => supabaseClient);
+installPlacement((rootEl) => createPlacedDocuments({ rootEl, template: $("placedDocuments"), dialog, feed: documents, rpc, getAccess: () => access }));
 const nodeContext = {
   lists,
+  documents,
   subNavEl,
   subnodeNavEl,
   dialog,
@@ -135,6 +139,7 @@ function clearTerminalData() {
   reads.clear();
   loadedAt.clear();
   loading.clear();
+  documents.reset();
   homeViewEl.hidden = true;
   hideNodes();
   for (const { controller } of Object.values(nodes)) controller.reset();
@@ -189,7 +194,7 @@ async function loadHomeNode(nodeId) {
 
 function loadData(id, controller = nodes[id].controller) {
   if (loading.has(id)) return loading.get(id);
-  const request = controller.load().then(() => {
+  const request = Promise.all([controller.load(), nodes[id] && access.can("documents.view") && documents.load()]).then(() => {
     if (loading.get(id) === request) loadedAt.set(id, Date.now());
   }).finally(() => {
     if (loading.get(id) === request) loading.delete(id);

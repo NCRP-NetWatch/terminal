@@ -64,10 +64,18 @@ export function createPicker({ keyOf, onPick }) {
   return { select: (key) => { selected = key; }, draw, drawTable, drawList };
 }
 
+let placement = () => undefined;
+export const installPlacement = (provider) => { placement = provider; };
+
 export function createSectionSwitcher({ sections, items, can, clearance, getCount = () => 0, onShow }) {
   let active;
+  const rootEl = Object.values(sections)[0].parentElement;
+  const placed = sections.documents ? undefined : placement(rootEl);
+  if (placed) sections.documents = placed.el;
+  const own = items.filter((item) => !item.node);
+  const listed = () => placed?.placed() ? [...own, placed.item, ...items.filter((item) => item.node)] : items;
   const held = (item) => [item.capability].flat().filter(can);
-  const available = () => items.filter((item) => held(item).length);
+  const available = () => listed().filter((item) => held(item).length);
 
   function select(id) {
     const options = available();
@@ -75,6 +83,7 @@ export function createSectionSwitcher({ sections, items, can, clearance, getCoun
     active = item?.id;
     showOnly(sections, active);
     if (item && !item.node) classify(sections[active], strictest(held(item).map(clearance)));
+    if (placed) active === "documents" ? placed.show() : placed.hide();
     onShow(active);
   }
 
@@ -91,6 +100,7 @@ export function createSectionSwitcher({ sections, items, can, clearance, getCoun
     pending: () => available().map(({ id }) => ({ id, count: getCount(id) })).filter(({ count }) => count),
     reset() {
       active = undefined;
+      placed?.reset();
       showOnly(sections);
     }
   };

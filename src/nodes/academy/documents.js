@@ -13,19 +13,43 @@ import { classificationField, reclassifyForm } from "../../ui/classification.js"
 const LOADING = "Loading documents…";
 const updatedLabel = (doc) => `Updated ${getWorldDateLabel(doc.updated_at)}`;
 
-export function createDocumentsSection({ rootEl, dialog, getSupabaseClient, rpc, canManage, getAccess, letters = false, place = "ACADEMY", agreements = () => [], onLoad = () => {}, onRead = () => {}, listed = () => true }) {
+export function createDocumentFeed(getSupabaseClient) {
+  const listeners = new Set();
+  let rows = [];
+  let loadId = 0;
+  let editor;
+  return {
+    listen: (listener) => listeners.add(listener),
+    rows: () => rows,
+    edit: (doc) => editor?.(doc),
+    setEditor: (open) => { editor = open; },
+    async load() {
+      const id = ++loadId;
+      const data = await unwrap(getSupabaseClient().from("schoolhouse_documents").select("id, title, description, body, classification, letterhead, agreement_id, places, created_at, updated_at").order("title", { ascending: true }));
+      if (id !== loadId) return;
+      rows = data;
+      listeners.forEach((listener) => listener(rows));
+    },
+    reset() {
+      loadId += 1;
+      rows = [];
+    }
+  };
+}
+
+export function createDocumentsSection({ rootEl, dialog, feed, rpc, canManage, getAccess, letters = false, place = "ACADEMY", places = [], agreements = () => [], onLoad = () => {}, listed = () => true }) {
   const contentEl = part(rootEl, "documents");
   let documents = [];
   let notice = LOADING;
   let openId;
   let composing = false;
   let draft = {};
-  let loadId = 0;
 
   const type = letters ? "letters" : "documents";
   const kicker = kickerOf(rootEl);
   const markOf = (doc) => getAccess().classification(doc.classification);
   const indexButton = () => button("← DOCUMENT INDEX", showCatalog);
+  const placesOf = (doc) => places.length && !doc.letterhead && (places.filter((option) => doc.places?.includes(option.value)).map((option) => option.label).join(", ") || "Unassigned");
   const ownLetterhead = ({ agentName, rank, rankKey } = getAccess()) => ({ agent_name: agentName, rank, rank_key: rankKey });
   const canWrite = () => getAccess().can("letters.write");
   const canEdit = (doc) => canManage() || (canWrite() && doc.letterhead?.user_id === getAccess().userId);
@@ -41,7 +65,7 @@ export function createDocumentsSection({ rootEl, dialog, getSupabaseClient, rpc,
   function indexEntry(doc) {
     const from = doc.letterhead ? `From ${doc.letterhead.rank} ${doc.letterhead.agent_name}` : doc.description;
     const node = button("", () => openDocument(doc), "pick");
-    node.append(...[compose("span", "pick-name", element("strong", "", doc.title), element("span", "data-label", [from, doc.agreement_id && agreementCode(doc.agreement_id), updatedLabel(doc)].filter(Boolean).join(" · "))), markOf(doc) && marking(markOf(doc)), element("span", "pick-code", `[${recordCode(letters ? "LTR" : "DOC", doc.id)}]`)].filter(Boolean));
+    node.append(...[compose("span", "pick-name", element("strong", "", doc.title), element("span", "data-label", [from, doc.agreement_id && agreementCode(doc.agreement_id), placesOf(doc), updatedLabel(doc)].filter(Boolean).join(" · "))), markOf(doc) && marking(markOf(doc)), element("span", "pick-code", `[${recordCode(letters ? "LTR" : "DOC", doc.id)}]`)].filter(Boolean));
     return node;
   }
 
@@ -55,7 +79,7 @@ export function createDocumentsSection({ rootEl, dialog, getSupabaseClient, rpc,
     contentEl.replaceChildren(...tools, catalog);
   }
 
-  const write = writer(rpc, load);
+  const write = writer(rpc, feed.load);
 
   async function change(name, args, id) {
     let saved;
@@ -125,6 +149,7 @@ export function createDocumentsSection({ rootEl, dialog, getSupabaseClient, rpc,
     contentEl.replaceChildren(compose("div", "document-toolbar", indexButton()), compose("div", "split-layout badge-layout", previewEl, editor));
   }
 
+  const openAssign = (doc) => openForm(doc.title, { submitLabel: "Save assignments", note: "Each place shows this one document. A place with no readable documents hides its DOCUMENTS tab.", fields: [{ name: "places", label: "Shown in", type: "checkboxes", value: doc.places ?? [], options: places }], run: (values) => change("document_assign", { p_id: doc.id, p_places: values.places, p_seen: doc.updated_at }, doc.id) });
   const openReclassify = (doc) => openForm(doc.title, reclassifyForm(getAccess(), type, doc, (args) => change("reclassify", args, doc.id)));
   const openRemove = (doc) => openForm(doc.title, removalForm(letters ? "letter" : "document", place, () => change("schoolhouse_document_remove", { p_id: doc.id, p_seen: doc.updated_at })));
 
@@ -143,7 +168,7 @@ export function createDocumentsSection({ rootEl, dialog, getSupabaseClient, rpc,
     openId = doc.id;
     if (!doc.letterhead) classify(rootEl, markOf(doc));
     const toolbar = element("div", "document-toolbar");
-    toolbar.append(indexButton(), doc.letterhead ? letterDownload(doc) : markdownDownload(doc.body, slugOf(doc.title) || "document"), ...(canEdit(doc) ? [button("Edit", () => openEditor(doc)), button("Reclassify", () => openReclassify(doc)), button("Remove", () => openRemove(doc))] : []), element("span", "data-label", updatedLabel(doc)));
+    toolbar.append(indexButton(), doc.letterhead ? letterDownload(doc) : markdownDownload(doc.body, slugOf(doc.title) || "document"), ...(canEdit(doc) ? [button("Edit", () => openEditor(doc)), placesOf(doc) && button("Assign", () => openAssign(doc)), button("Reclassify", () => openReclassify(doc)), button("Remove", () => openRemove(doc))].filter(Boolean) : []), element("span", "data-label", updatedLabel(doc)));
 
     const article = doc.letterhead ? element("article", "document-letter") : documentPage(doc.body, doc.title);
     if (doc.letterhead) {
@@ -156,13 +181,9 @@ export function createDocumentsSection({ rootEl, dialog, getSupabaseClient, rpc,
 
   const openDocument = (doc) => drawDocument(doc).scrollIntoView({ block: "start" });
 
-  async function load() {
-    const id = ++loadId;
-    const data = await unwrap(getSupabaseClient().from("schoolhouse_documents").select("id, title, description, body, classification, letterhead, agreement_id, created_at, updated_at").order("title", { ascending: true }));
-    const read = data.filter((doc) => Boolean(doc.letterhead) === letters);
-    if (id === loadId) onRead(read);
-    const own = read.filter(listed);
-    if (id !== loadId || (!notice && JSON.stringify(own) === JSON.stringify(documents))) return;
+  feed.listen((data) => {
+    const own = data.filter((doc) => Boolean(doc.letterhead) === letters && listed(doc));
+    if (!notice && JSON.stringify(own) === JSON.stringify(documents)) return;
     documents = own;
     onLoad(documents, Boolean(notice));
     notice = "";
@@ -170,12 +191,11 @@ export function createDocumentsSection({ rootEl, dialog, getSupabaseClient, rpc,
     const doc = documents.find((entry) => entry.id === openId);
     if (doc) drawDocument(doc);
     else showCatalog();
-  }
+  });
 
   return {
-    load,
+    count: () => documents.length,
     reset() {
-      loadId += 1;
       documents = [];
       draft = {};
       notice = LOADING;
@@ -191,4 +211,12 @@ export function createDocumentsSection({ rootEl, dialog, getSupabaseClient, rpc,
     edit: (doc) => openEditor(doc),
     hide: closeDocument
   };
+}
+
+export function createPlacedDocuments({ rootEl, template, ...context }) {
+  const place = rootEl.id.replace(/View$/, "");
+  const sectionEl = template.content.firstElementChild.cloneNode(true);
+  rootEl.append(sectionEl);
+  const section = createDocumentsSection({ ...context, rootEl: sectionEl, canManage: () => false, listed: (doc) => doc.places?.includes(place) });
+  return { ...section, el: sectionEl, item: { id: "documents", icon: "documents", label: "DOCUMENTS", capability: "documents.view" }, placed: () => section.count() > 0 };
 }

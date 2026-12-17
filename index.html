@@ -380,14 +380,6 @@
         </div>
         <div data-part="manual"></div>
       </section>
-      <section data-section="documents" hidden aria-labelledby="documentsTitle">
-        <div class="section-head">
-          <div class="section-head-title">
-            <h2 id="documentsTitle" class="node-title">DOCUMENTS</h2>
-          </div>
-        </div>
-        <div data-part="documents"></div>
-      </section>
       <section data-section="instruction" hidden aria-labelledby="instructionTitle">
         <div class="section-head">
           <div class="section-head-title">
@@ -398,6 +390,16 @@
         <ol class="syllabus" data-part="topics"></ol>
       </section>
     </section>
+    <template id="placedDocuments">
+      <section data-section="documents" hidden aria-label="Documents">
+        <div class="section-head">
+          <div class="section-head-title">
+            <h2 class="node-title">DOCUMENTS</h2>
+          </div>
+        </div>
+        <div data-part="documents"></div>
+      </section>
+    </template>
 
     <section id="bridewellView" hidden>
       <h1 class="node-title"></h1>
@@ -728,6 +730,14 @@
             <div class="rail" data-rail="agreement-register" data-label="register"><div class="journal-list" data-part="list"></div></div>
             <article class="panel stack record" data-part="detail" hidden></article>
           </div>
+        </section>
+        <section data-section="documents" hidden aria-labelledby="collatorDocumentsTitle">
+          <div class="section-head">
+            <div class="section-head-title">
+              <h2 id="collatorDocumentsTitle" class="node-title">DOCUMENTS</h2>
+            </div>
+          </div>
+          <div data-part="documents"></div>
         </section>
         <section data-section="correspondence" hidden aria-labelledby="correspondenceTitle">
           <div class="section-head">

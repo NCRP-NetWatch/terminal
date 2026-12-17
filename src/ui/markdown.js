@@ -65,5 +65,15 @@ export function documentPage(source, label, empty = "", framed = true) {
   return page;
 }
 
+export function markdownDownload(source, name) {
+  const link = Object.assign(element("a", "document-download", "DOWNLOAD DOCUMENT"), { download: `${name}.md`, href: "#" });
+  link.dataset.icon = "download";
+  link.addEventListener("click", () => {
+    link.href = URL.createObjectURL(new Blob([source], { type: "text/markdown;charset=utf-8" }));
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  });
+  return link;
+}
+
 export const documentBlock = ({ label, title = label, text, empty, stamp, actions = [], framed }) => compose("section", "document-block", blockHeading(label, ...actions), documentPage(text, title, empty, framed), stamp && element("p", "data-label document-stamp", stamp));
 export const documentSheet = (railEl, main, side = []) => compose("div", "case-sheet document-sheet", railEl, compose("div", "stack document-main", ...main), side.some(Boolean) && compose("div", "stack document-side", ...side));

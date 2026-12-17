@@ -142,7 +142,7 @@ a { color: var(--blue-hi); }
 
 .panel, .filter-bar, .node-card, .stage, .document-page, .notes-region-main > .notes-block[data-type="facts"] { --edge: var(--line); --notch: var(--notch-lg); border: 1px solid var(--edge); border-top: 2px solid var(--blue-dim); background: var(--inset-fill); }
 .panel, .notes-region-main > .notes-block[data-type="facts"] { padding: var(--sp-3); }
-:is(.panel, .filter-bar, .document-page, .notes-region-main > .notes-block[data-type="facts"])::before { position: absolute; top: -2px; left: var(--corner-x, -1px); width: var(--corner-w, var(--sp-3)); height: var(--corner-h, var(--sp-3)); background: var(--corner, linear-gradient(var(--blue), var(--blue)) top / 100% 2px no-repeat, linear-gradient(var(--blue), var(--blue)) left / 2px 100% no-repeat); clip-path: var(--corner-clip, none); transform: var(--corner-skew, none); pointer-events: none; content: ""; }
+:is(.panel, .filter-bar, .document-page, .notes-region-main > .notes-block[data-type="facts"])::before { position: absolute; top: -2px; left: -1px; width: var(--sp-3); height: var(--sp-3); background: linear-gradient(var(--blue), var(--blue)) top / 100% 2px no-repeat, linear-gradient(var(--blue), var(--blue)) left / 2px 100% no-repeat; pointer-events: none; content: ""; }
 
 :is(.panel, .filter-bar, .node-card, .stage, .group-head, .tag, .document-page, .stat-strip, .notes-region-main > .notes-block[data-type="facts"], .document-download, button:not(.link-button, .notes-tab, :is(.node-nav, .sub-nav) > button)) { position: relative; clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--notch)), calc(100% - var(--notch)) 100%, 0 100%); &::after { position: absolute; right: -1px; bottom: -1px; width: var(--notch); height: var(--notch); pointer-events: none; content: ""; background: linear-gradient(to bottom right, transparent calc(50% - 1.2px), var(--edge) 0 50%, transparent 0); } }
 
@@ -150,7 +150,7 @@ a { color: var(--blue-hi); }
 .kicker { font-family: var(--font-deco); font-size: var(--type-micro); letter-spacing: var(--track-wide); }
 
 .block-heading { display: flex; align-items: center; gap: var(--sp-2); margin-bottom: var(--sp-2); }
-.block-heading::after { flex: 1 1 var(--accent-len); height: 5px; background: var(--rule-end, var(--ticks) right center / 25px 5px no-repeat), var(--rule-line, linear-gradient(var(--rule), var(--rule)) left center / calc(100% - 29px) 1px no-repeat); content: ""; }
+.block-heading::after { flex: 1 1 var(--accent-len); height: 5px; background: var(--rule-end, var(--ticks) right center / 25px 5px no-repeat), linear-gradient(var(--rule), var(--rule)) left center / calc(100% - var(--rule-inset, 29px)) 1px no-repeat; content: ""; }
 
 .node-title, .credential h1, .auth-panel h1, .notes-heading h2 { margin: 0; color: var(--blue-hi); font-size: var(--type-title); letter-spacing: var(--track-tight); line-height: var(--lh-display); overflow-wrap: anywhere; text-transform: uppercase; }
 .notes-dialog-dossier .notes-heading h2 { font-size: var(--type-hero); }
@@ -488,7 +488,6 @@ td textarea { min-height: calc(var(--control-h) + var(--sp-3)); }
 :where(#terminalApp > section, [data-subnode])::after { position: absolute; inset: 0; z-index: -1; pointer-events: none; content: ""; }
 [data-subnode]::after { inset: calc(-1 * var(--panel-pad)); }
 #terminalApp > section:has(> [data-subnode]:not([hidden]))::after { content: none; }
-:where([data-section]:not([data-subnode]))::after { position: fixed; right: 3vw; bottom: 5vh; z-index: -1; width: clamp(200px, 20vw, 340px); aspect-ratio: 1; background: var(--blue); mask: center / contain no-repeat; opacity: .05; pointer-events: none; }
 :root[data-idle] :is(#terminalApp > section, [data-subnode])::after { animation-play-state: paused; }
 
 .change-list .data-label { margin-left: var(--sp-2); }

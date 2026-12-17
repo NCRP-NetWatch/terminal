@@ -1,4 +1,5 @@
 import { button, element } from "./dom.js";
+import { linkRefs } from "./refs.js";
 
 const GAP = 6;
 
@@ -34,11 +35,14 @@ export function installTips(root = document) {
   addEventListener("scroll", hide, true);
 }
 
-export function installIntros(root = document) {
+export function installIntros(root = document, { refs = () => false } = {}) {
   const toggles = new Map();
-  const fit = (intro) => { toggles.get(intro).hidden = !intro.hasAttribute("data-open") && intro.scrollHeight <= intro.clientHeight + 1; };
+  const fit = (intro) => {
+    if (refs()) linkRefs(intro);
+    toggles.get(intro).hidden = !intro.hasAttribute("data-open") && intro.scrollHeight <= intro.clientHeight + 1;
+  };
   const resized = new ResizeObserver((entries) => entries.forEach(({ target }) => fit(target)));
-  const edited = new MutationObserver((records) => records.forEach(({ target }) => fit(target.closest?.(".intro") ?? target.parentElement)));
+  const edited = new MutationObserver((records) => new Set(records.map(({ target }) => target.closest?.(".intro") ?? target.parentElement?.closest(".intro")).filter(Boolean)).forEach(fit));
   for (const intro of root.querySelectorAll(".section-head > .intro")) {
     const toggle = button("More", () => {
       const open = intro.toggleAttribute("data-open");

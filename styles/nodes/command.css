@@ -1,5 +1,5 @@
-#commandView { --corner-w: 15px; --corner-h: 15px; --corner: linear-gradient(var(--blue), var(--blue)) top / 100% 2px no-repeat, linear-gradient(var(--blue), var(--blue)) left / 2px 100% no-repeat, linear-gradient(var(--blue-dim), var(--blue-dim)) 5px 5px / 10px 1px no-repeat, linear-gradient(var(--blue-dim), var(--blue-dim)) 5px 5px / 1px 10px no-repeat; --mark-w: 7px; --mark: linear-gradient(90deg, var(--blue) 0 3px, transparent 0 5px, var(--blue-dim) 0); --head-rule: 3px double var(--line); --rule-end: linear-gradient(var(--blue), var(--blue)) right top / 25px 1px no-repeat, linear-gradient(var(--blue), var(--blue)) right bottom / 25px 1px no-repeat; --rule-line: linear-gradient(var(--rule), var(--rule)) left top / calc(100% - 29px) 1px no-repeat, linear-gradient(var(--rule), var(--rule)) left bottom / calc(100% - 29px) 1px no-repeat; }
-#commandView > [data-section]:not([data-subnode])::after { mask-image: url("../../assets/icons/command.svg"); content: ""; }
+#commandView { --mark-w: 7px; --mark: linear-gradient(90deg, var(--blue) 0 3px, transparent 0 5px, var(--blue-dim) 0); }
+#commandView > [data-section]:not([data-subnode]) { --head-rule: 3px double var(--line); }
 
 .term-band { --edge: var(--tone, var(--line)); display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--sp-4); padding: var(--sp-2) var(--sp-3); border-left: 3px solid var(--edge); background: linear-gradient(90deg, var(--tone-tint, var(--tint)), transparent 70%); }
 .term-end { display: grid; gap: 2px; margin: 0; }

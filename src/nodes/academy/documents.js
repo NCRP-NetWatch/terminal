@@ -4,7 +4,7 @@ import { unwrap, writer } from "../../db.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
 import { NONE, asOptions, plural, recordCode, slugOf } from "../../rules/format.js";
 import { agreementCode } from "../../rules/collator.js";
-import { documentPage } from "../../ui/markdown.js";
+import { documentPage, markdownDownload } from "../../ui/markdown.js";
 import { documentField } from "../../rules/markdown.js";
 import { LETTER_TEXT, letterFonts, renderLetter } from "../collator/letterhead.js";
 import { downloadPng } from "../../badges/export.js";
@@ -13,14 +13,13 @@ import { classificationField, reclassifyForm } from "../../ui/classification.js"
 const LOADING = "Loading documents…";
 const updatedLabel = (doc) => `Updated ${getWorldDateLabel(doc.updated_at)}`;
 
-export function createDocumentsSection({ rootEl, dialog, getSupabaseClient, rpc, canManage, getAccess, letters = false, place = "ACADEMY", agreements = () => [], onLoad = () => {} }) {
+export function createDocumentsSection({ rootEl, dialog, getSupabaseClient, rpc, canManage, getAccess, letters = false, place = "ACADEMY", agreements = () => [], onLoad = () => {}, onRead = () => {}, listed = () => true }) {
   const contentEl = part(rootEl, "documents");
   let documents = [];
   let notice = LOADING;
   let openId;
   let composing = false;
   let draft = {};
-  let activeDownloadUrl;
   let loadId = 0;
 
   const type = letters ? "letters" : "documents";
@@ -35,8 +34,6 @@ export function createDocumentsSection({ rootEl, dialog, getSupabaseClient, rpc,
 
   function closeDocument() {
     classify(rootEl, null);
-    if (activeDownloadUrl) URL.revokeObjectURL(activeDownloadUrl);
-    activeDownloadUrl = undefined;
     openId = undefined;
     composing = false;
   }
@@ -141,21 +138,12 @@ export function createDocumentsSection({ rootEl, dialog, getSupabaseClient, rpc,
     return download;
   }
 
-  function documentDownload(doc) {
-    activeDownloadUrl = URL.createObjectURL(new Blob([doc.body], { type: "text/markdown;charset=utf-8" }));
-    const download = element("a", "document-download", "DOWNLOAD DOCUMENT");
-    download.dataset.icon = "download";
-    download.download = `${slugOf(doc.title) || "document"}.md`;
-    download.href = activeDownloadUrl;
-    return download;
-  }
-
   function drawDocument(doc) {
     closeDocument();
     openId = doc.id;
     if (!doc.letterhead) classify(rootEl, markOf(doc));
     const toolbar = element("div", "document-toolbar");
-    toolbar.append(indexButton(), doc.letterhead ? letterDownload(doc) : documentDownload(doc), ...(canEdit(doc) ? [button("Edit", () => openEditor(doc)), button("Reclassify", () => openReclassify(doc)), button("Remove", () => openRemove(doc))] : []), element("span", "data-label", updatedLabel(doc)));
+    toolbar.append(indexButton(), doc.letterhead ? letterDownload(doc) : markdownDownload(doc.body, slugOf(doc.title) || "document"), ...(canEdit(doc) ? [button("Edit", () => openEditor(doc)), button("Reclassify", () => openReclassify(doc)), button("Remove", () => openRemove(doc))] : []), element("span", "data-label", updatedLabel(doc)));
 
     const article = doc.letterhead ? element("article", "document-letter") : documentPage(doc.body, doc.title);
     if (doc.letterhead) {
@@ -171,7 +159,9 @@ export function createDocumentsSection({ rootEl, dialog, getSupabaseClient, rpc,
   async function load() {
     const id = ++loadId;
     const data = await unwrap(getSupabaseClient().from("schoolhouse_documents").select("id, title, description, body, classification, letterhead, agreement_id, created_at, updated_at").order("title", { ascending: true }));
-    const own = data.filter((doc) => Boolean(doc.letterhead) === letters);
+    const read = data.filter((doc) => Boolean(doc.letterhead) === letters);
+    if (id === loadId) onRead(read);
+    const own = read.filter(listed);
     if (id !== loadId || (!notice && JSON.stringify(own) === JSON.stringify(documents))) return;
     documents = own;
     onLoad(documents, Boolean(notice));
@@ -198,6 +188,7 @@ export function createDocumentsSection({ rootEl, dialog, getSupabaseClient, rpc,
     show: showCatalog,
     open: (id) => { const doc = documents.find((entry) => entry.id === id); if (doc) openDocument(doc); },
     compose: (preset) => openComposer(null, preset),
+    edit: (doc) => openEditor(doc),
     hide: closeDocument
   };
 }

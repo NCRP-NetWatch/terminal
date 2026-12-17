@@ -1,5 +1,4 @@
-.wellhouse { --corner-w: 16px; --corner-h: 16px; --corner: linear-gradient(var(--blue), var(--blue)) top / 100% 2px no-repeat, linear-gradient(var(--blue), var(--danger)) left / 2px 100% no-repeat; --depth: 1; --mark-w: 3px; --mark: linear-gradient(var(--blue), var(--danger)); --rule-end: repeating-linear-gradient(90deg, var(--danger) 0 1px, transparent 0 4px) right center / 25px 5px no-repeat; --head-rule: 1px solid color-mix(in srgb, var(--danger) 26%, var(--black)); }
-#wellhouseView > [data-section]::after { mask-image: url("../../assets/icons/wellhouse.svg"); content: ""; }
+.wellhouse { --depth: 1; --mark-w: 3px; --mark: linear-gradient(var(--blue), var(--danger)); --rule-end: repeating-linear-gradient(90deg, var(--danger) 0 1px, transparent 0 4px) right center / 25px 5px no-repeat; --head-rule: 1px solid color-mix(in srgb, var(--danger) 26%, var(--black)); }
 .wellhouse:has(> [data-depth="2"]:not([hidden])) { --depth: 2; }
 .wellhouse:has(> [data-depth="3"]:not([hidden])) { --depth: 3; }
 .wellhouse:has(> [data-depth="4"]:not([hidden])) { --depth: 4; }

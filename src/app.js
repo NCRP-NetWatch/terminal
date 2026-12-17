@@ -361,7 +361,15 @@ function toggleFullscreen() {
   (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch((error) => console.error("Could not toggle full screen", error));
 }
 
-const markIdle = () => document.documentElement.toggleAttribute("data-idle", document.hidden || !document.hasFocus());
+const canReadSop = () => access.nodes.some((node) => node.id === "academy") && access.can("documents.view");
+
+async function openSop(code) {
+  if (!canReadSop()) return;
+  await renderNode("academy", "sop");
+  if (activeNodeId === "academy") nodes.academy.controller.reveal(code);
+}
+
+const markIdle =() => document.documentElement.toggleAttribute("data-idle", document.hidden || !document.hasFocus());
 
 async function init() {
   for (const type of ["focus", "blur"]) window.addEventListener(type, markIdle);
@@ -371,7 +379,8 @@ async function init() {
 
   supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
   installTips();
-  installIntros();
+  installIntros(document, { refs: canReadSop });
+  document.addEventListener("sop-ref", (event) => void openSop(event.detail));
   installRails();
   signInBtn.addEventListener("click", () => void signInWithDiscord());
   for (const signOutButton of [authSignOutBtn, ...terminalAppEl.querySelectorAll(".disconnect")]) signOutButton.addEventListener("click", () => void signOut());

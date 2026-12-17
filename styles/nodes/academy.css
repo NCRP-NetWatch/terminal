@@ -31,11 +31,11 @@
 .sop-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); padding-top: var(--sp-3); border-top: 1px solid var(--rule); }
 .sop-tools > .data-label { flex-basis: 100%; }
 
-.sop-manual { max-width: 78ch; padding-bottom: 40vh; }
+.sop-manual { --flow-gap: 1em; min-width: 0; padding-bottom: 40vh; font-size: var(--type-lead); }
 .sop-manual :is(th, td) { overflow-wrap: normal; word-break: normal; }
 .sop-manual :is(.sop-cover, .sop-part, .sop-section) > * { margin-block: 0; }
 .sop-manual :is(.sop-cover, .sop-part, .sop-section) > * + * { margin-top: var(--flow-gap); }
-.sop-cover { display: grid; padding: var(--sp-5); border: 1px solid var(--line); border-top: 2px solid var(--blue); background: var(--inset-fill); }
+.sop-cover { display: grid; padding-bottom: var(--sp-5); border-bottom: 1px solid var(--line); }
 .sop-cover > [data-level="1"] { padding: 0; background: none; color: var(--blue-hi); font: 800 var(--type-title)/1.15 var(--font-deco); letter-spacing: var(--track-wide); text-transform: uppercase; }
 .sop-cover > [data-level]:not([data-level="1"]) { margin-top: var(--sp-4); color: var(--blue); font: 700 var(--type-micro)/1.4 var(--font-deco); letter-spacing: var(--track-wide); text-transform: uppercase; }
 .sop-manual > .sop-part { margin-top: calc(2 * var(--sp-6)); }
@@ -59,5 +59,5 @@
 @media print {
   .sop { display: block; }
   .sop-rail { display: none; }
-  .sop-manual { max-width: none; padding: 0; }
+  .sop-manual { padding: 0; }
 }

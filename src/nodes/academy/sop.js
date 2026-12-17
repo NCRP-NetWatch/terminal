@@ -182,7 +182,7 @@ export function createSop({ rootEl, getAccess, canManage, onEdit, openNode }) {
       return [link, ...children];
     }));
     toc.setAttribute("aria-label", "Contents");
-    const article = compose("article", "prose document sop-manual", cover.length && compose("header", "sop-cover", ...cover), ...entries.filter((entry) => entry.el.dataset.part).map((entry) => entry.el));
+    const article = compose("article", "prose sop-manual", cover.length && compose("header", "sop-cover", ...cover), ...entries.filter((entry) => entry.el.dataset.part).map((entry) => entry.el));
     article.setAttribute("aria-label", doc.title);
     const known = new Set(entries.map((entry) => entry.code));
     linkRefs(article, (label, code) => known.has(code) ? sopButton(label, code, () => reveal(code)) : label, CODE);

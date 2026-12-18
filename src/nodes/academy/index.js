@@ -1,5 +1,7 @@
 import { createSectionSwitcher } from "../../ui/navigation.js";
-import { element, part, sectionsOf } from "../../ui/dom.js";
+import { compose, element, part, sectionsOf } from "../../ui/dom.js";
+import { prose } from "../../ui/markdown.js";
+import { linkRefs } from "../../ui/refs.js";
 import { SOP_ID, createSop } from "./sop.js";
 
 const SECTIONS = [
@@ -20,7 +22,13 @@ export function createAcademyNode({ viewEl, subNavEl, getAccess, can, clearance,
       if (id === "sop") sop.show();
     }
   });
-  const showTopics = () => part(sections.instruction, "topics").replaceChildren(...text("academy.instruction.topics").split("\n").filter(Boolean).map((topic) => element("li", "note-title", topic)));
+  const modulesOf = (source) => source.includes("## ") ? source.split(/^## /m).filter((chunk) => chunk.trim()).map((chunk) => chunk.split("\n")) : source.split("\n").filter(Boolean).map((title) => [title]);
+  const moduleItem = ([title, ...body]) => compose("li", "", compose("div", "stack", element("strong", "note-title", title.trim()), body.join("\n").trim() && prose(body.join("\n").trim())));
+  function showTopics() {
+    const listEl = part(sections.instruction, "topics");
+    listEl.replaceChildren(...modulesOf(text("academy.instruction.topics")).map(moduleItem));
+    if (can("documents.view")) linkRefs(listEl);
+  }
 
   return {
     load: async () => showTopics(),

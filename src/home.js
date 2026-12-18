@@ -15,6 +15,7 @@ export function createHome({ viewEl, getAccess, getController, openNode, loadNod
   const markers = new Map();
   const notices = new Map();
   const resized = new ResizeObserver(alignProjection);
+  let projectionFrame;
   const write = (name, text) => { part(viewEl, name).textContent = text; };
 
   function tick() {
@@ -35,7 +36,7 @@ export function createHome({ viewEl, getAccess, getController, openNode, loadNod
     const badge = await loadOwnBadge(access);
     if (!badge || access !== getAccess()) return;
     badgeEl.innerHTML = badge.svgText;
-    badgeEl.setAttribute("aria-label", `${access.rank} badge for ${titled(access)}`);
+    badgeEl.setAttribute("aria-label", `${access.rank} badge for ${titled(access)}${access.badgeNodes.length ? " · " + access.badgeNodes.join(", ").toUpperCase() : ""}`);
     badgeEl.hidden = false;
   }
 
@@ -78,7 +79,8 @@ export function createHome({ viewEl, getAccess, getController, openNode, loadNod
         const out = box.left < bounds.left || box.right > bounds.right || hud.some((other) => !apart(box, other));
         return { shift, lift, box, out, cost: out * bounds.height + weight * lift + Math.abs(shift) };
       };
-      return [...placed, [0, -1, 1, -2, 2].map(spot).reduce((best, next) => (next.cost < best.cost ? next : best))];
+      placed.push([0, -1, 1, -2, 2].map(spot).reduce((best, next) => (next.cost < best.cost ? next : best)));
+      return placed;
     }, []);
     const layouts = [1, 4, 16].map(layout);
     const spots = layouts.find((placed) => !placed.some(({ out }) => out)) ?? layouts[0];
@@ -98,6 +100,14 @@ export function createHome({ viewEl, getAccess, getController, openNode, loadNod
       for (const [state, on] of Object.entries(states)) el.toggleAttribute(`data-${state}`, on);
       if (el !== entry?.el) toned(el, entry?.tone);
     }
+  }
+
+  function scheduleProjection() {
+    if (projectionFrame !== undefined) return;
+    projectionFrame = requestAnimationFrame(() => {
+      projectionFrame = undefined;
+      if (!viewEl.hidden) syncProjection();
+    });
   }
 
   function entry(node, hostEl) {
@@ -120,7 +130,7 @@ export function createHome({ viewEl, getAccess, getController, openNode, loadNod
   }
 
   const group = (nodeId) => [...markers].filter(([, { host }]) => host === markers.get(nodeId).host);
-  const setBusy = (nodeId, busy) => { markers.get(nodeId).hostEl.ariaBusy = String(busy); syncProjection(); };
+  const setBusy = (nodeId, busy) => { markers.get(nodeId).hostEl.ariaBusy = String(busy); scheduleProjection(); };
 
   function settle(nodeId, text, tone, onclick) {
     const { hostEl, host } = markers.get(nodeId);
@@ -131,7 +141,7 @@ export function createHome({ viewEl, getAccess, getController, openNode, loadNod
   }
 
   window.setInterval(() => { if (!viewEl.hidden) tick(); }, 1000);
-  for (const type of ["pointerover", "pointerout", "focusin", "focusout"]) viewEl.addEventListener(type, () => requestAnimationFrame(syncProjection));
+  for (const type of ["pointerover", "pointerout", "focusin", "focusout"]) viewEl.addEventListener(type, scheduleProjection);
   gatehouseEl.addEventListener("click", (event) => {
     const nodeId = event.target.closest(".halo")?.dataset.node;
     if (markers.has(nodeId)) openNode(nodeId);
@@ -145,6 +155,7 @@ export function createHome({ viewEl, getAccess, getController, openNode, loadNod
       markers.clear();
       resized.disconnect();
       resized.observe(gatehouseEl);
+      resized.observe(badgeEl.parentElement);
       notices.clear();
       markersEl.replaceChildren(...access.nodes.filter((node) => !node.parent).map((node) => renderMarker(node, access.nodes.filter((sub) => sub.parent === node.id))));
       viewEl.hidden = false;

@@ -1,4 +1,5 @@
 import { actionBar, blockHeading as heading, button, codedPick, compose, countStrip, element, gauge, kickerOf, linkButton, marking, part, readout, recordHead, tag, toned } from "../../ui/dom.js";
+import { postLabel } from "../../access.js";
 import { setOptions } from "../../ui/fields.js";
 import { historyBlock } from "../../ui/dialog.js";
 import { classificationField } from "../../ui/classification.js";
@@ -57,7 +58,10 @@ export function createRegister({ rootEl, dialog, rpc, can, text, getAccess, open
 
   async function load() {
     if (!can("register.view")) return;
-    data = { ...EMPTY, ...await rpc("command_register") };
+    const access = getAccess();
+    const result = await rpc("command_register");
+    if (access !== getAccess()) return;
+    data = { ...EMPTY, ...result };
     codes = createCodeBook(data.codes);
     notice = "";
     render();
@@ -83,6 +87,33 @@ export function createRegister({ rootEl, dialog, rpc, can, text, getAccess, open
     ];
   }
 
+  function entryForm(entry) {
+    const offices = getAccess().leadershipPosts.filter((post) => post.key === "sac" || post.key.endsWith("-chief"));
+    const options = offices.map((post) => ({ value: postLabel(post), label: postLabel(post) }));
+    const recordFields = fields(entry);
+    recordFields.splice(1, 0, { name: "office", label: "Office", type: "select", value: entry?.title ?? "", options: [NONE, ...options] });
+    const officeKind = (kind) => ["ACTING", "APPOINTMENT", "ELECTION"].includes(kind);
+    const update = ({ kind }, form) => {
+      const { office, title, classification, subject, ends } = form.elements;
+      office.closest(".field").hidden = !officeKind(kind);
+      title.closest(".field").hidden = officeKind(kind);
+      office.disabled = !officeKind(kind);
+      title.disabled = officeKind(kind);
+      office.required = officeKind(kind);
+      for (const option of office.options) {
+        const sac = option.value === "COMMAND · Special Agent in Charge";
+        option.disabled = Boolean(option.value) && (kind === "ELECTION" ? !sac : kind === "APPOINTMENT" && sac);
+      }
+      if (office.selectedOptions[0]?.disabled) office.value = "";
+      subject.required = officeKind(kind) || ["APPLICATION", "DISMISSAL", "DELEGATION", "RELEASE_DELEGATION", RELEASE].includes(kind);
+      ends.required = ["ACTING", "RELEASE_DELEGATION", RELEASE].includes(kind);
+      if (kind === "APPLICATION") classification.value = "applications";
+      else if (classification.disabled) classification.value = entry?.classification ?? getAccess().classified.register.default;
+      classification.disabled = kind === "APPLICATION";
+    };
+    return { fields: recordFields, onChange: update, run: (values) => save(entry)({ ...values, title: officeKind(values.kind) ? values.office : values.title }) };
+  }
+
   const save = (entry) => (values) => write("command_register_save", {
     p_id: entry?.id ?? null, p_kind: values.kind, p_title: values.title, p_body: values.body, p_authority: values.authority,
     p_subject: values.subject || null, p_case: values.case ? Number(values.case) : null, p_agreement: values.agreement ? Number(values.agreement) : null,
@@ -90,11 +121,11 @@ export function createRegister({ rootEl, dialog, rpc, can, text, getAccess, open
     p_classification: values.classification || null, p_reason: values.reason ?? null, p_seen: entry?.updated_at ?? null
   }, (id) => picker.select(id ?? entry.id));
 
-  const openNew = () => openForm("File register entry", { submitLabel: "File entry", note: text("command.register.release"), fields: fields(), run: save() });
-  const openCorrect = (entry) => openForm(`Correct ${entryCode(entry)}`, { submitLabel: "Save correction", note: "The original entry is kept beside the correction, with its author, reason and time (SOP B.2.2).", fields: fields(entry), run: save(entry) });
+  const openNew = () => openForm("File register entry", { submitLabel: "File entry", note: text("command.register.release"), ...entryForm() });
+  const openCorrect = (entry) => openForm(`Correct ${entryCode(entry)}`, { submitLabel: "Save correction", note: "The original entry is kept beside the correction, with its author, reason and time (SOP B.2.2).", ...entryForm(entry) });
   const openEnd = (entry) => openForm(`End ${entryCode(entry)}`, {
     submitLabel: "End entry",
-    note: entry.kind === RELEASE ? "Ending a release approval removes NCPD personnel from the case unless another approval is in effect." : "The entry stays in the register as ended.",
+    note: entry.kind === RELEASE ? "Ending a release closes access for the recipient unless another applicable release is in effect." : "The entry stays in the register as ended.",
     fields: [{ name: "reason", label: "Reason", maxLength: 1000, required: true, wide: true }],
     run: ({ reason }) => write("command_register_end", { p_id: entry.id, p_reason: reason, p_seen: entry.updated_at })
   });

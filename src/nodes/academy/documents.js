@@ -4,6 +4,7 @@ import { unwrap, writer } from "../../db.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
 import { NONE, asOptions, plural, recordCode, slugOf } from "../../rules/format.js";
 import { agreementCode } from "../../rules/collator.js";
+import { SOP_ID } from "./sop.js";
 import { documentPage, markdownDownload } from "../../ui/markdown.js";
 import { documentField } from "../../rules/markdown.js";
 import { LETTER_TEXT, letterFonts, renderLetter } from "../collator/letterhead.js";
@@ -15,24 +16,20 @@ const updatedLabel = (doc) => `Updated ${getWorldDateLabel(doc.updated_at)}`;
 
 export function createDocumentFeed(getSupabaseClient) {
   const listeners = new Set();
-  let rows = [];
   let loadId = 0;
   let editor;
   return {
     listen: (listener) => listeners.add(listener),
-    rows: () => rows,
     edit: (doc) => editor?.(doc),
     setEditor: (open) => { editor = open; },
     async load() {
       const id = ++loadId;
       const data = await unwrap(getSupabaseClient().from("schoolhouse_documents").select("id, title, description, body, classification, letterhead, agreement_id, places, created_at, updated_at").order("title", { ascending: true }));
       if (id !== loadId) return;
-      rows = data;
-      listeners.forEach((listener) => listener(rows));
+      listeners.forEach((listener) => listener(data));
     },
     reset() {
       loadId += 1;
-      rows = [];
     }
   };
 }
@@ -52,7 +49,7 @@ export function createDocumentsSection({ rootEl, dialog, feed, rpc, canManage, g
   const placesOf = (doc) => places.length && !doc.letterhead && (places.filter((option) => doc.places?.includes(option.value)).map((option) => option.label).join(", ") || "Unassigned");
   const ownLetterhead = ({ agentName, rank, rankKey, badgeNodes } = getAccess()) => ({ agent_name: agentName, rank, rank_key: rankKey, badge_nodes: badgeNodes });
   const canWrite = () => getAccess().can("letters.write");
-  const canEdit = (doc) => canManage() || (canWrite() && doc.letterhead?.user_id === getAccess().userId);
+  const canEdit = (doc) => doc.id === SOP_ID ? getAccess().can("command.override") : canManage() || (canWrite() && doc.letterhead?.user_id === getAccess().userId);
   const letterOf = ({ id, letterhead = ownLetterhead(), font = letterhead.font, size = letterhead.size, created_at: createdAt = new Date().toISOString(), title, body, classification }) =>
     renderLetter({ letterhead, font, size, title, body, date: getWorldDateLabel(createdAt), reference: id ? recordCode("LTR", id) : "UNFILED", marking: getAccess().classification(classification) });
 

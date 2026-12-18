@@ -24,19 +24,21 @@ export function createRoster({ dialog, rpc, getAccess }) {
       const label = nodeName([node, ...NODES.filter((sub) => sub.parent === node.id && !hasPosts(sub))]);
       return group(label, node.icon, nodePosts.flatMap((post) => seats(post).map((person) => compose("tr", "", cell(post.label), cell(name(person))))), nodePosts.reduce((total, post) => total + holders(post).length, 0), 2);
     });
-    const ranks = ncfoRanks.toReversed().map((rank) => {
-      const people = roster.filter((person) => person.rank === rank);
-      return group(rank, undefined, people.map((person) => compose("tr", "", cell(name(person)))), people.length, 1);
+    const ranks = [...ncfoRanks.toReversed(), "Unsorted"].map((rank) => {
+      const people = roster.filter((person) => rank === "Unsorted" ? person.post === "unsorted" : person.post !== "unsorted" && person.rank === rank);
+      return group(rank, undefined, people.map((person) => compose("tr", "", cell(rank === "Unsorted" ? personLabel(person.agent_name) + " · " + person.rank : name(person)))), people.length, 1);
     });
     show([{ type: "content", content: compose("div", "split-layout roster-split", ledger("Leadership", ["Post", "Agent"], leadership), ledger("Agents", ["Agent"], ranks)) }], [{ label: "Agents", value: String(roster.length) }]);
   }
 
   async function open(buttonEl) {
+    const access = getAccess();
     buttonEl.disabled = true;
     try {
-      render(await rpc("field_roster"));
+      const rows = await rpc("field_roster");
+      if (access === getAccess() && buttonEl.checkVisibility()) render(rows);
     } catch (error) {
-      show([{ type: "facts", items: [{ label: "Could not load the roster", value: error.message, wide: true }] }]);
+      if (access === getAccess() && buttonEl.checkVisibility()) show([{ type: "facts", items: [{ label: "Could not load the roster", value: error.message, wide: true }] }]);
     } finally {
       buttonEl.disabled = false;
     }

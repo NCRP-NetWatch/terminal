@@ -102,7 +102,7 @@ export function createDaemonsSection(context) {
     done: () => `${nameOf(row)} removed.`
   });
 
-  const daemonActions = (row) => row.item
+  const daemonActions = (row) => data.codex.entry(kind, row.type)?.origin === "FORGED" ? [] : row.item
     ? isMine(row) || canManage() ? [["Nickname & level", () => openSave(row)]] : []
     : [...(isMine(row) ? [["Edit", () => openSave(row)]] : []), ...(isMine(row) || data.control ? [["Remove", () => openRemove(row)]] : [])];
 

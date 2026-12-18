@@ -107,6 +107,7 @@ export function createDialog(dialogEl) {
   let lastView = "";
   let edited = false;
   let pressedOutside = false;
+  let revision = 0;
 
   function renderBlock(block) {
     const section = toned(element("section", "notes-block"), block.tone);
@@ -118,6 +119,7 @@ export function createDialog(dialogEl) {
 
 
   function open(view) {
+    revision += 1;
     kickerEl.textContent = view.kicker ?? "";
     titleEl.textContent = view.title ?? "";
     classify(dialogEl, view.clearance);
@@ -146,6 +148,7 @@ export function createDialog(dialogEl) {
   }
 
   function close() {
+    revision += 1;
     if (dialogEl.open) dialogEl.close();
   }
 
@@ -159,15 +162,16 @@ export function createDialog(dialogEl) {
 
   const form = ({ run, ...block }) => ({ type: "form", ...block, onSubmit: async (values, formEl) => {
     const notice = await run(values, formEl);
-    if (!notice) close();
+    if (!notice && formEl.isConnected && dialogEl.open) close();
     return notice;
   } });
 
   const formIn = (kicker) => (title, block) => open({ kicker, title, blocks: [form(block)] });
 
   async function reopen(run, find, show) {
+    const opened = revision;
     const notice = await run();
-    if (notice) return notice;
+    if (notice || opened !== revision || !dialogEl.open) return notice;
     const record = find();
     if (record) show(record);
     else close();

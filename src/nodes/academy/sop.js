@@ -59,6 +59,7 @@ export function createSop({ rootEl, getAccess, canManage, onEdit, openNode }) {
   let pending;
   let spy;
   let searchId;
+  let lastQuery;
   let drawn = false;
   const showLoading = () => manualEl.replaceChildren(element("p", "panel intro", "Loading…"));
 
@@ -97,6 +98,7 @@ export function createSop({ rootEl, getAccess, canManage, onEdit, openNode }) {
 
   function search(query, countEl) {
     const needle = query.trim().toLowerCase();
+    lastQuery = query;
     matches = [];
     at = -1;
     if (needle.length > 1) {
@@ -124,7 +126,7 @@ export function createSop({ rootEl, getAccess, canManage, onEdit, openNode }) {
 
   function step(direction, countEl) {
     if (!matches.length) return;
-    at = (at + direction + matches.length) % matches.length;
+    at = at < 0 && direction < 0 ? matches.length - 1 : (at + direction + matches.length) % matches.length;
     highlight("sop-current", [matches[at]]);
     matches[at].startContainer.parentElement.scrollIntoView({ block: "center" });
     countEl.textContent = `${formatCount(at + 1)} of ${formatCount(matches.length)}`;
@@ -159,10 +161,23 @@ export function createSop({ rootEl, getAccess, canManage, onEdit, openNode }) {
     }
   }
 
+  function clearSearch() {
+    clearTimeout(searchId);
+    matches = [];
+    lastQuery = undefined;
+    at = -1;
+    highlight("sop-match", []);
+    highlight("sop-current", []);
+  }
+
   function draw() {
     spy?.disconnect();
+    clearSearch();
     entries = [];
-    if (!doc) return manualEl.replaceChildren(element("p", "panel intro", "The Standard Operating Procedures are not on file."));
+    if (!doc) {
+      statsEl.replaceChildren();
+      return manualEl.replaceChildren(element("p", "panel intro", "The Standard Operating Procedures are not on file."));
+    }
     const { cover, parts } = structure(doc.body);
     const toc = compose("nav", "sop-toc", ...parts.flatMap((item) => {
       const entry = { code: item.code, el: compose("section", "sop-part", compose("header", "sop-part-head", element("span", "sop-letter", item.code), Object.assign(element("h3", "sop-heading", item.title), { tabIndex: -1 })), ...item.blocks) };
@@ -195,22 +210,23 @@ export function createSop({ rootEl, getAccess, canManage, onEdit, openNode }) {
       clearTimeout(searchId);
       searchId = setTimeout(() => search(searchEl.value, countEl), 120);
     });
+    const moveMatch = (direction) => {
+      clearTimeout(searchId);
+      if (lastQuery !== searchEl.value) search(searchEl.value, countEl);
+      step(direction, countEl);
+    };
     searchEl.addEventListener("keydown", (event) => {
       if (event.key !== "Enter") return;
       event.preventDefault();
-      clearTimeout(searchId);
-      if (!matches.length) search(searchEl.value, countEl);
-      step(event.shiftKey ? -1 : 1, countEl);
+      moveMatch(event.shiftKey ? -1 : 1);
     });
-    const finder = compose("div", "sop-find", searchEl, compose("div", "sop-find-row", countEl, button("Previous", () => step(-1, countEl)), button("Next", () => step(1, countEl))));
+    const finder = compose("div", "sop-find", searchEl, compose("div", "sop-find-row", countEl, button("Previous", () => moveMatch(-1)), button("Next", () => moveMatch(1))));
     const tools = compose("div", "sop-tools", markdownDownload(doc.body, "standard-operating-procedures"), canManage() && button("Edit", () => onEdit(doc)), element("span", "data-label", `Revised ${getWorldDateLabel(doc.updated_at)}`));
     manualEl.replaceChildren(compose("div", "sop", compose("aside", "sop-rail", finder, toc, tools), article));
 
     const words = plainText(doc.body).split(/\s+/).filter(Boolean).length;
     statList([{ label: "Parts", value: formatCount(parts.length) }, { label: "Sections", value: formatCount(parts.reduce((total, item) => total + item.sections.length, 0)) }, { label: "Reading time", value: `${Math.max(1, Math.round(words / WORDS_PER_MINUTE))} min` }], statsEl);
     classify(rootEl, getAccess().classification(doc.classification));
-    highlight("sop-match", []);
-    highlight("sop-current", []);
     if (!rootEl.hidden) watch();
     if (pending && !rootEl.hidden) reveal(pending);
   }
@@ -238,15 +254,23 @@ export function createSop({ rootEl, getAccess, canManage, onEdit, openNode }) {
     },
     show() {
       if (doc) classify(rootEl, getAccess().classification(doc.classification));
+      const input = manualEl.querySelector('[name="sop_search"]');
+      if (input && input.value !== (lastQuery ?? "")) input.dispatchEvent(new Event("input"));
+      else {
+        highlight("sop-match", matches);
+        highlight("sop-current", matches[at] ? [matches[at]] : []);
+      }
       watch();
       if (pending) requestAnimationFrame(() => reveal(pending));
     },
     hide() {
+      clearTimeout(searchId);
       spy?.disconnect();
       highlight("sop-match", []);
       highlight("sop-current", []);
     },
     reset() {
+      clearSearch();
       doc = undefined;
       drawn = false;
       pending = undefined;

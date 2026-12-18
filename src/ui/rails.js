@@ -1,7 +1,13 @@
 import { button, compose } from "./dom.js";
 
 const storageKey = (key) => `netwatch:rail:${key}`;
-const stored = (key) => localStorage.getItem(storageKey(key)) === "1";
+function stored(key) {
+  try {
+    return localStorage.getItem(storageKey(key)) === "1";
+  } catch {
+    return false;
+  }
+}
 const toggleFor = () => button("", null, "rail-toggle");
 
 function setRail(railEl, collapsed) {
@@ -24,7 +30,7 @@ export function rail(key, label, className, ...children) {
 
 export function installRails(root = document) {
   for (const node of root.querySelectorAll(".rail[data-rail]")) {
-    node.prepend(toggleFor());
+    if (!node.querySelector(":scope > .rail-toggle")) node.prepend(toggleFor());
     setRail(node, stored(node.dataset.rail));
   }
   root.addEventListener("click", (event) => {
@@ -32,7 +38,10 @@ export function installRails(root = document) {
     if (!toggle) return;
     const node = toggle.closest(".rail");
     const collapsed = !node.hasAttribute("data-collapsed");
-    localStorage.setItem(storageKey(node.dataset.rail), collapsed ? "1" : "");
     for (const same of document.querySelectorAll(`.rail[data-rail="${node.dataset.rail}"]`)) setRail(same, collapsed);
+    try {
+      localStorage.setItem(storageKey(node.dataset.rail), collapsed ? "1" : "");
+    } catch {
+    }
   });
 }

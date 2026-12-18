@@ -32,7 +32,7 @@ export function createMissions({ rootEl, dialog, can, text, write, wt, data, cod
       fields: [
         { name: "title", label: "Mission", value: mission?.title ?? "", maxLength: 120, required: true, wide: true },
         { name: "starts", label: "Starts (Pacific)", type: "datetime-local", value: mission?.starts_at ? toWorldInput(mission.starts_at) : "" },
-        { name: "lead", label: "Lead", type: "select", value: mission?.lead ?? "", options: [{ value: "", label: "Unassigned" }, ...agentOptions((agent) => agent.can_lead)] },
+        { name: "lead", label: "Lead", type: "select", value: mission?.lead ?? "", options: [{ value: "", label: "Myself" }, ...agentOptions((agent) => agent.can_lead)] },
         { name: "district", label: "District", value: mission?.district ?? "", maxLength: 80, list: "watchtowerDistrictSuggestions" },
         { name: "location", label: "Location", value: mission?.location ?? "", maxLength: 160 },
         { name: "case", label: "Case", type: "select", value: mission?.case_id ? String(mission.case_id) : "", options: caseOptions() },
@@ -106,7 +106,7 @@ export function createMissions({ rootEl, dialog, can, text, write, wt, data, cod
     detailEl.replaceChildren(
       sheetHead(`${mission.code} // OPERATION ORDER`, mission.title, tagList([{ label: mission.statusOf.label, tone: mission.statusOf.tone }])),
       phases(steps(mission.status), mission.status),
-      ...actionBar([...(mission.can_edit ? [["Edit", () => openPlan(mission)], ["Change status", () => openStatus(mission)], ["Remove", () => openRemove(mission)]] : []), ...(notice && !ended && can("bridewell.acknowledge") ? [["Acknowledge brief", () => openAck(mission)]] : [])]),
+      ...actionBar([...(mission.can_edit ? [["Edit", () => openPlan(mission)], ["Change status", () => openStatus(mission)], ["Remove", () => openRemove(mission)]] : []), ...(notice && !ended && mission.can_ack && can("bridewell.acknowledge") ? [["Acknowledge brief", () => openAck(mission)]] : [])]),
       documentSheet(
         rail("mission-orders", "orders", "stack case-rail",
           heading("ORDERS"),

@@ -15,8 +15,8 @@ const point = ([x, y], r, a) => `${(x + r * Math.sin(a)).toFixed(1)} ${(y - r * 
 const star = (at, r = 40) => `<path d="M${Array.from({ length: 10 }, (_, i) => point(at, i % 2 ? r * 0.4 : r, Math.PI * i / 5)).join("L")}Z"/>`;
 const bar = (x) => `<path d="M${x} -38L${x + 6} -44H${x + 28}V38L${x + 22} 44H${x}Z"/>`;
 
-export function getRankIcon(iconId) {
-  const icon = RANK_ICONS[iconId];
+export function getRankIcon(iconId, fallback) {
+  const icon = Object.hasOwn(RANK_ICONS, iconId) ? RANK_ICONS[iconId] : RANK_ICONS[fallback];
   if (!icon) throw new Error(`No rank icon is configured for ${iconId}`);
   return [...(icon.chevrons ?? []).map(chevron), ...(icon.bars ?? []).map(bar), ...(icon.stars ?? []).map((at) => star(at, icon.size))].join("");
 }

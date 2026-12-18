@@ -4,7 +4,9 @@ import { element } from "../ui/dom.js";
 const fontCssUrl = () => document.querySelector('link[rel="stylesheet"][href^="https://fonts.googleapis.com/"]').href;
 
 async function dataUrl(url) {
-  const blob = await (await fetch(url)).blob();
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`Could not load an export font (${response.status})`);
+  const blob = await response.blob();
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.addEventListener("load", () => resolve(reader.result));
@@ -20,11 +22,14 @@ async function embeddedFontCss() {
   return urls.reduce((text, url, index) => text.replaceAll(url, embedded[index]), css);
 }
 
+let fonts;
 async function makeExportSvg(svgText) {
-  const fontCss = await embeddedFontCss().catch((error) => {
+  fonts ??= embeddedFontCss().catch((error) => {
+    fonts = undefined;
     console.error("Could not embed the export fonts", error);
     return "";
   });
+  const fontCss = await fonts;
   return svgText.replace("<defs>", () => `<defs><style>${fontCss}</style>`);
 }
 

@@ -1,5 +1,5 @@
 import { renderNavButtons } from "../../ui/navigation.js";
-import { element, part } from "../../ui/dom.js";
+import { element, linkButton, part } from "../../ui/dom.js";
 import { createControl } from "../../ui/fields.js";
 import { badgeNodes, withBuildings, getBadgeFields, loadBadgeEntries, renderBadgeSvg } from "../../badges/badges.js";
 import { downloadPng } from "../../badges/export.js";
@@ -24,13 +24,14 @@ export function createBadgeSection({ rootEl, canExport, text, getAccess }) {
 
     item.fieldValues ??= {};
     placeholderFieldsEl.replaceChildren(...tokens.map((token) => {
+      item.fieldValues[token] ??= "";
       const name = token.slice(1, -1);
       const label = element("label", "field", name);
       const input = createControl({
         name: name.toLowerCase().replace(/[^a-z0-9]+/g, "_"),
         maxLength: 80,
         placeholder: `Enter ${name.toLowerCase()}`,
-        value: item.fieldValues[token] ?? ""
+        value: item.fieldValues[token]
       });
       input.disabled = !canExport();
       input.addEventListener("input", () => {
@@ -42,10 +43,10 @@ export function createBadgeSection({ rootEl, canExport, text, getAccess }) {
     }));
     if (item.buildings) {
       item.nodes ??= [...getAccess().badgeNodes];
-      const field = element("fieldset", "field");
+      const field = element("fieldset", "field field-checks");
       field.append(element("legend", "", "NODE assignments"));
       for (const { id, title } of badgeNodes) {
-        const label = element("label", "check");
+        const label = element("label");
         const input = createControl({ name: "badge_node", type: "checkbox", value: id });
         input.checked = item.nodes.includes(id);
         input.disabled = !canExport();
@@ -82,13 +83,18 @@ export function createBadgeSection({ rootEl, canExport, text, getAccess }) {
   }
 
   function loadEntries() {
-    loading ??= loadBadgeEntries().then((items) => {
+    if (loading) return;
+    const request = loadBadgeEntries();
+    loading = request;
+    request.then((items) => {
+      if (loading !== request) return;
       entries = items;
       renderEntries();
     }).catch((error) => {
+      if (loading !== request) return;
       console.error(error);
       loading = undefined;
-      badgePromptEl.textContent = `Could not load the badges. ${error.message ?? "Try again."}`;
+      badgePromptEl.replaceChildren(`Could not load the badges. ${error.message ?? ""} `, linkButton("Retry", "Retry loading badges", loadEntries));
     });
   }
 
@@ -96,15 +102,17 @@ export function createBadgeSection({ rootEl, canExport, text, getAccess }) {
     const item = entries[activeIndex];
     if (!canExport() || !item) return;
 
+    const request = loading;
     downloadBtn.disabled = true;
     try {
       await downloadPng(getRenderedSvg(item), item.id);
     } catch (error) {
       console.error(error);
+      if (request !== loading || item !== entries[activeIndex]) return;
       badgePromptEl.textContent = `Could not download the badge. ${error.message ?? "Try again."}`;
       badgePromptEl.hidden = false;
     } finally {
-      downloadBtn.disabled = false;
+      if (request === loading) downloadBtn.disabled = false;
     }
   });
 
@@ -117,6 +125,9 @@ export function createBadgeSection({ rootEl, canExport, text, getAccess }) {
       entries = [];
       activeIndex = -1;
       loading = undefined;
+      downloadBtn.disabled = false;
+      previewEl.replaceChildren();
+      placeholderFieldsEl.replaceChildren();
       renderEntries();
     }
   };

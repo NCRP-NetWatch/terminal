@@ -2,14 +2,15 @@ import { button, cell, element, fillRows, writeTo } from "../../ui/dom.js";
 import { createControl } from "../../ui/fields.js";
 import { attempt } from "../../ui/forms.js";
 import { decisionCell, isPending, reviewCell, submittedCell } from "../../ui/requests.js";
-import { RELOAD_FAILED, reloadIfRefused, reloaded, unwrap } from "../../db.js";
+import { RELOAD_FAILED, readHistory, reloadIfRefused, reloaded } from "../../db.js";
 import { formatCents, personLabel } from "../../rules/format.js";
 
 const ACTION_NAMES = { ENCUMBRANCE: "Hold funds", PURCHASE: "Record paid purchase" };
 const NOTE_FIELD = { name: "review_note", maxLength: 500, placeholder: "Optional review note" };
 
 export function createPurchaseRequests({ bodyEl, messageEl, getSupabaseClient, rpc, getAgentName, getUserId, canPostBudget, reloadBudget, onLoad }) {
-  let pending = [];
+  let pending = 0;
+  let loadId = 0;
   const say = writeTo(messageEl);
 
   function renderRequest(request) {
@@ -42,11 +43,11 @@ export function createPurchaseRequests({ bodyEl, messageEl, getSupabaseClient, r
   }
 
   async function load() {
-    const requests = await unwrap(getSupabaseClient()
-      .from("command_budget_purchase_requests")
-      .select("id,purchase_id,fund_code,division,object_code,entry_type,amount,memo,requested_by,status,submitted_at,review_note,reviewed_by")
-      .order("submitted_at", { ascending: false }));
-    pending = requests.filter(isPending);
+    const id = ++loadId;
+    const requests = await readHistory(getSupabaseClient().from("command_budget_purchase_requests"),
+      "id,purchase_id,fund_code,division,object_code,entry_type,amount,memo,requested_by,status,submitted_at,review_note,reviewed_by", "submitted_at", false);
+    if (id !== loadId) return;
+    pending = requests.filter(isPending).length;
     fillRows(bodyEl, requests.sort((a, b) => isPending(b) - isPending(a)).map(renderRequest), "No budget requests recorded.");
     onLoad();
   }
@@ -65,9 +66,18 @@ export function createPurchaseRequests({ bodyEl, messageEl, getSupabaseClient, r
 
   return {
     load,
+    async count() {
+      const id = loadId;
+      const { count, error } = await getSupabaseClient().from("command_budget_purchase_requests")
+        .select("id", { count: "exact", head: true }).eq("status", "PENDING");
+      if (error) throw error;
+      if (id === loadId) pending = count;
+    },
     getPending: () => pending,
     clear() {
-      pending = [];
+      loadId += 1;
+      pending = 0;
+      say("");
       bodyEl.replaceChildren();
     }
   };

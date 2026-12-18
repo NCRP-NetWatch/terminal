@@ -27,6 +27,7 @@ export function createDatafort({ rootEl, rpc, can, peer, ensure }) {
   const viewEl = part(rootEl, "view");
   const tableEl = part(rootEl, "list");
   const moreEl = part(rootEl, "more");
+  const moreLabel = moreEl.textContent;
   const say = writeTo(part(rootEl, "status"));
   const states = new Map();
   let active;
@@ -94,22 +95,23 @@ export function createDatafort({ rootEl, rpc, can, peer, ensure }) {
 
   async function fetchPage(source, older = false) {
     const state = stateOf(source);
+    if (state.loading) return;
     const id = generation;
     state.loading = true;
     state.notice = "Loading the log…";
-    moreEl.disabled = true;
+    state.failed = false;
     try {
       const page = await rpc("datafort_log", { p_source: source.id, p_before: older ? state.raw.at(-1)?.[source.at] ?? null : null });
       if (id !== generation) return;
-      state.raw = older ? [...state.raw, ...page.rows] : page.rows;
-      state.rows = (source.merge?.(state.raw) ?? state.raw).map(source.row);
-      Object.assign(state, { more: page.more, notice: "" });
+      const raw = older ? [...state.raw, ...page.rows] : page.rows;
+      const rows = source.merge ? source.merge(raw).map(source.row) : [...(older ? state.rows : []), ...page.rows.map(source.row)];
+      Object.assign(state, { raw, rows, more: page.more, notice: "" });
     } catch (error) {
       if (id !== generation) return;
       state.notice = `Could not load this log. ${error.message}`;
+      state.failed = true;
     }
     Object.assign(state, { loading: false, loaded: true });
-    moreEl.disabled = false;
     if (!rootEl.hidden && active === source) render();
   }
 
@@ -127,11 +129,18 @@ export function createDatafort({ rootEl, rpc, can, peer, ensure }) {
     const shown = state.rows.filter((row) => view.match(row) && matches([...row.search, row.action, row.actor]));
     countStrip([["Entries", shown.length], ...active.stats(shown)], part(rootEl, "stats"));
     fillDays(tableEl, shown, draw, noneShown("entries", state.rows.length, state.notice), ["entry", "entries"], (row) => row.at);
-    moreEl.hidden = !state.more;
+    say(state.failed && shown.length ? state.notice : "");
+    moreEl.disabled = state.loading;
+    moreEl.hidden = !state.more && !state.failed;
+    moreEl.textContent = state.failed ? "Retry" : moreLabel;
   }
 
   for (const control of [searchEl, viewEl]) control.addEventListener("input", render);
-  moreEl.addEventListener("click", () => active && void fetchPage(active, true));
+  moreEl.addEventListener("click", () => {
+    if (!active) return;
+    void fetchPage(active, stateOf(active).more);
+    moreEl.disabled = true;
+  });
 
   return {
     render,

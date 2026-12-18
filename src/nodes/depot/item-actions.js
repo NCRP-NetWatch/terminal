@@ -16,7 +16,7 @@ export function createItemActions({ groups, data, rpc, canManage, canRequest, ge
   function openAdd(noun, last) {
     section.openChange(`Add ${noun}`, {
       submitLabel: `Add ${noun}`,
-      note: last && `${withSerial(last.name, last.serial)} added. Enter another serial to add one more, or close.`,
+      note: noun === "daemon" ? "For recovered Blackwall evidence, check the possession exception first. Record an identifier, WATCHTOWER reference, condition, sender, recipient, time, purpose and receipt (SOP G.5)." : last && `${withSerial(last.name, last.serial)} added. Enter another serial to add one more, or close.`,
       reasonLabel: null,
       focus: last && "serial",
       fields: itemFields(data, { ...(last ?? { category: section.getGroup() }), serial: "" }, groups),
@@ -61,10 +61,12 @@ export function createItemActions({ groups, data, rpc, canManage, canRequest, ge
 
   function openRemove(item) {
     openChange(item, {
-      submitLabel: "Remove item",
+      submitLabel: item.category === "DAEMON" && data.codex.entry("daemon", item.name)?.origin === "FORGED" ? "Record disposal" : "Remove item",
       note: [
         item.assigned_to ? `Currently issued to ${holderLabel(item)}.` : "",
-        "Remove this item from the record? Its history stays in the depot log.",
+        item.category === "DAEMON" && data.codex.entry("daemon", item.name)?.origin === "FORGED"
+          ? "Verify written WATCHTOWER release and that no hold or possession exception remains. Record the disposal authority, date and custodian (SOP G.5.4.3)."
+          : "Remove this item from the record? Its history stays in the depot log.",
         ...item.orders.map((order) => order.units.length > 1 ? `${describeOrder(order)} continues without it.` : `This cancels ${describeOrder(order)} and returns its parts to stock.`)
       ].filter(Boolean).join(" "),
       run: ({ reason }) => rpc("armory_remove", { p_item_id: item.id, p_reason: reason }),

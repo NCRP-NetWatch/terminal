@@ -1,7 +1,7 @@
 import { createSectionSwitcher } from "../../ui/navigation.js";
 import { fillDatalist, part, sectionsOf, writeTo } from "../../ui/dom.js";
 import { attempt } from "../../ui/forms.js";
-import { RELOAD_FAILED, reloaded, rowsIf, unwrap } from "../../db.js";
+import { RELOAD_FAILED, readHistory, reloaded, rowsIf, unwrap } from "../../db.js";
 import { aggregateBudgetRows, getOpenCommitments, toLedgerEntry, validateLedgerBatch } from "../../rules/budget.js";
 import { createCodeBook } from "../../rules/watchtower.js";
 import { createBudgetView } from "./budget-view.js";
@@ -49,7 +49,7 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
     sections,
     items: [...SECTIONS, ...subnodes],
     can, clearance,
-    getCount: (id) => id === "budget" && canPostBudget() ? purchaseRequests.getPending().length : 0,
+    getCount: (id) => id === "budget" && canPostBudget() ? purchaseRequests.getPending() : 0,
     onShow: (id) => {
       hideInners();
       if (inners[id]) return inners[id].show(inner);
@@ -60,7 +60,9 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
   });
 
   async function loadAgentNames() {
+    const access = getAccess();
     const data = await unwrap(getSupabaseClient().from("profiles").select("user_id, agent_name"));
+    if (access !== getAccess()) return;
     agentNames = new Map(data.map((profile) => [profile.user_id, profile.agent_name?.trim()]));
   }
 
@@ -72,14 +74,13 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
   }
 
   async function loadLedger() {
+    const access = getAccess();
     const [rows, purchases] = await Promise.all([
-      unwrap(getSupabaseClient()
-        .from("command_budget_ledger")
-        .select("id, created_at, fiscal_year, fund_code, division, object_code, ref_id, entry_type, amount, memo, recorded_by")
-        .order("created_at", { ascending: true })
-        .order("id", { ascending: true })),
+      readHistory(getSupabaseClient().from("command_budget_ledger"),
+        "id, created_at, fiscal_year, fund_code, division, object_code, ref_id, entry_type, amount, memo, recorded_by", "created_at", true),
       can("armory.view") ? rpc("armory_purchases") : []
     ]);
+    if (access !== getAccess()) return;
     replaceLedgerRows(rows);
     purchaseRecords = new Map(purchases.map((purchase) => [purchase.purchase_id, purchase.records]));
     purchaseForm.renderSuggestions();
@@ -93,14 +94,21 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
   }
 
   async function loadFunds() {
-    if (can("budget.request")) fundDirectory = await rpc("budget_funds");
+    if (!can("budget.request")) return;
+    const access = getAccess();
+    const funds = await rpc("budget_funds");
+    if (access !== getAccess()) return;
+    fundDirectory = funds;
     purchaseForm.renderSuggestions();
   }
 
   const loadBudget = () => can("budget.view") ? loadLedger() : loadFunds();
 
   async function loadCodes() {
-    codes = createCodeBook(await rowsIf(BUDGET_READERS.some(can), () => unwrap(getSupabaseClient().from("command_codes").select("category, code, label, tone, sort_order, retired_at"))));
+    const access = getAccess();
+    const rows = await rowsIf(BUDGET_READERS.some(can), () => unwrap(getSupabaseClient().from("command_codes").select("category, code, label, tone, sort_order, retired_at")));
+    if (access !== getAccess()) return;
+    codes = createCodeBook(rows);
     purchaseForm.renderSuggestions();
   }
 
@@ -154,11 +162,13 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
 
   return {
     async load() {
+      const access = getAccess();
       await Promise.all([register.load(), can("personnel.view") && roster.load(), can("budget.view") && loadAgentNames(), loadBudget(), loadCodes(), can("node.callbox") && callbox.load(), can("node.collator") && collator.load()]);
+      if (access !== getAccess()) return;
       datafort.reload();
       if (can("budget.request") || canPostBudget()) await purchaseRequests.load();
     },
-    count: () => Promise.all([can("node.callbox") && callbox.count(), can("node.collator") && collator.count(), canPostBudget() && purchaseRequests.load()]),
+    count: () => Promise.all([can("node.callbox") && callbox.count(), can("node.collator") && collator.count(), canPostBudget() && purchaseRequests.count()]),
     reset() {
       roster.reset();
       register.reset();

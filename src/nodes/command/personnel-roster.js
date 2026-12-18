@@ -27,6 +27,7 @@ export function createPersonnelRoster({ rootEl, dialog, rpc, getAccess, args, ra
   const statusEl = part(rootEl, "roster-status");
   const legendEl = part(rootEl, "flag-legend");
   let roster = [];
+  let loadId = 0;
 
   const setStatus = writeTo(statusEl);
   const reloadNote = async () => await reloaded(load) ? "" : ` ${RELOAD_FAILED}`;
@@ -65,15 +66,21 @@ export function createPersonnelRoster({ rootEl, dialog, rpc, getAccess, args, ra
 
   async function load() {
     setStatus("Loading personnel…");
-    roster = await rpc("access_roster", args);
+    const id = ++loadId;
+    const rows = await rpc("access_roster", args);
+    if (id !== loadId) return;
+    roster = rows;
     if (legendEl) keyList(legendEl, getAccess().flagCatalog.map((item) => ({ term: tag(flagSpec(item.flag)), description: item.description })));
     render();
     setStatus("");
   }
 
   async function openHistory(person) {
-    const data = await rpc("access_history", { p_target: person.user_id }).catch((error) => void setStatus(`Could not load access history. ${error.message}`));
-    if (!data) return;
+    const access = getAccess();
+    const data = await rpc("access_history", { p_target: person.user_id }).catch((error) => {
+      if (access === getAccess()) setStatus(`Could not load access history. ${error.message}`);
+    });
+    if (!data || access !== getAccess() || !rootEl.checkVisibility()) return;
     const fields = [
       ...(person.can_rename ? [{ name: "agent_name", label: "Agent name", maxLength: 40, value: person.agent_name ?? "", required: true }] : []),
       ...(person.can_set_flags ? [{ name: "flags", label: "Flags", type: "checkboxes", value: assignableFlags(person), options: asOptions(getAccess().assignableFlags) }] : []),
@@ -91,7 +98,7 @@ export function createPersonnelRoster({ rootEl, dialog, rpc, getAccess, args, ra
       }))
     };
     const blocks = [
-      fields.length && { type: "form", heading: "Personnel record", note: person.can_set_post ? "For a Chief, first file an SSA appointment in COMMAND. Use the exact post label below as the title and select this member. Leaving a Chief seat returns the holder to Special Agent." : "", submitLabel: "Save record", fields, onSubmit: (values) => saveRecord(person, values) },
+      fields.length && { type: "form", heading: "Personnel record", note: person.can_set_post ? "For a Chief, first file an SSA appointment in COMMAND. Choose the matching office and member. Leaving a Chief seat returns the holder to Special Agent." : "", submitLabel: "Save record", fields, onSubmit: (values) => saveRecord(person, values) },
       person.can_set_status && { type: "form", heading: "Status", submitLabel: person.active ? "Set inactive" : "Reactivate", note: person.active ? `Set ${displayName(person)} inactive? For NCFO dismissal, first record evidence, written notice, opportunity to respond, findings, outcome and review route in COMMAND (SOP B.2.3.2). Use a restriction for temporary protection.` : `Reactivate ${displayName(person)}? Their rank and flags apply again.`, fields: [], onSubmit: () => saveStatus(person) },
       ...restrictionBlocks(person)
     ].filter(Boolean);
@@ -174,6 +181,7 @@ export function createPersonnelRoster({ rootEl, dialog, rpc, getAccess, args, ra
   return {
     load,
     reset() {
+      loadId += 1;
       roster = [];
       bodyEl.replaceChildren();
       legendEl?.replaceChildren();

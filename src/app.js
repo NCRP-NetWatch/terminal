@@ -5,7 +5,7 @@ import { createAnnouncements } from "./announcements.js";
 import { createHome } from "./home.js";
 import { createRoster } from "./roster.js";
 import { createDialog } from "./ui/dialog.js";
-import { part, writeTo } from "./ui/dom.js";
+import { linkButton, part, writeTo } from "./ui/dom.js";
 import { installPlacement, renderNavButtons } from "./ui/navigation.js";
 import { createDocumentFeed, createPlacedDocuments } from "./nodes/academy/documents.js";
 import { installIntros, installTips } from "./ui/tips.js";
@@ -50,16 +50,19 @@ let access = NO_ACCESS;
 let supabaseClient;
 
 const reads = new Map();
+const parameterizedReads = new Set(["access_roster", "access_history", "armory_log", "config_rows", "datafort_log"]);
 const rpc = (name, args) => {
-  if (args) {
-    reads.clear();
-    return unwrap(supabaseClient.rpc(name, args));
+  if (args && !parameterizedReads.has(name)) {
+    return unwrap(supabaseClient.rpc(name, args)).finally(() => reads.clear());
   }
-  if (!reads.has(name)) {
-    const request = unwrap(supabaseClient.rpc(name)).finally(() => reads.get(name) === request && reads.delete(name));
-    reads.set(name, request);
+  const key = args ? JSON.stringify([name, args]) : name;
+  if (!reads.has(key)) {
+    const request = unwrap(supabaseClient.rpc(name, args)).finally(() => {
+      if (reads.get(key) === request) reads.delete(key);
+    });
+    reads.set(key, request);
   }
-  return reads.get(name);
+  return reads.get(key);
 };
 const dialog = createDialog($("dialog"));
 const lists = createLists({ dialog, rpc, getAccess: () => access, reload: (list) => reloaded(() => reloadAfterChange(list)) });
@@ -167,7 +170,7 @@ function showHome() {
 }
 
 function refreshHome() {
-  for (const { id } of access.nodes) void loadHomeNode(id);
+  for (const node of access.nodes) if (!node.parent) void loadHomeNode(node.id);
   if (access.can("announcements.view") && !isFresh("announcements")) loadData("announcements", announcements).catch(console.error);
 }
 
@@ -194,7 +197,8 @@ async function loadHomeNode(nodeId) {
 
 function loadData(id, controller = nodes[id].controller) {
   if (loading.has(id)) return loading.get(id);
-  const request = Promise.all([controller.load(), nodes[id] && access.can("documents.view") && documents.load()]).then(() => {
+  const needsDocuments = nodes[id] && access.can("documents.view") && !isFresh("documents");
+  const request = Promise.all([controller.load(), needsDocuments && loadData("documents", documents)]).then(() => {
     if (loading.get(id) === request) loadedAt.set(id, Date.now());
   }).finally(() => {
     if (loading.get(id) === request) loading.delete(id);
@@ -207,17 +211,22 @@ async function reloadAfterChange(list) {
   reads.clear();
   loadedAt.clear();
   if (["post", "classification", "classified"].includes(list.kind)) return activateSession({ user: { id: activeUserId } });
-  if (activeNodeId === "home") return;
-  await loadData(activeNodeId);
-  nodes[activeNodeId].controller.show();
+  if (activeNodeId === "home") return refreshHome();
+  const requestId = nodeRenderRequestId;
+  const nodeId = activeNodeId;
+  // A read started before the write cannot confirm the new state.
+  const previous = loading.get(nodeId);
+  if (previous) await previous.catch(console.error);
+  if (requestId !== nodeRenderRequestId) return;
+  await loadData(nodeId);
+  if (requestId === nodeRenderRequestId) nodes[nodeId].controller.show();
 }
 
 function refreshIfStale() {
   const editing = document.activeElement?.matches("input:not([type=search]), select, textarea, [contenteditable=true]");
-  if (editing || document.hidden) return;
+  if (editing || document.hidden || terminalAppEl.hidden) return;
   if (activeNodeId === "home") return refreshHome();
   if (!loadedAt.has(activeNodeId) || isFresh(activeNodeId)) return;
-  loadedAt.set(activeNodeId, Date.now());
   loadData(activeNodeId).catch(console.error);
 }
 
@@ -243,8 +252,8 @@ async function renderNode(nodeId, sectionId) {
   } catch (error) {
     if (requestId !== nodeRenderRequestId) return;
     console.error(error);
-    const message = `Could not load this node. ${error.message ?? error}`;
-    subNavEl.replaceChildren(message);
+    const message = `Could not load ${hostId.toUpperCase()}. ${error.message ?? error}`;
+    subNavEl.replaceChildren(message, " ", linkButton("Retry", `Retry loading ${hostId}`, () => void renderNode(nodeId, sectionId)));
     controller.showError?.(message);
   }
 }
@@ -325,7 +334,8 @@ async function saveAgentName(event) {
       .maybeSingle();
   } catch (error) {
     console.error(error);
-    return say("Could not save your agent name. Check your connection and try again.");
+    if (activeUserId === userId) say("Could not save your agent name. Check your connection and try again.");
+    return;
   } finally {
     saveAgentNameBtn.disabled = false;
   }
@@ -344,18 +354,21 @@ async function signInWithDiscord() {
   signInBtn.disabled = true;
   say("Redirecting to Discord…");
   const redirectTo = `${window.location.origin}${window.location.pathname}`;
-  const { error } = await supabaseClient.auth.signInWithOAuth({ provider: "custom:discord", options: { redirectTo } });
-  if (error) {
+  try {
+    await unwrap(supabaseClient.auth.signInWithOAuth({ provider: "custom:discord", options: { redirectTo } }));
+  } catch (error) {
     say(`Could not sign in with Discord. ${error.message}`);
     signInBtn.disabled = false;
   }
 }
 
 async function signOut() {
-  const { error } = await supabaseClient.auth.signOut();
-  if (!error) return;
-  if (terminalAppEl.hidden) return say(`Could not disconnect. ${error.message}`);
-  dialog.open({ kicker: "NCRP // SECURE ACCESS", title: "Disconnect", blocks: [{ type: "facts", items: [{ label: "Could not disconnect", value: error.message, wide: true }] }] });
+  try {
+    await unwrap(supabaseClient.auth.signOut());
+  } catch (error) {
+    if (terminalAppEl.hidden) return say(`Could not disconnect. ${error.message}`);
+    dialog.open({ kicker: "NCRP // SECURE ACCESS", title: "Disconnect", blocks: [{ type: "facts", items: [{ label: "Could not disconnect", value: error.message, wide: true }] }] });
+  }
 }
 
 function syncFullscreen() {
@@ -374,7 +387,7 @@ async function openSop(code) {
   if (activeNodeId === "academy") nodes.academy.controller.reveal(code);
 }
 
-const markIdle =() => document.documentElement.toggleAttribute("data-idle", document.hidden || !document.hasFocus());
+const markIdle = () => document.documentElement.toggleAttribute("data-idle", document.hidden || !document.hasFocus());
 
 async function init() {
   for (const type of ["focus", "blur"]) window.addEventListener(type, markIdle);
@@ -397,14 +410,21 @@ async function init() {
   document.addEventListener("visibilitychange", refreshIfStale);
   agentNameFormEl.addEventListener("submit", (event) => void saveAgentName(event));
 
+  let authEventId = 0;
   supabaseClient.auth.onAuthStateChange((event, session) => {
-    if (["INITIAL_SESSION", "TOKEN_REFRESHED"].includes(event)) return;
-    window.setTimeout(() => void activateSession(session), 0);
+    if (event === "INITIAL_SESSION") return;
+    const id = ++authEventId;
+    window.setTimeout(() => { if (id === authEventId) void activateSession(session); }, 0);
   });
 
-  const { data, error } = await supabaseClient.auth.getSession();
-  if (error) return showAuthGate(`Could not read the sign-in session. ${error.message}`, { signIn: true });
-  await activateSession(data.session);
+  let data;
+  try {
+    data = await unwrap(supabaseClient.auth.getSession());
+  } catch (error) {
+    if (!authEventId) showAuthGate(`Could not read the sign-in session. ${error.message}`, { signIn: true });
+    return;
+  }
+  if (!authEventId) await activateSession(data.session);
 }
 
 void init();

@@ -52,13 +52,18 @@ export function createPicker({ keyOf, onPick }) {
 
   function drawTable(tableEl, { head, groups, entry, cells, emptyText }) {
     tableEl.tHead.replaceChildren(headRow(head));
-    const picks = draw(groups.flatMap(({ rows }) => rows), entry);
-    fillGroups(tableEl, groups.map(({ label, rows }) => rowGroup({ label, count: formatCount(rows.length), columns: head.length }, rows.map((row) => compose("tr", "", cell(picks.shift()), ...cells(row))))), emptyText);
+    const picks = draw(groups.flatMap(({ rows }) => rows), entry).values();
+    fillGroups(tableEl, groups.map(({ label, rows }) => rowGroup({ label, count: formatCount(rows.length), columns: head.length }, rows.map((row) => compose("tr", "", cell(picks.next().value), ...cells(row))))), emptyText);
   }
 
   function drawList(listEl, { groups, entry, emptyText }) {
     const picks = draw(groups.flatMap(({ rows }) => rows), entry);
-    listEl.replaceChildren(...orEmpty(groups.map(({ rows, ...group }) => compose("div", "pick-list", groupHead({ ...group, count: formatCount(rows.length) }, "h3"), ...picks.splice(0, rows.length))), emptyText));
+    let offset = 0;
+    listEl.replaceChildren(...orEmpty(groups.map(({ rows, ...group }) => {
+      const members = picks.slice(offset, offset + rows.length);
+      offset += rows.length;
+      return compose("div", "pick-list", groupHead({ ...group, count: formatCount(rows.length) }, "h3"), ...members);
+    }), emptyText));
   }
 
   return { select: (key) => { selected = key; }, draw, drawTable, drawList };
@@ -94,7 +99,10 @@ export function createSectionSwitcher({ sections, items, can, clearance, getCoun
     show(navEl, id = active) {
       const focused = navEl.contains(document.activeElement);
       select(id);
-      renderNavButtons(navEl, available().map((item) => ({ ...item, label: `${item.label}${getCount(item.id) ? ` (${getCount(item.id)})` : ""}` })), { activeId: active, onSelect: select });
+      renderNavButtons(navEl, available().map((item) => {
+        const count = getCount(item.id);
+        return { ...item, label: count ? `${item.label} (${formatCount(count)})` : item.label };
+      }), { activeId: active, onSelect: select });
       if (focused) navEl.querySelector(".active")?.focus();
     },
     pending: () => available().map(({ id }) => ({ id, count: getCount(id) })).filter(({ count }) => count),

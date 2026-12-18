@@ -11,8 +11,9 @@ let svgInstanceSequence = 0;
 
 function fillPlaceholders(svgText, values = {}) {
   return svgText.replace(PLACEHOLDER_PATTERN, (token) => {
+    if (!Object.hasOwn(values, token)) return token;
     const value = String(values[token] ?? "");
-    return value.replace(/[&<>"']/g, (character) => HTML_ESCAPE_ENTITIES[character]) || token;
+    return value.replace(/[&<>"']/g, (character) => HTML_ESCAPE_ENTITIES[character]);
   });
 }
 
@@ -21,7 +22,13 @@ function namespaceSvgIds(svgText) {
   return svgText.replace(ID_OR_REFERENCE, (match) => `${match}${prefix}`);
 }
 
-export const renderBadgeSvg = (svgText, values) => fillPlaceholders(namespaceSvgIds(svgText), values);
+export function renderBadgeSvg(svgText, values) {
+  // The centered nameplate has 680 SVG units between its side margins.
+  if ([...String(values?.["[AGENT NAME]"] ?? "").toUpperCase()].length > 26) {
+    svgText = svgText.replace(/(<text\b[^>]*text-anchor="middle"[^>]*)(>\[AGENT NAME\]<\/text>)/, '$1 textLength="680" lengthAdjust="spacingAndGlyphs"$2');
+  }
+  return fillPlaceholders(namespaceSvgIds(svgText), values);
+}
 
 export function getBadgeFields(svgText) {
   return [...new Set(svgText.match(PLACEHOLDER_PATTERN) ?? [])];
@@ -57,7 +64,7 @@ async function building(node) {
     .replace(/<defs>[\s\S]*?<\/defs>|#000/g, (part) => part === "#000" ? "#340d11" : part);
 }
 
-export function withBuildings(template, artwork, ids) {
+export function withBuildings(template, artwork, ids = []) {
   const selected = badgeNodes.filter(({ id }) => ids.includes(id));
   const size = selected.length === 1 ? 92 : Math.min(74, 224 / selected.length);
   const icons = selected.map(({ id }, index) => {
@@ -74,7 +81,7 @@ function renderRankBadgeSvg(svgText, item, iconId) {
   const namedSvg = fillPlaceholders(svgText, { "[RANK NAME]": item.label });
   const iconSlot = '<g id="rankIconSlot"></g>';
   if (!namedSvg.includes(iconSlot)) throw new Error("The shared rank badge is missing its icon slot");
-  return item.nodeBadge ? namedSvg : namedSvg.replace(iconSlot, getRankIcon(iconId ?? item.iconId));
+  return item.nodeBadge ? namedSvg : namedSvg.replace(iconSlot, getRankIcon(iconId, item.iconId));
 }
 
 export function fetchText(url) {
@@ -92,9 +99,14 @@ export function fetchText(url) {
   return fetchCache.get(url);
 }
 
-const loadManifest = async () => JSON.parse(await fetchText(MANIFEST_URL));
+let manifestRequest;
+const loadManifest = () => manifestRequest ??= fetchText(MANIFEST_URL).then(JSON.parse).catch((error) => {
+  manifestRequest = undefined;
+  fetchCache.delete(MANIFEST_URL);
+  throw error;
+});
 
-export async function loadBadge(id, iconId) {
+export async function loadBadge(id, assignments, titleKey) {
   const legacy = { "section-chief": "SECTION CHIEF", supervisor: "SUPERVISOR" };
   const manifest = await loadManifest();
   const item = Object.hasOwn(legacy, id)
@@ -103,15 +115,16 @@ export async function loadBadge(id, iconId) {
   if (!item) return null;
 
   const template = await fetchText(new URL(item.file, MANIFEST_URL).href);
+  const iconId = titleKey ?? (typeof assignments === "string" ? assignments : undefined);
   const svgText = item.iconId || item.nodeBadge ? renderRankBadgeSvg(template, item, iconId) : template;
   if (!item.nodeBadge) return { ...item, svgText };
-  const nodes = Array.isArray(iconId) ? iconId : [iconId];
+  const nodes = Array.isArray(assignments) ? assignments : [assignments];
   const artwork = await loadBuildings(badgeNodes.filter(({ id }) => nodes.includes(id)));
   return { ...item, template: svgText, svgText: withBuildings(svgText, artwork, nodes) };
 }
 
 export async function loadOwnBadge(access) {
-  const badge = access.rankKey && await loadBadge(access.rankKey, access.titleKey ?? access.badgeNodes);
+  const badge = access.rankKey && await loadBadge(access.rankKey, access.badgeNodes, access.titleKey);
   return badge && { ...badge, svgText: renderBadgeSvg(badge.svgText, { "[AGENT NAME]": titled(access) }) };
 }
 
@@ -120,8 +133,8 @@ export const loadGatehouseSvg = async () => namespaceSvgIds(await fetchText(GATE
 const loadBuildings = async (nodes) => new Map(await Promise.all(nodes.map(async (node) => [node.id, await building(node)])));
 
 export async function loadBadgeEntries() {
-  const buildings = await loadBuildings(badgeNodes);
-  return Promise.all((await loadManifest()).map(async ({ id, nodeBadge }) => ({
+  const [manifest, buildings] = await Promise.all([loadManifest(), loadBuildings(badgeNodes)]);
+  return Promise.all(manifest.map(async ({ id, nodeBadge }) => ({
     ...await loadBadge(id), buildings: nodeBadge ? buildings : null
   })));
 }

@@ -1,7 +1,7 @@
 import { renderNavButtons } from "../../ui/navigation.js";
 import { element, part } from "../../ui/dom.js";
 import { createControl } from "../../ui/fields.js";
-import { getBadgeFields, loadBadgeEntries, renderBadgeSvg } from "../../badges/badges.js";
+import { badgeNodes, withBuildings, getBadgeFields, loadBadgeEntries, renderBadgeSvg } from "../../badges/badges.js";
 import { downloadPng } from "../../badges/export.js";
 
 export function createBadgeSection({ rootEl, canExport, text, getAccess }) {
@@ -15,7 +15,7 @@ export function createBadgeSection({ rootEl, canExport, text, getAccess }) {
   let activeIndex = -1;
   let loading;
 
-  const getRenderedSvg = (item) => renderBadgeSvg(item.svgText, item.fieldValues);
+  const getRenderedSvg = (item) => renderBadgeSvg(item.buildings ? withBuildings(item.template, item.buildings, item.nodes) : item.svgText, item.fieldValues);
   const renderPreview = (item) => { previewEl.innerHTML = getRenderedSvg(item); };
 
   function renderFields(item) {
@@ -40,6 +40,24 @@ export function createBadgeSection({ rootEl, canExport, text, getAccess }) {
       label.append(input);
       return label;
     }));
+    if (item.buildings) {
+      item.nodes ??= [...getAccess().badgeNodes];
+      const field = element("fieldset", "field");
+      field.append(element("legend", "", "NODE assignments"));
+      for (const { id, title } of badgeNodes) {
+        const label = element("label", "check");
+        const input = createControl({ name: "badge_node", type: "checkbox", value: id });
+        input.checked = item.nodes.includes(id);
+        input.disabled = !canExport();
+        input.addEventListener("change", () => {
+          item.nodes = [...field.querySelectorAll("input:checked")].map((box) => box.value);
+          renderPreview(item);
+        });
+        label.append(input, title);
+        field.append(label);
+      }
+      placeholderFieldsEl.append(field);
+    }
   }
 
   function selectEntry(index) {

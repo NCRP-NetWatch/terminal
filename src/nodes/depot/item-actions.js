@@ -105,7 +105,9 @@ export function createItemActions({ groups, data, rpc, canManage, canRequest, ge
       ...(item.service ? [{ term: "Last service", description: orderLink(item.service, openOrder) }] : []),
       ...(canManage() ? [{ term: "History", description: linkButton("View", `History of ${withSerial(item.name, item.serial)}`, () => void section.openHistory(withSerial(item.name, item.serial), item.id)) }] : [])
     ]),
-    actionsFor: (item) => canManage() ? [
+    actionsFor: (item) => item.category === "DAEMON" && data.codex.entry("daemon", item.name)?.origin === "FORGED"
+      ? (data.control ? [["Record disposal", () => openRemove(item)]] : [])
+      : canManage() ? [
       ...(item.assigned_to ? [["Return", () => openReturn(item)], ["Reassign", () => openIssue(item)]] : [["Issue", () => openIssue(item)]]),
       ["Work order", () => openOrderForm({ section, data, rpc, item })],
       ["Edit", () => openEdit(item)],

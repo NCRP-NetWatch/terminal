@@ -1,5 +1,4 @@
 const RANK_ICONS = {
-  agent: { chevrons: [-35, -9] },
   ASSISTANT_CHIEF: { stars: [[0, -27], [-31, 27], [31, 27]], size: 27 },
   CAPTAIN: { bars: [-37, 9] },
   CHIEF: { stars: [[-31, -27], [31, -27], [-31, 27], [31, 27]], size: 27 },
@@ -8,11 +7,7 @@ const RANK_ICONS = {
   LIEUTENANT: { bars: [-14] },
   "ncpd-command": { stars: [[-44, 0], [44, 0]] },
   "ncpd-netsec": { stars: [[0, 0]] },
-  "probationary-agent": { chevrons: [-22] },
-  "section-chief": { bars: [-37, 9] },
-  "senior-agent": { chevrons: [-48, -22, 4] },
-  SERGEANT: { chevrons: [-48, -22, 4] },
-  supervisor: { bars: [-14] }
+  SERGEANT: { chevrons: [-48, -22, 4] }
 };
 
 const chevron = (y) => `<path d="M-58 ${y + 28}L0 ${y}L58 ${y + 28}V${y + 44}L0 ${y + 16}L-58 ${y + 44}Z"/>`;

@@ -50,7 +50,7 @@ export function createDocumentsSection({ rootEl, dialog, feed, rpc, canManage, g
   const markOf = (doc) => getAccess().classification(doc.classification);
   const indexButton = () => button("← DOCUMENT INDEX", showCatalog);
   const placesOf = (doc) => places.length && !doc.letterhead && (places.filter((option) => doc.places?.includes(option.value)).map((option) => option.label).join(", ") || "Unassigned");
-  const ownLetterhead = ({ agentName, rank, rankKey } = getAccess()) => ({ agent_name: agentName, rank, rank_key: rankKey });
+  const ownLetterhead = ({ agentName, rank, rankKey, badgeNodes } = getAccess()) => ({ agent_name: agentName, rank, rank_key: rankKey, badge_nodes: badgeNodes });
   const canWrite = () => getAccess().can("letters.write");
   const canEdit = (doc) => canManage() || (canWrite() && doc.letterhead?.user_id === getAccess().userId);
   const letterOf = ({ id, letterhead = ownLetterhead(), font = letterhead.font, size = letterhead.size, created_at: createdAt = new Date().toISOString(), title, body, classification }) =>

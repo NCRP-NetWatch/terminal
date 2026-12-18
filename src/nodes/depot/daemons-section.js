@@ -17,6 +17,7 @@ export function createDaemonsSection(context) {
   const views = rig ? RIG_VIEWS : DEPOT_DAEMON_VIEWS;
   const daemons = createPicker({ keyOf: (row) => row.key, onPick: renderDaemon });
   const spec = () => data.codex.kind(kind);
+  const deployable = () => codexOptions(data.codex, kind).filter(({ value }) => !value || data.codex.entry(kind, value)?.origin !== "FORGED");
   const maxLevel = () => spec()?.settings.max_level ?? 1;
   const nameOf = (row) => row.nickname || row.type;
   const isMine = (row) => row.holder === getAccess().userId;
@@ -62,7 +63,7 @@ export function createDaemonsSection(context) {
     submitLabel: "Save daemon",
     reasonLabel: null,
     fields: [
-      ...(row.item ? [] : [{ name: "type", label: titleCase(spec()?.noun ?? "type"), type: "select", options: codexOptions(data.codex, kind), required: true, value: row.type }]),
+      ...(row.item ? [] : [{ name: "type", label: titleCase(spec()?.noun ?? "type"), type: "select", options: deployable(), required: true, value: row.type }]),
       nicknameField("nickname", "Nickname", row.nickname ?? ""),
       levelField("level", "Level", true, row.level ?? "")
     ],
@@ -76,9 +77,9 @@ export function createDaemonsSection(context) {
   const openRegister = () => section.openChange("Register personal daemons", {
     submitLabel: "Register daemons",
     reasonLabel: null,
-    note: "One row per daemon you run, including several of the same type. Nicknames are optional.",
+    note: "One row per daemon. Blackwall daemons cannot be registered or deployed, including retained items (SOP G.5.4).",
     fields: [{ name: "daemons", label: "Daemons", type: "rows", addLabel: "Add daemon", initialRows: 3, columns: [
-      { name: "type", label: titleCase(spec()?.noun ?? "type"), type: "select", options: codexOptions(data.codex, kind) },
+      { name: "type", label: titleCase(spec()?.noun ?? "type"), type: "select", options: deployable() },
       levelField("level", "Level", false),
       nicknameField("nickname", "Nickname")
     ] }],

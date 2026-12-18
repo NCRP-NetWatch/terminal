@@ -1,9 +1,10 @@
 [
-  { "id": "section-chief", "label": "SECTION CHIEF", "file": "./rank-badge.svg?v=8", "iconId": "section-chief" },
-  { "id": "supervisor", "label": "SUPERVISOR", "file": "./rank-badge.svg?v=8", "iconId": "supervisor" },
-  { "id": "senior-agent", "label": "SENIOR AGENT", "file": "./rank-badge.svg?v=8", "iconId": "senior-agent" },
-  { "id": "agent", "label": "AGENT", "file": "./rank-badge.svg?v=8", "iconId": "agent" },
-  { "id": "probationary-agent", "label": "PROBATIONARY AGENT", "file": "./rank-badge.svg?v=8", "iconId": "probationary-agent" },
+  { "id": "sac", "label": "SPECIAL AGENT IN CHARGE", "file": "./rank-badge.svg?v=8", "nodeBadge": true },
+  { "id": "ssa", "label": "SUPERVISORY SPECIAL AGENT", "file": "./rank-badge.svg?v=8", "nodeBadge": true },
+  { "id": "special-agent", "label": "SPECIAL AGENT", "file": "./rank-badge.svg?v=8", "nodeBadge": true },
+  { "id": "senior-agent", "label": "SENIOR AGENT", "file": "./rank-badge.svg?v=8", "nodeBadge": true },
+  { "id": "agent", "label": "AGENT", "file": "./rank-badge.svg?v=8", "nodeBadge": true },
+  { "id": "probationary-agent", "label": "PROBATIONARY AGENT", "file": "./rank-badge.svg?v=8", "nodeBadge": true },
   { "id": "ncpd-command", "label": "NCPD COMMAND", "file": "./ncpd-badge.svg?v=5", "iconId": "ncpd-command" },
   { "id": "ncpd-netsec", "label": "NCPD NETSEC", "file": "./ncpd-badge.svg?v=5", "iconId": "ncpd-netsec" },
   { "id": "gatehouse", "label": "GATEHOUSE", "file": "./gatehouse.svg?v=9" }

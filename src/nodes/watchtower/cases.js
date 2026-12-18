@@ -34,6 +34,8 @@ async function toWebp(file) {
 export function createCases({ rootEl, dialog, getSupabaseClient, can, clearance, text, getAccess, write, joint = false, findTarget = () => null, findGroup = () => null, openTarget, openGroup }) {
   const searchEl = part(rootEl, "search");
   const addEl = part(rootEl, "add");
+  const referEl = button("Refer report", () => openReport());
+  if (!joint) addEl.before(referEl);
   const listEl = part(rootEl, "list");
   const detailEl = part(rootEl, "detail");
   const kicker = kickerOf(rootEl);
@@ -74,9 +76,25 @@ export function createCases({ rootEl, dialog, getSupabaseClient, can, clearance,
 
   const memberOptions = (ncpd) => personOptions(agents.filter((agent) => agent.ncpd === ncpd));
 
+  function openReport() {
+    openForm("WATCHTOWER", "Refer report or observation", {
+      submitLabel: "Send referral",
+      note: "Use a target file when available. Keep responsibility until an eligible lead accepts. For an inducement, refuse, preserve the exchange and notify the responsible Chief and COMMAND (SOP D.2).",
+      fields: [
+        { name: "title", label: "Report title", maxLength: 120, required: true, wide: true },
+        { name: "grounds", label: "Grounds", type: "checkboxes", options: options("case_ground"), required: true },
+        { name: "source", label: "Source and event time", maxLength: 240, required: true, wide: true },
+        entryField("Observations, actions, evidence, notices and related records", { required: true, maxLength: 9000 })
+      ],
+      run: ({ title, grounds, source, text: details }) => write("watchtower_case_refer", {
+        p_target: null, p_trace_at: null, p_grounds: grounds, p_text: [title, source, details].join("\n\n")
+      }, (id) => picker.select(caseCode(id)))
+    });
+  }
+
   const caseForm = (item, tip) => ({
     submitLabel: item ? "Save case" : "Open case",
-    note: item ? "Every change is logged to the case. The case document is edited from the case itself." : "Opens the case with you or the chosen lead in charge.",
+    note: item ? "Every change is logged to the case. The case document is edited from the case itself." : "Identify the source trace or report, event time, evidence and any Tracker entry. Confirm the lead accepts responsibility (SOP D.2.4).",
     fields: [
       { name: "title", label: "Title", maxLength: 120, required: true, wide: true, value: item?.title ?? tip?.subject ?? "" },
       { name: "grounds", label: "Grounds (SOP D.2)", type: "checkboxes", options: options("case_ground", item?.grounds), value: item?.grounds ?? [], required: true },
@@ -85,7 +103,7 @@ export function createCases({ rootEl, dialog, getSupabaseClient, can, clearance,
       { name: "budget", label: "Budget (€$)", type: "number", min: 1, step: 0.01, value: item?.budget ?? "" },
       { name: "team", label: "Case team", type: "checkboxes", options: memberOptions(false), value: ids(item?.agents ?? []) },
       ...(can("callbox.manage") ? [{ name: "ncpd", label: "NCPD access", type: "checkboxes", options: memberOptions(true), value: ids(item?.ncpd ?? []) }] : []),
-      ...(item ? [] : [documentField("summary", "Case document", { required: true, value: tip?.body ?? "" })])
+      ...(item ? [] : [documentField("summary", "Source report and case document", { required: true, value: tip?.body ?? "" })])
     ],
     run: async (values) => {
       let id;
@@ -123,14 +141,14 @@ export function createCases({ rootEl, dialog, getSupabaseClient, can, clearance,
     const control = can("watchtower.control");
     if (!item.can_manage) return [];
     return [
-      ["Edit case", () => openCaseForm(item)],
+      ...(can("watchtower.lead") ? [["Edit case", () => openCaseForm(item)]] : []),
       ...(item.status === CASE_STATUS.REFERRED ? [
-        ["Accept", () => statusChange(item, CASE_STATUS.OPEN, "Accept referral", { label: "Note" })],
+        ...(can("watchtower.lead") ? [["Accept", () => statusChange(item, CASE_STATUS.OPEN, "Accept referral", { label: "Accepting lead, evidence received and next action", required: true })]] : []),
         ...(linkable(item).length ? [["Fold into case", () => statusChange(item, CASE_STATUS.CLOSED, "Fold into case", { label: "Note" }, [{ name: "into", label: "Case", type: "select", options: caseOptions(linkable(item)) }])]] : []),
         ["Decline", () => statusChange(item, CASE_STATUS.CLOSED, "Decline referral", { label: "Reason for declining", required: true })]
       ] : []),
-      ...(item.status === CASE_STATUS.OPEN ? [["Close case", () => statusChange(item, CASE_STATUS.CLOSED, "Close case", { label: "Closing summary", required: true, note: "Record what was found, what was decided, and why. It shows as the case's conclusion." })]] : []),
-      ...(item.status === CASE_STATUS.CLOSED && control ? [["Reopen", () => statusChange(item, CASE_STATUS.OPEN, "Reopen case", { label: "Reason", required: true })]] : []),
+      ...(item.status === CASE_STATUS.OPEN ? [["Close case", () => statusChange(item, CASE_STATUS.CLOSED, "Close case", { label: "Closing summary", required: true, note: "Record findings, disposition, reasons and where evidence is retained (SOP D.2.4)." })]] : []),
+      ...(item.status === CASE_STATUS.CLOSED && control && can("watchtower.lead") ? [["Reopen", () => statusChange(item, CASE_STATUS.OPEN, "Reopen case", { label: "Reason", required: true })]] : []),
       ...(control ? [["Remove", () => openForm(item.code, "Remove case", removalForm("case", "the Watchtower", () => write("watchtower_case_remove", { p_id: item.id }), "Remove this case from the Watchtower? A copy stays in the database, and linked memos are unlinked."))]] : [])
     ];
   }
@@ -201,7 +219,7 @@ export function createCases({ rootEl, dialog, getSupabaseClient, can, clearance,
     const cited = item.entries.filter((note) => note.kind !== SITREP).toReversed();
     openForm(item.code, kind === SITREP ? "Update situation" : "Log entry", {
       submitLabel: "Add entry",
-      note: kind === SITREP ? "Say where the case stands, what is unresolved, and what the next agent should do. The latest situation report shows under the case document." : "Record a later development, where it came from, and how far it can be trusted. Add lasting findings to the case document. Images are kept with the case for its readers only.",
+      note: kind === SITREP ? "Record open tasks, owners and next decision. At shift change log the named recipient and acceptance (SOP D.2.4)." : "Grade the source. For custody, cite the originating record, item, condition, sender, recipient, time, purpose, holds and acknowledgment (SOP G.5). Use a restricted case for claims and undercover work.",
       fields: [
         { name: "kind", label: "Entry type", type: "select", value: kind, options: options("case_entry") },
         { name: "subject", label: "Subject", type: "select", options: [NONE, ...toOptions(item.subjects, (subject) => subject.name)] },
@@ -371,7 +389,7 @@ export function createCases({ rootEl, dialog, getSupabaseClient, can, clearance,
   function renderTip(memo) {
     detailEl.replaceChildren(
       sheetHead(`${memoCode(memo.id)} // ${codeOf("memo_kind", memo.kind).label}`, memo.subject, compose("div", "tag-list", tag(codeOf("memo_status", memo.status)), marking(getAccess().classification(memo.classification)))),
-      ...actionBar([["Open case", () => openCaseForm(null, memo)], ...(linkable().length ? [["Link to case", () => openLinkTip(memo)]] : [])]),
+      ...actionBar([...(can("watchtower.lead") ? [["Open case", () => openCaseForm(null, memo)]] : []), ...(linkable().length ? [["Link to case", () => openLinkTip(memo)]] : [])]),
       documentSheet(
         rail("case-file", "tip details", "stack case-rail", heading("TIP"), readout([{ term: "From", description: agentLabel(memo.filer_name) }, { term: "Filed", description: getWorldDateLabel(memo.created_at) }], "readout readout-stack")),
         [documentBlock({ label: "REPORT", title: memo.subject, text: memo.body })]
@@ -405,7 +423,8 @@ export function createCases({ rootEl, dialog, getSupabaseClient, can, clearance,
     const investigate = can("watchtower.investigate");
     const listTips = investigate && !joint;
     part(rootEl, "intro").textContent = text(joint ? "callbox.cases" : investigate ? "watchtower.cases.manage" : "watchtower.cases");
-    addEl.hidden = !investigate || joint;
+    referEl.hidden = joint || !can("watchtower.refer");
+    addEl.hidden = !can("watchtower.lead") || joint;
     const matches = textMatcher(searchEl.value);
     const rows = shared();
     const shown = rows.filter((item) => matches(caseSearchFields(item)));

@@ -4,7 +4,8 @@ import { documentField, excerpt } from "../../rules/markdown.js";
 import { rail } from "../../ui/rails.js";
 import { createPicker, focusPressed } from "../../ui/navigation.js";
 import { historyBlock, notesList, timeline } from "../../ui/dialog.js";
-import { removalForm } from "../../ui/forms.js";
+import { NODES } from "../../access.js";
+import { removalForm, showField } from "../../ui/forms.js";
 import { fromWorldInput, getRelativeLabel, getWorldDateTimeLabel, toWorldInput } from "../../rules/dates.js";
 import { agentLabel, codedTitle, formatCount, groupByChoice, noneShown, plural, textMatcher, toOptions } from "../../rules/format.js";
 import { entryField, noteField } from "../../rules/watchtower.js";
@@ -27,7 +28,7 @@ export function createMissions({ rootEl, dialog, can, text, write, wt, data, cod
     const names = mission?.targets.map((target) => target.name) ?? preset.targets ?? [];
     openForm(mission ? codedTitle(mission) : "Plan mission", {
       submitLabel: mission ? "Save mission" : "Plan mission",
-      note: "Name targets as they are filed in the trace database, one per line. Changes are logged to the mission.",
+      note: "Brief planned Blackwall or faction work before deployment. Record separate approvals and district risks (SOP C.3 and E.1). A changed covered plan returns to Planned. Respond to unexpected threats immediately.",
       fields: [
         { name: "title", label: "Mission", value: mission?.title ?? "", maxLength: 120, required: true, wide: true },
         { name: "starts", label: "Starts (Pacific)", type: "datetime-local", value: mission?.starts_at ? toWorldInput(mission.starts_at) : "" },
@@ -39,16 +40,24 @@ export function createMissions({ rootEl, dialog, can, text, write, wt, data, cod
         { name: "targets", label: "Targets", type: "textarea", value: names.join("\n"), rows: 3 },
         { name: "groups", label: "Groups", type: "checkboxes", value: mission?.group_ids.map(String) ?? [], options: toOptions(wt().groups(), (group) => group.name) },
         { name: "team", label: "Team", type: "checkboxes", value: mission?.team.map(({ user_id: id }) => id) ?? [], options: agentOptions() },
-        documentField("briefing", "Briefing: approach, roles, rules of engagement, fallback", { value: mission?.briefing ?? "" })
+        { name: "coverage", label: "Advance notice (SOP C.3)", type: "select", required: true, wide: true,
+          options: [{ value: "", label: "Assess the operation" }, { value: "covered", label: "Planned Blackwall or faction operation" }, { value: "ordinary", label: "Outside C.3.1" }],
+          value: mission?.chiefs ? (mission.chiefs.length ? "covered" : "ordinary") : "" },
+        { name: "chiefs", label: "Responsible and committed NODES (SAC included automatically)", type: "checkboxes", value: mission?.chiefs ?? [],
+          options: NODES.filter((node) => !node.parent).map(({ id, title }) => ({ value: id, label: title })) },
+        documentField("briefing", "Outside parties, actions, roles, risks, approvals and fallback", { value: mission?.briefing ?? "" })
       ],
+      onChange: ({ coverage }, form) => showField(form, "chiefs", coverage === "covered"),
       run: (values) => {
+        const chiefs = values.coverage === "covered" ? values.chiefs : [];
+        if (values.coverage === "covered" && !chiefs?.length) throw new Error("Select the responsible NODE and all other committed NODES.");
         const listed = namesFrom(values.targets);
         const missing = listed.filter((name) => !wt().findTarget(name));
         if (missing.length) throw new Error(`No target file for ${missing.join(", ")}.`);
         return write("bridewell_mission_save", {
           p_id: mission?.id ?? null, p_title: values.title, p_objective: values.objective, p_briefing: values.briefing, p_district: values.district, p_location: values.location,
           p_starts: values.starts ? fromWorldInput(values.starts) : null, p_lead: values.lead || null, p_team: values.team, p_targets: listed.map((name) => wt().findTarget(name).id),
-          p_groups: values.groups.map(Number), p_case: idOrNull(values.case), p_seen: mission?.updated_at ?? null
+          p_chiefs: chiefs, p_groups: values.groups.map(Number), p_case: idOrNull(values.case), p_seen: mission?.updated_at ?? null
         }, (id) => picker.select(id));
       }
     });
@@ -73,7 +82,7 @@ export function createMissions({ rootEl, dialog, can, text, write, wt, data, cod
     fields: [entryField("Acknowledgment (optional)", { maxLength: 1000 })],
     run: ({ text: entry }) => write("bridewell_mission_ack", { p_id: mission.id, p_text: entry || null })
   });
-  const acksOf = (mission) => (mission.notes ?? []).filter((note) => note.kind === ACK);
+  const acksOf = (mission) => (mission.notes ?? []).filter((note) => note.kind === ACK && note.details?.revision === mission.brief_revision);
 
   const openRemove = (mission) => openForm(codedTitle(mission), removalForm("mission", "Mission Planning", () => write("bridewell_mission_remove", { p_id: mission.id, p_seen: mission.updated_at })));
 
@@ -92,7 +101,7 @@ export function createMissions({ rootEl, dialog, can, text, write, wt, data, cod
     const item = mission.case_id && caseLink(mission.case_id);
     const ended = MISSION_ENDS.includes(mission.status);
     const log = (mission.notes ?? []).filter((note) => LOG_KINDS.has(note.kind)).map((note) => ({ ...note, title: codeOf("mission_log", note.kind).label, meta: note.details?.post, tone: note.kind === "UPDATE" ? undefined : "case" }));
-    const notice = Boolean(text("bridewell.missions.ack"));
+    const notice = Boolean(mission.chiefs?.length);
     const acks = acksOf(mission);
     detailEl.replaceChildren(
       sheetHead(`${mission.code} // OPERATION ORDER`, mission.title, tagList([{ label: mission.statusOf.label, tone: mission.statusOf.tone }])),
@@ -108,7 +117,7 @@ export function createMissions({ rootEl, dialog, can, text, write, wt, data, cod
             { term: "Team", description: mission.team.map(({ agent_name: name }) => agentLabel(name)).join(", ") || "—" },
             ...(item ? [{ term: "Case", description: caseLinkButton(item, openCase) }] : []),
             { term: "Planned by", description: agentLabel(mission.filer_name) },
-            ...(notice ? [{ term: "Acknowledged by", description: acks.map((note) => [note.author, note.details?.post].filter(Boolean).join(" · ")).join("; ") || "Not yet acknowledged", tone: acks.length ? undefined : "warning" }] : [])
+            ...(notice ? [{ term: "Required for brief " + mission.brief_revision, description: ["SAC", ...mission.chiefs.map((node) => node.toUpperCase())].join(" · ") }, { term: "Acknowledged by", description: acks.map((note) => [note.author, note.details?.post].filter(Boolean).join(" · ")).join("; ") || "Not yet acknowledged", tone: acks.length ? undefined : "warning" }] : [])
           ], "readout readout-stack"),
           ...passage("OBJECTIVE", mission.objective),
           heading(`TARGETS (${formatCount(mission.targets.length)})`),

@@ -20,7 +20,7 @@ const reviewClock = (restriction) => {
     element("b", "", getWorldDateTimeLabel(restriction.review_due))
   ), restriction.expired ? "warning" : "danger");
 };
-const RESTRICT_NOTE = "A restriction withholds Terminal access but keeps rank, flags, and post. It lapses at the 24-hour review deadline unless an uninvolved COMMAND Deputy or Assistant Chief continues it, and it does not settle succession or the underlying complaint (SOP B.2.5).";
+const RESTRICT_NOTE = "Notify COMMAND and provide grounds and a secure response route. Suspension preserves rank, flags and post. An uninvolved SAC or COMMAND SSA must review within 24 hours. Only the COMMAND SSA may continue on fresh facts (SOP B.2.4).";
 
 export function createPersonnelRoster({ rootEl, dialog, rpc, getAccess, args, ranks = () => getAccess().assignableRanks, titles, kicker = "COMMAND // ACCESS LOG" }) {
   const bodyEl = part(rootEl, "roster-body");
@@ -39,19 +39,20 @@ export function createPersonnelRoster({ rootEl, dialog, rpc, getAccess, args, ra
     return holdings.length ? ` ${displayName(person)} still has ${formatList(holdings)}${suffix}.` : "";
   };
 
-  const choose = (person, name, values, empty) => createControl({ name, type: "select", className: "field-compact", options: [...asOptions(values), { value: "", label: empty }], value: person[name] ?? "" }, { label: `${titleCase(name)} for ${displayName(person)}` });
+  const choose = (person, name, values, empty) => createControl({ name, type: "select", className: "field-compact", options: [...asOptions(values), ...(!getAccess().ncfoRanks.includes(person.rank) ? [{ value: "", label: empty }] : [])], value: person[name] ?? "" }, { label: `${titleCase(name)} for ${displayName(person)}` });
 
   function render() {
     bodyEl.replaceChildren(...roster.map((person) => {
       const row = element("tr");
       const agentCell = cell(linkButton(displayName(person), `Access history for ${displayName(person)}`, () => void openHistory(person)));
+      if (person.active && getAccess().ncfoRanks.includes(person.rank) && !person.post && !person.flags.length) agentCell.append(" ", tag({ label: "UNSORTED", tone: "neutral" }));
       if (!person.active) agentCell.append(" ", tag({ label: "INACTIVE", tone: "neutral" }));
       if (person.restriction) agentCell.append(" ", tag(restrictionTag(person.restriction)));
       const rankCell = cell(person.can_change_rank ? undefined : person.rank || "Unassigned");
       const titleCells = titles ? [cell(person.can_change_rank ? undefined : person.title || EMPTY_FLAG)] : [];
       const actionCell = element("td");
       if (person.can_change_rank) {
-        const selects = [choose(person, "rank", ranks(), "Unassigned"), ...(titles ? [choose(person, "title", titles(person), "None")] : [])];
+        const selects = [choose(person, "rank", getAccess().ncfoRanks.includes(person.rank) ? ranks().filter((rank) => getAccess().ncfoRanks.includes(rank)) : ranks(), "Unassigned"), ...(titles ? [choose(person, "title", titles(person), "None")] : [])];
         const save = button("Save rank", () => void saveRank(person, selects, save));
         [rankCell, ...titleCells].forEach((target, index) => target.append(selects[index]));
         actionCell.append(save);
@@ -76,7 +77,7 @@ export function createPersonnelRoster({ rootEl, dialog, rpc, getAccess, args, ra
     const fields = [
       ...(person.can_rename ? [{ name: "agent_name", label: "Agent name", maxLength: 40, value: person.agent_name ?? "", required: true }] : []),
       ...(person.can_set_flags ? [{ name: "flags", label: "Flags", type: "checkboxes", value: assignableFlags(person), options: asOptions(getAccess().assignableFlags) }] : []),
-      ...(person.can_set_post ? [{ name: "post", label: "Leadership post", type: "select", value: person.post ?? "", options: [{ value: "", label: "None" }, ...getAccess().leadershipPosts.map((post) => ({ value: post.key, label: postLabel(post) }))] }] : [])
+      ...(person.can_set_post ? [{ name: "post", label: "Leadership post", type: "select", value: person.post ?? "", options: [{ value: "", label: "None" }, ...getAccess().leadershipPosts.filter((post) => post.key !== "sac" || person.post === "sac" || getAccess().rankKey === "ncrp-staff").map((post) => ({ value: post.key, label: postLabel(post) }))] }] : [])
     ];
     const history = {
       type: "notes",
@@ -90,8 +91,8 @@ export function createPersonnelRoster({ rootEl, dialog, rpc, getAccess, args, ra
       }))
     };
     const blocks = [
-      fields.length && { type: "form", heading: "Personnel record", submitLabel: "Save record", fields, onSubmit: (values) => saveRecord(person, values) },
-      person.can_set_status && { type: "form", heading: "Status", submitLabel: person.active ? "Set inactive" : "Reactivate", note: person.active ? `Set ${displayName(person)} inactive? They lose all Terminal access; rank and flags stay on record.` : `Reactivate ${displayName(person)}? Their rank and flags apply again.`, fields: [], onSubmit: () => saveStatus(person) },
+      fields.length && { type: "form", heading: "Personnel record", note: person.can_set_post ? "For a Chief, first file an SSA appointment in COMMAND. Use the exact post label below as the title and select this member. Leaving a Chief seat returns the holder to Special Agent." : "", submitLabel: "Save record", fields, onSubmit: (values) => saveRecord(person, values) },
+      person.can_set_status && { type: "form", heading: "Status", submitLabel: person.active ? "Set inactive" : "Reactivate", note: person.active ? `Set ${displayName(person)} inactive? For NCFO dismissal, first record evidence, written notice, opportunity to respond, findings, outcome and review route in COMMAND (SOP B.2.3.2). Use a restriction for temporary protection.` : `Reactivate ${displayName(person)}? Their rank and flags apply again.`, fields: [], onSubmit: () => saveStatus(person) },
       ...restrictionBlocks(person)
     ].filter(Boolean);
     dialog.open({ kicker, title: displayName(person), blocks: [...blocks, { ...history, ...(blocks.length && { heading: "Access history" }) }] });
@@ -108,7 +109,7 @@ export function createPersonnelRoster({ rootEl, dialog, rpc, getAccess, args, ra
         { name: "withhold", label: "Safety reason to withhold the grounds for now (optional)", maxLength: 500, wide: true }
       ], onSubmit: (values) => saveRestriction(person, "access_restrict", { p_target: person.user_id, p_kind: values.kind, p_grounds: values.grounds, p_scope: values.scope, p_withhold: values.withhold || null }, "Access restricted") }] : [];
     }
-    const decisions = [{ value: "LIFT", label: restriction.expired ? "Record the expiry" : "Lift the restriction" }, ...(!restriction.expired ? [{ value: "CONTINUE", label: "Continue for 24 hours" }] : [])];
+    const decisions = [{ value: "LIFT", label: restriction.expired ? "Record the expiry" : "Lift the restriction" }, ...(!restriction.expired && restriction.can_continue ? [{ value: "CONTINUE", label: "Continue for 24 hours" }] : [])];
     return [
       { type: "content", heading: "Access restriction", content: reviewClock(restriction) },
       { type: "facts", items: [
@@ -119,7 +120,7 @@ export function createPersonnelRoster({ rootEl, dialog, rpc, getAccess, args, ra
         ...(restriction.withheld ? [{ label: "Grounds withheld from the member", value: restriction.withheld, wide: true }] : [])
       ] },
       restriction.notes.length > 0 && { type: "notes", heading: "Reviews", notes: restriction.notes.map((note) => ({ ...note, title: note.details?.decision ?? "Review", meta: [note.details?.response && `Member's response: ${note.details.response}`, note.details?.next_review && `Next review ${getWorldDateTimeLabel(note.details.next_review)}`].filter(Boolean).join(" · ") })) },
-      restriction.can_review && { type: "form", heading: "Review", submitLabel: "Record review", note: "Decide on specific facts. Continuing needs documented reasons; repeating the original allegation does not extend the deadline (SOP B.2.5).", fields: [
+      restriction.can_review && { type: "form", heading: "Review", submitLabel: "Record review", note: "Recuse if involved or benefiting. Record new facts for any continuation. Verify restoration and notify the member when access resumes (SOP B.2.4).", fields: [
         { name: "decision", label: "Decision", type: "select", value: decisions[0].value, options: decisions, wide: true },
         { name: "reasons", label: "Reasons", type: "textarea", rows: 3, maxLength: 1000, required: true },
         { name: "response", label: "Member's response, if any", type: "textarea", rows: 2, maxLength: 1000 },

@@ -30,7 +30,7 @@ export function createDepotNode({ viewEl, subNavEl, dialog, rpc, getAccess, can,
 
   function setData(next) {
     Object.assign(data, next);
-    const codexNames = categoriesOf("daemons").flatMap(({ codex }) => data.codex.entries(codex));
+    const codexNames = categoriesOf("daemons").flatMap(({ codex }) => data.codex.entries(codex).filter((entry) => entry.origin !== "FORGED"));
     for (const [key, listEl] of Object.entries(suggestions)) fillDatalist(listEl, [...new Set([...data[key], ...(key === "items" ? codexNames : [])].map((row) => row.name))]);
   }
 

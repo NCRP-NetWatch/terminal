@@ -77,7 +77,7 @@ export function createRegister({ rootEl, dialog, rpc, can, text, getAccess, open
       { name: "subject", label: "Member concerned", type: "select", value: entry?.subject ?? "", options: [NONE, ...personOptions(data.agents)] },
       { name: "case", label: "Case", type: "select", value: entry?.case_id ? String(entry.case_id) : "", options: [NONE, ...toOptions(data.cases, (row) => `${row.code} · ${row.title}`)] },
       { name: "agreement", label: "Agreement", type: "select", value: entry?.agreement_id ? String(entry.agreement_id) : "", options: [NONE, ...toOptions(data.agreements, (row) => row.title)] },
-      entryField("Entry", { name: "body", value: entry?.body ?? "", required: true }),
+      entryField("Record, scope, grounds, term and handover", { name: "body", value: entry?.body ?? "", required: true }),
       classificationField(getAccess(), "register", entry?.classification),
       ...(entry ? [{ name: "reason", label: "Reason for the correction", maxLength: 300, required: true, wide: true }] : [])
     ];

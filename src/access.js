@@ -26,6 +26,7 @@ function createAccess(record) {
     agentName: String(record.agent_name ?? "").trim(),
     rank: record.rank ?? null,
     rankKey: record.rank_key ?? null,
+    badgeNodes: record.badge_nodes ?? (record.badge_node ? [record.badge_node] : []),
     title: record.title ?? null,
     titleKey: record.title_key ?? null,
     flags: record.flags ?? [],

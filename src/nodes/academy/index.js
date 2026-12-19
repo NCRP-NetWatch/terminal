@@ -23,7 +23,10 @@ export function createAcademyNode({ viewEl, subNavEl, getAccess, can, clearance,
     }
   });
   const modulesOf = (source) => source.includes("## ") ? source.split(/^## /m).filter((chunk) => chunk.trim()).map((chunk) => chunk.split("\n")) : source.split("\n").filter(Boolean).map((title) => [title]);
-  const moduleItem = ([title, ...body]) => compose("li", "", compose("div", "stack", element("strong", "note-title", title.trim()), body.join("\n").trim() && prose(body.join("\n").trim())));
+  const moduleItem = ([title, ...body]) => {
+    const content = body.join("\n").trim();
+    return compose("li", "panel stack", element("h3", "note-title", title.trim()), content && prose(content));
+  };
   function showTopics() {
     const listEl = part(sections.instruction, "topics");
     listEl.replaceChildren(...modulesOf(text("academy.instruction.topics")).map(moduleItem));

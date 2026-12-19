@@ -649,7 +649,7 @@ td textarea { min-height: calc(var(--control-h) + var(--sp-3)); }
 :is(.prose pre, .ql-editor .ql-code-block-container) { padding: var(--sp-2) var(--sp-3); background: var(--field-fill); overflow-x: auto; }
 .prose pre code { padding: 0; background: none; }
 .document { --flow-gap: 1em; background: var(--inset-fill); font-size: var(--type-lead); }
-:is(.document, .sop-manual, .case-log .prose) :is(p, li, td, blockquote) { color: var(--text-soft); font-family: var(--font-read); letter-spacing: normal; }
+:is(.document, .sop-manual, .case-log .prose, .syllabus .prose) :is(p, li, td, blockquote) { color: var(--text-soft); font-family: var(--font-read); letter-spacing: normal; }
 .document > .document-empty { color: var(--muted); }
 .document-block { display: grid; gap: var(--sp-2); }
 .document-block > .block-heading, .document-block > .stat-row { margin: 0; }

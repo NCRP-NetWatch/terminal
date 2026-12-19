@@ -1,17 +1,13 @@
 #academyView { --mark-w: 8px; --mark: var(--blue); --mark-clip: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 6px), 0 100%); --rule-inset: 11px; --rule-end: linear-gradient(var(--blue), var(--blue)) right center / 5px 5px no-repeat; }
 #academyView::after { background: linear-gradient(90deg, transparent calc(var(--panel-pad) - 9px), var(--blue-dim) 0 calc(var(--panel-pad) - 8px), transparent 0 calc(var(--panel-pad) - 5px), var(--blue-dim) 0 calc(var(--panel-pad) - 4px), transparent 0); opacity: .6; }
 
-.syllabus { columns: 2 380px; column-gap: var(--sp-6); max-width: 1240px; margin: var(--sp-2) 0 0; padding: 0; list-style: none; counter-reset: module; }
-.syllabus li { position: relative; display: grid; grid-template-columns: 64px minmax(0, 1fr); align-items: center; padding-bottom: var(--sp-4); gap: var(--sp-4); min-height: 76px; break-inside: avoid; font-size: var(--type-lead); counter-increment: module; }
-.syllabus li::before, .sop-letter { --notch: var(--notch-lg); z-index: 1; display: grid; place-items: center; width: 56px; aspect-ratio: 1; border: 1px solid var(--line); border-top: 2px solid var(--blue); background: var(--black); color: var(--blue-hi); font: 800 var(--type-lead)/1 var(--font-deco); clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--notch)), calc(100% - var(--notch)) 100%, 0 100%); }
-.syllabus li::before { content: counter(module, decimal-leading-zero); }
-.syllabus li:has(.prose) { align-items: start; font-size: inherit; }
-.syllabus .note-title { font-size: var(--type-lead); }
-.syllabus li:has(.prose):first-child::after { top: 28px; }
-.syllabus li:has(.prose):last-child::after { bottom: calc(100% - 28px); }
-.syllabus li::after { position: absolute; inset: 0 auto 0 27px; width: 2px; background: var(--blue-dim); content: ""; }
-.syllabus li:first-child::after { top: 50%; }
-.syllabus li:last-child::after { bottom: 50%; }
+.syllabus { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(420px, 45%)), 1fr)); gap: var(--sp-4); margin: var(--sp-2) 0 0; padding: 0; list-style: none; counter-reset: module; }
+.syllabus > li { min-width: 0; padding: var(--sp-4); gap: var(--sp-3); counter-increment: module; }
+.syllabus > li > .note-title { display: flex; align-items: baseline; gap: var(--sp-3); margin: 0; padding-bottom: var(--sp-2); border-bottom: 1px solid var(--rule); font-size: var(--type-lead); line-height: var(--lh-snug); overflow-wrap: anywhere; }
+.syllabus > li > .note-title::before { flex: none; color: var(--blue); font: 700 var(--type-meta)/1 var(--font-deco); content: counter(module, decimal-leading-zero); }
+.syllabus > li > .prose { --flow-gap: 1em; min-width: 0; }
+
+.sop-letter { --notch: var(--notch-lg); z-index: 1; display: grid; place-items: center; width: 56px; aspect-ratio: 1; border: 1px solid var(--line); border-top: 2px solid var(--blue); background: var(--black); color: var(--blue-hi); font: 800 var(--type-lead)/1 var(--font-deco); clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--notch)), calc(100% - var(--notch)) 100%, 0 100%); }
 
 .sop { display: grid; grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); align-items: start; gap: var(--sp-6); }
 .sop-rail { position: sticky; top: calc(var(--header-h) + var(--sp-3)); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: var(--sp-3); max-height: calc(100vh - var(--header-h) - var(--sp-6)); padding-right: var(--sp-4); border-right: 1px solid var(--rule); }

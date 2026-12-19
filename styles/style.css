@@ -710,7 +710,10 @@ td textarea { min-height: calc(var(--control-h) + var(--sp-3)); }
 .preview svg { display: block; width: min(100%, 72vh); height: auto; }
 
 .notes-dialog { position: fixed; width: min(680px, calc(100vw - 2 * var(--dialog-gutter))); max-height: var(--dialog-max-h); padding: 0; overflow: hidden; background: var(--dialog-fill); color: var(--text); }
-.notes-dialog:has(.roster-split) { width: fit-content; max-width: min(960px, calc(100vw - 2 * var(--dialog-gutter))); }
+.notes-dialog:where(:not(.notes-dialog-dossier)):has(.table-wrap) { width: min(960px, calc(100vw - 2 * var(--dialog-gutter))); }
+.notes-dialog :is(.notes-block, .table-wrap, fieldset) { min-inline-size: 0; }
+.notes-dialog .table-wrap :is(th, td):not([colspan]) { padding-inline: clamp(var(--sp-2), 1.25vw, var(--sp-3)); }
+.notes-dialog .prose .table-wrap :is(th, td) { overflow-wrap: break-word; vertical-align: top; }
 .notes-dialog:not(.notes-dialog-dossier):has(.editor[data-expanded]) { width: min(1280px, calc(100vw - 2 * var(--dialog-gutter))); height: calc(100vh - 2 * var(--dialog-gutter)); max-height: none; }
 .notes-dialog:not(.notes-dialog-dossier):has(.editor[data-expanded]) .notes-panel { height: 100%; max-height: none; }
 #sopPopup .notes-panel { display: flex; flex-direction: column; }

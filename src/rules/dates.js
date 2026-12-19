@@ -1,5 +1,5 @@
 const WORLD_START_YEAR = 2077;
-const REAL_START_YEAR = 2025;
+const REAL_START_YEAR = 2026;
 const WORLD_YEAR_OFFSET = WORLD_START_YEAR - REAL_START_YEAR;
 const worldYear = (year) => Math.max(WORLD_START_YEAR, Number(year) + WORLD_YEAR_OFFSET);
 const TIME_ZONE = "America/Los_Angeles";

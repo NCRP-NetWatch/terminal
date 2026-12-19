@@ -148,7 +148,7 @@ export function createRegister({ rootEl, dialog, rpc, can, text, getAccess, open
     detailEl.replaceChildren(
       recordHead({ icon: "command", kicker: `NETWATCH // COMMAND // ${type.label.toUpperCase()}`, title: entry.title, code: entryCode(entry), meta: `Filed ${getWorldDateLabel(entry.created_at)}`, mark: state }),
       termBand(entry, state),
-      ...actionBar(entry.can_edit ? [["Correct", () => openCorrect(entry)], ["End", () => openEnd(entry)]] : []),
+      ...actionBar(entry.can_edit ? [...(entry.kind === "ACTING" && entry.authority === "Emergency COMMAND succession" ? [] : [["Correct", () => openCorrect(entry)]]), ["End", () => openEnd(entry)]] : []),
       ...(entry.kind === RELEASE && entry.case_id ? [toned(compose("div", "callout", element("span", "data-label", state.label === "In effect" ? `NCPD access open · ${entry.case_code}` : `NCPD access closed · ${entry.case_code}`), element("p", "", text("command.register.release"))), state.label === "In effect" ? "danger" : "neutral")] : []),
       documentSheet(
         rail("register-record", "register record", "stack case-rail",

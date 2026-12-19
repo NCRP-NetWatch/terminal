@@ -1,5 +1,5 @@
 import { getRankTone, loadGatehouseSvg, loadOwnBadge, titled } from "./badges/badges.js";
-import { button, card, compose, element, flagTags, part, toned } from "./ui/dom.js";
+import { button, card, compose, element, flagTags, linkButton, part, toned } from "./ui/dom.js";
 import { shortCode } from "./ui/navigation.js";
 import { getWorldDateLabel, getWorldTimeLabel } from "./rules/dates.js";
 import { sumOf } from "./rules/format.js";
@@ -9,7 +9,7 @@ const GAP = 6;
 const moved = (rect, dx, lift) => new DOMRect(rect.x + dx, rect.y - lift, rect.width, rect.height);
 const apart = (a, b) => a.right + GAP <= b.left || b.right + GAP <= a.left || a.bottom + GAP <= b.top || b.bottom + GAP <= a.top;
 
-export function createHome({ viewEl, getAccess, getController, openNode, loadNode }) {
+export function createHome({ viewEl, getAccess, getController, openNode, loadNode, openProfile }) {
   const badgeEl = part(viewEl, "badge");
   const gatehouseEl = part(viewEl, "gatehouse");
   const markersEl = part(viewEl, "markers");
@@ -26,9 +26,10 @@ export function createHome({ viewEl, getAccess, getController, openNode, loadNod
   }
 
   function renderCredential(access) {
-    write("rank", access.rank);
-    write("name", titled(access));
-    toned(part(viewEl, "title"), getRankTone(access.rankKey));
+    write("rank", access.actingSac?.in_effect ? "Acting Special Agent in Charge" : access.rank);
+    const nameEl = part(viewEl, "name");
+    nameEl.replaceChildren((access.canAssumeActingSac && !access.actingSac) || access.actingSac?.emergency ? linkButton(titled(access), "Open your personnel profile", openProfile) : titled(access));
+    toned(part(viewEl, "title"), getRankTone(access.actingSac?.in_effect ? "sac" : access.rankKey));
     const assignments = [access.homeNode, access.subnodeAssignment].filter(Boolean);
     if (!assignments.length && access.nodeAssignment) assignments.push(access.nodeAssignment);
     const flags = [...assignments.map(nodeAssignmentLabel), ...access.flags];

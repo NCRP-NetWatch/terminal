@@ -16,6 +16,7 @@ import { getWorldDateTimeLabel } from "./rules/dates.js";
 import { createAcademyNode } from "./nodes/academy/index.js";
 import { createBridewellNode } from "./nodes/bridewell/index.js";
 import { createCommandNode } from "./nodes/command/index.js";
+import { emergencySacBlock } from "./nodes/command/emergency-sac.js";
 import { createDepotNode } from "./nodes/depot/index.js";
 import { createWatchtowerNode } from "./nodes/watchtower/index.js";
 
@@ -85,6 +86,7 @@ const nodeContext = {
   getSupabaseClient: () => supabaseClient,
   rpc,
   getAccess: () => access,
+  refreshAccess: () => activateSession({ user: { id: activeUserId } }),
   can: (capability) => access.can(capability),
   clearance: (capability) => access.clearance(capability),
   text: (key, values) => access.text(key, values),
@@ -109,7 +111,10 @@ for (const node of HOSTS) {
 }
 for (const { controller } of Object.values(nodes)) controller.connect?.();
 const controllerOf = (nodeId) => nodeId === hostOf(nodeId) ? nodes[nodeId].controller : nodes[hostOf(nodeId)].controller.subnodes[nodeId];
-const home = createHome({ viewEl: homeViewEl, getAccess: nodeContext.getAccess, getController: controllerOf, openNode: (...target) => void renderNode(...target), loadNode: (nodeId) => void loadHomeNode(nodeId) });
+const home = createHome({ viewEl: homeViewEl, getAccess: nodeContext.getAccess, getController: controllerOf, openNode: (...target) => void renderNode(...target), loadNode: (nodeId) => void loadHomeNode(nodeId), openProfile: () => {
+  const block = emergencySacBlock(access, { rpc, refreshAccess: nodeContext.refreshAccess, dialog });
+  if (block) dialog.open({ kicker: "COMMAND // PERSONNEL RECORD", title: access.agentName, blocks: [block] });
+} });
 const announcements = createAnnouncements({ ...nodeContext, rootEl: part(homeViewEl, "announcements") });
 const roster = createRoster(nodeContext);
 const rosterButton = part(homeViewEl, "roster");
@@ -427,6 +432,7 @@ async function init() {
   syncFullscreen();
   subNavEl.addEventListener("click", refreshIfStale);
   document.addEventListener("visibilitychange", refreshIfStale);
+  window.setInterval(() => { if (access.actingSac && activeUserId) void nodeContext.refreshAccess(); }, 30_000);
   agentNameFormEl.addEventListener("submit", (event) => void saveAgentName(event));
 
   let authEventId = 0;

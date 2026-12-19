@@ -21,7 +21,7 @@ const SECTIONS = [
 ];
 const BUDGET_READERS = SECTIONS.find((section) => section.id === "budget").capability;
 
-export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, dialog, activeNodeNames, getSupabaseClient, rpc, getAccess, can, clearance, text, peer, ensure, open, lists, documents }) {
+export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, dialog, activeNodeNames, getSupabaseClient, rpc, getAccess, refreshAccess, can, clearance, text, peer, ensure, open, lists, documents }) {
   const sections = sectionsOf(viewEl);
   const budgetEl = sections.budget;
   const fundsEl = part(budgetEl, "funds");
@@ -126,7 +126,7 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
     say(fresh ? successText : RELOAD_FAILED);
   }
 
-  const roster = createPersonnelRoster({ rootEl: sections.personnel, dialog, rpc, getAccess });
+  const roster = createPersonnelRoster({ rootEl: sections.personnel, dialog, rpc, getAccess, refreshAccess });
   const budgetView = createBudgetView({
     rootEl: budgetEl,
     dialog,

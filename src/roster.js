@@ -9,7 +9,7 @@ export function createRoster({ dialog, rpc, getAccess }) {
     table.setAttribute("aria-label", "Night City Field Office roster by NODE");
     const groups = groupFieldRoster(roster, getAccess().leadershipPosts).map(({ label, icon, people, vacant }) => {
       const rows = [
-        ...people.map((person) => compose("tr", "", cell(compose("span", "ledger-name", personLabel(person.agent_name), person.loanFrom && element("small", "data-label", person.loanFrom))), cell(person.rank), cell(person.permission_flags?.length ? flagTags(person.permission_flags) : "-"), cell(person.postLabel ?? "-"))),
+        ...people.map((person) => compose("tr", "", cell(compose("span", "ledger-name", personLabel(person.agent_name), person.loanFrom && element("small", "data-label", person.loanFrom))), cell(person.acting_sac ? "Acting Special Agent in Charge" : person.rank), cell(person.permission_flags?.length ? flagTags(person.permission_flags) : "-"), cell(person.postLabel ?? "-"))),
         ...vacant.map((post) => compose("tr", "", cell(element("span", "data-label", "Vacant")), cell("-"), cell("-"), cell(post)))
       ];
       return rowGroup({ label, icon, count: plural(people.length, "agent"), columns: 4 }, rows.length ? rows : [noteRow("None", 4)]);

@@ -32,6 +32,8 @@ function createAccess(record) {
     nodeAssignment: record.node_assignment ?? null,
     homeNode: record.home_node ?? null,
     subnodeAssignment: record.subnode_assignment ?? null,
+    canAssumeActingSac: Boolean(record.can_assume_acting_sac),
+    actingSac: record.acting_sac ?? null,
     flags: record.flags ?? [],
     ncfoRanks: record.ncfo_ranks ?? [],
     ncpdRanks: record.ncpd_ranks ?? [],

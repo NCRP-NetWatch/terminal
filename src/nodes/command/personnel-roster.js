@@ -6,6 +6,7 @@ import { postLabel } from "../../access.js";
 import { agentLabel, asOptions, formatList, personLabel, plural, titleCase } from "../../rules/format.js";
 import { getRelativeLabel, getWorldDateTimeLabel } from "../../rules/dates.js";
 import { nodeAssignmentLabel, nodeAssignmentOptions, subnodeAssignmentOptions } from "../../rules/roster.js";
+import { emergencySacBlock } from "./emergency-sac.js";
 
 const EMPTY_FLAG = "—";
 const CHANGES = { RANK: { title: "RANK CHANGE", empty: "Unassigned" }, FLAGS: { title: "FLAG CHANGE", empty: EMPTY_FLAG }, NAME: { title: "NAME CHANGE", empty: EMPTY_FLAG }, TITLE: { title: "TITLE CHANGE", empty: EMPTY_FLAG }, STATUS: { title: "STATUS CHANGE", empty: EMPTY_FLAG }, POST: { title: "POST CHANGE", empty: "None" } };
@@ -23,7 +24,7 @@ const reviewClock = (restriction) => {
 };
 const RESTRICT_NOTE = "Notify COMMAND and provide grounds and a secure response route. Suspension preserves rank, flags and post. An uninvolved SAC or COMMAND SSA must review within 24 hours. Only the COMMAND SSA may continue on fresh facts (SOP B.2.4).";
 
-export function createPersonnelRoster({ rootEl, dialog, rpc, getAccess, args, ranks = () => getAccess().assignableRanks, titles, kicker = "COMMAND // ACCESS LOG" }) {
+export function createPersonnelRoster({ rootEl, dialog, rpc, getAccess, refreshAccess, args, ranks = () => getAccess().assignableRanks, titles, kicker = "COMMAND // ACCESS LOG" }) {
   const bodyEl = part(rootEl, "roster-body");
   const statusEl = part(rootEl, "roster-status");
   const legendEl = part(rootEl, "flag-legend");
@@ -49,7 +50,7 @@ export function createPersonnelRoster({ rootEl, dialog, rpc, getAccess, args, ra
       const agentCell = cell(linkButton(displayName(person), `Access history for ${displayName(person)}`, () => void openHistory(person)));
       if (!person.active) agentCell.append(" ", tag({ label: "INACTIVE", tone: "neutral" }));
       if (person.restriction) agentCell.append(" ", tag(restrictionTag(person.restriction)));
-      const rankCell = cell(person.can_change_rank ? undefined : person.rank || "Unassigned");
+      const rankCell = cell(person.acting_sac ? "Acting Special Agent in Charge" : person.can_change_rank ? undefined : person.rank || "Unassigned");
       const titleCells = titles ? [cell(person.can_change_rank ? undefined : person.title || EMPTY_FLAG)] : [];
       const actionCell = element("td");
       if (person.can_change_rank) {
@@ -102,6 +103,7 @@ export function createPersonnelRoster({ rootEl, dialog, rpc, getAccess, args, ra
       }))
     };
     const blocks = [
+      person.user_id === access.userId && refreshAccess && emergencySacBlock(access, { rpc, refreshAccess, dialog }),
       fields.length && { type: "form", heading: "Personnel record", note: person.can_set_post ? "For a Chief, first file an SSA appointment in COMMAND. Choose the matching office and member. Leaving a Chief seat returns the holder to Special Agent." : "", submitLabel: "Save record", fields, onSubmit: (values) => saveRecord(person, values) },
       person.can_set_status && { type: "form", heading: "Status", submitLabel: person.active ? "Set inactive" : "Reactivate", note: person.active ? `Set ${displayName(person)} inactive? For NCFO dismissal, first record evidence, written notice, opportunity to respond, findings, outcome and review route in COMMAND (SOP B.2.3.2). Use a restriction for temporary protection.` : `Reactivate ${displayName(person)}? Their rank and flags apply again.`, fields: [], onSubmit: () => saveStatus(person) },
       ...restrictionBlocks(person)

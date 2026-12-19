@@ -3,6 +3,15 @@ import { NODES } from "../access.js";
 export const nodeAssignmentLabel = (id) => NODES.find((node) => node.id === id)?.label ?? "Unsorted";
 export const nodeAssignmentOptions = [{ value: "", label: "Unsorted" }, ...NODES.map(({ id, label }) => ({ value: id, label }))];
 
+// Counts are derived from effective NODE and additional permission flags, never post capacity.
+export function rosterFlagCounts(roster) {
+  const totals = new Map();
+  for (const person of roster) {
+    for (const flag of new Set(person.permission_flags ?? [])) totals.set(flag, (totals.get(flag) ?? 0) + 1);
+  }
+  return [...totals].sort(([a], [b]) => a.localeCompare(b)).map(([label, value]) => ({ label, value: String(value) }));
+}
+
 // A leadership post determines the roster section; otherwise use the one NODE assignment.
 export function groupFieldRoster(roster, posts) {
   const byNode = new Map(NODES.map((node) => [node.id, { ...node, people: [], vacant: [] }]));

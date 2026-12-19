@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { groupFieldRoster } from "../src/rules/roster.js";
+import { groupFieldRoster, rosterFlagCounts } from "../src/rules/roster.js";
 
 test("field roster places each agent once by NODE, prioritizing leadership posts", () => {
   const posts = [{ key: "chief", node: "watchtower", label: "NODE Chief", seats: 2 }];
@@ -18,4 +18,17 @@ test("field roster places each agent once by NODE, prioritizing leadership posts
   assert.deepEqual(people("command"), []);
   assert.deepEqual(groups.find(({ id }) => id === "watchtower").vacant, ["NODE Chief"]);
   assert.equal(groups.flatMap(({ people }) => people).length, agents.length);
+});
+
+test("role counts use flags regardless of NODE or post and count a person only once per flag", () => {
+  assert.deepEqual(rosterFlagCounts([
+    { node_assignment: "callbox", permission_flags: ["NCPD LIAISON", "NCPD LIAISON"] },
+    { node_assignment: "watchtower", permission_flags: ["WATCHTOWER", "NCPD LIAISON"] },
+    { node_assignment: "collator", post: "collator-arasaka", permission_flags: ["EXTERNAL AFFAIRS"] },
+    { node_assignment: "collator", permission_flags: ["EXTERNAL AFFAIRS"] }
+  ]), [
+    { label: "EXTERNAL AFFAIRS", value: "2" },
+    { label: "NCPD LIAISON", value: "2" },
+    { label: "WATCHTOWER", value: "1" }
+  ]);
 });

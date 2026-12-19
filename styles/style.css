@@ -627,6 +627,7 @@ td textarea { min-height: calc(var(--control-h) + var(--sp-3)); }
 .document-page, .document-letter { max-width: 1050px; margin-inline: auto; scroll-margin-top: calc(var(--header-h) + var(--sp-4)); }
 .document-page { padding: clamp(var(--sp-4), 2.5vw, var(--sp-6)); }
 
+:is(.prose, .ql-editor, .brief, .note-text, textarea) { text-shadow: none; }
 .prose { --flow-gap: .6em; line-height: var(--lh-read); overflow-wrap: anywhere; }
 .prose.document-page { --flow-gap: 1em; }
 .prose > * { margin-block: 0; }

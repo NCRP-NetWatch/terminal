@@ -162,7 +162,7 @@ a { color: var(--blue-hi); }
 .data-label[data-tone] { color: var(--tone-ink); }
 .data-label:empty, .form-note:empty, .entry-form .status-line:empty, .notes-region:empty { display: none; }
 
-label, .field-checks legend { color: var(--blue-hi); font-size: var(--type-meta); font-weight: 700; letter-spacing: var(--track-tight); }
+label, fieldset.field > legend { color: var(--blue-hi); font-size: var(--type-meta); font-weight: 700; letter-spacing: var(--track-tight); }
 
 .intro, .node-card-description, .form-note, .auth-message, .note-meta, td small { color: var(--muted); }
 .form-note, .note-meta, td small { margin: 0; font-size: var(--type-meta); line-height: var(--lh-snug); }
@@ -281,8 +281,9 @@ td textarea { min-height: calc(var(--control-h) + var(--sp-3)); }
 .field { display: grid; flex: 1 1 var(--field-min); gap: var(--sp-1); }
 .field-wide { flex-basis: 100%; }
 .field > :is(input, select, textarea) { width: 100%; }
-.field-checks { display: flex; flex-wrap: wrap; flex-basis: 100%; gap: var(--sp-1) var(--sp-2); margin: 0; padding: 0; border: 0; }
-.field-checks legend { margin-bottom: var(--sp-1); padding: 0; }
+fieldset.field { margin: 0; padding: 0; border: 0; }
+.field-checks { display: flex; flex-wrap: wrap; flex-basis: 100%; gap: var(--sp-1) var(--sp-2); }
+fieldset.field > legend { margin-bottom: var(--sp-1); padding: 0; }
 .field-checks label { --edge: var(--line); display: inline-flex; align-items: center; gap: var(--sp-2); min-height: var(--control-h-sm); padding: var(--sp-1) var(--sp-3) var(--sp-1) var(--sp-2); border: 1px solid var(--edge); border-left-width: 3px; background: var(--inset-fill); color: var(--text); font-weight: 400; letter-spacing: normal; line-height: var(--lh-snug); cursor: pointer; }
 .field-checks label:hover { --edge: var(--blue); }
 .field-checks label:has(:checked) { --edge: var(--blue-hi); background: var(--tint); color: var(--blue-hi); }

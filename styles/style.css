@@ -382,7 +382,6 @@ td textarea { min-height: calc(var(--control-h) + var(--sp-3)); }
 .group-head { --edge: var(--line); --notch: var(--notch-sm); display: flex; align-items: center; gap: var(--sp-2); margin: 0; padding: var(--sp-1) var(--sp-4) var(--sp-1) var(--sp-3); border: 1px solid var(--edge); border-left: 3px solid var(--blue); background: var(--tint); color: var(--blue-hi); font-size: var(--type-meta); font-weight: 700; letter-spacing: var(--track); text-transform: uppercase; }
 
 :is(.link-button, .node-card, .slot, .bay, .pick) { font-weight: 400; letter-spacing: normal; text-align: left; text-transform: none; }
-.sop-ref, .link-button.sop-ref { font-weight: 700; }
 :is(.slot, .bay, .pick)::before { position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--tone, var(--blue-dim)); content: ""; }
 :is(.slot, .bay, .pick) strong { color: var(--text); letter-spacing: var(--track-tight); line-height: var(--lh-tight); overflow-wrap: anywhere; text-transform: uppercase; }
 :is(.slot, .bay, .pick)[aria-pressed="true"] { --edge: var(--blue-hi); background-color: var(--fill-hover); }
@@ -642,7 +641,7 @@ td textarea { min-height: calc(var(--control-h) + var(--sp-3)); }
 .prose :is(ul, ol) { margin: 0; padding-left: 1.5em; }
 .prose li + li, .prose li > :is(ul, ol) { margin-top: .25em; }
 .prose li::marker, .ql-editor li > .ql-ui { color: var(--blue); }
-:is(.prose, .ql-editor) strong { color: var(--blue-hi); }
+:is(.prose, .ql-editor) strong, .sop-ref, .link-button.sop-ref { color: var(--blue-hi); font-weight: 700; }
 :is(.prose, .ql-editor) a { color: var(--blue-hi); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
 :is(.prose, .ql-editor) blockquote { margin: 0; padding-left: var(--sp-3); border-left: 2px solid var(--blue-dim); color: var(--muted); }
 :is(.prose, .ql-editor) hr { height: 0; margin-inline: 0; border: 0; border-top: 1px solid var(--rule); }

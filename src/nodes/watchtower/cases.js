@@ -419,8 +419,8 @@ export function createCases({ rootEl, dialog, getSupabaseClient, can, clearance,
           heading("CURRENT SITUATION", item.can_log && ["Update", () => openEntry(item, SITREP)]),
           item.situation ? notesList([logEntry(item, item.situation)], "") : element("p", "form-note", "No situation report yet. Say where the case stands so the next agent can pick it up."),
           ...(item.evidence.length ? [heading("EVIDENCE LOCKER"), evidenceTable(item)] : []),
-          historyBlock("CASE HISTORY", item.history),
-          ...reviewerBlock(item)
+          ...reviewerBlock(item),
+          historyBlock("CASE HISTORY", item.history)
         ]
       )
     );

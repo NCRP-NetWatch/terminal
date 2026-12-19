@@ -206,7 +206,8 @@ export function createCyberintel({ rootEl, dialog, can, clearance, text, getStat
             listOr(group.locations, (rows) => readout(rows.map((location) => locationRow(group, location))), "No locations recorded."),
             heading("RELATIONS", ["Record", () => openRelation(group)]),
             listOr(group.relations, (rows) => readout(rows.map(({ group: other, stance }) => ({ term: tag(choice("stance", stance)), description: groupTag(other, other.name, () => reveal(other.id, true)) }))), "No relations recorded."),
-            ...extraBlocks(group)
+            ...extraBlocks(group),
+            historyBlock("FILE HISTORY", group.notes.filter((note) => note.tone === "log"))
           ),
           [
             documentBlock({ label: "OVERVIEW", title: `${group.name} overview`, text: group.overview, empty: "No overview recorded.", stamp: revisionOf(group.notes), actions: [investigate && ["Edit overview", () => openOverview(group)]] }),
@@ -218,14 +219,13 @@ export function createCyberintel({ rootEl, dialog, can, clearance, text, getStat
       compose("section", "panel stack",
         heading("RECENT TRACES"),
         notesList(group.traced.slice(0, RECENT_TRACES).map(traceEntry), "No traces linked to this group.", group.traced.length ? "notes-list faction-traces" : "notes-list"),
-        historyBlock("FILE HISTORY", group.notes.filter((note) => note.tone === "log"))
+        ...caseBlock(group)
       ),
       compose("section", "panel stack faction-members",
         heading("KEY FIGURES", ["Record member", () => openMember(group)]),
         listOr(group.figures, (rows) => compose("div", "card-grid", ...rows.map(figureCard)), "No key figures recorded."),
         heading(`MEMBERS ON FILE (${formatCount(group.members.length)})`),
-        membersTable(group),
-        ...caseBlock(group)
+        membersTable(group)
       )
     );
   }

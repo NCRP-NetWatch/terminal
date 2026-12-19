@@ -8,8 +8,8 @@ import { NODES } from "../../access.js";
 import { removalForm, showField } from "../../ui/forms.js";
 import { fromWorldInput, getRelativeLabel, getWorldDateTimeLabel, toWorldInput } from "../../rules/dates.js";
 import { agentLabel, codedTitle, formatCount, groupByChoice, noneShown, plural, textMatcher, toOptions } from "../../rules/format.js";
-import { entryField, noteField } from "../../rules/watchtower.js";
-import { ACTIVE, MISSION_ENDS, namesFrom } from "../../rules/bridewell.js";
+import { TARGET_FIELDS, entryField, noteField } from "../../rules/watchtower.js";
+import { ACTIVE, MISSION_ENDS } from "../../rules/bridewell.js";
 import { caseLinkButton, idOrNull, locationsReadout, placeOf, targetCard } from "./field.js";
 
 const ACK = "ACK";
@@ -37,7 +37,7 @@ export function createMissions({ rootEl, dialog, can, text, write, wt, data, cod
         { name: "location", label: "Location", value: mission?.location ?? "", maxLength: 160 },
         { name: "case", label: "Case", type: "select", value: mission?.case_id ? String(mission.case_id) : "", options: caseOptions() },
         noteField("Objective", { name: "objective", value: mission?.objective ?? "", required: true }),
-        { name: "targets", label: "Targets", type: "textarea", value: names.join("\n"), rows: 3 },
+        { name: "targets", label: "Targets", type: "rows", columns: [{ ...TARGET_FIELDS.name, label: "Target name" }], value: names.map((name) => ({ name })), addLabel: "Add target", maxRows: Infinity },
         { name: "groups", label: "Groups", type: "checkboxes", value: mission?.group_ids.map(String) ?? [], options: toOptions(wt().groups(), (group) => group.name) },
         { name: "team", label: "Team", type: "checkboxes", value: mission?.team.map(({ user_id: id }) => id) ?? [], options: agentOptions() },
         { name: "coverage", label: "Advance notice (SOP C.3)", type: "select", required: true, wide: true,
@@ -51,12 +51,12 @@ export function createMissions({ rootEl, dialog, can, text, write, wt, data, cod
       run: (values) => {
         const chiefs = values.coverage === "covered" ? values.chiefs : [];
         if (values.coverage === "covered" && !chiefs?.length) throw new Error("Select the responsible NODE and all other committed NODES.");
-        const listed = namesFrom(values.targets);
+        const listed = values.targets.map(({ name }) => name);
         const missing = listed.filter((name) => !wt().findTarget(name));
         if (missing.length) throw new Error(`No target file for ${missing.join(", ")}.`);
         return write("bridewell_mission_save", {
           p_id: mission?.id ?? null, p_title: values.title, p_objective: values.objective, p_briefing: values.briefing, p_district: values.district, p_location: values.location,
-          p_starts: values.starts ? fromWorldInput(values.starts) : null, p_lead: values.lead || null, p_team: values.team, p_targets: listed.map((name) => wt().findTarget(name).id),
+          p_starts: values.starts ? fromWorldInput(values.starts) : null, p_lead: values.lead || null, p_team: values.team, p_targets: [...new Set(listed.map((name) => wt().findTarget(name).id))],
           p_chiefs: chiefs, p_groups: values.groups.map(Number), p_case: idOrNull(values.case), p_seen: mission?.updated_at ?? null
         }, (id) => picker.select(id));
       }

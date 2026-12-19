@@ -57,7 +57,7 @@ export function createEntryTable({
   const rows = [];
 
   function updateCount() {
-    if (countEl) countEl.textContent = `${rows.length} / ${maxRows} rows`;
+    if (countEl) countEl.textContent = Number.isFinite(maxRows) ? `${rows.length} / ${maxRows} rows` : `${rows.length} ${rows.length === 1 ? "row" : "rows"}`;
     addButton.disabled = rows.length >= maxRows;
   }
 
@@ -73,9 +73,9 @@ export function createEntryTable({
     onChange?.(api.rows());
   }
 
-  function addRow() {
+  function addRow(initial = defaults()) {
     const number = rows.length + 1;
-    const initial = defaults();
+
     const row = { el: element("tr"), inputs: {} };
     for (const column of columns) {
       const td = element("td");
@@ -102,9 +102,9 @@ export function createEntryTable({
 
   const api = {
     clear,
-    reset() {
+    reset(values = []) {
       clear();
-      for (let index = 0; index < initialRows; index += 1) addRow();
+      for (let index = 0; index < Math.max(initialRows, values.length); index += 1) addRow(values[index]);
     },
     ensureRows() {
       if (!rows.length) api.reset();
@@ -115,7 +115,7 @@ export function createEntryTable({
     }
   };
 
-  addButton.addEventListener("click", addRow);
+  addButton.addEventListener("click", () => addRow());
   updateCount();
   return api;
 }

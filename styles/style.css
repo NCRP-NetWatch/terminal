@@ -562,6 +562,7 @@ fieldset.field > legend { margin-bottom: var(--sp-1); padding: 0; }
 .document-sheet:has(> .rail[data-collapsed]) { --rail-w: auto; }
 .document-sheet:not(:has(> .document-side)) { grid-template-columns: var(--rail-w) minmax(0, 1fr); }
 .document-main { min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.document-main > .brief { min-width: 0; justify-self: stretch; overflow-wrap: anywhere; }
 .document-side { padding-left: var(--sp-4); border-left: 1px solid var(--rule); }
 .document-sheet > .rail:not([data-collapsed]) { grid-template-columns: minmax(0, 1fr) auto; }
 .document-sheet > .rail:not([data-collapsed]) > * { grid-column: 1 / -1; }

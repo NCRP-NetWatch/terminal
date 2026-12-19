@@ -119,7 +119,6 @@ export function createMissions({ rootEl, dialog, can, text, write, wt, data, cod
             { term: "Planned by", description: agentLabel(mission.filer_name) },
             ...(notice ? [{ term: "Required for brief " + mission.brief_revision, description: ["SAC", ...mission.chiefs.map((node) => node.toUpperCase())].join(" · ") }, { term: "Acknowledged by", description: acks.map((note) => [note.author, note.details?.post].filter(Boolean).join(" · ")).join("; ") || "Not yet acknowledged", tone: acks.length ? undefined : "warning" }] : [])
           ], "readout readout-stack"),
-          ...passage("OBJECTIVE", mission.objective),
           heading(`TARGETS (${formatCount(mission.targets.length)})`),
           listOr(mission.targets, (rows) => compose("div", "card-grid", ...rows.map((target) => targetCard(target, wt))), "No targets named."),
           heading("GROUPS"),
@@ -127,6 +126,7 @@ export function createMissions({ rootEl, dialog, can, text, write, wt, data, cod
         ),
         [
           documentBlock({ label: "BRIEFING", title: `${mission.code} briefing`, text: mission.briefing, empty: "No briefing written yet." }),
+          ...passage("OBJECTIVE", mission.objective),
           mission.debrief && documentBlock({ label: "DEBRIEF", title: `${mission.code} debrief`, text: mission.debrief })
         ],
         [

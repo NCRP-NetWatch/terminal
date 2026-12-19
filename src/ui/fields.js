@@ -1,4 +1,5 @@
 import { button, cell, element } from "./dom.js";
+import { normalizeWorldInput } from "../rules/dates.js";
 
 const INPUT_PROPS = ["min", "max", "step", "inputMode", "maxLength", "placeholder", "accept"];
 const resolveOptions = (field) => typeof field.options === "function" ? field.options() : field.options ?? [];
@@ -27,6 +28,11 @@ export function createControl(field, { value = field.value, label } = {}) {
   input.name = field.name;
   input.autocomplete = "off";
   if (field.type !== "select" || options.some((option) => option.value === value)) input.value = value ?? "";
+  if (field.type === "date" || field.type === "datetime-local") {
+    const correctYear = () => { input.value = normalizeWorldInput(input.value); };
+    correctYear();
+    input.addEventListener("blur", correctYear);
+  }
   if (field.required) input.required = true;
   if (field.hidden) input.hidden = true;
   if (label) input.setAttribute("aria-label", label);

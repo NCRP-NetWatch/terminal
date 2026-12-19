@@ -1,4 +1,7 @@
-const WORLD_YEAR_OFFSET = 51;
+const WORLD_START_YEAR = 2077;
+const REAL_START_YEAR = 2025;
+const WORLD_YEAR_OFFSET = WORLD_START_YEAR - REAL_START_YEAR;
+const worldYear = (year) => Math.max(WORLD_START_YEAR, Number(year) + WORLD_YEAR_OFFSET);
 const TIME_ZONE = "America/Los_Angeles";
 const WORLD_DATE_FORMATTER = new Intl.DateTimeFormat(undefined, { dateStyle: "long", numberingSystem: "latn", timeZone: TIME_ZONE });
 const WORLD_DATETIME_FORMATTER = new Intl.DateTimeFormat(undefined, { year: "numeric", month: "long", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short", numberingSystem: "latn", timeZone: TIME_ZONE });
@@ -18,7 +21,7 @@ const offsetAt = (at) => {
   const { year, month, day, hour, minute } = wallOf(new Date(at));
   return Date.UTC(year, month - 1, day, hour, minute) - at;
 };
-const inWorldYear = (formatter, date) => formatter.formatToParts(date).map(({ type, value }) => type === "year" ? Number(value) + WORLD_YEAR_OFFSET : value).join("");
+const inWorldYear = (formatter, date) => formatter.formatToParts(date).map(({ type, value }) => type === "year" ? worldYear(value) : value).join("");
 
 function presentWorldDate(value, formatter) {
   const date = parseSourceDate(value);
@@ -26,11 +29,20 @@ function presentWorldDate(value, formatter) {
 }
 
 export const getTodayIso = () => ISO_DATE_FORMATTER.format(new Date());
-const shiftYear = (value, years) => isDateOnly(value) ? `${Number(String(value).trim().slice(0, 4)) + years}${String(value).trim().slice(4)}` : "";
-export const toWorldDateInput = (value) => shiftYear(value, WORLD_YEAR_OFFSET);
-export const fromWorldDateInput = (value) => shiftYear(value, -WORLD_YEAR_OFFSET) || null;
+export const toWorldDateInput = (value) => isDateOnly(value) ? `${worldYear(String(value).trim().slice(0, 4))}${String(value).trim().slice(4)}` : "";
+export const fromWorldDateInput = (value) => isDateOnly(value) ? normalizeWorldInput(value).replace(/^\d{4}/, (year) => Number(year) - WORLD_YEAR_OFFSET) : null;
 
-export const getWorldFiscalYear = () => Number(ISO_DATE_FORMATTER.format(new Date()).slice(0, 4)) + WORLD_YEAR_OFFSET;
+export const getWorldFiscalYear = (now = new Date()) => worldYear(wallOf(now).year);
+
+// Native date pickers use the real calendar. Correct their year before saving.
+export function normalizeWorldInput(value, now = new Date()) {
+  return String(value ?? "").trim().replace(/^(\d{4})-/, (match, year) => {
+    const entered = Number(year);
+    if (entered >= WORLD_START_YEAR) return match;
+    const current = Number(wallOf(now).year);
+    return `${worldYear(entered >= REAL_START_YEAR && entered <= current + 1 ? entered : current)}-`;
+  });
+}
 
 const getWorldDatePresentation = (value) => presentWorldDate(value, WORLD_DATE_FORMATTER);
 export const getWorldDateTimePresentation = (value) => presentWorldDate(value, WORLD_DATETIME_FORMATTER);
@@ -53,13 +65,13 @@ export function toWorldInput(value) {
   const date = parseSourceDate(value);
   if (!date) return "";
   const { year, month, day, hour, minute } = wallOf(date);
-  return `${Number(year) + WORLD_YEAR_OFFSET}-${month}-${day}T${hour}:${minute}`;
+  return `${worldYear(year)}-${month}-${day}T${hour}:${minute}`;
 }
 
 export function fromWorldInput(value) {
-  const [year, month, day, hour, minute] = String(value).split(/\D/).map(Number);
+  const [year, month, day, hour, minute] = normalizeWorldInput(value).split(/\D/).map(Number);
   const wall = Date.UTC(year - WORLD_YEAR_OFFSET, month - 1, day, hour, minute);
   return new Date(wall - offsetAt(wall - offsetAt(wall))).toISOString();
 }
 
-export const fromWorldInputKeeping = (value, original) => !value ? null : original && toWorldInput(original) === value ? original : fromWorldInput(value);
+export const fromWorldInputKeeping = (value, original) => !value ? null : original && toWorldInput(original) === normalizeWorldInput(value) ? original : fromWorldInput(value);

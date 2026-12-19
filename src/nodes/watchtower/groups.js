@@ -17,7 +17,11 @@ const RECENT_TRACES = 10;
 const LOADING = "Loading cyberintelligence…";
 const NOT_ASSESSED ={ label: "Not assessed", tone: "neutral" };
 const MEMBER_COLUMNS = ["Name", "Role", "Status", "Times Traced", "Last Trace"];
-const groupEmblem = (group) => itemVisual({ image: group.emblem, icon: "groups" });
+const groupEmblem = (group) => {
+  const visual = itemVisual({ image: group.emblem, icon: "groups" });
+  if (group.emblem) visual.addEventListener("error", () => visual.replaceWith(itemVisual({ icon: "groups" })), { once: true });
+  return visual;
+};
 export const groupTag = (group, label, onClick) => tag({ label, tone: group.emblemKey, visual: groupEmblem(group), onClick, ariaLabel: `Open the intelligence file for ${group.name}` });
 
 export function createCyberintel({ rootEl, dialog, can, clearance, text, getStatuses, getCodes, openTarget, targetLink, findTarget, updateTarget, write, casesFor, openCase, extraBlocks }) {
@@ -208,13 +212,13 @@ export function createCyberintel({ rootEl, dialog, can, clearance, text, getStat
             documentBlock({ label: "OVERVIEW", title: `${group.name} overview`, text: group.overview, empty: "No overview recorded.", stamp: revisionOf(group.notes), actions: [investigate && ["Edit overview", () => openOverview(group)]] }),
             heading("INTEL LOG", ["Log intel", () => openIntel(group)]),
             timeline(group.notes.filter((note) => note.tone !== "log"), "No intel recorded.")
-          ],
-          [
-            heading("RECENT TRACES"),
-            notesList(group.traced.slice(0, RECENT_TRACES).map(traceEntry), "No traces linked to this group."),
-            historyBlock("FILE HISTORY", group.notes.filter((note) => note.tone === "log"))
           ]
         )
+      ),
+      compose("section", "panel stack",
+        heading("RECENT TRACES"),
+        notesList(group.traced.slice(0, RECENT_TRACES).map(traceEntry), "No traces linked to this group.", group.traced.length ? "notes-list faction-traces" : "notes-list"),
+        historyBlock("FILE HISTORY", group.notes.filter((note) => note.tone === "log"))
       ),
       compose("section", "panel stack faction-members",
         heading("KEY FIGURES", ["Record member", () => openMember(group)]),

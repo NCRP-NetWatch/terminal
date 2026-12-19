@@ -8,11 +8,12 @@
 .emblem-rail .slot { padding: var(--sp-1) var(--sp-2) var(--sp-1) var(--sp-3); }
 .emblem-rail .slot > strong { overflow: hidden; font-size: var(--type-meta); text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; }
 
-.faction { display: grid; gap: var(--sp-3); }
+.faction { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-3); }
 .faction-hero { display: grid; grid-template-columns: clamp(120px, 10vw, 150px) minmax(0, 1fr); align-items: start; gap: var(--sp-4); }
 .faction-hero > .stage { --item-visual: clamp(72px, 6vw, 100px); min-height: 0; padding: var(--sp-3); }
 .faction-hero .stat-strip > .stat { flex: 1 1 0; min-width: 120px; }
 .faction > .panel > .document-sheet { margin-top: 0; }
+.faction-traces { grid-auto-flow: column; grid-auto-columns: min(100%, 320px); gap: var(--sp-2); min-width: 0; overflow-x: auto; scrollbar-width: thin; padding-bottom: var(--sp-2); }
 @container (width < 760px) { .faction-hero { grid-template-columns: minmax(0, 1fr); } }
 
 .case-log td { vertical-align: top; overflow-wrap: anywhere; }

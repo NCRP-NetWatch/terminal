@@ -32,7 +32,7 @@ export function createBreachLog({ rootEl, dialog, can, text, getCodes, getCodex,
     return [NONE, ...kept, ...open];
   };
   const linkFields = (breach) => linked() ? [
-    { name: "occurred", label: "Incident time (Pacific)", type: "datetime-local", required: true, value: breach ? toWorldInput(openedAt(breach)) : "" },
+    { name: "occurred", label: "Incident time (Pacific)", type: "datetime-local", required: true, value: toWorldInput(breach ? openedAt(breach) : new Date().toISOString()) },
     { name: "case", label: "WATCHTOWER case", type: "select", value: breach?.case_id ? String(breach.case_id) : "", options: caseOptions(breach) }
   ] : [];
 

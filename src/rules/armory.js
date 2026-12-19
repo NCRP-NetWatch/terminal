@@ -10,6 +10,7 @@ export const ARMORY_CATEGORIES = [
 ];
 
 const ARMORY_IMAGES = new Set([
+  "amnesty",
   "archer-quartz-nomad-ii",
   "dying-night",
   "kang-tao-g-58-dian",
@@ -18,6 +19,8 @@ const ARMORY_IMAGES = new Set([
   "militech-m-76e-omaha",
   "militech-m221-saratoga",
   "ndi-osprey-prototype",
+  "psalm",
+  "quadra-type-66",
   "quadra-type-66-javelina",
   "raiju",
   "salvaged-pre-krash-os",

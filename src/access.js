@@ -29,6 +29,7 @@ function createAccess(record) {
     badgeNodes: record.badge_nodes ?? (record.badge_node ? [record.badge_node] : []),
     title: record.title ?? null,
     titleKey: record.title_key ?? null,
+    nodeAssignment: record.node_assignment ?? null,
     flags: record.flags ?? [],
     ncfoRanks: record.ncfo_ranks ?? [],
     ncpdRanks: record.ncpd_ranks ?? [],

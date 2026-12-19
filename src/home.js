@@ -3,6 +3,7 @@ import { button, card, compose, element, flagTags, part, toned } from "./ui/dom.
 import { shortCode } from "./ui/navigation.js";
 import { getWorldDateLabel, getWorldTimeLabel } from "./rules/dates.js";
 import { sumOf } from "./rules/format.js";
+import { nodeAssignmentLabel } from "./rules/roster.js";
 
 const GAP = 6;
 const moved = (rect, dx, lift) => new DOMRect(rect.x + dx, rect.y - lift, rect.width, rect.height);
@@ -28,7 +29,8 @@ export function createHome({ viewEl, getAccess, getController, openNode, loadNod
     write("rank", access.rank);
     write("name", titled(access));
     toned(part(viewEl, "title"), getRankTone(access.rankKey));
-    part(viewEl, "flags").replaceChildren(...(access.flags.length ? [flagTags(access.flags)] : []));
+    const flags = [...(access.nodeAssignment ? [nodeAssignmentLabel(access.nodeAssignment)] : []), ...access.flags];
+    part(viewEl, "flags").replaceChildren(...(flags.length ? [flagTags(flags)] : []));
   }
 
   async function renderBadge(access) {

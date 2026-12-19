@@ -1,9 +1,27 @@
 import { button } from "./dom.js";
 
 const SOP_REF = /\bSOP\s+([A-Z](?:\.\s?\d+)+)(?:(?:\s*,\s*(?:and\s+)?|\s+and\s+)[A-Z](?:\.\s?\d+)+)*/g;
+const PAREN_REF = /\((?:see\s+)?(?:SOP\s+)?[A-Z](?:\.\s?\d+)+(?:(?:\s*,\s*(?:and\s+)?|\s+and\s+|\s*;\s*)(?:SOP\s+)?[A-Z](?:\.\s?\d+)+)*\)/g;
 const SKIP = "button, a, h1, h2, h3, h4, h5, h6, textarea, select, script, style, [contenteditable=true], svg";
 export const sopCode = (text) => text.replace(/\s+/g, "");
-export const sopButton = (label, code, onClick = (event) => event.currentTarget.dispatchEvent(new CustomEvent("sop-ref", { bubbles: true, detail: code }))) => Object.assign(button(label, onClick, "link-button"), { title: `Open ${label}` });
+export const sopButton = (label, code, onClick = (event) => event.currentTarget.dispatchEvent(new CustomEvent("sop-ref", { bubbles: true, detail: code }))) => Object.assign(button(label, onClick, "link-button sop-ref"), { title: `Open ${label}` });
+
+function referencePieces(text, make, pattern) {
+  const pieces = [];
+  let last = 0;
+  for (const match of text.matchAll(pattern)) {
+    pieces.push(text.slice(last, match.index));
+    if (pattern === SOP_REF) {
+      let start = 0;
+      for (const ref of match[0].matchAll(/(?:SOP\s+)?([A-Z](?:\.\s?\d+)+)/g)) {
+        pieces.push(match[0].slice(start, ref.index), make(ref[0], sopCode(ref[1])));
+        start = ref.index + ref[0].length;
+      }
+    } else pieces.push(make(match[0], sopCode(match[1])));
+    last = match.index + match[0].length;
+  }
+  return [...pieces, text.slice(last)];
+}
 
 export function linkRefs(root, make = sopButton, pattern = SOP_REF) {
   if (root.nodeType === Node.TEXT_NODE && root.parentElement?.closest(SKIP)) return;
@@ -13,18 +31,19 @@ export function linkRefs(root, make = sopButton, pattern = SOP_REF) {
   for (const node of found) {
     const pieces = [];
     let last = 0;
-    for (const match of node.data.matchAll(pattern)) {
-      pieces.push(node.data.slice(last, match.index));
-      if (pattern === SOP_REF) {
-        let start = 0;
-        for (const ref of match[0].matchAll(/(?:SOP\s+)?([A-Z](?:\.\s?\d+)+)/g)) {
-          pieces.push(match[0].slice(start, ref.index), make(ref[0], sopCode(ref[1])));
-          start = ref.index + ref[0].length;
-        }
-      } else pieces.push(make(match[0], sopCode(match[1])));
+    for (const match of node.data.matchAll(PAREN_REF)) {
+      pieces.push(...referencePieces(node.data.slice(last, match.index), make, pattern));
+      const refs = referencePieces(match[0], make, pattern);
+      if (refs.some((piece) => piece instanceof Node)) {
+        const group = document.createElement("span");
+        group.className = "sop-ref";
+        group.append(...refs);
+        pieces.push(group);
+      } else pieces.push(...refs);
       last = match.index + match[0].length;
     }
-    if (last) node.replaceWith(...pieces, node.data.slice(last));
+    pieces.push(...referencePieces(node.data.slice(last), make, pattern));
+    if (pieces.some((piece) => piece instanceof Node)) node.replaceWith(...pieces);
   }
 }
 

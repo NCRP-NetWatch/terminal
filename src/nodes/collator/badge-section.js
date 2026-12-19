@@ -43,21 +43,21 @@ export function createBadgeSection({ rootEl, canExport, text, getAccess }) {
     }));
     if (item.buildings) {
       item.nodes ??= [...getAccess().badgeNodes];
-      const field = element("fieldset", "field field-checks");
-      field.append(element("legend", "", "NODE assignments"));
-      for (const { id, title } of badgeNodes) {
-        const label = element("label");
-        const input = createControl({ name: "badge_node", type: "checkbox", value: id });
-        input.checked = item.nodes.includes(id);
+      const fields = [["Home NODE", false], ["SUBNODE", true]].map(([name, isSubnode]) => {
+        const nodes = badgeNodes.filter((node) => Boolean(node.parent) === isSubnode);
+        const label = element("label", "field", name);
+        const input = createControl({ name: isSubnode ? "badge_subnode" : "badge_node", type: "select", value: nodes.find(({ id }) => item.nodes.includes(id))?.id ?? "", options: [{ value: "", label: "None" }, ...nodes.map(({ id, title }) => ({ value: id, label: title }))] });
         input.disabled = !canExport();
+        label.append(input);
+        return { label, input };
+      });
+      for (const { label, input } of fields) {
         input.addEventListener("change", () => {
-          item.nodes = [...field.querySelectorAll("input:checked")].map((box) => box.value);
+          item.nodes = fields.map(({ input }) => input.value).filter(Boolean);
           renderPreview(item);
         });
-        label.append(input, title);
-        field.append(label);
+        placeholderFieldsEl.append(label);
       }
-      placeholderFieldsEl.append(field);
     }
   }
 

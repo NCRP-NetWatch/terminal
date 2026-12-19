@@ -56,7 +56,7 @@ export const getRankTone = (rankKey) => (RANK_PALETTES[rankKey] ?? BADGE_PALETTE
 
 export const titled = ({ title, agentName }) => [title, agentName].filter(Boolean).join(" ");
 
-export const badgeNodes = NODES.filter((node) => !node.parent);
+export const badgeNodes = NODES;
 
 async function building(node) {
   const svg = await fetchText(new URL(`../../assets/icons/${node.icon}.svg`, import.meta.url).href);
@@ -65,7 +65,8 @@ async function building(node) {
 }
 
 export function withBuildings(template, artwork, ids = []) {
-  const selected = badgeNodes.filter(({ id }) => ids.includes(id));
+  const selected = badgeNodes.filter(({ id }) => ids.includes(id))
+    .sort((a, b) => Number(Boolean(a.parent)) - Number(Boolean(b.parent)));
   const size = selected.length === 1 ? 92 : Math.min(74, 224 / selected.length);
   const icons = selected.map(({ id }, index) => {
     const x = (index - selected.length / 2) * size;

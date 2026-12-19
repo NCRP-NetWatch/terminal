@@ -9,6 +9,7 @@ import { linkButton, part, writeTo } from "./ui/dom.js";
 import { installPlacement, renderNavButtons } from "./ui/navigation.js";
 import { createDocumentFeed, createPlacedDocuments } from "./nodes/academy/documents.js";
 import { installIntros, installTips } from "./ui/tips.js";
+import { installSopRefs } from "./ui/refs.js";
 import { installRails } from "./ui/rails.js";
 import { createLists } from "./ui/lists.js";
 import { getWorldDateTimeLabel } from "./rules/dates.js";
@@ -65,6 +66,12 @@ const rpc = (name, args) => {
   return reads.get(key);
 };
 const dialog = createDialog($("dialog"));
+const sopPopupEl = $("dialog").cloneNode(true);
+sopPopupEl.id = "sopPopup";
+part(sopPopupEl, "title").id = "sopPopupTitle";
+sopPopupEl.setAttribute("aria-labelledby", "sopPopupTitle");
+$("dialog").after(sopPopupEl);
+const sopPopup = createDialog(sopPopupEl);
 const lists = createLists({ dialog, rpc, getAccess: () => access, reload: (list) => reloaded(() => reloadAfterChange(list)) });
 const documents = createDocumentFeed(() => supabaseClient);
 installPlacement((rootEl) => createPlacedDocuments({ rootEl, template: $("placedDocuments"), dialog, feed: documents, rpc, getAccess: () => access }));
@@ -126,6 +133,7 @@ function showAuthGate(message, { signIn = false, signOut = !signIn, agentNameFor
 }
 
 function hideNodes(exceptId) {
+  sopPopup.close();
   dialog.close();
   for (const [nodeId, { viewEl, controller }] of Object.entries(nodes)) {
     if (nodeId === exceptId) continue;
@@ -383,8 +391,18 @@ const canReadSop = () => access.nodes.some((node) => node.id === "academy") && a
 
 async function openSop(code) {
   if (!canReadSop()) return;
-  await renderNode("academy", "sop");
-  if (activeNodeId === "academy") nodes.academy.controller.reveal(code);
+  const current = access;
+  const show = (blocks, clearance) => sopPopup.open({ kicker: "STANDARD OPERATING PROCEDURES", title: `SOP ${code}`, blocks, clearance });
+  try {
+    if (!isFresh("documents")) await loadData("documents", documents);
+    if (access !== current || !canReadSop()) return;
+    const section = nodes.academy.controller.popup(code);
+    if (section) show([{ type: "content", content: section.content }], section.clearance);
+    else show([{ type: "facts", items: [{ label: "Section unavailable", value: "This citation has no matching heading in the current SOP." }] }]);
+    section?.target.scrollIntoView({ block: "start" });
+  } catch (error) {
+    if (access === current) show([{ type: "facts", items: [{ label: "Could not load SOP", value: error.message }] }]);
+  }
 }
 
 const markIdle = () => document.documentElement.toggleAttribute("data-idle", document.hidden || !document.hasFocus());
@@ -396,6 +414,7 @@ async function init() {
   if (!window.supabase?.createClient) return showAuthGate("The Supabase client could not be loaded. Refresh the page and try again.", { signOut: false });
 
   supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+  installSopRefs(document.body, canReadSop);
   installTips();
   installIntros(document, { refs: canReadSop });
   document.addEventListener("sop-ref", (event) => void openSop(event.detail));

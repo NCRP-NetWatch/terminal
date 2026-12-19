@@ -40,6 +40,6 @@ export function createAcademyNode({ viewEl, subNavEl, getAccess, can, clearance,
     pending: switcher.pending,
     show: (id) => switcher.show(subNavEl, id),
     hide: sop.hide,
-    reveal: sop.reveal
+    popup: sop.popup
   };
 }

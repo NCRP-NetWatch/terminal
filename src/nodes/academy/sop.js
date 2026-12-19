@@ -200,7 +200,7 @@ export function createSop({ rootEl, getAccess, canManage, onEdit, openNode }) {
     const article = compose("article", "prose sop-manual", cover.length && compose("header", "sop-cover", ...cover), ...entries.filter((entry) => entry.el.dataset.part).map((entry) => entry.el));
     article.setAttribute("aria-label", doc.title);
     const known = new Set(entries.map((entry) => entry.code));
-    linkRefs(article, (label, code) => known.has(code) ? sopButton(label, code, () => reveal(code)) : label, CODE);
+    linkRefs(article, (label, code) => known.has(code) ? sopButton(label, code) : label, CODE);
     linkNodes(article);
 
     const countEl = element("span", "data-label");
@@ -278,6 +278,26 @@ export function createSop({ rootEl, getAccess, canManage, onEdit, openNode }) {
       entries = [];
       showLoading();
       statsEl.replaceChildren();
+    },
+    popup(code) {
+      if (!doc || !entries.some((entry) => entry.code === code)) return null;
+      const article = element("article", "prose");
+      const { cover, parts } = structure(doc.body);
+      article.append(...cover);
+      let target;
+      for (const part of parts) {
+        const heading = element("h3", "sop-heading", `${part.code}. ${part.title}`);
+        article.append(heading, ...part.blocks);
+        if (part.code === code) target = heading;
+        for (const item of part.sections) {
+          const section = sectionOf(item);
+          article.append(section.el);
+          if (item.code === code) target = section.el;
+        }
+      }
+      const known = new Set(entries.map((entry) => entry.code));
+      linkRefs(article, (label, ref) => known.has(ref) ? sopButton(label, ref) : label, CODE);
+      return { content: article, target, clearance: getAccess().classification(doc.classification) };
     },
     reveal
   };

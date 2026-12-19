@@ -78,6 +78,9 @@ function renderRankBadgeSvg(svgText, item, iconId) {
   const palette = RANK_PALETTES[item.id];
   if (!palette) throw new Error(`No color palette is configured for ${item.id}`);
   svgText = svgText.replaceAll("#RANK_ACCENT#", palette.accent).replaceAll("#RANK_HIGHLIGHT#", palette.highlight);
+  if (item.nodeBadge && item.label.length >= 18) {
+    svgText = svgText.replace(">[RANK NAME]</text>", ' textLength="416" lengthAdjust="spacingAndGlyphs">[RANK NAME]</text>');
+  }
   const namedSvg = fillPlaceholders(svgText, { "[RANK NAME]": item.label });
   const iconSlot = '<g id="rankIconSlot"></g>';
   if (!namedSvg.includes(iconSlot)) throw new Error("The shared rank badge is missing its icon slot");

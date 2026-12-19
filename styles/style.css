@@ -713,6 +713,8 @@ td textarea { min-height: calc(var(--control-h) + var(--sp-3)); }
 .notes-dialog:has(.roster-split) { width: fit-content; max-width: min(960px, calc(100vw - 2 * var(--dialog-gutter))); }
 .notes-dialog:not(.notes-dialog-dossier):has(.editor[data-expanded]) { width: min(1280px, calc(100vw - 2 * var(--dialog-gutter))); height: calc(100vh - 2 * var(--dialog-gutter)); max-height: none; }
 .notes-dialog:not(.notes-dialog-dossier):has(.editor[data-expanded]) .notes-panel { height: 100%; max-height: none; }
+#sopPopup .notes-panel { display: flex; flex-direction: column; }
+#sopPopup .notes-body { overflow-y: auto; }
 .notes-dialog::backdrop { background: var(--scrim); backdrop-filter: blur(2px); }
 .notes-panel { max-height: var(--dialog-max-h); padding: var(--panel-pad); overflow: auto; }
 

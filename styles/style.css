@@ -626,7 +626,6 @@ td textarea { min-height: calc(var(--control-h) + var(--sp-3)); }
 
 .document-page, .document-letter { max-width: 1050px; margin-inline: auto; scroll-margin-top: calc(var(--header-h) + var(--sp-4)); }
 .document-page { padding: clamp(var(--sp-4), 2.5vw, var(--sp-6)); }
-.document-page :is(p, li) { color: var(--text-soft); }
 
 .prose { --flow-gap: .6em; line-height: var(--lh-read); overflow-wrap: anywhere; }
 .prose.document-page { --flow-gap: 1em; }
@@ -650,8 +649,7 @@ td textarea { min-height: calc(var(--control-h) + var(--sp-3)); }
 :is(.prose pre, .ql-editor .ql-code-block-container) { padding: var(--sp-2) var(--sp-3); background: var(--field-fill); overflow-x: auto; }
 .prose pre code { padding: 0; background: none; }
 .document { --flow-gap: 1em; font-size: var(--type-lead); }
-:is(.document, .sop-manual, .case-log .prose) :is(p, li, td, blockquote) { font-family: var(--font-read); letter-spacing: normal; }
-.document :is(p, li) { color: var(--text); }
+:is(.document, .sop-manual, .case-log .prose) :is(p, li, td, blockquote) { color: var(--text-soft); font-family: var(--font-read); letter-spacing: normal; }
 .document > .document-empty { color: var(--muted); }
 .document-block { display: grid; gap: var(--sp-2); }
 .document-block > .block-heading, .document-block > .stat-row { margin: 0; }

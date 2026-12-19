@@ -36,7 +36,6 @@
 .sop-tools > .data-label { flex-basis: 100%; }
 
 .sop-manual { --flow-gap: 1em; min-width: 0; padding-bottom: 40vh; font-size: var(--type-body); }
-.sop-manual :is(p, li, td, blockquote) { color: var(--text-soft); }
 .sop-manual :is(th, td) { overflow-wrap: normal; word-break: normal; }
 .sop-manual :is(.sop-cover, .sop-part, .sop-section) > * { margin-block: 0; }
 .sop-manual :is(.sop-cover, .sop-part, .sop-section) > * + * { margin-top: var(--flow-gap); }

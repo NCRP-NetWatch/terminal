@@ -1,16 +1,17 @@
 :root {
   color-scheme: dark;
 
+  --glow-strength: .75;
   --black: #0e0e17;
   --white: #ffffff;
-  --blue: #38a9ff;
-  --blue-hi: #5ef6ff;
-  --blue-dim: #2570d4;
-  --text: #d8e4ee;
-  --muted: #8094a5;
+  --blue: color-mix(in srgb-linear, #38a9ff calc(100% * var(--glow-strength)), var(--black));
+  --blue-hi: color-mix(in srgb-linear, #5ef6ff calc(100% * var(--glow-strength)), var(--black));
+  --blue-dim: color-mix(in srgb-linear, #2570d4 calc(100% * var(--glow-strength)), var(--black));
+  --text: color-mix(in srgb-linear, #d8e4ee calc(100% * var(--glow-strength)), var(--black));
+  --muted: color-mix(in srgb-linear, #8094a5 calc(100% * var(--glow-strength)), var(--black));
   --text-soft: color-mix(in srgb, var(--text) 75%, var(--muted));
-  --warning: #f0b537;
-  --danger: #f75049;
+  --warning: color-mix(in srgb-linear, #f0b537 calc(100% * var(--glow-strength)), var(--black));
+  --danger: color-mix(in srgb-linear, #f75049 calc(100% * var(--glow-strength)), var(--black));
 
   --line: color-mix(in srgb, var(--blue) 30%, var(--black));
   --rule: color-mix(in srgb, var(--blue) 21%, var(--black));
@@ -24,13 +25,13 @@
   --inset-fill: color-mix(in srgb, var(--frame-shadow) 28%, var(--black));
   --field-fill: color-mix(in srgb, var(--frame-shadow) 42%, var(--black));
   --tint: color-mix(in srgb, var(--blue) 10%, transparent);
-  --tint-faint: rgb(130 171 205 / 3%);
+  --tint-faint: rgb(130 171 205 / calc(3% * var(--glow-strength)));
   --danger-tint: color-mix(in srgb, var(--danger) 10%, transparent);
   --warning-tint: color-mix(in srgb, var(--warning) 9%, transparent);
   --veil: color-mix(in srgb, var(--black) 65%, transparent);
   --scrim: color-mix(in srgb, var(--black) 85%, transparent);
-  --scan: color-mix(in srgb, var(--blue) 3%, transparent);
-  --glow: color-mix(in srgb, var(--blue) 15%, transparent);
+  --scan: color-mix(in srgb, var(--blue) calc(3% * var(--glow-strength)), transparent);
+  --glow: color-mix(in srgb, var(--blue) calc(15% * var(--glow-strength)), transparent);
 
   --font-ui: "Rajdhani", "Segoe UI", system-ui, sans-serif;
   --font-deco: "Orbitron", "Rajdhani", "Segoe UI", system-ui, sans-serif;
@@ -441,7 +442,7 @@ td textarea { min-height: calc(var(--control-h) + var(--sp-3)); }
 .gatehouse .link[data-lit] .pulse { opacity: 1; animation: relay 500ms linear; }
 .gatehouse .link[data-busy] .pulse { opacity: 1; animation: relay 900ms linear infinite reverse; }
 .gatehouse .building { transition: filter 160ms ease; }
-.gatehouse .building[data-lit] { filter: brightness(1.2) drop-shadow(0 0 6px var(--blue-hi)); }
+.gatehouse .building[data-lit] { filter: brightness(calc(1 + .2 * var(--glow-strength))) drop-shadow(0 0 6px color-mix(in srgb, var(--blue-hi) calc(100% * var(--glow-strength)), transparent)); }
 .gatehouse .building[data-locked] { opacity: .4; }
 .gatehouse .halo { color: var(--tone, var(--blue-hi)); cursor: pointer; }
 .gatehouse .halo[data-locked] { display: none; }
@@ -454,7 +455,7 @@ td textarea { min-height: calc(var(--control-h) + var(--sp-3)); }
 .marker[data-anchored]::before, .marker[data-anchored]::after { position: absolute; left: calc(50% - var(--shift, 0px)); background: var(--tone, var(--blue)); content: ""; }
 .marker[data-anchored]::after { top: 100%; width: 2px; height: var(--beam); translate: -50%; background: linear-gradient(var(--tone, var(--blue)), color-mix(in srgb, var(--tone, var(--blue)) 30%, transparent)); }
 .marker[data-anchored]::before { top: calc(100% + var(--beam)); width: 7px; height: 7px; translate: -50% -50%; rotate: 45deg; }
-.marker[data-lit]::before, .marker[data-lit]::after { background: var(--tone, var(--blue-hi)); box-shadow: 0 0 10px var(--tone, var(--blue-hi)); }
+.marker[data-lit]::before, .marker[data-lit]::after { background: var(--tone, var(--blue-hi)); box-shadow: 0 0 10px color-mix(in srgb, var(--tone, var(--blue-hi)) calc(100% * var(--glow-strength)), transparent); }
 .marker[aria-busy="true"]::after { animation: pulse 900ms ease-in-out infinite alternate; }
 :root[data-idle] :is(.blackwall, .gatehouse .pulse, .gatehouse .tether), :root[data-idle] .marker::after { animation-play-state: paused; }
 :where(.marker) > .node-card { min-height: 0; gap: 0; padding: .2em 1.1em .25em .8em; background-color: var(--panel-fill); font-size: inherit; }

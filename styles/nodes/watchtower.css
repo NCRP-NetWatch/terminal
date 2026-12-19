@@ -14,3 +14,6 @@
 .faction-hero .stat-strip > .stat { flex: 1 1 0; min-width: 120px; }
 .faction > .panel > .document-sheet { margin-top: 0; }
 @container (width < 760px) { .faction-hero { grid-template-columns: minmax(0, 1fr); } }
+
+.case-log td { vertical-align: top; overflow-wrap: anywhere; }
+.case-log-entry { width: 60%; min-width: 24ch; }

@@ -1,14 +1,14 @@
-import { actionBar, blockHeading as heading, button, card, cell, codedPick, compose, countStrip, element, fillRows, gauge, itemVisual, kickerOf, listOr, marking, part, readout, sheetHead, tableWrap, tag, toned, writeTo } from "../../ui/dom.js";
+import { actionBar, blockHeading as heading, button, card, cell, codedPick, compose, countStrip, element, fillRows, gauge, itemVisual, kickerOf, linkButton, listOr, marking, part, readout, sheetHead, tableWrap, tag, timeTag, toned, writeTo } from "../../ui/dom.js";
 import { createPicker, focusPressed } from "../../ui/navigation.js";
-import { editTabs, historyBlock, notesList, timeline } from "../../ui/dialog.js";
+import { editTabs, historyBlock, notesList } from "../../ui/dialog.js";
 import { describe } from "../../ui/tips.js";
 import { rail } from "../../ui/rails.js";
 import { removalForm, revisionForm, showField } from "../../ui/forms.js";
-import { fromWorldDateInput, getWorldDateLabel, toWorldDateInput } from "../../rules/dates.js";
+import { fromWorldDateInput, getWorldDateLabel, getWorldStampPresentation, toWorldDateInput } from "../../rules/dates.js";
 import { NONE, agentLabel, clipText, codedTitle, formatCount, formatEddies, groupByChoice, noneShown, personOptions, plural, recordCode, textMatcher, toOptions } from "../../rules/format.js";
 import { CASE_STATUS, EVIDENCE, SITREP, TIP, caseCode, caseSearchFields, entryCode, imagesOf, memoCode, names, prepareCases } from "../../rules/cases.js";
 import { createCodeBook, entryField, noteField, provenanceFields, readProvenance, revisionOf } from "../../rules/watchtower.js";
-import { documentBlock, documentSheet } from "../../ui/markdown.js";
+import { documentBlock, documentSheet, prose } from "../../ui/markdown.js";
 import { documentField, excerpt } from "../../rules/markdown.js";
 
 const LOADING = "Loading cases…";
@@ -312,6 +312,22 @@ export function createCases({ rootEl, dialog, getSupabaseClient, can, clearance,
     return wrap;
   }
 
+  function caseLogTable(item) {
+    const rows = item.entries.map((entry) => {
+      const note = logEntry(item, entry);
+      const date = getWorldStampPresentation(note.addedAt);
+      const title = element("strong", "note-title", note.onOpen ? linkButton(note.title, note.openLabel, note.onOpen) : note.title);
+      return toned(compose("tr", "",
+        compose("td", "ledger-name", title),
+        compose("td", "", note.addedAt && timeTag(date?.label ?? note.addedAt, date?.iso ?? note.addedAt), note.author && element("span", "note-meta", note.author)),
+        compose("td", "case-log-entry", prose(note.text, "note-text"), note.visual, note.meta && element("span", "note-meta", note.meta))
+      ), note.tone);
+    });
+    const wrap = ledgerTable(["Entry", "Logged at / by", "Details"], rows, "No entries recorded.");
+    wrap.classList.add("case-log");
+    return wrap;
+  }
+
   const evidenceTable = (item) => ledgerTable(["Item", "Qty", "Logged"], item.evidence.map((note) => compose("tr", "",
       cell(compose("span", "ledger-item", note.details.image && urls.has(note.details.image) && itemVisual({ image: urls.get(note.details.image) }), compose("span", "ledger-name", describe(element("strong", "", [entryCode(note.no), note.details.item].filter(Boolean).join(" ")), note.text), element("small", "", note.meta)))),
       cell(formatCount(note.details.quantity ?? 1), "ledger-count"),
@@ -372,13 +388,15 @@ export function createCases({ rootEl, dialog, getSupabaseClient, can, clearance,
           notesList(item.memos.map(memoEntry), "No memos or tips linked."),
           ...(item.origin ? [heading("ORIGIN"), notesList([originEntry(item)], "")] : [])
         ),
-        [documentBlock({ label: "CASE DOCUMENT", title: `${item.code} case document`, text: item.summary, empty: "No case document recorded.", stamp: revisionOf(item.history), actions: [canWrite(item) && ["Edit document", () => openDocument(item)]] })],
+        [
+          documentBlock({ label: "CASE DOCUMENT", title: `${item.code} case document`, text: item.summary, empty: "No case document recorded.", stamp: revisionOf(item.history), actions: [canWrite(item) && ["Edit document", () => openDocument(item)]] }),
+          heading(`CASE LOG (${formatCount(item.entries.length)})`, item.can_log && ["Log entry", () => openEntry(item)]),
+          caseLogTable(item)
+        ],
         [
           ...(item.conclusion ? [heading("CONCLUSION"), notesList([{ ...item.conclusion, tone: "case" }], "")] : []),
           heading("CURRENT SITUATION", item.can_log && ["Update", () => openEntry(item, SITREP)]),
           item.situation ? notesList([logEntry(item, item.situation)], "") : element("p", "form-note", "No situation report yet. Say where the case stands so the next agent can pick it up."),
-          heading(`CASE LOG (${formatCount(item.entries.length)})`, item.can_log && ["Log entry", () => openEntry(item)]),
-          timeline(item.entries.map((note) => logEntry(item, note)), "No entries recorded."),
           ...(item.evidence.length ? [heading("EVIDENCE LOCKER"), evidenceTable(item)] : []),
           historyBlock("CASE HISTORY", item.history)
         ]

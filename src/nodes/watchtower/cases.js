@@ -328,6 +328,27 @@ export function createCases({ rootEl, dialog, getSupabaseClient, can, clearance,
     return wrap;
   }
 
+  function reviewerBlock(item) {
+    const own = item.reviewers.find(({ id }) => id === getAccess().userId);
+    const markRead = button(own?.current ? "Read acknowledged" : own ? "Review again" : "Mark as read", async () => {
+      markRead.disabled = true;
+      say("");
+      try {
+        const notice = await write("watchtower_case_review", { p_id: item.id, p_seen: item.updated_at });
+        say(notice ?? "Case review recorded.");
+      } catch (error) {
+        say(error.message ?? "Could not record case review.");
+        markRead.disabled = false;
+      }
+    });
+    markRead.disabled = Boolean(own?.current);
+    const rows = item.reviewers.map((reviewer) => {
+      const date = getWorldStampPresentation(reviewer.addedAt);
+      return compose("tr", "", cell(reviewer.author || "Unknown agent"), compose("td", "", timeTag(date?.label ?? reviewer.addedAt, date?.iso ?? reviewer.addedAt), !reviewer.current && element("small", "", "Earlier version")));
+    });
+    return [heading(`CASE REVIEWERS (${formatCount(item.reviewers.length)})`), markRead, ledgerTable(["Reviewer", "Reviewed at"], rows, "No reviews acknowledged.")];
+  }
+
   const evidenceTable = (item) => ledgerTable(["Item", "Qty", "Logged"], item.evidence.map((note) => compose("tr", "",
       cell(compose("span", "ledger-item", note.details.image && urls.has(note.details.image) && itemVisual({ image: urls.get(note.details.image) }), compose("span", "ledger-name", describe(element("strong", "", [entryCode(note.no), note.details.item].filter(Boolean).join(" ")), note.text), element("small", "", note.meta)))),
       cell(formatCount(note.details.quantity ?? 1), "ledger-count"),
@@ -398,7 +419,8 @@ export function createCases({ rootEl, dialog, getSupabaseClient, can, clearance,
           heading("CURRENT SITUATION", item.can_log && ["Update", () => openEntry(item, SITREP)]),
           item.situation ? notesList([logEntry(item, item.situation)], "") : element("p", "form-note", "No situation report yet. Say where the case stands so the next agent can pick it up."),
           ...(item.evidence.length ? [heading("EVIDENCE LOCKER"), evidenceTable(item)] : []),
-          historyBlock("CASE HISTORY", item.history)
+          historyBlock("CASE HISTORY", item.history),
+          ...reviewerBlock(item)
         ]
       )
     );

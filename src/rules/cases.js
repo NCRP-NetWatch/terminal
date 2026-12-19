@@ -9,18 +9,29 @@ export const CASE_STATUS = Object.freeze({ REFERRED: "REFERRED", OPEN: "OPEN", C
 export const EVIDENCE = "EVIDENCE";
 export const SITREP = "SITREP";
 export const TIP = "TIP";
+const CASE_REVIEW = "CASE_REVIEW";
 const CLOSINGS = new Set(["CLOSED", "FOLDED"]);
 export const underInvestigation = (ids) => ids.map((id) => `UNDER INVESTIGATION · ${caseCode(id)}`);
 export const entryCode = (no) => `#${no}`;
 
 const isOverdue = (dueOn) => Boolean(dueOn) && dueOn < getTodayIso();
 
+function caseReviewers(row) {
+  const reviewers = new Map();
+  for (const note of row.notes.toReversed()) {
+    const id = note.details?.reviewer_id;
+    if (note.kind !== CASE_REVIEW || !id || reviewers.has(id)) continue;
+    reviewers.set(id, { id, author: note.author, addedAt: note.addedAt, current: note.details.case_version === row.updated_at });
+  }
+  return [...reviewers.values()];
+}
+
 export function prepareCases(rows, codes) {
   return rows.map((row) => {
     const subjects = row.subjects.map((subject) => ({ ...subject, involvementOf: codes.of("involvement", subject.involvement) }));
     const subjectName = (id) => subjects.find((subject) => subject.id === Number(id))?.name;
     const numbers = new Map(row.notes.filter((note) => note.no).map((note) => [note.id, note.no]));
-    const notes = row.notes.map((note) => {
+    const notes = row.notes.filter((note) => note.kind !== CASE_REVIEW).map((note) => {
       const entry = codes.get("case_entry", note.kind);
       const { label, tone } = entry ?? codes.of("case_log", note.kind);
       const details = note.details ?? {};
@@ -47,6 +58,7 @@ export function prepareCases(rows, codes) {
       statusOf: codes.of("case_status", row.status),
       subjects,
       notes,
+      reviewers: caseReviewers(row),
       entries,
       history: notes.filter((note) => note.logged),
       evidence: entries.filter((note) => note.kind === EVIDENCE),

@@ -30,6 +30,8 @@ function createAccess(record) {
     title: record.title ?? null,
     titleKey: record.title_key ?? null,
     nodeAssignment: record.node_assignment ?? null,
+    homeNode: record.home_node ?? null,
+    subnodeAssignment: record.subnode_assignment ?? null,
     flags: record.flags ?? [],
     ncfoRanks: record.ncfo_ranks ?? [],
     ncpdRanks: record.ncpd_ranks ?? [],

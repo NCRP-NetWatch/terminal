@@ -29,7 +29,9 @@ export function createHome({ viewEl, getAccess, getController, openNode, loadNod
     write("rank", access.rank);
     write("name", titled(access));
     toned(part(viewEl, "title"), getRankTone(access.rankKey));
-    const flags = [...(access.nodeAssignment ? [nodeAssignmentLabel(access.nodeAssignment)] : []), ...access.flags];
+    const assignments = [access.homeNode, access.subnodeAssignment].filter(Boolean);
+    if (!assignments.length && access.nodeAssignment) assignments.push(access.nodeAssignment);
+    const flags = [...assignments.map(nodeAssignmentLabel), ...access.flags];
     part(viewEl, "flags").replaceChildren(...(flags.length ? [flagTags(flags)] : []));
   }
 

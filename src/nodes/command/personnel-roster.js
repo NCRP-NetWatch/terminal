@@ -5,7 +5,7 @@ import { RELOAD_FAILED, reloadIfRefused, reloaded } from "../../db.js";
 import { postLabel } from "../../access.js";
 import { agentLabel, asOptions, formatList, personLabel, plural, titleCase } from "../../rules/format.js";
 import { getRelativeLabel, getWorldDateTimeLabel } from "../../rules/dates.js";
-import { nodeAssignmentLabel, nodeAssignmentOptions } from "../../rules/roster.js";
+import { nodeAssignmentLabel, nodeAssignmentOptions, subnodeAssignmentOptions } from "../../rules/roster.js";
 
 const EMPTY_FLAG = "—";
 const CHANGES = { RANK: { title: "RANK CHANGE", empty: "Unassigned" }, FLAGS: { title: "FLAG CHANGE", empty: EMPTY_FLAG }, NAME: { title: "NAME CHANGE", empty: EMPTY_FLAG }, TITLE: { title: "TITLE CHANGE", empty: EMPTY_FLAG }, STATUS: { title: "STATUS CHANGE", empty: EMPTY_FLAG }, POST: { title: "POST CHANGE", empty: "None" } };
@@ -59,8 +59,9 @@ export function createPersonnelRoster({ rootEl, dialog, rpc, getAccess, args, ra
         actionCell.append(save);
       }
 
-      const nodeCell = getAccess().ncfoRanks.includes(person.rank) ? cell(tag({ label: nodeAssignmentLabel(person.node_assignment), tone: person.node_assignment ? "case" : "neutral" })) : cell(EMPTY_FLAG);
-      row.append(agentCell, rankCell, ...titleCells, ...(legendEl ? [nodeCell, renderFlags(person.flags)] : []), actionCell);
+      const nodeCell = getAccess().ncfoRanks.includes(person.rank) ? cell(tag({ label: nodeAssignmentLabel(person.home_node), tone: person.home_node ? "case" : "neutral" })) : cell(EMPTY_FLAG);
+      const subnodeCell = person.subnode_assignment ? cell(tag({ label: nodeAssignmentLabel(person.subnode_assignment), tone: "case" })) : cell(EMPTY_FLAG);
+      row.append(agentCell, rankCell, ...titleCells, ...(legendEl ? [nodeCell, subnodeCell, renderFlags(person.flags)] : []), actionCell);
       return row;
     }));
   }
@@ -84,7 +85,8 @@ export function createPersonnelRoster({ rootEl, dialog, rpc, getAccess, args, ra
     if (!data || access !== getAccess() || !rootEl.checkVisibility()) return;
     const fields = [
       ...(person.can_rename ? [{ name: "agent_name", label: "Agent name", maxLength: 40, value: person.agent_name ?? "", required: true }] : []),
-      ...(person.can_set_node ? [{ name: "node_assignment", label: "NODE assignment", type: "select", value: person.node_assignment ?? "", options: nodeAssignmentOptions }] : []),
+      ...(person.can_set_node ? [{ name: "home_node", label: "Home NODE", type: "select", value: person.home_node ?? "", options: nodeAssignmentOptions }] : []),
+      ...(person.can_set_subnode ? [{ name: "subnode_assignment", label: "SUBNODE assignment", type: "select", value: person.subnode_assignment ?? "", options: subnodeAssignmentOptions }] : []),
       ...(person.can_set_flags ? [{ name: "flags", label: "Additional permission flags", type: "checkboxes", value: assignableFlags(person), options: asOptions(getAccess().assignableFlags) }] : []),
       ...(person.can_set_post ? [{ name: "post", label: "Leadership post", type: "select", value: person.post ?? "", options: [{ value: "", label: "None" }, ...getAccess().leadershipPosts.filter((post) => post.key !== "sac" || person.post === "sac" || getAccess().rankKey === "ncrp-staff").map((post) => ({ value: post.key, label: postLabel(post) }))] }] : [])
     ];
@@ -92,7 +94,7 @@ export function createPersonnelRoster({ rootEl, dialog, rpc, getAccess, args, ra
       type: "notes",
       emptyText: "No rank, flag, name, or post changes recorded.",
       notes: data.map((entry) => ({
-        title: entry.change === "FLAGS" && entry.reason === "NODE assignment" ? "NODE ASSIGNMENT" : CHANGES[entry.change].title,
+        title: entry.change === "FLAGS" && ["NODE assignment", "SUBNODE assignment"].includes(entry.reason) ? entry.reason.toUpperCase() : CHANGES[entry.change].title,
         text: [entry.old_value, entry.new_value].map((value) => value || CHANGES[entry.change].empty).join(" → "),
         addedAt: entry.created_at,
         author: entry.actor_id ? agentLabel(entry.actor_name) : "Database (manual edit)",
@@ -150,10 +152,12 @@ export function createPersonnelRoster({ rootEl, dialog, rpc, getAccess, args, ra
     setStatus(`${displayName(person)} ${person.active ? "set inactive" : "reactivated"}.${holdingsNote(person, data)}${await reloadNote()}`);
   }
 
-  async function saveRecord(person, { agent_name: name, flags, post, node_assignment: node }) {
+  async function saveRecord(person, { agent_name: name, flags, post, home_node: node, subnode_assignment: subnode }) {
+    const nextNode = person.can_set_node ? node || null : person.home_node ?? null;
+    const nextSubnode = person.can_set_subnode ? subnode || null : person.subnode_assignment ?? null;
     const changes = [
       person.can_rename && name !== (person.agent_name ?? "") && ["set_agent_name", { p_target_user_id: person.user_id, p_name: name }, "name changed"],
-      person.can_set_node && node !== (person.node_assignment ?? "") && ["set_node_assignment", { p_target_user_id: person.user_id, p_node: node || null }, "NODE updated"],
+      (nextNode !== (person.home_node ?? null) || nextSubnode !== (person.subnode_assignment ?? null)) && ["set_node_assignments", { p_target_user_id: person.user_id, p_node: nextNode, p_subnode: nextSubnode }, "NODE assignments updated"],
       person.can_set_flags && !sameFlags(flags, assignableFlags(person)) && ["set_flags", { p_target_user_id: person.user_id, p_flags: flags }, "flags updated"],
       person.can_set_post && post !== (person.post ?? "") && ["set_post", { p_target_user_id: person.user_id, p_post: post || null }, "post updated"]
     ].filter(Boolean);

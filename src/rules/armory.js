@@ -19,7 +19,7 @@ const ARMORY_IMAGES = new Set([
   "militech-m-76e-omaha",
   "militech-m221-saratoga",
   "ndi-osprey-prototype",
-  "psalm",
+  "psalm11-6",
   "quadra-type-66",
   "quadra-type-66-javelina",
   "raiju",

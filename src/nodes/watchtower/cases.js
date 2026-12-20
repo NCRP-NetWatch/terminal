@@ -213,7 +213,7 @@ export function createCases({ rootEl, dialog, getSupabaseClient, can, clearance,
   }
 
   function objectiveRow(item, objective) {
-    const input = Object.assign(element("input"), { type: "checkbox", checked: objective.done, disabled: !item.can_log });
+    const input = Object.assign(element("input"), { id: `objective-${objective.id}`, type: "checkbox", checked: objective.done, disabled: !item.can_log });
     input.addEventListener("change", () => objectiveCall(item, { p_id: objective.id, p_done: input.checked }).then((result) => result && say(result), (error) => {
       input.checked = !input.checked;
       say(`Could not save the objective. ${error.message || "Try again."}`);

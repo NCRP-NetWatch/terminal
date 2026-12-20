@@ -146,11 +146,13 @@ class Counter {
 }
 
 class Toolbar {
+  static linkSerial = 0;
+
   constructor(quill, { container, label }) {
     Object.assign(this, { quill, container, box: container.parentElement, tables: quill.getModule("table") });
     this.buttons = new Map(TOOLBAR.flat().map((id) => [id, this.button(id)]));
     this.chords = new Map(TOOLBAR.flat().filter((id) => TOOLS[id].keys && !TOOLS[id].native).map((id) => [TOOLS[id].keys, id]));
-    this.linkInput = Object.assign(element("input"), { type: "text", inputMode: "url", placeholder: "https://" });
+    this.linkInput = Object.assign(element("input"), { id: `editor-link-${++Toolbar.linkSerial}`, type: "text", inputMode: "url", placeholder: "https://" });
     this.linkInput.setAttribute("aria-label", "Link address");
     this.linkRow = compose("div", "editor-link", this.linkInput, button("Apply", () => this.applyLink()), button("Remove", () => this.applyLink(false)), button("Cancel", () => this.closeLink()));
     this.linkRow.hidden = true;

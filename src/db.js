@@ -29,8 +29,8 @@ export async function readHistory(table, columns, timestamp, ascending) {
   return rows;
 }
 
-export const reloadIfRefused = (load) => (error) => {
-  if (error.code) load().catch(console.error);
+export const reloadIfRefused = (load) => async (error) => {
+  if (error.code) await load().catch(console.error);
   throw error;
 };
 

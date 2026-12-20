@@ -1,7 +1,7 @@
 import { actionBar, blockHeading, cell, element, meter, part, pick, portrait, readout, sheetHead, tagsOr } from "../../ui/dom.js";
 import { createPicker } from "../../ui/navigation.js";
 import { compareText, formatCount, plural, titleCase } from "../../rules/format.js";
-import { DEPOT_DAEMON_VIEWS, RIG_VIEWS, daemonRows, serialLabel, unitLabel, viewStats } from "../../rules/armory.js";
+import { DEPOT_DAEMON_VIEWS, RIG_VIEWS, daemonRows, rankGroups, serialLabel, unitLabel, viewStats } from "../../rules/armory.js";
 import { codexImageOf, codexOptions } from "../../rules/codex.js";
 import { createItemActions } from "./item-actions.js";
 import { createStockSection } from "./stock-section.js";
@@ -46,12 +46,16 @@ export function createDaemonsSection(context) {
   const actions = rig ? null : createItemActions({ ...context, section, onSaved: (id) => daemons.select(id) });
 
   function draw(shown, emptyText) {
-    const holders = [...Map.groupBy(shown, (row) => row.holder ?? "")].sort(([a, [x]], [b, [y]]) => !b - !a || compareText(x.holderName, y.holderName));
+    const groups = rig
+      ? [...Map.groupBy(shown, (row) => row.holder ?? "")]
+        .sort(([a, [x]], [b, [y]]) => !b - !a || compareText(x.holderName, y.holderName))
+        .map(([, rows]) => ({ label: rows[0].holderName, rows }))
+      : rankGroups(shown, data.ranks, (row) => row.item, nameOf);
     daemons.drawTable(listEl, {
       head: [titleCase(spec()?.noun ?? "daemon"), "Level", "Source", ...matchups().map(({ field }) => field.label)],
-      groups: holders.map(([, rows]) => ({ label: rows[0].holderName, rows })),
+      groups,
       entry: (row) => pick(nameOf(row), row.nickname ? row.type : ""),
-      cells: (row) => [cell(row.level ? formatCount(row.level) : "—", "ledger-count"), cell(row.item ? unitLabel(row.item) : "Personal"), ...matchups(row.type).map((entry) => cell(matchupTags(entry)))],
+      cells: (row) => [cell(row.level ? formatCount(row.level) : "—", "ledger-count"), cell(rig ? (row.item ? unitLabel(row.item) : "Personal") : `${unitLabel(row.item)} · ${row.holderName}`), ...matchups(row.type).map((entry) => cell(matchupTags(entry)))],
       emptyText
     });
   }

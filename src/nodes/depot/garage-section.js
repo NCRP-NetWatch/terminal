@@ -1,6 +1,6 @@
-import { actionBar, button, compose, element, orEmpty, part, stage, toned } from "../../ui/dom.js";
+import { actionBar, button, compose, element, part, stage, toned } from "../../ui/dom.js";
 import { createPicker } from "../../ui/navigation.js";
-import { holderLabel, unitTone } from "../../rules/armory.js";
+import { holderLabel, rankGroups, unitTone } from "../../rules/armory.js";
 import { createItemActions } from "./item-actions.js";
 import { thumbnail } from "./item-fields.js";
 import { createStockSection } from "./stock-section.js";
@@ -19,7 +19,7 @@ export function createGarageSection(context) {
     ...context,
     noun: "vehicles",
     search: "Search vehicle, serial, or agent…",
-    draw: (shown, emptyText) => listEl.replaceChildren(...orEmpty(vehicles.draw(shown, bayEntry), emptyText)),
+    draw: (shown, emptyText) => vehicles.drawList(listEl, { groups: rankGroups(shown, context.data.ranks), entry: bayEntry, emptyText }),
     onAdd: () => actions.openAdd("vehicle")
   });
   const actions = createItemActions({ ...context, section, onSaved: vehicles.select });

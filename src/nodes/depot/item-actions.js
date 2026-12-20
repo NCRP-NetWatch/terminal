@@ -21,7 +21,7 @@ export function createItemActions({ groups, data, rpc, canManage, canRequest, ge
       focus: last && "serial",
       fields: itemFields(data, { ...(last ?? { category: section.getGroup() }), serial: "" }, groups),
       onChange: createKnownFill(data, last?.name),
-      run: async (values) => onSaved(await rpc("armory_add", { p_serial: values.serial, ...itemArgs({ category: groups[0].id, ...values }) }), values.name),
+      run: async (values) => onSaved(await rpc("armory_add", { p_serial: values.serial, ...itemArgs(data, { category: groups[0].id, ...values }) }), values.name),
       done: ({ name }) => `${name} added to ${placeOf(groups[0].id)}.`,
       after: (values) => openAdd(noun, values)
     });
@@ -47,11 +47,11 @@ export function createItemActions({ groups, data, rpc, canManage, canRequest, ge
     const count = modelUnits(data.items, item.name).length;
     openChange(item, {
       submitLabel: "Save item",
-      note: "Correct the item's details. Changes are recorded in the depot log.",
+      note: count > 1 && data.control ? "Rank limits apply to the whole model. Choose all units to change the limit. This also applies your other edits to all units except their serials." : "Correct the item's details. Changes are recorded in the depot log.",
       reasonLabel: null,
       fields: [...itemFields(data, item), ...(count > 1 ? [{ name: "scope", label: "Apply to", type: "select", options: [{ value: "one", label: "This item only" }, { value: "all", label: `All ${count} on record, each keeping its serial` }] }] : [])],
       run: async (values) => {
-        const updated = await rpc("armory_update", { p_item_id: item.id, p_serial: values.serial, p_all: values.scope === "all", ...itemArgs(values) });
+        const updated = await rpc("armory_update", { p_item_id: item.id, p_serial: values.serial, p_all: values.scope === "all", ...itemArgs(data, values, item) });
         onSaved(item.id, values.name);
         return updated;
       },

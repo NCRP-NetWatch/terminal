@@ -16,12 +16,23 @@ export const itemFields = ({ ranks, purchases, control, codex }, item, categorie
   nameField(codex, categories.length === 1 && categories[0].codex),
   ...(categories.length > 1 ? [{ name: "category", label: "Category", type: "select", options: toOptions(categories) }] : []),
   { name: "serial", label: "Serial", maxLength: 40 },
-  ...(control ? [{ name: "minimum_rank", label: "Rank limit", type: "select", options: [NONE, ...ranks.slice(1).map((value) => ({ value, label: rankLimitLabel(ranks, value) }))] }] : []),
+  ...(control ? [{ name: "minimum_rank", label: "Model rank limit", type: "select", options: [NONE, ...ranks.slice(1).map((value) => ({ value, label: rankLimitLabel(ranks, value) }))] }] : []),
   { ...purchaseField(purchases), wide: true },
   NOTES_FIELD
 ].map((field) => ({ ...field, value: item[field.name] ?? "" }));
 
-export const itemArgs = (values) => ({ p_category: values.category, p_name: values.name, p_notes: values.notes, p_minimum_rank: values.minimum_rank, p_purchase_id: values.purchase_id });
+export function itemArgs(data, values, editing) {
+  const key = modelKey(values.name);
+  const siblings = data.items.filter((item) => modelKey(item.name) === key && item !== editing);
+  const updatingModel = editing && values.scope === "all" && key === modelKey(editing.name);
+  if (!updatingModel && siblings.length && values.minimum_rank !== undefined &&
+      siblings.some((item) => (item.minimum_rank ?? "") !== values.minimum_rank)) {
+    throw new Error(editing && key === modelKey(editing.name)
+      ? "Rank limits apply to the entire model. Choose all units under Apply to before saving."
+      : "Use the existing model’s rank limit. To change it, edit all units of that model.");
+  }
+  return { p_category: values.category, p_name: values.name, p_notes: values.notes, p_minimum_rank: values.minimum_rank, p_purchase_id: values.purchase_id };
+}
 
 export const thumbnail = (name, category) => itemVisual({ image: itemImageOf(name, category), icon: categoryIcon(category) });
 export const itemLink = (item, label, openItem) => item ? linkButton(label, `Open the record for ${withSerial(item.name, item.serial)}`, () => openItem(item)) : label;

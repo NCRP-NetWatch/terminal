@@ -236,6 +236,16 @@ export const serialLabel = (item) => item.serial ?? "No serial";
 export const unitLabel = (item) => [serialLabel(item), ...item.orders.map(orderCode)].join(" · ");
 
 export const rankLimitLabel = (ranks, limit) => limit === ranks.at(-1) ? limit : `${limit} and above`;
+
+export function rankGroups(rows, ranks, itemOf = (row) => row, nameOf = (row) => row.name) {
+  const groups = Map.groupBy(rows, (row) => itemOf(row).minimum_rank || "");
+  const order = new Set(["", ...ranks, ...groups.keys()]);
+  if (order.delete("SSA")) order.add("SSA");
+  return [...order].filter((rank) => groups.has(rank)).map((rank) => ({
+    label: rank ? rankLimitLabel(ranks, rank) : "No rank restriction",
+    rows: groups.get(rank).sort((a, b) => compareText(nameOf(a), nameOf(b)) || compareText(itemOf(a).serial, itemOf(b).serial))
+  }));
+}
 export const mayHold = (ranks, rank, { minimum_rank: limit }) => !limit || ranks.indexOf(rank) >= ranks.indexOf(limit);
 
 const isRequestFor = (item) => (request) => request.status === "PENDING" && (request.kind === "ISSUE" ? modelKey(request.item_name) === modelKey(item.name) : request.item_id === item.id);

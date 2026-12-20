@@ -33,6 +33,8 @@
   .filter-bar :is(button, input, select), .pick { min-height: 40px; }
 
   .slot-grid, .bay-strip { gap: var(--sp-3); }
+  :is(.slot-grid, .bay-strip) > .pick-list { grid-column: 1 / -1; grid-template-columns: subgrid; gap: var(--sp-3); }
+  :is(.slot-grid, .bay-strip) .group-head { grid-column: 1 / -1; }
   .slot { grid-template: auto 1fr auto auto / minmax(0, 1fr); padding-block: var(--sp-3); }
   .slot-count { font-size: var(--type-meta); }
   .slot .pips { gap: 5px; }

@@ -121,7 +121,7 @@ export function createOrdersSection(context) {
         p_order_id: order.id,
         p_reason: values.reason,
         p_serials: build ? values.serial.split("\n").map((serial) => serial.trim()).filter(Boolean) : [],
-        ...(build ? itemArgs(values) : {})
+        ...(build ? itemArgs(data, values) : {})
       }),
       done: ({ name, category }) => `${orderCode(order)} completed.${build ? ` ${withCount(name, count)} added to ${placeOf(category)}.` : ""}`
     });

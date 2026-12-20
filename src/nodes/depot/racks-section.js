@@ -1,6 +1,6 @@
-import { actionBar, blockHeading, compose, element, orEmpty, part, pick, sheetHead, slot } from "../../ui/dom.js";
+import { actionBar, blockHeading, compose, element, part, pick, sheetHead, slot } from "../../ui/dom.js";
 import { createPicker } from "../../ui/navigation.js";
-import { groupModels, holderLabel, modelKey, orderCode, serialLabel, stockTone } from "../../rules/armory.js";
+import { groupModels, holderLabel, modelKey, orderCode, rankGroups, serialLabel, stockTone } from "../../rules/armory.js";
 import { createItemActions } from "./item-actions.js";
 import { pip, thumbnail } from "./item-fields.js";
 import { createStockSection } from "./stock-section.js";
@@ -19,7 +19,11 @@ export function createRacksSection(context) {
     noun: "armory items",
     all: { icon: "armory", label: "ALL" },
     search: "Search item, serial, or agent…",
-    draw: (shown, emptyText) => listEl.replaceChildren(...orEmpty(models.draw(groupModels(getRows(), shown), modelSlot), emptyText)),
+    draw(shown, emptyText) {
+      const racks = groupModels(getRows(), shown);
+      const groups = rankGroups(racks, context.data.ranks, (model) => model.units[0]);
+      models.drawList(listEl, { groups, entry: modelSlot, emptyText });
+    },
     onAdd: () => actions.openAdd("item")
   });
   const select = (id, name) => {

@@ -119,6 +119,7 @@ export function renderForm(block) {
   form.addEventListener("change", () => block.onChange?.(readFormValues(form, block.fields), form));
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
+    if (submit.disabled) return;
     const values = readFormValues(form, block.fields);
     const missing = block.fields.find((field) => field.required && !form.elements[field.name]?.disabled && !(Array.isArray(values[field.name]) ? values[field.name].length : values[field.name]));
     if (missing) return say(`${missing.label} is required.`);

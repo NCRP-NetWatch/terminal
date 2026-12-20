@@ -24,7 +24,6 @@ export function createBridewellNode({ viewEl, subNavEl, dialog, rpc, can, cleara
   const wt = () => peer("watchtower").intel;
   let raw = EMPTY;
   let data = { wanted: [], arrests: [], missions: [] };
-  let loading;
   let loadId = 0;
   let recorder;
 
@@ -41,14 +40,13 @@ export function createBridewellNode({ viewEl, subNavEl, dialog, rpc, can, cleara
     data = { wanted, arrests, missions };
   }
 
-  async function fetchOwn() {
+  async function refresh() {
     if (!can("watchtower.record") && !can("bridewell.view")) return;
     const id = ++loadId;
     const next = await rpc("bridewell");
     if (id === loadId) raw = { ...EMPTY, ...next };
   }
 
-  const refresh = () => loading ??= fetchOwn().finally(() => { loading = undefined; });
   const reload = () => peer("watchtower").load();
   const write = writer(rpc, reload);
 

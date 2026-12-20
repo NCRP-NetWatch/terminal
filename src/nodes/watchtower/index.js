@@ -1,5 +1,5 @@
 import { createSectionSwitcher } from "../../ui/navigation.js";
-import { keyList, part, sectionsOf, tag } from "../../ui/dom.js";
+import { fillDatalist, keyList, part, sectionsOf, tag } from "../../ui/dom.js";
 import { rowsIf, unwrap, writer } from "../../db.js";
 import { createChargeBook, createCodeBook, createStatusRegistry, prepareTargets } from "../../rules/watchtower.js";
 import { createCodex, loadCodex } from "../../rules/codex.js";
@@ -23,6 +23,7 @@ export function createWatchtowerNode({ viewEl, subNavEl, subnodeNavEl, subnodes,
     affiliation: part(viewEl, "affiliation-suggestions")
   };
   const recorders = new Set();
+  const groupSuggestions = part(viewEl, "group-suggestions");
   const listeners = new Set();
   const extensions = { target: [], group: [] };
   let loadId = 0;
@@ -58,11 +59,13 @@ export function createWatchtowerNode({ viewEl, subNavEl, subnodeNavEl, subnodes,
     statuses = createStatusRegistry(statusRows);
     const targets = prepareTargets(rows, codes);
     intel.setData(groups, targets);
+    fillDatalist(groupSuggestions, intel.names());
     database.setData(targets, { affiliation: intel.names() });
-    cases.setData(caseData);
+    const caseLoad = cases.setData(caseData);
     wellhouse.setData({ breachRows, agentRows, items, daemonRows });
     for (const recorder of recorders) recorder.refresh();
     for (const listener of listeners) listener();
+    await caseLoad;
   }
 
   const write = writer(rpc, load);
@@ -139,8 +142,8 @@ export function createWatchtowerNode({ viewEl, subNavEl, subnodeNavEl, subnodes,
     clearance,
     text,
     getAccess,
-    findTarget: database.findByName,
-    findGroup: (name) => intel.groupFor(name),
+    findTargetById: database.findById,
+    findGroupById: intel.byId,
     openTarget: database.openTarget,
     openGroup,
     write
@@ -176,6 +179,7 @@ export function createWatchtowerNode({ viewEl, subNavEl, subnodeNavEl, subnodes,
       codex = createCodex();
       database.setData([]);
       intel.reset();
+      groupSuggestions.replaceChildren();
       cases.reset();
       for (const recorder of recorders) recorder.clear();
       wellhouse.reset();

@@ -17,7 +17,7 @@ const IMAGE_EDGE = 1600;
 const IMAGE_LIMIT = 2097152;
 const SIGNED_FOR = 3600;
 const SUBJECT_KINDS = [{ value: "target", label: "Target file" }, { value: "group", label: "Gang file" }, { value: "name", label: "Name not on file" }];
-const SUBJECT_LISTS = { target: "watchtowerTargetSuggestions", group: "watchtowerAffiliationSuggestions", name: "" };
+const SUBJECT_LISTS = { target: "watchtowerTargetSuggestions", group: "watchtowerGroupSuggestions", name: "" };
 const ENTRY_ONLY = ["subject", "reliability", "source", "occurred", "cites", "image"];
 const keyOf = (row) => row.code ?? memoCode(row.id);
 const ids = (members) => members.map((member) => member.user_id);
@@ -31,7 +31,7 @@ async function toWebp(file) {
   return canvas.convertToBlob({ type: "image/webp", quality: 0.85 });
 }
 
-export function createCases({ rootEl, dialog, getSupabaseClient, can, clearance, text, getAccess, write, joint = false, findTarget = () => null, findGroup = () => null, openTarget, openGroup }) {
+export function createCases({ rootEl, dialog, getSupabaseClient, can, clearance, text, getAccess, write, joint = false, findTargetById = () => null, findGroupById = () => null, openTarget, openGroup }) {
   const searchEl = part(rootEl, "search");
   const addEl = part(rootEl, "add");
   const referEl = button("Refer report", () => openReport());
@@ -121,7 +121,15 @@ export function createCases({ rootEl, dialog, getSupabaseClient, can, clearance,
         id = result;
         picker.select(caseCode(result));
       });
-      return saved ?? (tip ? write("watchtower_case_memo", { p_case: id, p_memo: tip.id }) : undefined);
+      if (!tip) return saved;
+      const checkLink = `${caseCode(id)} was created. Refresh and check its linked memos before linking ${memoCode(tip.id)}.`;
+      if (saved) return checkLink;
+      try {
+        return await write("watchtower_case_memo", { p_case: id, p_memo: tip.id });
+      } catch (error) {
+        console.error(error);
+        return checkLink;
+      }
     }
   });
 
@@ -184,8 +192,8 @@ export function createCases({ rootEl, dialog, getSupabaseClient, can, clearance,
   }
 
   function subjectCard(item, subject) {
-    const target = subject.target_id && findTarget(subject.name);
-    const group = subject.group_id && findGroup(subject.name);
+    const target = subject.target_id && findTargetById(subject.target_id);
+    const group = subject.group_id && findGroupById(subject.group_id);
     const file = target ? { label: "Open target file", open: () => openTarget(target) } : group ? { label: "Open gang file", open: () => openGroup(group) } : null;
     const description = subject.target_id ? [subject.status, subject.affiliation].filter(Boolean).join(" · ") || "Target file" : subject.group_id ? ["Gang file", subject.threat && `Street threat: ${subject.threat.label}`].filter(Boolean).join(" · ") : "Not on file";
     return toned(card({ label: subject.involvementOf.label, title: subject.name, description, action: "Entries", onClick: () => openSubject(item, subject, file) }), subject.involvementOf.tone);
@@ -376,7 +384,7 @@ export function createCases({ rootEl, dialog, getSupabaseClient, can, clearance,
   const memoEntry = (memo) => ({ title: `${memoCode(memo.id)} · ${memo.subject}`, addedAt: memo.created_at, text: excerpt(memo.body, 280), author: agentLabel(memo.filer_name), meta: [codeOf("memo_kind", memo.kind).label, codeOf("memo_status", memo.status).label].join(" · "), tone: codeOf("memo_kind", memo.kind).tone });
 
   function originEntry({ origin }) {
-    const record = findTarget(origin.name);
+    const record = findTargetById(origin.target_id);
     const link = record ? { onOpen: () => openTarget(record), openLabel: `Open target file for ${origin.name}` } : {};
     return origin.note ? { ...origin.note, title: `Trace on ${origin.name}`, ...link } : { title: origin.name, text: "Referred from this target file.", ...link };
   }
@@ -449,6 +457,7 @@ export function createCases({ rootEl, dialog, getSupabaseClient, can, clearance,
   function renderDetail(row) {
     detailEl.hidden = !row;
     if (row) (row.code ? renderCase : renderTip)(row);
+    else detailEl.replaceChildren();
   }
 
   const caseEntry = (item) => codedPick({
@@ -507,13 +516,20 @@ export function createCases({ rootEl, dialog, getSupabaseClient, can, clearance,
       purchases = data?.purchases ?? [];
       agents = data?.agents ?? [];
       notice = "";
-      urls = await sign(imagesOf(shared())).catch(() => new Map());
+      const current = cases;
+      urls = new Map();
+      const signed = await sign([...new Set(imagesOf(shared()))]).catch(() => new Map());
+      if (current !== cases) return;
+      urls = signed;
       render();
     },
     reset() {
       cases = [];
       tips = [];
       memos = [];
+      agents = [];
+      purchases = [];
+      codes = createCodeBook();
       urls = new Map();
       notice = LOADING;
       searchEl.value = "";

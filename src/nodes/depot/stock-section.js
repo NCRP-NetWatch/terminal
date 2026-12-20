@@ -1,5 +1,5 @@
 import { focusPressed, renderNavButtons } from "../../ui/navigation.js";
-import { countStrip, kickerOf, linkButton, part, writeTo } from "../../ui/dom.js";
+import { button, countStrip, element, kickerOf, linkButton, part, writeTo } from "../../ui/dom.js";
 import { setOptions } from "../../ui/fields.js";
 import { RELOAD_FAILED, reloadIfRefused, reloaded } from "../../db.js";
 import { noneShown } from "../../rules/format.js";
@@ -21,6 +21,16 @@ export function createStockSection({ rootEl, dialog, data, rpc, canManage, getAc
   const addEl = part(rootEl, "add");
   const kicker = kickerOf(rootEl);
   let group = "";
+  const result = element("span", "stock-results");
+  const clear = button("Clear filters", () => {
+    showAll();
+    render();
+    searchEl.focus();
+  });
+  if (rootEl.closest("#depotView")) {
+    result.setAttribute("role", "status");
+    searchEl.closest(".filter-bar").append(result, clear);
+  }
 
   const setStatus = writeTo(statusEl);
 
@@ -78,17 +88,17 @@ export function createStockSection({ rootEl, dialog, data, rpc, canManage, getAc
     return source.filter((row) => view.match(row, getAccess().userId));
   };
 
-  function renderBody(source = getRows(), rows = viewRows(source)) {
-    draw(filterStock(rows, { group, groupOf, query: searchEl.value, searchFields }), noneShown(noun, source.length, data.notice));
+  function renderBody(source, rows) {
+    const shown = filterStock(rows, { group, groupOf });
+    const filtered = group || searchEl.value || viewEl.value !== "all";
+    clear.disabled = !filtered;
+    result.textContent = data.notice ? "" : `Showing ${shown.length} of ${source.length} ${noun}`;
+    draw(shown, noneShown(noun, source.length, data.notice));
   }
 
-  function render() {
-    const source = getRows();
-    const rows = viewRows(source);
+  function renderResults(source) {
+    const rows = filterStock(viewRows(source), { query: searchEl.value, searchFields });
     const count = (id) => filterStock(rows, { group: id, groupOf }).length;
-    part(rootEl, "intro").textContent = text(intro());
-    if (addEl) addEl.hidden = !canManage();
-    countStrip(stats(source), part(rootEl, "stats"));
     if (navEl) {
       renderNavButtons(navEl, [{ id: "", ...all }, ...(typeof groups === "function" ? groups() : groups)].map((entry) => ({ ...entry, label: `${entry.label} (${count(entry.id)})` })), {
         activeId: group,
@@ -99,6 +109,14 @@ export function createStockSection({ rootEl, dialog, data, rpc, canManage, getAc
       });
     }
     renderBody(source, rows);
+  }
+
+  function render() {
+    const source = getRows();
+    part(rootEl, "intro").textContent = text(intro());
+    if (addEl) addEl.hidden = !canManage();
+    countStrip(stats(source), part(rootEl, "stats"));
+    renderResults(source);
   }
 
   function showAll(view = "all") {
@@ -112,7 +130,7 @@ export function createStockSection({ rootEl, dialog, data, rpc, canManage, getAc
   searchEl.setAttribute("aria-label", `Search ${noun}`);
   viewEl.name = `${rootEl.dataset.section}_view`;
   setOptions(viewEl, views);
-  searchEl.addEventListener("input", () => renderBody());
+  searchEl.addEventListener("input", () => renderResults(getRows()));
   viewEl.addEventListener("input", render);
   addEl?.addEventListener("click", () => onAdd());
 

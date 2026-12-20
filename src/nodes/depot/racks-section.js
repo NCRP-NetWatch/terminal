@@ -35,7 +35,7 @@ export function createRacksSection(context) {
     visual: thumbnail(model.name, model.category),
     detail: compose("span", "pips", ...model.units.map(pip)),
     count: model.available,
-    total: `/${model.units.length}`
+    total: ` of ${model.units.length} in depot`
   });
 
   const unitEntry = (item) => pick(serialLabel(item), [holderLabel(item), ...item.orders.map(orderCode)].join(" · "), pip(item));
@@ -47,7 +47,7 @@ export function createRacksSection(context) {
     detailEl.replaceChildren(
       sheetHead(model.category, model.name, model.notes && element("p", "form-note", model.notes)),
       compose("p", "count-line", element("b", "", model.available), element("span", "", "in depot"), element("span", "data-label", `${model.units.length} on record`)),
-      blockHeading("SERIALS"),
+      blockHeading(model.shown.length === model.units.length ? "Serials" : `Matching serials (${model.shown.length})`),
       compose("div", "pick-list", ...units.draw(model.shown, unitEntry)),
       unitEl
     );

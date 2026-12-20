@@ -17,3 +17,70 @@
 .intake { margin-bottom: var(--sp-3); }
 .intake .entry-form { grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
 .intake .status-line { grid-column: 1 / -1; }
+
+/* Keep category choices together and give search a predictable row. */
+#depotView {
+  .section-head { gap: var(--sp-2) var(--sp-4); margin-bottom: var(--sp-4); }
+  .section-head > .intro, .form-note, td small, .note-text { line-height: 1.45; overflow-wrap: anywhere; }
+  .intro, .form-note, td small, .stat dt, .pick .data-label, .slot-count, .stock-results { color: var(--text-soft); }
+  input::placeholder { color: var(--text-soft); opacity: 1; }
+  .filter-bar { gap: var(--sp-3); padding: var(--sp-3); margin-bottom: var(--sp-4); }
+  .filter-bar .sub-nav { flex: 1 0 100%; flex-wrap: wrap; }
+  .sub-nav button { max-width: 100%; overflow-wrap: anywhere; }
+  .filter-bar .field-search { flex: 1 1 30ch; min-width: 0; max-width: none; }
+  .filter-bar > button { margin-left: 0; }
+  .stock-results { font-size: var(--type-meta); font-variant-numeric: tabular-nums; }
+  .filter-bar :is(button, input, select), .pick { min-height: 40px; }
+
+  .slot-grid, .bay-strip { gap: var(--sp-3); }
+  .slot { grid-template: auto 1fr auto auto / minmax(0, 1fr); padding-block: var(--sp-3); }
+  .slot-count { font-size: var(--type-meta); }
+  .slot .pips { gap: 5px; }
+  :is(.slot, .bay, .pick) strong { text-transform: none; letter-spacing: normal; line-height: 1.25; }
+  .pick .data-label { font-size: var(--type-meta); text-transform: none; letter-spacing: normal; overflow-wrap: anywhere; }
+  .dock .pick { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px var(--sp-2); padding-block: var(--sp-2); }
+  .dock .pick .pip { grid-row: span 2; }
+  .dock .pick .data-label { grid-column: 2; }
+  .dock .panel { padding: var(--sp-4); }
+  .stack { gap: var(--sp-3); grid-template-columns: minmax(0, 1fr); }
+  .count-line { flex-wrap: wrap; }
+  .table-wrap { scrollbar-color: var(--blue-dim) var(--black); }
+  th, td { padding-block: var(--sp-3); }
+  td { line-height: 1.4; }
+  tbody tr:hover { background-color: var(--tint); }
+}
+
+@media (max-width: 1100px) {
+  #depotView .section-head { grid-template: "title" "intro" "stats" / minmax(0, 1fr); }
+  #depotView .section-head .stat-strip { width: 100%; }
+  #depotView .section-head .stat { flex: 1 1 110px; min-width: 0; }
+}
+
+@media (max-width: 1050px) {
+  html:has(#terminalApp:not([hidden]) #depotView:not([hidden])) { min-width: 0; --app-pad: 4px; --panel-pad: 8px; }
+  #depotView {
+    .filter-bar .field-search { flex-basis: 100%; }
+    .filter-bar label { flex: 1 1 auto; }
+    .filter-bar select { flex: 1; }
+    .stock-results { margin-right: auto; }
+    .table-wrap table { min-width: 680px; }
+  }
+}
+
+@media (max-width: 800px) {
+  #terminalApp:has(> #depotView:not([hidden])) {
+    .terminal-header { grid-template-columns: minmax(0, 1fr); padding-inline: var(--sp-2); }
+    .terminal-brand { display: none; }
+  }
+  #depotView {
+    .inspect-layout, .journal, .intake .entry-form { grid-template-columns: minmax(0, 1fr); }
+    .dock { position: static; }
+    .slot-grid, .bay-strip, .journal-list, [data-section="daemons"] .table-wrap { max-height: 42vh; overflow: auto; }
+    .slot-grid { grid-template-columns: repeat(auto-fill, minmax(min(145px, 100%), 1fr)); --item-visual: 54px; }
+    .slot { padding: var(--sp-2) var(--sp-3); }
+    .stage { min-height: 180px; --item-visual: 112px; }
+    .filter-bar :is(button, input, select), .pick { min-height: 44px; }
+    .filter-bar .sub-nav button { flex: 1 1 120px; }
+    .readout .key-item { flex-wrap: wrap; gap: var(--sp-1); }
+  }
+}

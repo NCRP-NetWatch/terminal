@@ -31,7 +31,6 @@ export function createHome({ viewEl, getAccess, getController, openNode, loadNod
     nameEl.replaceChildren((access.canAssumeActingSac && !access.actingSac) || access.actingSac?.emergency ? linkButton(titled(access), "Open your personnel profile", openProfile) : titled(access));
     toned(part(viewEl, "title"), getRankTone(access.actingSac?.in_effect ? "sac" : access.rankKey));
     const assignments = [access.homeNode, access.subnodeAssignment].filter(Boolean);
-    if (!assignments.length && access.nodeAssignment) assignments.push(access.nodeAssignment);
     const flags = [...assignments.map(nodeAssignmentLabel), ...access.flags];
     part(viewEl, "flags").replaceChildren(...(flags.length ? [flagTags(flags)] : []));
   }

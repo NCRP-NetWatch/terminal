@@ -20,7 +20,7 @@ export function groupFieldRoster(roster, posts) {
   const byPost = new Map(posts.map((post) => [post.key, post]));
   for (const person of roster) {
     const post = byPost.get(person.post);
-    const node = person.subnode_assignment ?? post?.node ?? person.node_assignment;
+    const node = person.subnode_assignment ?? person.home_node;
     const loanFrom = NODES.some((item) => item.id === node && item.parent) && person.home_node ? nodeAssignmentLabel(person.home_node) : null;
     (byNode.get(node) ?? unsorted).people.push({ ...person, postLabel: post?.label, loanFrom });
   }

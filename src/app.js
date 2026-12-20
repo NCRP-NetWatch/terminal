@@ -1,6 +1,5 @@
-import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "./config.js";
 import { NODES, NO_ACCESS, hostOf, loadAccess } from "./access.js";
-import { reloaded, unwrap } from "./db.js";
+import { createTerminalClient, reloaded, unwrap } from "./db.js";
 import { createAnnouncements } from "./announcements.js";
 import { createHome } from "./home.js";
 import { createRoster } from "./roster.js";
@@ -418,7 +417,7 @@ async function init() {
   markIdle();
   if (!window.supabase?.createClient) return showAuthGate("The Supabase client could not be loaded. Refresh the page and try again.", { signOut: false });
 
-  supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+  supabaseClient = createTerminalClient(window.supabase);
   installSopRefs(document.body, canReadSop);
   installTips();
   installIntros(document, { refs: canReadSop });

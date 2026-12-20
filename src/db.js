@@ -1,3 +1,11 @@
+import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "./config.js";
+
+export function createTerminalClient(sdk) {
+  return sdk.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+    global: { headers: { apikey: SUPABASE_PUBLISHABLE_KEY } }
+  });
+}
+
 export async function unwrap(request) {
   const { data, error } = await request;
   if (error) throw error;

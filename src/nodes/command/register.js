@@ -14,22 +14,18 @@ import { NONE, agentLabel, noneShown, personOptions, recordCode, textMatcher, to
 
 const EMPTY = { codes: [], entries: [], agents: [], cases: [], filing_kinds: [] };
 const UNCLASSIFIED = "unclassified:";
-const scheduled = (entry) => !entry.in_effect && !entry.ended_at && Date.parse(entry.effective_at) > Date.now();
 const VIEWS = [
   { value: "", label: "In effect", match: (entry) => entry.in_effect },
-  { value: "scheduled", label: "Scheduled", match: scheduled },
-  { value: "ended", label: "Ended or expired", match: (entry) => !entry.in_effect && !scheduled(entry) },
+  { value: "ended", label: "Ended or expired", match: (entry) => !entry.in_effect },
   { value: "all", label: "All entries", match: () => true }
 ];
 const RELEASE = "RELEASE";
-const DECISIONS = ["APPOINTMENT", "ACTING", "ELECTION", "DISMISSAL", RELEASE];
 const entryCode = (entry) => recordCode("REG", entry.id);
 const when = (value) => getWorldDateTimeLabel(value, "—");
-const timeInput = (name, label, value) => ({ name, label, type: "datetime-local", value: value ? toWorldInput(value) : "" });
+const needsEnd = (kind) => kind === "ACTING" || kind === RELEASE;
 
 function standing(entry) {
   if (entry.ended_at) return { label: "Ended", tone: "neutral", note: `Ended ${when(entry.ended_at)}${entry.ended_name ? ` by ${entry.ended_name}` : ""}` };
-  if (scheduled(entry)) return { label: "Scheduled", tone: "warning", note: `Takes effect ${getRelativeLabel(entry.effective_at)}` };
   if (!entry.in_effect) return { label: "Expired", tone: "warning", note: `Expired ${when(entry.ends_at)}` };
   return { label: "In effect", tone: "case", note: entry.ends_at ? `Ends ${getRelativeLabel(entry.ends_at)}` : "Until ended" };
 }
@@ -52,7 +48,6 @@ export function createRegister({ rootEl, dialog, rpc, can, text, getAccess, open
     const result = await rpc("command_register");
     if (access !== getAccess()) return;
     data = { ...EMPTY, ...result };
-    data.filing_kinds = data.filing_kinds.filter((kind) => DECISIONS.includes(kind));
     codes = createCodeBook(data.codes);
     notice = "";
     render();
@@ -88,7 +83,7 @@ export function createRegister({ rootEl, dialog, rpc, can, text, getAccess, open
       classification,
       linked("subject", "Member concerned", entry?.subject, entry?.subject_name, personOptions(data.agents)),
       linked("case", "Case", entry?.case_id, entry && caseLabel(entry), toOptions(data.cases, (row) => `${row.code} · ${row.title}`)),
-      timeInput("ends", "Ends (Pacific)", entry?.ends_at),
+      { name: "ends", label: "Ends (Pacific)", type: "datetime-local", value: entry?.ends_at ? toWorldInput(entry.ends_at) : "" },
       ...(!entry && can("personnel.post") ? [{ name: "appointment", label: "Appointment action", type: "select", options: [{ value: "file", label: "File entry only" }, { value: "appoint", label: "File and appoint now" }] }] : []),
       ...(entry ? [{ name: "reason", label: "Reason for the correction", maxLength: 300, required: true, wide: true }] : [])
     ];
@@ -98,14 +93,14 @@ export function createRegister({ rootEl, dialog, rpc, can, text, getAccess, open
       const { office, classification, appointment } = form.elements;
       if (previousKind !== kind) {
         const release = kind === RELEASE;
-        const term = release || kind === "ACTING" || Boolean(entry?.ends_at);
+        const term = needsEnd(kind);
         showField(form, "office", officeKind(kind) && kind !== "ELECTION");
         showField(form, "subject", Boolean(kind));
         showField(form, "case", release);
         showField(form, "ends", term);
         form.elements.subject.required = Boolean(kind);
         form.elements.case.required = release;
-        form.elements.ends.required = release || kind === "ACTING";
+        form.elements.ends.required = term;
         const people = data.agents.filter((person) => person.user_id !== access.userId && Boolean(person.ncpd) === release);
         const choices = linked("subject", "", entry?.subject, entry?.subject_name, personOptions(people)).options;
         choices[0] = { value: "", label: release ? "Choose an NCPD recipient" : "Choose a member" };
@@ -115,7 +110,7 @@ export function createRegister({ rootEl, dialog, rpc, can, text, getAccess, open
       office.required = officeKind(kind);
       for (const option of office.options) {
         const sac = option.value === "sac";
-        option.disabled = option.value === historicalOffice ? kind !== entry.kind : Boolean(option.value) && (kind === "ELECTION" ? !sac : sac && (kind === "APPOINTMENT" || (kind === "ACTING" && access.rank !== "NCRP Staff")));
+        option.disabled = sac && (kind === "APPOINTMENT" || (kind === "ACTING" && access.rank !== "NCRP Staff"));
       }
       if (office.selectedOptions[0]?.disabled) office.value = "";
       if (kind === "ELECTION" && office.value !== historicalOffice) office.value = "sac";
@@ -135,19 +130,18 @@ export function createRegister({ rootEl, dialog, rpc, can, text, getAccess, open
       if (!values.classification) throw new Error("Choose an available classification for this entry.");
       const audience = values.classification === UNCLASSIFIED ? null : values.classification;
       if (values.appointment === "appoint") return appoint("file_chief_appointment", {
-        p_post: values.office, p_subject: values.subject, p_body: values.body, p_authority: null,
-        p_classification: audience, p_case: null, p_agreement: null
+        p_post: values.office, p_subject: values.subject, p_body: values.body, p_classification: audience
       }, (id) => picker.select(id));
       const office = offices.find((post) => post.key === values.office);
-      const title = officeKind(values.kind) ? (office ? postLabel(office) : entry?.title) : entry?.title ?? null;
+      const title = officeKind(values.kind) ? (office ? postLabel(office) : entry?.title) : null;
       return save(entry)({ ...values, classification: audience, title });
     } };
   }
 
   const save = (entry) => (values) => write("command_register_save", {
-    p_id: entry?.id ?? null, p_kind: values.kind, p_title: values.title, p_body: values.body, p_authority: null,
-    p_subject: values.subject || null, p_case: values.kind === RELEASE ? Number(values.case) || null : entry?.case_id ?? null, p_agreement: entry?.agreement_id ?? null,
-    p_effective: entry?.effective_at ?? null, p_ends: values.kind === RELEASE || values.kind === "ACTING" || entry?.ends_at ? fromWorldInputKeeping(values.ends, entry?.ends_at) : null,
+    p_id: entry?.id ?? null, p_kind: values.kind, p_title: values.title, p_body: values.body,
+    p_subject: values.subject || null, p_case: values.kind === RELEASE ? Number(values.case) || null : null,
+    p_ends: needsEnd(values.kind) ? fromWorldInputKeeping(values.ends, entry?.ends_at) : null,
     p_classification: values.classification || null, p_reason: values.reason ?? null, p_seen: entry?.updated_at ?? null
   }, (id) => picker.select(id ?? entry.id));
 
@@ -186,7 +180,6 @@ export function createRegister({ rootEl, dialog, rpc, can, text, getAccess, open
             { term: "Authority", description: entry.authority },
             ...(entry.subject_name ? [{ term: "Member concerned", description: agentLabel(entry.subject_name) }] : []),
             ...(caseItem ? [{ term: "Case", description: caseItem }] : []),
-            ...(entry.agreement_title ? [{ term: "Agreement", description: entry.agreement_title }] : []),
             ...(spec ? [{ term: "Classification", description: marking(spec) }] : []),
             { term: "Filed by", description: `${agentLabel(entry.filer_name)} · ${when(entry.created_at)}` }
           ], "readout readout-stack")
@@ -206,7 +199,7 @@ export function createRegister({ rootEl, dialog, rpc, can, text, getAccess, open
     addEl.hidden = !can("register.write") || !data.filing_kinds.length;
     const view = VIEWS.find((option) => option.value === viewEl.value) ?? VIEWS[0];
     const matches = textMatcher(searchEl.value);
-    const shown = data.entries.filter((entry) => view.match(entry) && matches([entryCode(entry), entry.title, entry.body, entry.authority, kindOf(entry).label, entry.subject_name, caseLabel(entry), entry.agreement_title, entry.filer_name]));
+    const shown = data.entries.filter((entry) => view.match(entry) && matches([entryCode(entry), entry.title, entry.body, entry.authority, kindOf(entry).label, entry.subject_name, caseLabel(entry), entry.filer_name]));
     picker.drawList(listEl, {
       groups: [...Map.groupBy(shown, (entry) => getWorldDateLabel(entry.effective_at))].map(([label, rows]) => ({ label, rows })),
       entry: entryPick,

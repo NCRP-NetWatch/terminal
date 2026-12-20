@@ -1,19 +1,8 @@
 #commandView { --mark-w: 7px; --mark: linear-gradient(90deg, var(--blue) 0 3px, transparent 0 5px, var(--blue-dim) 0); }
 #commandView > [data-section]:not([data-subnode]) { --head-rule: 3px double var(--line); }
 
-.term-band { --edge: var(--tone, var(--line)); display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--sp-4); padding: var(--sp-2) var(--sp-3); border-left: 3px solid var(--edge); background: linear-gradient(90deg, var(--tone-tint, var(--tint)), transparent 70%); }
-.term-end { display: grid; gap: 2px; margin: 0; }
-.term-end:last-child { text-align: right; }
-.term-end b { color: var(--text); font-size: var(--type-meta); white-space: nowrap; }
-.term-span { display: grid; justify-items: center; gap: var(--sp-1); min-width: 0; }
-.term-span > .gauge { --rest: var(--rule); width: 100%; min-width: 0; }
-.term-open { width: 100%; border-top: 2px dashed var(--blue-dim); }
 .review-clock { flex-wrap: nowrap; }
 .review-clock > .gauge { --rest: var(--rule); flex: 1; min-width: 96px; }
 .review-clock > b { color: var(--text); font-size: var(--type-meta); white-space: nowrap; }
 .superseded { padding-left: var(--sp-3); border-left: 2px solid var(--rule); }
 .superseded .key-item:first-child dd { color: var(--muted); text-decoration: line-through; }
-@container (width < 760px) {
-  .term-band { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .term-span { grid-column: 1 / -1; grid-row: 2; }
-}

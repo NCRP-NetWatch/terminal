@@ -110,14 +110,19 @@ const loadManifest = () => manifestRequest ??= fetchText(MANIFEST_URL).then(JSON
   throw error;
 });
 
-export async function loadBadge(id, nodes = [], titleKey) {
+export async function loadBadge(id, assignments, titleKey) {
+  const legacy = { "section-chief": "SECTION CHIEF", supervisor: "SUPERVISOR" };
   const manifest = await loadManifest();
-  const item = manifest.find((badge) => badge.id === id);
+  const item = Object.hasOwn(legacy, id)
+    ? { ...manifest.find((badge) => badge.id === (id === "supervisor" ? "special-agent" : "ssa")), label: legacy[id] }
+    : manifest.find((badge) => badge.id === id);
   if (!item) return null;
 
   const template = await fetchText(new URL(item.file, MANIFEST_URL).href);
-  const svgText = item.iconId || item.nodeBadge ? renderRankBadgeSvg(template, item, titleKey) : template;
+  const iconId = titleKey ?? (typeof assignments === "string" ? assignments : undefined);
+  const svgText = item.iconId || item.nodeBadge ? renderRankBadgeSvg(template, item, iconId) : template;
   if (!item.nodeBadge) return { ...item, svgText };
+  const nodes = Array.isArray(assignments) ? assignments : [assignments];
   const artwork = await loadBuildings(badgeNodes.filter(({ id }) => nodes.includes(id)));
   return { ...item, template: svgText, svgText: withBuildings(svgText, artwork, nodes) };
 }

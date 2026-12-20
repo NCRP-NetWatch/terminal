@@ -1,21 +1,15 @@
 import { actionBar, blockHeading, cell, element, meter, part, pick, portrait, readout, sheetHead, tagsOr } from "../../ui/dom.js";
 import { createPicker } from "../../ui/navigation.js";
 import { compareText, formatCount, plural, titleCase } from "../../rules/format.js";
-import { DEPOT_DAEMON_VIEWS, RIG_VIEWS, daemonRows, rankGroups, serialLabel, unitLabel, viewStats } from "../../rules/armory.js";
+import { DAEMON_CATEGORY, RIG_VIEWS, daemonRows, serialLabel, unitLabel, viewStats } from "../../rules/armory.js";
 import { codexImageOf, codexOptions } from "../../rules/codex.js";
-import { createItemActions } from "./item-actions.js";
 import { createStockSection } from "./stock-section.js";
 
 const NICKNAME_LENGTH = 16;
 
-export function createDaemonsSection(context) {
-  const { rootEl, data, rpc, canManage, canRig, getAccess, groups, rig = false, intro } = context;
-  const listEl = part(rootEl, "list");
-  const detailEl = part(rootEl, "detail");
-  const registerEl = part(rootEl, "register");
-  const kind = groups[0].codex;
-  const views = rig ? RIG_VIEWS : DEPOT_DAEMON_VIEWS;
-  const daemons = createPicker({ keyOf: (row) => row.key, onPick: renderDaemon });
+const kind = DAEMON_CATEGORY.codex;
+
+export function createDaemonDetails({ data, rpc, canManage, getAccess }, section, select) {
   const spec = () => data.codex.kind(kind);
   const deployable = () => codexOptions(data.codex, kind).filter(({ value }) => !value || data.codex.entry(kind, value)?.origin !== "FORGED");
   const maxLevel = () => spec()?.settings.max_level ?? 1;
@@ -27,38 +21,6 @@ export function createDaemonsSection(context) {
     return spec() ? [...spec().fields.filter((field) => field.type === "names"), ...spec().backs].map((field) => ({ field, names: entry?.[field.key] ?? [] })) : [];
   };
   const matchupTags = ({ field, names }) => tagsOr(names.map((label) => ({ label, tone: field.tone })));
-
-  const section = createStockSection({
-    ...context,
-    noun: "daemons",
-    all: { icon: "daemon", label: "ALL" },
-    groups: () => data.codex.entries(kind).map(({ name }) => ({ id: name, label: name })),
-    groupOf: (row) => row.type,
-    views,
-    search: "Search daemon, nickname, serial, or agent…",
-    searchFields: (row) => [row.type, row.nickname, row.holderName, row.item?.serial, row.item?.notes],
-    getRows: () => daemonRows(data.items, data.daemons).filter((row) => rig ? row.holder : row.item),
-    stats: (rows) => viewStats(views, rows, getAccess().userId),
-    draw,
-    onAdd: () => actions.openAdd("daemon"),
-    ...(intro && { intro })
-  });
-  const actions = rig ? null : createItemActions({ ...context, section, onSaved: (id) => daemons.select(id) });
-
-  function draw(shown, emptyText) {
-    const groups = rig
-      ? [...Map.groupBy(shown, (row) => row.holder ?? "")]
-        .sort(([a, [x]], [b, [y]]) => !b - !a || compareText(x.holderName, y.holderName))
-        .map(([, rows]) => ({ label: rows[0].holderName, rows }))
-      : rankGroups(shown, data.ranks, (row) => row.item, nameOf);
-    daemons.drawTable(listEl, {
-      head: [titleCase(spec()?.noun ?? "daemon"), "Level", "Source", ...matchups().map(({ field }) => field.label)],
-      groups,
-      entry: (row) => pick(nameOf(row), row.nickname ? row.type : ""),
-      cells: (row) => [cell(row.level ? formatCount(row.level) : "—", "ledger-count"), cell(rig ? (row.item ? unitLabel(row.item) : "Personal") : `${unitLabel(row.item)} · ${row.holderName}`), ...matchups(row.type).map((entry) => cell(matchupTags(entry)))],
-      emptyText
-    });
-  }
 
   const levelField = (name, label, required, value = "") => ({ name, label: `${label} (1–${maxLevel()})`, type: "number", inputMode: "numeric", min: 1, max: maxLevel(), step: 1, required, value });
   const nicknameField = (name, label, value = "") => ({ name, label, maxLength: NICKNAME_LENGTH, value });
@@ -73,7 +35,7 @@ export function createDaemonsSection(context) {
     ],
     run: (values) => rpc("armory_daemon_save", { p_id: row.personal?.id ?? null, p_item_id: row.item?.id ?? null, p_type: values.type ?? row.type, p_nickname: values.nickname, p_level: Number(values.level) }),
     done: (values) => {
-      daemons.select(row.key);
+      select(row.key);
       return `${values.nickname || values.type || row.type} saved.`;
     }
   });
@@ -93,7 +55,7 @@ export function createDaemonsSection(context) {
       return rpc("armory_daemons_register", { p_daemons: rows.map(({ type, level, nickname }) => ({ type, level: Number(level), nickname })) });
     },
     done: (values, ids) => {
-      daemons.select(ids[0]);
+      select(ids[0]);
       return `${plural(ids.length, "daemon")} registered.`;
     }
   });
@@ -110,20 +72,60 @@ export function createDaemonsSection(context) {
     ? isMine(row) || canManage() ? [["Nickname & level", () => openSave(row)]] : []
     : [...(isMine(row) ? [["Edit", () => openSave(row)]] : []), ...(isMine(row) || data.control ? [["Remove", () => openRemove(row)]] : [])];
 
+  const details = (row) => [
+    readout([
+      { term: row.item ? "Holder" : "Owner", description: row.holderName },
+      { term: "Level", description: row.level ? meter(row.level, maxLevel()) : "Not recorded" }
+    ]),
+    ...matchups(row.type).flatMap((entry) => [blockHeading(entry.field.label), matchupTags(entry)]),
+  ];
+
+  return { daemonActions, details, matchups, matchupTags, nameOf, openRegister, spec };
+}
+
+export function createDaemonsSection(context) {
+  const { rootEl, data, canRig, getAccess } = context;
+  const listEl = part(rootEl, "list");
+  const detailEl = part(rootEl, "detail");
+  const registerEl = part(rootEl, "register");
+  const daemons = createPicker({ keyOf: (row) => row.key, onPick: renderDaemon });
+  const section = createStockSection({
+    ...context,
+    noun: "daemons",
+    all: { icon: "daemon", label: "ALL" },
+    groups: () => data.codex.entries(kind).map(({ name }) => ({ id: name, label: name })),
+    groupOf: (row) => row.type,
+    views: RIG_VIEWS,
+    search: "Search daemon, nickname, serial, or agent…",
+    searchFields: (row) => [row.type, row.nickname, row.holderName, row.item?.serial, row.item?.notes],
+    getRows: () => daemonRows(data.items, data.daemons).filter((row) => row.holder),
+    stats: (rows) => viewStats(RIG_VIEWS, rows, getAccess().userId),
+    draw
+  });
+  const { daemonActions, details, matchups, matchupTags, nameOf, openRegister, spec } = createDaemonDetails(context, section, daemons.select);
+
+  function draw(shown, emptyText) {
+    const groups = [...Map.groupBy(shown, (row) => row.holder ?? "")]
+        .sort(([a, [x]], [b, [y]]) => !b - !a || compareText(x.holderName, y.holderName))
+        .map(([, rows]) => ({ label: rows[0].holderName, rows }));
+    daemons.drawTable(listEl, {
+      head: [titleCase(spec()?.noun ?? "daemon"), "Level", "Source", ...matchups().map(({ field }) => field.label)],
+      groups,
+      entry: (row) => pick(nameOf(row), row.nickname ? row.type : ""),
+      cells: (row) => [cell(row.level ? formatCount(row.level) : "—", "ledger-count"), cell(row.item ? unitLabel(row.item) : "Personal"), ...matchups(row.type).map((entry) => cell(matchupTags(entry)))],
+      emptyText
+    });
+  }
+
   function renderDaemon(row) {
     detailEl.hidden = !row;
     if (!row) return;
     detailEl.replaceChildren(
       sheetHead([row.type, row.item ? serialLabel(row.item) : "Personal"].join(" // "), nameOf(row)),
       ...portrait(codexImageOf(kind, row.type)),
-      readout([
-        { term: row.item ? "Holder" : "Owner", description: row.holderName },
-        { term: "Level", description: row.level ? meter(row.level, maxLevel()) : "Not recorded" }
-      ]),
-      ...matchups(row.type).flatMap((entry) => [blockHeading(entry.field.label), matchupTags(entry)]),
-      ...(row.item && actions ? [actions.readoutFor(row.item)] : []),
+      ...details(row),
       ...(row.item?.notes ? [element("p", "note-text", row.item.notes)] : []),
-      ...actionBar([...daemonActions(row), ...(row.item && actions ? actions.actionsFor(row.item) : [])])
+      ...actionBar(daemonActions(row))
     );
   }
 

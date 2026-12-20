@@ -1,12 +1,13 @@
 import { actionBar, blockHeading, compose, element, part, pick, sheetHead, slot } from "../../ui/dom.js";
 import { createPicker } from "../../ui/navigation.js";
-import { groupModels, holderLabel, modelKey, orderCode, rankGroups, serialLabel, stockTone } from "../../rules/armory.js";
+import { DAEMON_CATEGORY, groupModels, holderLabel, modelKey, orderCode, rankGroups, serialLabel, stockTone } from "../../rules/armory.js";
+import { createDaemonDetails } from "./daemons-section.js";
 import { createItemActions } from "./item-actions.js";
 import { pip, thumbnail } from "./item-fields.js";
 import { createStockSection } from "./stock-section.js";
 
 export function createRacksSection(context) {
-  const { rootEl, getRows } = context;
+  const { rootEl, getRows, data } = context;
   const listEl = part(rootEl, "list");
   const detailEl = part(rootEl, "detail");
   const unitEl = element("div", "stack");
@@ -18,19 +19,23 @@ export function createRacksSection(context) {
     ...context,
     noun: "armory items",
     all: { icon: "armory", label: "ALL" },
-    search: "Search item, serial, or agent…",
+    search: "Search item, nickname, serial, or agent…",
+    searchFields: (item) => [...context.searchFields(item), data.daemonById.get(item.id)?.nickname],
     draw(shown, emptyText) {
+      part(rootEl, "add").textContent = section.getGroup() === DAEMON_CATEGORY.id ? "Add daemon" : "Add item";
       const racks = groupModels(getRows(), shown);
       const groups = rankGroups(racks, context.data.ranks, (model) => model.units[0]);
       models.drawList(listEl, { groups, entry: modelSlot, emptyText });
     },
-    onAdd: () => actions.openAdd("item")
+    onAdd: () => section.getGroup() === DAEMON_CATEGORY.id ? daemonActions.openAdd("daemon") : actions.openAdd("item")
   });
   const select = (id, name) => {
     models.select(modelKey(name));
     units.select(id);
   };
-  const actions = createItemActions({ ...context, section, onSaved: select });
+  const actions = createItemActions({ ...context, groups: context.groups.filter((group) => group !== DAEMON_CATEGORY), section, onSaved: select });
+  const daemonActions = createItemActions({ ...context, groups: [DAEMON_CATEGORY], section, onSaved: select });
+  const daemon = createDaemonDetails(context, section, units.select);
 
   const modelSlot = (model) => slot({
     title: model.name,
@@ -42,7 +47,7 @@ export function createRacksSection(context) {
     total: ` of ${model.units.length} in depot`
   });
 
-  const unitEntry = (item) => pick(serialLabel(item), [holderLabel(item), ...item.orders.map(orderCode)].join(" · "), pip(item));
+  const unitEntry = (item) => pick(serialLabel(item), [data.daemonById.get(item.id)?.nickname, holderLabel(item), ...item.orders.map(orderCode)].filter(Boolean).join(" · "), pip(item));
 
   function renderModel(model) {
     detailEl.hidden = !model;
@@ -59,13 +64,21 @@ export function createRacksSection(context) {
 
   function renderUnit(item) {
     if (!item) return;
-    unitEl.replaceChildren(...actionBar(actions.actionsFor(item)), actions.readoutFor(item), ...(item.notes && !sharedNotes ? [element("p", "note-text", item.notes)] : []));
+    const row = data.daemonById.get(item.id);
+    const controls = row ? daemonActions : actions;
+    unitEl.replaceChildren(
+      ...actionBar([...(row ? daemon.daemonActions(row) : []), ...controls.actionsFor(item)]),
+      ...(row ? daemon.details(row) : []),
+      controls.readoutFor(item),
+      ...(item.notes && !sharedNotes ? [element("p", "note-text", item.notes)] : [])
+    );
   }
 
   return {
     ...section,
+    showDaemons: () => section.showAll("all", DAEMON_CATEGORY.id),
     reveal(item) {
-      section.showAll();
+      section.showAll("all", item.category === DAEMON_CATEGORY.id ? item.category : "");
       select(item.id, item.name);
     }
   };

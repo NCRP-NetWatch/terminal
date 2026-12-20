@@ -3,7 +3,7 @@ import { codexImageOf } from "./codex.js";
 
 export const ARMORY_CATEGORIES = [
   { id: "ARMOR", icon: "armor", label: "ARMOR", section: "armory" },
-  { id: "DAEMON", icon: "daemon", label: "DAEMONS", section: "daemons", codex: "daemon" },
+  { id: "DAEMON", icon: "daemon", label: "DAEMONS", section: "armory", codex: "daemon" },
   { id: "EQUIPMENT", icon: "equipment", label: "EQUIPMENT", section: "armory" },
   { id: "VEHICLE", icon: "vehicle", label: "VEHICLES", section: "garage" },
   { id: "WEAPON", icon: "weapon", label: "WEAPONS", section: "armory" }
@@ -45,6 +45,7 @@ export const PART_CATEGORIES = [
 ];
 
 const CATEGORIES = new Map([...ARMORY_CATEGORIES, ...PART_CATEGORIES].map((category) => [category.id, category]));
+export const DAEMON_CATEGORY = CATEGORIES.get("DAEMON");
 export const categoryName = (id) => CATEGORIES.get(id)?.name ?? id;
 export const categoryIcon = (id) => CATEGORIES.get(id)?.icon ?? "armory";
 export const sectionOf = (category) => CATEGORIES.get(category)?.section ?? "armory";
@@ -119,12 +120,10 @@ export function groupModels(items, shown) {
 }
 
 const DAEMON_VIEW = {
-  available: { value: "available", label: IN_DEPOT, match: (row) => row.item && !row.holder },
   issued: { value: "issued", label: "Issued", match: (row) => Boolean(row.item && row.holder) },
   personal: { value: "personal", label: "Personal", match: (row) => !row.item },
   mine: { value: "mine", label: "Yours", match: (row, userId) => row.holder === userId }
 };
-export const DEPOT_DAEMON_VIEWS = [ANY, DAEMON_VIEW.available, DAEMON_VIEW.issued, DAEMON_VIEW.mine];
 export const RIG_VIEWS = [ANY, DAEMON_VIEW.issued, DAEMON_VIEW.personal, DAEMON_VIEW.mine];
 
 export const viewCounts = (views, rows, userId) => views.filter((view) => view !== ANY).map(({ label, match }) => [label, rows.filter((row) => match(row, userId)).length]);
@@ -133,7 +132,7 @@ export const viewStats = (views, rows, userId) => [["On record", rows.length], .
 export function daemonRows(items, daemons) {
   const info = new Map(daemons.filter((entry) => entry.item_id).map((entry) => [entry.item_id, entry]));
   return [
-    ...items.filter((item) => sectionOf(item.category) === "daemons").map((item) => ({ key: item.id, item, type: item.name, nickname: info.get(item.id)?.nickname ?? null, level: info.get(item.id)?.level ?? null, holder: item.assigned_to ?? null, holderName: holderLabel(item) })),
+    ...items.filter((item) => item.category === DAEMON_CATEGORY.id).map((item) => ({ key: item.id, item, type: item.name, nickname: info.get(item.id)?.nickname ?? null, level: info.get(item.id)?.level ?? null, holder: item.assigned_to ?? null, holderName: holderLabel(item) })),
     ...daemons.filter((entry) => entry.owner).map((entry) => ({ key: entry.id, personal: entry, type: entry.type, nickname: entry.nickname, level: entry.level, holder: entry.owner, holderName: agentLabel(entry.owner_name) }))
   ];
 }
@@ -147,7 +146,7 @@ const inSection = (section) => (entry) => !isPart(entry) && sectionOf(entry.item
 export const LOG_VIEWS = [
   ANY,
   { value: "armory", label: "Armory", match: inSection("armory") },
-  { value: "daemons", label: "Daemons", match: inSection("daemons") },
+  { value: "daemons", label: "Daemons", match: (entry) => entry.item_category === DAEMON_CATEGORY.id },
   { value: "garage", label: "Garage", match: inSection("garage") },
   { value: "parts", label: "Parts", match: isPart },
   { value: "orders", label: "Work orders", match: isOrderEntry }

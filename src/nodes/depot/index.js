@@ -2,9 +2,8 @@ import { createSectionSwitcher } from "../../ui/navigation.js";
 import { fillDatalist, part, sectionsOf } from "../../ui/dom.js";
 import { isPending } from "../../ui/requests.js";
 import { rowsIf } from "../../db.js";
-import { ITEM_VIEWS, categoriesOf, itemSearchFields, prepareItems, sectionOf, viewStats } from "../../rules/armory.js";
+import { DAEMON_CATEGORY, ITEM_VIEWS, categoriesOf, daemonRows, itemSearchFields, prepareItems, sectionOf, viewStats } from "../../rules/armory.js";
 import { createCodex, loadCodex } from "../../rules/codex.js";
-import { createDaemonsSection } from "./daemons-section.js";
 import { createGarageSection } from "./garage-section.js";
 import { createOrdersSection } from "./orders-section.js";
 import { createPartsSection } from "./parts-section.js";
@@ -14,7 +13,6 @@ import { createRequestsSection } from "./requests-section.js";
 const SECTIONS = [
   { id: "armory", icon: "armory", label: "ARMORY", capability: "armory.view" },
   { id: "garage", icon: "vehicle", label: "GARAGE", capability: "armory.view" },
-  { id: "daemons", icon: "daemon", label: "DAEMONS", capability: "armory.view" },
   { id: "requests", icon: "requests", label: "REQUESTS", capability: ["armory.request", "armory.manage"] },
   { id: "workshop", icon: "workshop", label: "WORKSHOP", capability: "armory.view" },
   { id: "parts", icon: "parts", label: "PARTS", capability: "armory.view" }
@@ -30,7 +28,8 @@ export function createDepotNode({ viewEl, subNavEl, dialog, rpc, getAccess, can,
 
   function setData(next) {
     Object.assign(data, next);
-    const codexNames = categoriesOf("daemons").flatMap(({ codex }) => data.codex.entries(codex).filter((entry) => entry.origin !== "FORGED"));
+    data.daemonById = new Map(daemonRows(data.items, data.daemons).filter((row) => row.item).map((row) => [row.key, row]));
+    const codexNames = data.codex.entries(DAEMON_CATEGORY.codex).filter((entry) => entry.origin !== "FORGED");
     for (const [key, listEl] of Object.entries(suggestions)) fillDatalist(listEl, [...new Set([...data[key], ...(key === "items" ? codexNames : [])].map((row) => row.name))]);
   }
 
@@ -90,7 +89,6 @@ export function createDepotNode({ viewEl, subNavEl, dialog, rpc, getAccess, can,
   });
   const controllers = {
     armory: createRacksSection(itemContext("armory", categoriesOf("armory"))),
-    daemons: createDaemonsSection({ ...contextFor("daemons"), groups: categoriesOf("daemons") }),
     garage: createGarageSection(itemContext("garage", categoriesOf("garage"))),
     parts: createPartsSection(contextFor("parts")),
     requests: createRequestsSection(contextFor("requests")),
@@ -133,6 +131,9 @@ export function createDepotNode({ viewEl, subNavEl, dialog, rpc, getAccess, can,
       return true;
     },
     pending: switcher.pending,
-    show: (id) => switcher.show(subNavEl, id)
+    show(id) {
+      if (id === "daemons") controllers.armory.showDaemons();
+      switcher.show(subNavEl, id === "daemons" ? "armory" : id);
+    }
   };
 }

@@ -3,7 +3,7 @@ import { NONE, clipText, titleCase, toOptions } from "../../rules/format.js";
 import { ARMORY_CATEGORIES, categoryIcon, itemImageOf, describeOrder, modelKey, rankLimitLabel, sectionOf, unitState, withSerial } from "../../rules/armory.js";
 import { codexOptions } from "../../rules/codex.js";
 
-const PLACES = { armory: "the Armory", daemons: "Daemons", garage: "the Garage" };
+const PLACES = { armory: "the Armory", garage: "the Garage" };
 export const NOTES_FIELD = { name: "notes", label: "Notes", type: "textarea", rows: 2, maxLength: 500 };
 
 export const purchaseField = (purchases) => ({ name: "purchase_id", label: "Purchase ID", type: "select", options: [NONE, ...purchases.map(({ purchase_id: value, memo }) => ({ value, label: clipText(`${value} · ${memo}`, 64) }))] });

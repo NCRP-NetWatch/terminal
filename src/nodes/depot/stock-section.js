@@ -119,8 +119,8 @@ export function createStockSection({ rootEl, dialog, data, rpc, canManage, getAc
     renderResults(source);
   }
 
-  function showAll(view = "all") {
-    group = "";
+  function showAll(view = "all", category = "") {
+    group = category;
     searchEl.value = "";
     viewEl.value = view;
     setStatus("");

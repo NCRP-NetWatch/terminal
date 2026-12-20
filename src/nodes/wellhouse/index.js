@@ -1,7 +1,7 @@
 import { createSectionSwitcher } from "../../ui/navigation.js";
 import { sectionsOf } from "../../ui/dom.js";
 import { DEEP_DIVE } from "../../rules/watchtower.js";
-import { categoriesOf, prepareItems } from "../../rules/armory.js";
+import { prepareItems } from "../../rules/armory.js";
 import { createDaemonsSection } from "../depot/daemons-section.js";
 import { createBreachLog } from "./breaches.js";
 import { createCodexSection } from "./codex.js";
@@ -20,7 +20,7 @@ export function createWellhouse({ rootEl, navEl, dialog, rpc, getAccess, can, cl
   const recorder = createRecorder(sections["deep-dive"], "wellhouse.deep-dive", "Submit deep dive traces", DEEP_DIVE);
   const breaches = createBreachLog({ rootEl: sections.blackwall, dialog, can, text, getCodes, getCodex, getCases, openCase, getUserId: () => getAccess().userId, write });
   const codex = createCodexSection({ rootEl: sections.codex, dialog, can, clearance, text, getCodex, write });
-  const daemons = createDaemonsSection({ rootEl: sections.daemons, dialog, data, rpc, text, getAccess, refresh: reload, canManage: () => can("armory.manage"), canRig: () => can("armory.rig"), groups: categoriesOf("daemons"), rig: true, intro: () => "wellhouse.daemons" });
+  const daemons = createDaemonsSection({ rootEl: sections.daemons, dialog, data, rpc, text, getAccess, refresh: reload, canManage: () => can("armory.manage"), canRig: () => can("armory.rig"), intro: () => "wellhouse.daemons" });
   const switcher = createSectionSwitcher({
     sections,
     items: SECTIONS,

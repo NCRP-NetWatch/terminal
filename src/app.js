@@ -51,9 +51,11 @@ let access = NO_ACCESS;
 let supabaseClient;
 
 const reads = new Map();
+const summaries = new Map();
 const parameterizedReads = new Set(["access_roster", "access_history", "armory_log", "config_rows", "datafort_log"]);
 const rpc = (name, args) => {
   if (args && !parameterizedReads.has(name)) {
+    reads.clear();
     return unwrap(supabaseClient.rpc(name, args)).finally(() => reads.clear());
   }
   const key = args ? JSON.stringify([name, args]) : name;
@@ -152,6 +154,7 @@ function clearTerminalData() {
   access = NO_ACCESS;
   applyAccess();
   reads.clear();
+  summaries.clear();
   loadedAt.clear();
   loading.clear();
   documents.reset();
@@ -194,13 +197,17 @@ async function loadHomeNode(nodeId) {
   const countId = `${hostId}:count`;
   const { count } = nodes[hostId].controller;
   if (!count) return home.update(nodeId);
-  if (loadedAt.has(hostId) || loadedAt.has(countId)) home.update(nodeId);
+  const update = () => home.update(nodeId, isFresh(hostId) ? undefined : summaries.get(hostId));
+  if (loadedAt.has(hostId) || loadedAt.has(countId)) update();
   const busy = loading.get(hostId) ?? loading.get(countId);
   if (!busy && (isFresh(hostId) || isFresh(countId))) return;
   home.load(nodeId);
   try {
-    await (busy ?? loadData(countId, { load: count }));
-    if (generation === sessionGeneration) home.update(nodeId);
+    await (busy ?? loadData(countId, { load: async () => {
+      const counts = await count();
+      if (generation === sessionGeneration) summaries.set(hostId, counts);
+    } }));
+    if (generation === sessionGeneration) update();
   } catch (error) {
     console.error(error);
     if (generation === sessionGeneration) home.fail(nodeId);
@@ -221,12 +228,12 @@ function loadData(id, controller = nodes[id].controller) {
 
 async function reloadAfterChange(list) {
   reads.clear();
+  summaries.clear();
   loadedAt.clear();
   if (["post", "classification", "classified"].includes(list.kind)) return activateSession({ user: { id: activeUserId } });
   if (activeNodeId === "home") return refreshHome();
   const requestId = nodeRenderRequestId;
   const nodeId = activeNodeId;
-  // A read started before the write cannot confirm the new state.
   const previous = loading.get(nodeId);
   if (previous) await previous.catch(console.error);
   if (requestId !== nodeRenderRequestId) return;
@@ -429,7 +436,7 @@ async function init() {
   rosterButton.addEventListener("click", () => void roster.open(rosterButton));
   document.addEventListener("fullscreenchange", syncFullscreen);
   syncFullscreen();
-  subNavEl.addEventListener("click", refreshIfStale);
+  for (const nav of [subNavEl, subnodeNavEl]) nav.addEventListener("click", refreshIfStale);
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden && activeUserId) void nodeContext.refreshAccess();
     refreshIfStale();
@@ -441,7 +448,7 @@ async function init() {
 
   let authEventId = 0;
   supabaseClient.auth.onAuthStateChange((event, session) => {
-    if (event === "INITIAL_SESSION") return;
+    if (event === "INITIAL_SESSION" || event === "TOKEN_REFRESHED") return;
     const id = ++authEventId;
     window.setTimeout(() => { if (id === authEventId) void activateSession(session); }, 0);
   });

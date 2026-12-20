@@ -10,13 +10,14 @@ const REQUEST_NOTES = {
   REPAIR: "Describe what is wrong. DEPOT flag holders review requests and open the work order."
 };
 
-export function createItemActions({ groups, data, rpc, canManage, canRequest, getAccess, section, openOrder, openRequest, onSaved }) {
+export function createItemActions({ groups, data, rpc, text, canManage, canRequest, getAccess, section, openOrder, openRequest, onSaved }) {
+  const isEvidence = (item) => item.category === "DAEMON" && data.codex.entry("daemon", item.name)?.origin === "FORGED";
   const openChange = (item, change) => section.openChange(withSerial(item.name, item.serial), change);
 
   function openAdd(noun, last) {
     section.openChange(`Add ${noun}`, {
       submitLabel: `Add ${noun}`,
-      note: noun === "daemon" ? "For recovered Blackwall evidence, check the possession exception first. Record an identifier, WATCHTOWER reference, condition, sender, recipient, time, purpose and receipt (SOP G.5)." : last && `${withSerial(last.name, last.serial)} added. Enter another serial to add one more, or close.`,
+      note: noun === "daemon" ? text("depot.armory.evidence") : last && `${withSerial(last.name, last.serial)} added. Enter another serial to add one more, or close.`,
       reasonLabel: null,
       focus: last && "serial",
       fields: itemFields(data, { ...(last ?? { category: section.getGroup() }), serial: "" }, groups),
@@ -64,11 +65,11 @@ export function createItemActions({ groups, data, rpc, canManage, canRequest, ge
 
   function openRemove(item) {
     openChange(item, {
-      submitLabel: item.category === "DAEMON" && data.codex.entry("daemon", item.name)?.origin === "FORGED" ? "Record disposal" : "Remove item",
+      submitLabel: isEvidence(item) ? "Record disposal" : "Remove item",
       note: [
         item.assigned_to ? `Currently issued to ${holderLabel(item)}.` : "",
-        item.category === "DAEMON" && data.codex.entry("daemon", item.name)?.origin === "FORGED"
-          ? "Verify written WATCHTOWER release and that no hold or possession exception remains. Record the disposal authority, date and custodian (SOP G.5.4.3)."
+        isEvidence(item)
+          ? text("depot.armory.dispose")
           : "Remove this item from the record? Its history stays in the depot log.",
         ...item.orders.map((order) => order.units.length > 1 ? `${describeOrder(order)} continues without it.` : `This cancels ${describeOrder(order)} and returns its parts to stock.`)
       ].filter(Boolean).join(" "),
@@ -110,7 +111,7 @@ export function createItemActions({ groups, data, rpc, canManage, canRequest, ge
       ...(item.service ? [{ term: "Last service", description: orderLink(item.service, openOrder) }] : []),
       ...(canManage() ? [{ term: "History", description: linkButton("View", `History of ${withSerial(item.name, item.serial)}`, () => void section.openHistory(withSerial(item.name, item.serial), item.id)) }] : [])
     ]),
-    actionsFor: (item) => item.category === "DAEMON" && data.codex.entry("daemon", item.name)?.origin === "FORGED"
+    actionsFor: (item) => isEvidence(item)
       ? (data.control ? [["Record disposal", () => openRemove(item)]] : [])
       : canManage() ? [
       ...(item.assigned_to ? [["Return", () => openReturn(item)], ["Reassign", () => openIssue(item)]] : [["Issue", () => openIssue(item)]]),

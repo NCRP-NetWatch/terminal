@@ -66,13 +66,6 @@ export function createPurchaseRequests({ bodyEl, messageEl, getSupabaseClient, r
 
   return {
     load,
-    async count() {
-      const id = loadId;
-      const { count, error } = await getSupabaseClient().from("command_budget_purchase_requests")
-        .select("id", { count: "exact", head: true }).eq("status", "PENDING");
-      if (error) throw error;
-      if (id === loadId) pending = count;
-    },
     getPending: () => pending,
     clear() {
       loadId += 1;

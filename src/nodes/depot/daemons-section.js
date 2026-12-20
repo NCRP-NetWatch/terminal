@@ -43,7 +43,7 @@ export function createDaemonDetails({ data, rpc, canManage, getAccess }, section
   const openRegister = () => section.openChange("Register personal daemons", {
     submitLabel: "Register daemons",
     reasonLabel: null,
-    note: "One row per daemon. Blackwall daemons cannot be registered or deployed, including retained items (SOP G.5.4).",
+    note: getAccess().text("wellhouse.daemons.register"),
     fields: [{ name: "daemons", label: "Daemons", type: "rows", addLabel: "Add daemon", initialRows: 3, columns: [
       { name: "type", label: titleCase(spec()?.noun ?? "type"), type: "select", options: deployable() },
       levelField("level", "Level", false),
@@ -105,9 +105,8 @@ export function createDaemonsSection(context) {
   const { daemonActions, details, matchups, matchupTags, nameOf, openRegister, spec } = createDaemonDetails(context, section, daemons.select);
 
   function draw(shown, emptyText) {
-    const groups = [...Map.groupBy(shown, (row) => row.holder ?? "")]
-        .sort(([a, [x]], [b, [y]]) => !b - !a || compareText(x.holderName, y.holderName))
-        .map(([, rows]) => ({ label: rows[0].holderName, rows }));
+    const groups = [...Map.groupBy(shown, (row) => row.holder).values()]
+      .map((rows) => ({ label: rows[0].holderName, rows })).sort((a, b) => compareText(a.label, b.label));
     daemons.drawTable(listEl, {
       head: [titleCase(spec()?.noun ?? "daemon"), "Level", "Source", ...matchups().map(({ field }) => field.label)],
       groups,
@@ -136,10 +135,6 @@ export function createDaemonsSection(context) {
     render() {
       if (registerEl) registerEl.hidden = !canRig();
       section.render();
-    },
-    reveal(item) {
-      section.showAll();
-      daemons.select(item.id);
     }
   };
 }

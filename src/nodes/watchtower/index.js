@@ -100,7 +100,7 @@ export function createWatchtowerNode({ viewEl, subNavEl, subnodeNavEl, subnodes,
   const database = createWatchtowerDatabase({
     rootEl: sections.database,
     dialog,
-    suggestionLists,
+    suggestionLists, text,
     getStatuses,
     getCodes,
     getCharges,

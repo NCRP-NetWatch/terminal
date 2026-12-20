@@ -1,5 +1,5 @@
 import { underInvestigation } from "../../rules/cases.js";
-import { button, cell, compose, element, fillDatalist, fillRows, linkButton, part, portion, statusCell, toned } from "../../ui/dom.js";
+import { tag, cell, compose, element, fillDatalist, fillRows, linkButton, part, portion, statusCell, toned } from "../../ui/dom.js";
 import { compareText, foldText, formatCount, sortByControl, textMatcher } from "../../rules/format.js";
 import { excerpt } from "../../rules/markdown.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
@@ -17,7 +17,7 @@ const LATEST_LENGTH = 140;
 export function createWatchtowerDatabase({
   rootEl,
   dialog,
-  suggestionLists,
+  suggestionLists, text,
   getStatuses,
   getCodes,
   getCharges,
@@ -54,6 +54,7 @@ export function createWatchtowerDatabase({
 
   function openTarget(row) {
     dialog.open(buildTargetFileView(row, {
+      text,
       can,
       clearance,
       statuses: getStatuses(),
@@ -92,8 +93,7 @@ export function createWatchtowerDatabase({
   const inFilter = (row) => (FILTERS[shown] ?? ((record) => record.status === shown))(row);
 
   function chip(value, label, count, tone, tip) {
-    const node = toned(button("", () => { shown = shown === value ? "" : value; renderChips(); renderRows(); }, "chip"), tone);
-    node.append(compose("span", "", label), element("b", "", formatCount(count)));
+    const node = tag({ label: `${label} (${formatCount(count)})`, tone, onClick: () => { shown = shown === value ? "" : value; renderChips(); renderRows(); } });
     node.setAttribute("aria-pressed", String(shown === value));
     node.dataset.value = value;
     return describe(node, tip);

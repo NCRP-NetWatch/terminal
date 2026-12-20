@@ -1,7 +1,7 @@
 import { createSectionSwitcher } from "../../ui/navigation.js";
 import { fillDatalist, part, sectionsOf, writeTo } from "../../ui/dom.js";
 import { attempt } from "../../ui/forms.js";
-import { RELOAD_FAILED, readHistory, reloaded, rowsIf, unwrap } from "../../db.js";
+import { RELOAD_FAILED, readHistory, reloadIfRefused, reloaded, rowsIf, unwrap } from "../../db.js";
 import { aggregateBudgetRows, getOpenCommitments, toLedgerEntry, validateLedgerBatch } from "../../rules/budget.js";
 import { createCodeBook } from "../../rules/watchtower.js";
 import { createBudgetView } from "./budget-view.js";
@@ -119,7 +119,7 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
     if (!validation.valid) return say(validation.errors.join(" "));
 
     const batch = validation.entries.map((entry) => ({ ...toLedgerEntry(entry), recorded_by: getAccess().userId }));
-    if (!await attempt([submitButton], say, "Posting…", "Could not post to the budget ledger.", () => unwrap(getSupabaseClient().from("command_budget_ledger").insert(batch)))) return;
+    if (!await attempt([submitButton], say, "Posting…", "Could not post to the budget ledger.", () => unwrap(getSupabaseClient().from("command_budget_ledger").insert(batch)).catch(reloadIfRefused(loadLedger)))) return;
     const fresh = await reloaded(loadLedger);
     afterPost();
     submitButton.disabled = false;
@@ -168,7 +168,7 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
       datafort.reload();
       if (can("budget.request") || canPostBudget()) await purchaseRequests.load();
     },
-    count: () => Promise.all([can("node.callbox") && callbox.count(), can("node.collator") && collator.count(), canPostBudget() && purchaseRequests.count()]),
+    count: () => rpc("home_pending"),
     reset() {
       roster.reset();
       register.reset();

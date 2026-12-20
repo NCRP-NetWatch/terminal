@@ -1,7 +1,7 @@
 import { fillDatalist, part, writeTo } from "../../ui/dom.js";
 import { setOptions } from "../../ui/fields.js";
 import { attempt, showField } from "../../ui/forms.js";
-import { RELOAD_FAILED, reloaded } from "../../db.js";
+import { RELOAD_FAILED, reloadIfRefused, reloaded } from "../../db.js";
 import { getWorldFiscalYear } from "../../rules/dates.js";
 import { compareText, formatCents, normalizeCode } from "../../rules/format.js";
 import { getReferenceLabel, nodeOptions } from "../../rules/budget.js";
@@ -111,7 +111,7 @@ export function createPurchaseForm({ rootEl, activeNodeNames, rpc, canPostBudget
       p_entry_type: ACTION_ENTRY_TYPES[action],
       p_amount: amount,
       p_memo: reason
-    }));
+    }).catch(reloadIfRefused(reloadBudget)));
     if (!submitted) return;
     resetForm();
     const approved = submitted.result[0].final_status === "APPROVED";

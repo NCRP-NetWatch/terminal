@@ -54,13 +54,6 @@ export function createCallbox({ rootEl, navEl, dialog, getSupabaseClient, rpc, g
 
   return {
     load: () => refresh().then(() => can("callbox.manage") && roster.load()),
-    async count() {
-      const id = loadId;
-      const data = await rpc("callbox");
-      if (id !== loadId) return;
-      codes = createCodeBook(data.codes);
-      memos = data.memos;
-    },
     reset() {
       loadId += 1;
       codes = createCodeBook();

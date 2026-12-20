@@ -4,7 +4,6 @@ export const nodeAssignmentLabel = (id) => NODES.find((node) => node.id === id)?
 export const nodeAssignmentOptions = [{ value: "", label: "Unsorted" }, ...NODES.filter((node) => !node.parent).map(({ id, label }) => ({ value: id, label }))];
 export const subnodeAssignmentOptions = [{ value: "", label: "None" }, ...NODES.filter((node) => node.parent).map(({ id, label }) => ({ value: id, label }))];
 
-// Counts are derived from effective NODE and additional permission flags, never post capacity.
 export function rosterFlagCounts(roster) {
   const totals = new Map();
   for (const person of roster) {
@@ -13,7 +12,6 @@ export function rosterFlagCounts(roster) {
   return [...totals].sort(([a], [b]) => a.localeCompare(b)).map(([label, value]) => ({ label, value: String(value) }));
 }
 
-// A SUBNODE assignment takes roster precedence; a home NODE remains visible as a loan.
 export function groupFieldRoster(roster, posts) {
   const byNode = new Map(NODES.map((node) => [node.id, { ...node, people: [], vacant: [] }]));
   const unsorted = { id: "unsorted", label: "Unsorted", people: [], vacant: [] };

@@ -6,7 +6,7 @@ import { createPicker, focusPressed } from "../../ui/navigation.js";
 import { historyBlock, notesList, timeline } from "../../ui/dialog.js";
 import { NODES } from "../../access.js";
 import { removalForm, showField } from "../../ui/forms.js";
-import { fromWorldInput, getRelativeLabel, getWorldDateTimeLabel, toWorldInput } from "../../rules/dates.js";
+import { fromWorldInputKeeping, getRelativeLabel, getWorldDateTimeLabel, toWorldInput } from "../../rules/dates.js";
 import { agentLabel, codedTitle, formatCount, groupByChoice, noneShown, plural, textMatcher, toOptions } from "../../rules/format.js";
 import { TARGET_FIELDS, entryField, noteField } from "../../rules/watchtower.js";
 import { ACTIVE, MISSION_ENDS } from "../../rules/bridewell.js";
@@ -28,7 +28,7 @@ export function createMissions({ rootEl, dialog, can, text, write, wt, data, cod
     const names = mission?.targets.map((target) => target.name) ?? preset.targets ?? [];
     openForm(mission ? codedTitle(mission) : "Plan mission", {
       submitLabel: mission ? "Save mission" : "Plan mission",
-      note: "Brief planned Blackwall or faction work before deployment. Record separate approvals and district risks (SOP C.3 and E.1). A changed covered plan returns to Planned. Respond to unexpected threats immediately.",
+      note: text("bridewell.missions.plan"),
       fields: [
         { name: "title", label: "Mission", value: mission?.title ?? "", maxLength: 120, required: true, wide: true },
         { name: "starts", label: "Starts (Pacific)", type: "datetime-local", value: mission?.starts_at ? toWorldInput(mission.starts_at) : "" },
@@ -41,22 +41,22 @@ export function createMissions({ rootEl, dialog, can, text, write, wt, data, cod
         { name: "groups", label: "Groups", type: "checkboxes", value: mission?.group_ids.map(String) ?? [], options: toOptions(wt().groups(), (group) => group.name) },
         { name: "team", label: "Team", type: "checkboxes", value: mission?.team.map(({ user_id: id }) => id) ?? [], options: agentOptions() },
         { name: "coverage", label: "Advance notice (SOP C.3)", type: "select", required: true, wide: true,
-          options: [{ value: "", label: "Assess the operation" }, { value: "covered", label: "Planned Blackwall or faction operation" }, { value: "ordinary", label: "Outside C.3.1" }],
+          options: [{ value: "", label: "Assess the operation" }, { value: "covered", label: text("bridewell.missions.covered") }, { value: "ordinary", label: text("bridewell.missions.ordinary") }],
           value: mission?.chiefs ? (mission.chiefs.length ? "covered" : "ordinary") : "" },
-        { name: "chiefs", label: "Responsible and committed NODES (SAC included automatically)", type: "checkboxes", value: mission?.chiefs ?? [],
+        { name: "chiefs", label: "Responsible and committed NODEs (SAC included automatically)", type: "checkboxes", value: mission?.chiefs ?? [],
           options: NODES.filter((node) => !node.parent).map(({ id, title }) => ({ value: id, label: title })) },
         documentField("briefing", "Outside parties, actions, roles, risks, approvals and fallback", { value: mission?.briefing ?? "" })
       ],
       onChange: ({ coverage }, form) => showField(form, "chiefs", coverage === "covered"),
       run: (values) => {
         const chiefs = values.coverage === "covered" ? values.chiefs : [];
-        if (values.coverage === "covered" && !chiefs?.length) throw new Error("Select the responsible NODE and all other committed NODES.");
+        if (values.coverage === "covered" && !chiefs?.length) throw new Error("Choose the responsible NODE and all other committed NODEs.");
         const listed = values.targets.map(({ name }) => name);
         const missing = listed.filter((name) => !wt().findTarget(name));
         if (missing.length) throw new Error(`No target file for ${missing.join(", ")}.`);
         return write("bridewell_mission_save", {
           p_id: mission?.id ?? null, p_title: values.title, p_objective: values.objective, p_briefing: values.briefing, p_district: values.district, p_location: values.location,
-          p_starts: values.starts ? fromWorldInput(values.starts) : null, p_lead: values.lead || null, p_team: values.team, p_targets: [...new Set(listed.map((name) => wt().findTarget(name).id))],
+          p_starts: fromWorldInputKeeping(values.starts, mission?.starts_at), p_lead: values.lead || null, p_team: values.team, p_targets: [...new Set(listed.map((name) => wt().findTarget(name).id))],
           p_chiefs: chiefs, p_groups: values.groups.map(Number), p_case: idOrNull(values.case), p_seen: mission?.updated_at ?? null
         }, (id) => picker.select(id));
       }

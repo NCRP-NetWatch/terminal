@@ -49,7 +49,7 @@ export function createDocumentsSection({ rootEl, dialog, feed, rpc, canManage, g
   const placesOf = (doc) => places.length && !doc.letterhead && (places.filter((option) => doc.places?.includes(option.value)).map((option) => option.label).join(", ") || "Unassigned");
   const ownLetterhead = ({ agentName, rank, rankKey, badgeNodes } = getAccess()) => ({ agent_name: agentName, rank, rank_key: rankKey, badge_nodes: badgeNodes });
   const canWrite = () => getAccess().can("letters.write");
-  const canEdit = (doc) => doc.id === SOP_ID ? getAccess().can("command.override") : canManage() || (canWrite() && doc.letterhead?.user_id === getAccess().userId);
+  const canEdit = (doc) => canManage() || (canWrite() && doc.letterhead?.user_id === getAccess().userId);
   const letterOf = ({ id, letterhead = ownLetterhead(), font = letterhead.font, size = letterhead.size, created_at: createdAt = new Date().toISOString(), title, body, classification }) =>
     renderLetter({ letterhead, font, size, title, body, date: getWorldDateLabel(createdAt), reference: id ? recordCode("LTR", id) : "UNFILED", marking: getAccess().classification(classification) });
 
@@ -179,7 +179,7 @@ export function createDocumentsSection({ rootEl, dialog, feed, rpc, canManage, g
   const openDocument = (doc) => drawDocument(doc).scrollIntoView({ block: "start" });
 
   feed.listen((data) => {
-    const own = data.filter((doc) => Boolean(doc.letterhead) === letters && listed(doc));
+    const own = data.filter((doc) => doc.id !== SOP_ID && Boolean(doc.letterhead) === letters && listed(doc));
     if (!notice && JSON.stringify(own) === JSON.stringify(documents)) return;
     documents = own;
     onLoad(documents, Boolean(notice));

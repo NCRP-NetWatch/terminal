@@ -105,7 +105,7 @@ export function createSectionSwitcher({ sections, items, can, clearance, getCoun
       }), { activeId: active, onSelect: select });
       if (focused) navEl.querySelector(".active")?.focus();
     },
-    pending: () => available().map(({ id }) => ({ id, count: getCount(id) })).filter(({ count }) => count),
+    pending: (counts) => available().map(({ id }) => ({ id, count: counts ? counts[id] : getCount(id) })).filter(({ count }) => count),
     reset() {
       active = undefined;
       placed?.reset();

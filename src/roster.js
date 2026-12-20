@@ -1,21 +1,36 @@
-import { cell, compose, element, fillGroups, flagTags, headRow, noteRow, rowGroup } from "./ui/dom.js";
+import { cell, compose, element, fillGroups, flagTags, noteRow, rowGroup, tableWrap } from "./ui/dom.js";
+import { shortCode } from "./ui/navigation.js";
 import { personLabel, plural } from "./rules/format.js";
 import { groupFieldRoster, rosterFlagCounts } from "./rules/roster.js";
 
 export function createRoster({ dialog, rpc, getAccess }) {
   const show = (blocks, stats) => dialog.open({ kicker: "NCFO // ROSTER", title: "Night City Field Office", stats, blocks });
+  function ledger(title, columns, groups) {
+    const wrap = tableWrap(columns, element("tbody"));
+    const table = wrap.querySelector("table");
+    table.className = "ledger";
+    table.setAttribute("aria-label", title);
+    fillGroups(table, groups, "No agents recorded.");
+    return compose("section", "stack", element("h3", "block-heading", title), wrap);
+  }
+
   function render(roster) {
-    const table = compose("table", "ledger", compose("thead", "", headRow(["Agent", "Rank", "Permission flags", "Post"])));
-    table.setAttribute("aria-label", "Night City Field Office roster by NODE");
-    const groups = groupFieldRoster(roster, getAccess().leadershipPosts).map(({ label, icon, people, vacant }) => {
+    const { leadershipPosts, ncfoRanks } = getAccess();
+    const assignments = groupFieldRoster(roster, leadershipPosts).map(({ label, icon, code, title, people, vacant }) => {
+      const group = code ? compose("span", "", element("small", "nav-code", `${shortCode(code)} `), title) : label;
       const rows = [
-        ...people.map((person) => compose("tr", "", cell(compose("span", "ledger-name", personLabel(person.agent_name), person.loanFrom && element("small", "data-label", person.loanFrom))), cell(person.acting_sac ? "Acting Special Agent in Charge" : person.rank), cell(person.permission_flags?.length ? flagTags(person.permission_flags) : "-"), cell(person.postLabel ?? "-"))),
-        ...vacant.map((post) => compose("tr", "", cell(element("span", "data-label", "Vacant")), cell("-"), cell("-"), cell(post)))
+        ...people.map((person) => compose("tr", "", cell(person.postLabel ?? "—"), cell(compose("span", "ledger-name", personLabel(person.agent_name), person.loanFrom && element("small", "data-label", person.loanFrom))), cell(person.permission_flags?.length ? flagTags(person.permission_flags) : "—"))),
+        ...vacant.map((post) => compose("tr", "", cell(post), cell(element("span", "data-label", "Vacant")), cell("—")))
       ];
-      return rowGroup({ label, icon, count: plural(people.length, "agent"), columns: 4 }, rows.length ? rows : [noteRow("None", 4)]);
+      return rowGroup({ label: group, icon, count: plural(people.length, "agent"), columns: 3 }, rows.length ? rows : [noteRow("None", 3)]);
     });
-    fillGroups(table, groups, "No agents on file.");
-    show([{ type: "content", content: compose("div", "table-wrap", table) }], [{ label: "Agents", value: String(roster.length) }, ...rosterFlagCounts(roster)]);
+    const ranks = ncfoRanks.toReversed().map((rank) => {
+      const people = roster.filter((person) => person.rank === rank);
+      const rows = people.map((person) => compose("tr", "", cell(compose("span", "ledger-name", personLabel(person.agent_name), person.acting_sac && element("small", "data-label", "Acting Special Agent in Charge")))));
+      return rowGroup({ label: rank, count: plural(people.length, "agent"), columns: 1 }, rows.length ? rows : [noteRow("None", 1)]);
+    });
+    const content = compose("div", "split-layout roster-split", ledger("Leadership and assignments", ["Post", "Agent", "Permission Flags"], assignments), ledger("Agents", ["Agent"], ranks));
+    show([{ type: "content", content }], [{ label: "Agents", value: String(roster.length) }, ...rosterFlagCounts(roster)]);
   }
 
   async function open(buttonEl) {

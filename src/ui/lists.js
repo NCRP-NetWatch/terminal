@@ -1,5 +1,5 @@
 import { NODES } from "../access.js";
-import { RELOAD_FAILED } from "../db.js";
+import { RELOAD_FAILED, reloadIfRefused } from "../db.js";
 import { TONES, formatCount, plural } from "../rules/format.js";
 import { VALUE_CHOICES } from "../rules/watchtower.js";
 import { editTabs } from "./dialog.js";
@@ -89,6 +89,7 @@ export function createLists({ dialog, rpc, getAccess, reload }) {
   }
 
   function edit(list, row, extra, sectionKey) {
+    const refused = reloadIfRefused(() => reload(list));
     const kind = KINDS[list.kind];
     const shown = extra.rows.filter((entry) => !entry.retired);
     const movable = list.open && !row?.retired;
@@ -99,7 +100,7 @@ export function createLists({ dialog, rpc, getAccess, reload }) {
       fields: [...kind.fields(row, extra), ...(movable ? [{ name: "position", label: "Position", type: "number", min: 1, max: shown.length + (row ? 0 : 1), step: 1, value: position }] : [])],
       onChange: kind.onChange?.(row),
       onSubmit: async (values) => {
-        await rpc("config_save", { p_list: list.key, p_key: row?.key ?? null, p_values: kind.read?.(values) ?? values });
+        await rpc("config_save", { p_list: list.key, p_key: row?.key ?? null, p_values: kind.read?.(values) ?? values }).catch(refused);
         return finish(list, sectionKey);
       }
     };
@@ -109,7 +110,7 @@ export function createLists({ dialog, rpc, getAccess, reload }) {
       note: row.retired ? RESTORE_NOTE : kind.retireNote ?? RETIRE_NOTE,
       fields: [],
       onSubmit: async () => {
-        await rpc("config_retire", { p_list: list.key, p_key: row.key, p_retired: !row.retired });
+        await rpc("config_retire", { p_list: list.key, p_key: row.key, p_retired: !row.retired }).catch(refused);
         return finish(list, sectionKey);
       }
     };

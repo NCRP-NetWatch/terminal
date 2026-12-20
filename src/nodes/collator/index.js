@@ -1,15 +1,15 @@
-import { createSectionSwitcher } from "../../ui/navigation.js";
+import { createSectionSwitcher, shortCode } from "../../ui/navigation.js";
 import { blockHeading, sectionsOf } from "../../ui/dom.js";
 import { notesList } from "../../ui/dialog.js";
 import { writer } from "../../db.js";
 import { createCodeBook } from "../../rules/watchtower.js";
 import { toOptions } from "../../rules/format.js";
-import { IN_FORCE, agreementCode, agreementTitle, reviewDue } from "../../rules/collator.js";import { createAgreements } from "./agreements.js";
+import { IN_FORCE, agreementCode, agreementTitle, reviewDue } from "../../rules/collator.js";
+import { createAgreements } from "./agreements.js";
 import { createBadgeSection } from "./badge-section.js";
 import { createClassifications } from "./classifications.js";
 import { createDocumentsSection } from "../academy/documents.js";
 import { NODES } from "../../access.js";
-import { shortCode } from "../../ui/navigation.js";
 
 const SECTIONS = [
   { id: "agreements", icon: "documents", label: "AGREEMENTS", capability: "collator.view" },
@@ -85,7 +85,6 @@ export function createCollator({ rootEl, navEl, dialog, rpc, getAccess, can, cle
       intel?.extend("target", { blocks: targetBlock, agreements: inForce });
     },
     load: () => Promise.all([refresh(), can("classifications.manage") && classifications.load()]),
-    count: refresh,
     reset() {
       loadId += 1;
       data = EMPTY;

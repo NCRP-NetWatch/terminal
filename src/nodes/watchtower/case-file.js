@@ -1,5 +1,5 @@
 import { showField } from "../../ui/forms.js";
-import { getWorldDateLabel as dateLabel, getWorldDateTimePresentation } from "../../rules/dates.js";
+import { getWorldDateLabel as dateLabel, getWorldStampPresentation } from "../../rules/dates.js";
 import { titleCase } from "../../rules/format.js";
 import { excerpt } from "../../rules/markdown.js";
 import { MEMBER_ROLE, NOTE_KINDS, TARGET_FIELDS, VALUE_FIELDS, entryField, isLogNote, noteField, traceBody, traceMeta, traceText } from "../../rules/watchtower.js";
@@ -23,10 +23,10 @@ export const fileLink = (record, onOpen, kind = "target file") => record ? { onO
 
 const noteTab = (actions) => formTab("note", "Add note", "Add note", { fields: [entryField("Note", { required: true })], onSubmit: ({ text }) => actions.onAddEntry(NOTE_KINDS.NOTE, text, null) });
 
-function referTab(row, grounds, actions) {
-  const traces = row.traceNotes.toReversed().map((note) => ({ value: note.addedAt, label: [getWorldDateTimePresentation(note.addedAt)?.label ?? note.addedAt, excerpt(traceText(note) || "No notes", 60)].join(" · ") }));
+function referTab(row, grounds, actions, text) {
+  const traces = row.traceNotes.toReversed().map((note) => ({ value: note.addedAt, label: [getWorldStampPresentation(note.addedAt)?.label ?? note.addedAt, excerpt(traceText(note) || "No notes", 60)].join(" · ") }));
   return formTab("refer", "Refer", "Refer for investigation", {
-    note: "Preserve source, time, observations, actions, evidence and notices. Follow the referral in Cases until an eligible lead accepts (SOP D.2).",
+    note: text("watchtower.target.refer"),
     fields: [
       { name: "trace", label: "Originating trace", type: "select", value: traces[0]?.value ?? "", options: [...traces, { value: "", label: "No single trace" }], wide: true },
       { name: "grounds", label: "Grounds (SOP D.2)", type: "checkboxes", options: grounds, required: true },
@@ -71,7 +71,7 @@ function investigationTabs(row, { can, statuses, roles, charges, agreements, act
       }
     }),
     formTab("record", "Edit record", "Save record", {
-      note: `Every change is logged to this file. ${canControl ? "Change times traced only to correct a miscount." : "Only a 01-WATCHTOWER flag holder can correct times traced."}`,
+      note: canControl ? "Every change is logged. Change times traced only to correct a miscount." : "Every change is logged to this file.",
       fields: [
         { ...TARGET_FIELDS.name, value: row.name, required: true },
         { ...TARGET_FIELDS.affiliation, value: row.affiliation },
@@ -93,7 +93,7 @@ function investigationTabs(row, { can, statuses, roles, charges, agreements, act
 
 const caseNotes = (row, cases, onOpenCase) => cases.map((item) => caseNote(item, onOpenCase, item.subjects.find((subject) => subject.target_id === row.id)?.involvementOf.label));
 
-export function buildTargetFileView(row, { can, clearance, statuses, roles, grounds, charges, wanted, cases, affiliation, extraBlocks = [], agreements = [], actions }) {
+export function buildTargetFileView(row, { can, clearance, text, statuses, roles, grounds, charges, wanted, cases, affiliation, extraBlocks = [], agreements = [], actions }) {
   const { notes, openCases, traceNotes } = row;
   const investigate = can("watchtower.investigate");
   const statusTone = statuses.toneOf(row.status);
@@ -115,7 +115,7 @@ export function buildTargetFileView(row, { can, clearance, statuses, roles, grou
   const linked = caseNotes(row, cases, actions.onOpenCase);
   if (linked.length) blocks.push({ type: "notes", area: "aside", heading: "Cases", notes: linked });
   blocks.push(...extraBlocks.map((block) => ({ area: "aside", ...block })));
-  const tabs = can("watchtower.note") ? [noteTab(actions), ...(openCases.length ? [] : [referTab(row, grounds, actions)])] : [];
+  const tabs = can("watchtower.note") ? [noteTab(actions), ...(openCases.length ? [] : [referTab(row, grounds, actions, text)])] : [];
 
   if (investigate) {
     const sanctions = notes.filter((note) => note.kind === NOTE_KINDS.SANCTION);

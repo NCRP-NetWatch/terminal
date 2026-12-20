@@ -23,20 +23,22 @@ export function createStockSection({ rootEl, dialog, data, rpc, canManage, getAc
   let group = "";
   const result = element("span", "stock-results");
   const clear = button("Clear filters", () => {
-    showAll();
+    showAll(views[0].value);
     render();
     searchEl.focus();
   });
-  if (rootEl.closest("#depotView")) {
-    result.setAttribute("role", "status");
-    searchEl.closest(".filter-bar").append(result, clear);
-  }
+  result.setAttribute("role", "status");
+  searchEl.closest(".filter-bar").append(result, clear);
 
   const setStatus = writeTo(statusEl);
 
   const focusSelected = (index) => focusPressed(rootEl, index);
 
-  const settle = async (message) => setStatus(await reloaded(refresh) ? message : RELOAD_FAILED);
+  async function settle(message) {
+    const fresh = await reloaded(refresh);
+    setStatus(fresh ? message : RELOAD_FAILED);
+    return fresh;
+  }
 
   function openChange(title, { code, submitLabel, note, blocks = [], fields = [], reasonLabel = REASON_FIELD.label, reason, focus, onChange, run, done, after }) {
     dialog.open({
@@ -51,10 +53,10 @@ export function createStockSection({ rootEl, dialog, data, rpc, canManage, getAc
         onChange,
         onSubmit: async (values) => {
           const result = await run(values).catch(reloadIfRefused(refresh));
-          if (!after) dialog.close();
-          await settle(done(values, result));
+          const fresh = await settle(done(values, result));
+          if (fresh && after) return after(values);
+          dialog.close();
           focusSelected();
-          after?.(values);
         }
       }]
     });
@@ -62,7 +64,9 @@ export function createStockSection({ rootEl, dialog, data, rpc, canManage, getAc
 
   async function openHistory(title, id) {
     try {
+      const access = getAccess();
       const entries = await rpc("armory_log", { p_item_id: id });
+      if (getAccess() !== access || !rootEl.checkVisibility()) return;
       dialog.open({ kicker: `${kicker} // HISTORY`, title, blocks: [{ type: "notes", emptyText: "No changes recorded.", notes: entries.map(toHistoryNote) }] });
     } catch (error) {
       console.error(error);
@@ -90,7 +94,7 @@ export function createStockSection({ rootEl, dialog, data, rpc, canManage, getAc
 
   function renderBody(source, rows) {
     const shown = filterStock(rows, { group, groupOf });
-    const filtered = group || searchEl.value || viewEl.value !== "all";
+    const filtered = group || searchEl.value || viewEl.value !== views[0].value;
     clear.disabled = !filtered;
     result.textContent = data.notice ? "" : `Showing ${shown.length} of ${source.length} ${noun}`;
     draw(shown, noneShown(noun, source.length, data.notice));

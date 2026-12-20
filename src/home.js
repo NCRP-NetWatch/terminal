@@ -1,5 +1,5 @@
 import { getRankTone, loadGatehouseSvg, loadOwnBadge, titled } from "./badges/badges.js";
-import { button, card, compose, element, flagTags, linkButton, part, toned } from "./ui/dom.js";
+import { tag, card, compose, element, flagTags, linkButton, part, toned } from "./ui/dom.js";
 import { shortCode } from "./ui/navigation.js";
 import { getWorldDateLabel, getWorldTimeLabel } from "./rules/dates.js";
 import { sumOf } from "./rules/format.js";
@@ -123,7 +123,7 @@ export function createHome({ viewEl, getAccess, getController, openNode, loadNod
 
   function renderMarker(node, subnodes) {
     const markerEl = element("div", "marker");
-    const noticeEl = Object.assign(button("", undefined, "tag"), { hidden: true });
+    const noticeEl = Object.assign(tag({}, "button"), { hidden: true });
     entry(node, markerEl);
     const rows = subnodes.map((sub) => entry(sub, markerEl));
     markerEl.append(card({ label: node.code, title: node.title, onClick: () => openNode(node.id) }), ...(rows.length ? [compose("div", "marker-subs", ...rows)] : []), noticeEl);
@@ -166,9 +166,9 @@ export function createHome({ viewEl, getAccess, getController, openNode, loadNod
       Promise.all([renderBadge(access), renderGatehouse()]).catch((error) => console.error("Could not load the home badge or projection", error));
     },
     load: (nodeId) => setBusy(nodeId, true),
-    update(nodeId) {
+    update(nodeId, counts) {
       const pending = group(nodeId).flatMap(([id, member]) => {
-        const list = getController(id).pending();
+        const list = getController(id).pending(counts?.[id]);
         member.tone = sumOf(list, ({ count }) => count) ? "warning" : undefined;
         if (member.el !== member.hostEl) toned(member.el, member.tone);
         return list.map((item) => ({ ...item, node: id }));

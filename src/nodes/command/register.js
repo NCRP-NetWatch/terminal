@@ -60,8 +60,8 @@ export function createRegister({ rootEl, dialog, rpc, can, text, getAccess, open
 
   function entryForm(entry) {
     const access = getAccess();
-    const offices = access.leadershipPosts.filter((post) => post.key === "sac" || post.key.endsWith("-chief"));
-    const officeKind = (kind) => ["ACTING", "APPOINTMENT", "ELECTION"].includes(kind);
+    const offices = access.leadershipPosts.filter((post) => post.filing_kinds?.length);
+    const officeKind = (kind) => offices.some((post) => post.filing_kinds.includes(kind));
     const selectedOffice = offices.find((post) => postLabel(post) === entry?.title);
     const historicalOffice = entry && officeKind(entry.kind) && !selectedOffice ? "historical:" : null;
     const kinds = codes.list("register_kind", entry?.kind).filter(({ value }) => entry ? value === entry.kind : data.filing_kinds.includes(value));
@@ -72,7 +72,6 @@ export function createRegister({ rootEl, dialog, rpc, can, text, getAccess, open
     };
     const classification = classificationField(access, "register", entry ? entry.classification : null);
     const defaultClass = entry ? entry.classification : access.classified.register.default;
-    // A filer without the configured clearance must consciously select an audience.
     classification.options = classification.options.map((option) => option.value ? option : { ...option, value: UNCLASSIFIED });
     classification.options.unshift({ value: "", label: "Choose an audience" });
     classification.value = defaultClass === null ? UNCLASSIFIED : defaultClass;
@@ -108,13 +107,11 @@ export function createRegister({ rootEl, dialog, rpc, can, text, getAccess, open
         previousKind = kind;
       }
       office.required = officeKind(kind);
-      for (const option of office.options) {
-        const sac = option.value === "sac";
-        option.disabled = sac && (kind === "APPOINTMENT" || (kind === "ACTING" && access.rank !== "NCRP Staff"));
-      }
+      const eligible = offices.filter((post) => post.filing_kinds.includes(kind));
+      for (const option of office.options) option.disabled = Boolean(option.value && option.value !== historicalOffice && !eligible.some((post) => post.key === option.value));
       if (office.selectedOptions[0]?.disabled) office.value = "";
-      if (kind === "ELECTION" && office.value !== historicalOffice) office.value = "sac";
-      const fixed = kind === "DISMISSAL" ? "command" : null;
+      if (eligible.length === 1 && office.value !== historicalOffice) office.value = eligible[0].key;
+      const fixed = data.fixed_classifications?.[kind];
       if (!classification.disabled) previousClass = classification.value;
       classification.value = fixed ?? previousClass;
       classification.disabled = Boolean(fixed);
@@ -146,7 +143,7 @@ export function createRegister({ rootEl, dialog, rpc, can, text, getAccess, open
   }, (id) => picker.select(id ?? entry.id));
 
   const openNew = () => openForm("File register entry", { submitLabel: "File entry", ...entryForm() });
-  const openCorrect = (entry) => openForm(`Correct ${entryCode(entry)}`, { submitLabel: "Save correction", note: "The original entry is kept beside the correction, with its author, reason and time (SOP B.2.2).", ...entryForm(entry) });
+  const openCorrect = (entry) => openForm(`Correct ${entryCode(entry)}`, { submitLabel: "Save correction", note: text("command.register.correct"), ...entryForm(entry) });
   const openEnd = (entry) => openForm(`End ${entryCode(entry)}`, {
     submitLabel: "End entry",
     note: entry.kind === RELEASE ? "Ending a release closes access for the recipient unless another applicable release is in effect." : "The entry stays in the register as ended.",
@@ -171,7 +168,7 @@ export function createRegister({ rootEl, dialog, rpc, can, text, getAccess, open
     const caseItem = entry.case_id && (entry.case_title ? linkButton(caseLabel(entry), `Open ${entry.case_code}`, () => void openCase(entry.case_id).catch(console.error)) : entry.case_code);
     detailEl.replaceChildren(
       recordHead({ icon: "command", kicker: `NETWATCH // COMMAND // ${type.label.toUpperCase()}`, title: entry.title, code: entryCode(entry), meta: [`Effective ${when(entry.effective_at)}`, entry.ended_at ? state.note : entry.ends_at && `Ends ${when(entry.ends_at)}`].filter(Boolean).join(" · "), mark: state }),
-      ...actionBar(entry.can_edit && can("register.write") ? [...(!data.filing_kinds.includes(entry.kind) || entry.authority === "Emergency COMMAND succession" ? [] : [["Correct", () => openCorrect(entry)]]), ["End", () => openEnd(entry)]] : []),
+      ...actionBar(entry.can_edit && can("register.write") ? [...(!data.filing_kinds.includes(entry.kind) || !entry.can_correct ? [] : [["Correct", () => openCorrect(entry)]]), ["End", () => openEnd(entry)]] : []),
       ...(entry.kind === RELEASE && entry.case_id ? [toned(compose("div", "callout", element("span", "data-label", `NCPD release · ${entry.case_code} · ${state.label}`), element("p", "", text("command.register.release"))), entry.in_effect ? "danger" : "neutral")] : []),
       documentSheet(
         rail("register-record", "register record", "stack case-rail",

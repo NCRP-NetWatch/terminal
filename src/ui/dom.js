@@ -90,7 +90,7 @@ export function keyList(list, items) {
 export const readout = (items, className = "readout") => keyList(element("dl", className), items);
 
 export function tag({ label, tone, visual, onClick, ariaLabel }, tagName = "span") {
-  const node = onClick ? button("", onClick, "tag") : element(tagName, "tag");
+  const node = onClick || tagName === "button" ? button("", onClick, "tag") : element(tagName, "tag");
   node.append(...[visual, label].filter(Boolean));
   if (ariaLabel) node.setAttribute("aria-label", ariaLabel);
   return toned(node, tone);

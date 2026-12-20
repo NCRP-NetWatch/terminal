@@ -6,7 +6,7 @@ import { createPicker, focusPressed } from "../../ui/navigation.js";
 import { historyBlock, notesList } from "../../ui/dialog.js";
 import { setOptions } from "../../ui/fields.js";
 import { removalForm } from "../../ui/forms.js";
-import { fromWorldInput, getWorldDateLabel, getWorldDateTimeLabel, getWorldTimeLabel, toWorldInput } from "../../rules/dates.js";
+import { fromWorldInputKeeping, getWorldDateLabel, getWorldDateTimeLabel, getWorldTimeLabel, toWorldInput } from "../../rules/dates.js";
 import { agentLabel, choices, codedTitle, noneShown, plural, textMatcher } from "../../rules/format.js";
 import { noteField, traceBody, traceText } from "../../rules/watchtower.js";
 import { ACTIVE, reportDue, sanctionReason } from "../../rules/bridewell.js";
@@ -46,7 +46,7 @@ export function createArrestReports({ rootEl, dialog, can, text, write, wt, data
         documentField("narrative", "Narrative: approach, contact, custody", { value: report?.narrative ?? sanctionReason(arrest.text), required: true })
       ],
       run: (values) => write("bridewell_arrest_save", {
-        p_id: report?.id ?? null, p_target: arrest.target_id, p_trace_at: arrest.trace_at, p_occurred: fromWorldInput(values.occurred), p_district: values.district, p_location: values.location,
+        p_id: report?.id ?? null, p_target: arrest.target_id, p_trace_at: arrest.trace_at, p_occurred: fromWorldInputKeeping(values.occurred, report?.occurred_at ?? arrest.trace_at), p_district: values.district, p_location: values.location,
         p_officers: values.officers, p_force: values.force, p_seized: values.seized, p_narrative: values.narrative, p_mission: idOrNull(values.mission), p_case: idOrNull(values.case),
         p_apprehend: Boolean(values.apprehend?.length), p_seen: report?.updated_at ?? null
       }, () => picker.select(arrest.key))

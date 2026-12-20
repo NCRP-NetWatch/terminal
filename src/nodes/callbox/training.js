@@ -3,7 +3,7 @@ import { editTabs } from "../../ui/dialog.js";
 import { setOptions } from "../../ui/fields.js";
 import { attempt, removalForm } from "../../ui/forms.js";
 import { prose } from "../../ui/markdown.js";
-import { fromWorldInput, toWorldInput } from "../../rules/dates.js";
+import { fromWorldInputKeeping, toWorldInput } from "../../rules/dates.js";
 import { agentLabel, choices, formatList, noneShown, plural, sumOf } from "../../rules/format.js";
 import { classificationField, reclassifyTab } from "../../ui/classification.js";
 
@@ -31,7 +31,7 @@ export function createTraining({ rootEl, dialog, can, getAccess, write }) {
     { name: "details", label: "Details", type: "textarea", rows: 4, maxLength: 1000, value: shift?.details ?? "", rich: true }
   ];
 
-  const save = (shift) => ({ topic, starts, minutes, classification = shift?.classification, details }) => write("callbox_shift_save", { p_id: shift?.id ?? null, p_topic: topic, p_details: details, p_readers: classification, p_starts: fromWorldInput(starts), p_minutes: Number(minutes), p_seen: shift?.updated_at ?? null });
+  const save = (shift) => ({ topic, starts, minutes, classification = shift?.classification, details }) => write("callbox_shift_save", { p_id: shift?.id ?? null, p_topic: topic, p_details: details, p_readers: classification, p_starts: fromWorldInputKeeping(starts, shift?.starts_at), p_minutes: Number(minutes), p_seen: shift?.updated_at ?? null });
   const shiftForm = (shift) => dialog.form({ submitLabel: shift ? "Save shift" : "Schedule shift", fields: fields(shift), run: save(shift) });
 
   function openShift(shift) {

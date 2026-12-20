@@ -4,7 +4,7 @@ import { editTabs, historyBlock, notesList } from "../../ui/dialog.js";
 import { describe } from "../../ui/tips.js";
 import { rail } from "../../ui/rails.js";
 import { removalForm, revisionForm, showField } from "../../ui/forms.js";
-import { fromWorldDateInput, getWorldDateLabel, getWorldStampPresentation, toWorldDateInput } from "../../rules/dates.js";
+import { fromWorldDateInput, getWorldDateLabel, getWorldDateTimeLabel, getWorldStampPresentation, toWorldDateInput } from "../../rules/dates.js";
 import { NONE, agentLabel, clipText, codedTitle, formatCount, formatEddies, groupByChoice, noneShown, personOptions, plural, recordCode, textMatcher, toOptions } from "../../rules/format.js";
 import { CASE_STATUS, EVIDENCE, SITREP, TIP, caseCode, caseSearchFields, entryCode, imagesOf, memoCode, names, prepareCases } from "../../rules/cases.js";
 import { createCodeBook, entryField, noteField, provenanceFields, readProvenance, revisionOf } from "../../rules/watchtower.js";
@@ -79,7 +79,7 @@ export function createCases({ rootEl, dialog, getSupabaseClient, can, clearance,
   function openReport() {
     openForm("WATCHTOWER", "Refer report or observation", {
       submitLabel: "Send referral",
-      note: "Use a target file when available. Keep responsibility until an eligible lead accepts. For an inducement, refuse, preserve the exchange and notify the responsible Chief and COMMAND (SOP D.2).",
+      note: text("watchtower.cases.refer"),
       fields: [
         { name: "title", label: "Report title", maxLength: 120, required: true, wide: true },
         { name: "grounds", label: "Grounds", type: "checkboxes", options: options("case_ground"), required: true },
@@ -94,7 +94,7 @@ export function createCases({ rootEl, dialog, getSupabaseClient, can, clearance,
 
   const caseForm = (item, tip) => ({
     submitLabel: item ? "Save case" : "Open case",
-    note: item ? "Every change is logged to the case. The case document is edited from the case itself." : "Identify the source trace or report, event time, evidence and any Tracker entry. Confirm the lead accepts responsibility (SOP D.2.4).",
+    note: item ? "Every change is logged to the case. The case document is edited from the case itself." : text("watchtower.cases.open"),
     fields: [
       { name: "title", label: "Title", maxLength: 120, required: true, wide: true, value: item?.title ?? tip?.subject ?? "" },
       { name: "grounds", label: "Grounds (SOP D.2)", type: "checkboxes", options: options("case_ground", item?.grounds), value: item?.grounds ?? [], required: true },
@@ -102,7 +102,7 @@ export function createCases({ rootEl, dialog, getSupabaseClient, can, clearance,
       { name: "due", label: "Deadline", type: "date", value: toWorldDateInput(item?.due_on) },
       { name: "budget", label: "Budget (€$)", type: "number", min: 1, step: 0.01, value: item?.budget ?? "" },
       { name: "team", label: "Case team", type: "checkboxes", options: memberOptions(false), value: ids(item?.agents ?? []) },
-      ...(can("callbox.manage") ? [{ name: "ncpd", label: "NCPD access", type: "checkboxes", options: memberOptions(true), value: ids(item?.ncpd ?? []) }] : []),
+      ...(can("callbox.manage") ? [{ name: "ncpd", label: "NCPD team", type: "checkboxes", options: memberOptions(true), value: ids(item?.ncpd ?? []) }] : []),
       ...(item ? [] : [documentField("summary", "Source report and case document", { required: true, value: tip?.body ?? "" })])
     ],
     run: async (values) => {
@@ -155,7 +155,7 @@ export function createCases({ rootEl, dialog, getSupabaseClient, can, clearance,
         ...(linkable(item).length ? [["Fold into case", () => statusChange(item, CASE_STATUS.CLOSED, "Fold into case", { label: "Note" }, [{ name: "into", label: "Case", type: "select", options: caseOptions(linkable(item)) }])]] : []),
         ["Decline", () => statusChange(item, CASE_STATUS.CLOSED, "Decline referral", { label: "Reason for declining", required: true })]
       ] : []),
-      ...(item.status === CASE_STATUS.OPEN ? [["Close case", () => statusChange(item, CASE_STATUS.CLOSED, "Close case", { label: "Closing summary", required: true, note: "Record findings, disposition, reasons and where evidence is retained (SOP D.2.4)." })]] : []),
+      ...(item.status === CASE_STATUS.OPEN ? [["Close case", () => statusChange(item, CASE_STATUS.CLOSED, "Close case", { label: "Closing summary", required: true, note: text("watchtower.cases.close") })]] : []),
       ...(item.status === CASE_STATUS.CLOSED && control && can("watchtower.lead") ? [["Reopen", () => statusChange(item, CASE_STATUS.OPEN, "Reopen case", { label: "Reason", required: true })]] : []),
       ...(control ? [["Remove", () => openForm(item.code, "Remove case", removalForm("case", "the Watchtower", () => write("watchtower_case_remove", { p_id: item.id }), "Remove this case from the Watchtower? A copy stays in the database, and linked memos are unlinked."))]] : [])
     ];
@@ -227,7 +227,7 @@ export function createCases({ rootEl, dialog, getSupabaseClient, can, clearance,
     const cited = item.entries.filter((note) => note.kind !== SITREP).toReversed();
     openForm(item.code, kind === SITREP ? "Update situation" : "Log entry", {
       submitLabel: "Add entry",
-      note: kind === SITREP ? "Record open tasks, owners and next decision. At shift change log the named recipient and acceptance (SOP D.2.4)." : "Grade the source. For custody, cite the originating record, item, condition, sender, recipient, time, purpose, holds and acknowledgment (SOP G.5). Use a restricted case for claims and undercover work.",
+      note: text(`${joint ? "callbox" : "watchtower"}.cases.${kind === SITREP ? "sitrep" : "entry"}`),
       fields: [
         { name: "kind", label: "Entry type", type: "select", value: kind, options: options("case_entry") },
         { name: "subject", label: "Subject", type: "select", options: [NONE, ...toOptions(item.subjects, (subject) => subject.name)] },
@@ -258,11 +258,10 @@ export function createCases({ rootEl, dialog, getSupabaseClient, can, clearance,
     });
   }
 
-  const canWrite = (item) => item.can_log && (can("watchtower.investigate") || !item.ncpd.some((member) => member.user_id === getAccess().userId));
 
   const openDocument = (item) => openForm(item.code, "Case document", revisionForm({
     submitLabel: "Save document",
-    note: "Keep the whole case here: summary, narrative, interviews, evidence analysis and findings, organized with headings. Log entries record later developments.",
+    note: text("watchtower.cases.document"),
     field: documentField("text", "Case document", { required: true }),
     base: item.summary,
     save: (body, base) => write("watchtower_case_document", { p_id: item.id, p_text: body, p_base: base })
@@ -389,11 +388,16 @@ export function createCases({ rootEl, dialog, getSupabaseClient, can, clearance,
     return origin.note ? { ...origin.note, title: `Trace on ${origin.name}`, ...link } : { title: origin.name, text: "Referred from this target file.", ...link };
   }
 
+  function releasedMember({ agent_name, release }) {
+    const status = !release ? "No release in effect" : release.id ? [recordCode("REG", release.id), release.ends_at && `until ${getWorldDateTimeLabel(release.ends_at)}`].filter(Boolean).join(" · ") : "Release in effect";
+    return compose("span", "ledger-name", agentLabel(agent_name), release !== undefined && element("small", "", status));
+  }
+
   const memberNames = (members) => members.map((member) => member.agent_name).join(", ");
 
   function renderCase(item) {
     detailEl.replaceChildren(
-      sheetHead(`${item.code} // ${item.statusOf.label}`, item.title, compose("div", "tag-list", tag({ label: item.statusOf.label, tone: item.statusOf.tone }), marking(clearance(item.joint ? "callbox.view" : "watchtower.investigate")))),
+      sheetHead(item.code, item.title, compose("div", "tag-list", tag({ label: item.statusOf.label, tone: item.statusOf.tone }), marking(clearance(item.joint ? "callbox.view" : "watchtower.investigate")))),
       ...actionBar(caseActions(item)),
       documentSheet(
         rail("case-file", "case file", "stack case-rail",
@@ -405,7 +409,7 @@ export function createCases({ rootEl, dialog, getSupabaseClient, can, clearance,
             { term: item.status === CASE_STATUS.REFERRED ? "Referred by" : "Filed by", description: compose("span", "", agentLabel(item.filer_name), element("small", "", getWorldDateLabel(item.created_at))) },
             ...(item.closed_at ? [{ term: "Closed", description: getWorldDateLabel(item.closed_at) }] : []),
             { term: "Team", description: memberNames(item.agents) || "—" },
-            { term: "NCPD access", description: compose("span", "", memberNames(item.ncpd) || "Not shared", "release" in item && element("small", "", item.release ? `Release ${recordCode("REG", item.release.id)}${item.release.ends_at ? ` · until ${getWorldDateLabel(item.release.ends_at)}` : ""}` : "No release approval in effect")) },
+            { term: "NCPD team", description: item.ncpd.length ? compose("span", "", ...item.ncpd.map(releasedMember)) : "Not shared" },
             { term: "Last activity", description: getWorldDateLabel(item.updated_at) }
           ], "readout readout-stack"),
           heading(`SUBJECTS (${formatCount(item.subjects.length)})`, item.can_log && ["Add", () => openAddSubject(item)]),
@@ -418,7 +422,7 @@ export function createCases({ rootEl, dialog, getSupabaseClient, can, clearance,
           ...(item.origin ? [heading("ORIGIN"), notesList([originEntry(item)], "")] : [])
         ),
         [
-          documentBlock({ label: "CASE DOCUMENT", title: `${item.code} case document`, text: item.summary, empty: "No case document recorded.", stamp: revisionOf(item.history), actions: [canWrite(item) && ["Edit document", () => openDocument(item)]] }),
+          documentBlock({ label: "CASE DOCUMENT", title: `${item.code} case document`, text: item.summary, empty: "No case document recorded.", stamp: revisionOf(item.history), actions: [item.can_document && ["Edit document", () => openDocument(item)]] }),
           heading(`CASE LOG (${formatCount(item.entries.length)})`, item.can_log && ["Log entry", () => openEntry(item)]),
           caseLogTable(item)
         ],

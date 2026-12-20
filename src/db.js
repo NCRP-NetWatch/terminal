@@ -12,7 +12,6 @@ export async function unwrap(request) {
   return data;
 }
 
-// Budget totals and pending counts need the whole ordered history, even past the API row limit.
 export async function readHistory(table, columns, timestamp, ascending) {
   const page = (options) => table.select(columns, options).order(timestamp, { ascending }).order("id", { ascending });
   const { data: rows, count, error } = await page({ count: "exact" });

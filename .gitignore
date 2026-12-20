@@ -1,4 +1,5 @@
 supabase/migrations
+supabase/.temp/
 supabase/review
 supabase/rollback
 supabase/tests

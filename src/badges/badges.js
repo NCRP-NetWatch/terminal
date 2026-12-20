@@ -23,7 +23,6 @@ function namespaceSvgIds(svgText) {
 }
 
 export function renderBadgeSvg(svgText, values) {
-  // The centered nameplate has 680 SVG units between its side margins.
   if ([...String(values?.["[AGENT NAME]"] ?? "").toUpperCase()].length > 26) {
     svgText = svgText.replace(/(<text\b[^>]*text-anchor="middle"[^>]*)(>\[AGENT NAME\]<\/text>)/, '$1 textLength="680" lengthAdjust="spacingAndGlyphs"$2');
   }

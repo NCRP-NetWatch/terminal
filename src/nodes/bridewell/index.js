@@ -113,7 +113,7 @@ export function createBridewellNode({ viewEl, subNavEl, dialog, rpc, can, cleara
       await Promise.all([ensure("watchtower"), refresh()]);
       renderAll();
     },
-    count: () => refresh().then(prepare),
+    count: () => rpc("home_pending"),
     reset() {
       loadId += 1;
       raw = EMPTY;

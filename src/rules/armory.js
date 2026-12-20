@@ -214,12 +214,6 @@ export function mergeLog(entries) {
   return [...merged.values()];
 }
 
-export function filterLog(entries, query, view) {
-  const matches = textMatcher(query);
-  const { match } = LOG_VIEWS.find((entry) => entry.value === view) ?? ANY;
-  return entries.filter((entry) => match(entry) && matches([entry.action, entry.item_name, entry.item_serial, categoryName(entry.item_category), entry.actor_name, entry.from_name, entry.to_name, entry.reason, entry.changes, entry.purchase_id]));
-}
-
 export const withSerial = (text, serial) => serial ? `${text} · SN ${serial}` : text;
 export const orderCode = ({ number }) => recordCode("WO", number);
 export const withCount = (name, count) => count > 1 ? `${name} ×${count}` : name;
@@ -236,28 +230,19 @@ export const unitLabel = (item) => [serialLabel(item), ...item.orders.map(orderC
 
 export const rankLimitLabel = (ranks, limit) => limit === ranks.at(-1) ? limit : `${limit} and above`;
 
-// Weapon types are recorded in unit notes, sometimes prefixed with "Duty".
-const WEAPON_TYPES = [
-  /\bside[ -]?arm\b/i,
-  /\b(?:sub[ -]?machine[ -]?gun|smg)\b/i,
-  /\bshotgun\b/i,
-  /\blong[ -]?arm\b/i,
-  /\bprecision[ -]rifle\b/i,
-  /\bsniper\b/i
-];
-
-function weaponOrder(model) {
-  if (model.category !== "WEAPON") return WEAPON_TYPES.length + 1;
-  const index = WEAPON_TYPES.findIndex((type) => model.units.some((unit) => type.test(unit.notes ?? "")));
-  return index < 0 ? WEAPON_TYPES.length : index;
+function weaponOrder(model, types) {
+  if (model.category !== "WEAPON") return types.length + 1;
+  const notes = model.units.map((unit) => `-${slugOf(unit.notes)}-`);
+  const index = types.findIndex((aliases) => aliases.some((type) => notes.some((note) => note.includes(type))));
+  return index < 0 ? types.length : index;
 }
 
 export const isDutyWeapon = (item) => item.category === "WEAPON" && !item.minimum_rank;
 
-export function armoryGroups(models, ranks) {
+export function armoryGroups(models, ranks, order) {
+  const types = order.split("\n").filter(Boolean).map((line) => line.split("|").map((alias) => `-${slugOf(alias)}-`));
   const groups = rankGroups(models, ranks, (model) => model.units[0]);
-  // Stable sorting preserves alphabetical order within each type.
-  for (const group of groups) group.rows.sort((a, b) => weaponOrder(a) - weaponOrder(b));
+  for (const group of groups) group.rows.sort((a, b) => weaponOrder(a, types) - weaponOrder(b, types));
   return groups;
 }
 
@@ -268,13 +253,12 @@ export function rankGroups(rows, ranks, itemOf = (row) => row, nameOf = (row) =>
     return isDutyWeapon(item) ? duty : item.minimum_rank || "";
   });
   const order = new Set([duty, "", ...ranks, ...groups.keys()]);
-  if (order.delete("SSA")) order.add("SSA");
   return [...order].filter((rank) => groups.has(rank)).map((rank) => ({
     label: rank === duty ? "Duty Weapons" : rank ? rankLimitLabel(ranks, rank) : "No rank restriction",
     rows: groups.get(rank).sort((a, b) => compareText(nameOf(a), nameOf(b)) || compareText(itemOf(a).serial, itemOf(b).serial))
   }));
 }
-export const mayHold = (ranks, rank, { minimum_rank: limit }) => !limit || ranks.indexOf(rank) >= ranks.indexOf(limit);
+export const mayHold = (ranks, rank, { minimum_rank: limit }) => !limit || (ranks.includes(limit) && ranks.indexOf(rank) >= ranks.indexOf(limit));
 
 const isRequestFor = (item) => (request) => request.status === "PENDING" && (request.kind === "ISSUE" ? modelKey(request.item_name) === modelKey(item.name) : request.item_id === item.id);
 

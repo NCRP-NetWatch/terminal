@@ -1,4 +1,4 @@
-import { actionBar, blockHeading, cell, compose, element, fillGroups, linkButton, part, pick, rowGroup, sheetHead, slot, tableWrap } from "../../ui/dom.js";
+import { actionBar, kickerOf, blockHeading, cell, compose, element, fillGroups, linkButton, part, pick, rowGroup, sheetHead, slot, tableWrap } from "../../ui/dom.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
 import { compareText, plural, titleCase } from "../../rules/format.js";
 import { createPicker } from "../../ui/navigation.js";
@@ -21,7 +21,7 @@ export function createRacksSection(context) {
   function openIssued(items) {
     const holders = [...Map.groupBy(items.filter(issued.match), (item) => item.assigned_to).values()]
       .sort(([a], [b]) => compareText(holderLabel(a), holderLabel(b)));
-    const columns = ["Item", "Category", "Serial", "Issued since"];
+    const columns = ["Item", "Category", "Serial", "Issued Since"];
     const wrap = tableWrap(columns, element("tbody"));
     const table = wrap.querySelector("table");
     table.setAttribute("aria-label", "Armory items by agent");
@@ -31,8 +31,8 @@ export function createRacksSection(context) {
       const rows = units.sort((a, b) => compareText(a.name, b.name) || compareText(a.serial, b.serial)).map((item) =>
         compose("tr", "", cell(item.name), cell(titleCase(item.category)), cell(serialLabel(item)), cell(getWorldDateLabel(item.holder_since, "—"))));
       return rowGroup({ label, count: plural(units.length, "item"), columns: columns.length }, rows);
-    }), "No Armory items are currently issued.");
-    context.dialog.open({ kicker: "DEPOT // ARMORY", title: "Issued items by agent", blocks: [{ type: "content", content: wrap }] });
+    }), "No issued items recorded.");
+    context.dialog.open({ kicker: kickerOf(rootEl), title: "Issued items by agent", blocks: [{ type: "content", content: wrap }] });
   }
 
   const section = createStockSection({
@@ -47,7 +47,7 @@ export function createRacksSection(context) {
     draw(shown, emptyText) {
       part(rootEl, "add").textContent = section.getGroup() === DAEMON_CATEGORY.id ? "Add daemon" : "Add item";
       const racks = groupModels(getRows(), shown);
-      const groups = armoryGroups(racks, data.ranks);
+      const groups = armoryGroups(racks, data.ranks, context.text("depot.weapon-order"));
       models.drawList(listEl, { groups, entry: modelSlot, emptyText });
     },
     onAdd: () => section.getGroup() === DAEMON_CATEGORY.id ? daemonActions.openAdd("daemon") : actions.openAdd("item")
@@ -99,7 +99,6 @@ export function createRacksSection(context) {
 
   return {
     ...section,
-    showDaemons: () => section.showAll("all", DAEMON_CATEGORY.id),
     reveal(item) {
       section.showAll("all", item.category === DAEMON_CATEGORY.id ? item.category : "");
       select(item.id, item.name);

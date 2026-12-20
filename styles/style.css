@@ -1,7 +1,7 @@
 :root {
   color-scheme: dark;
 
-  --glow-strength: .75;
+  --glow-strength: .76;
   --black: #0e0e17;
   --white: #ffffff;
   --blue: color-mix(in srgb-linear, #38a9ff calc(100% * var(--glow-strength)), var(--black));

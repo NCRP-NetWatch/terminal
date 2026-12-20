@@ -16,7 +16,7 @@ export const itemFields = ({ ranks, purchases, control, codex }, item, categorie
   nameField(codex, categories.length === 1 && categories[0].codex),
   ...(categories.length > 1 ? [{ name: "category", label: "Category", type: "select", options: toOptions(categories) }] : []),
   { name: "serial", label: "Serial", maxLength: 40 },
-  ...(control && !item.duty_weapon ? [{ name: "minimum_rank", label: "Model rank limit", type: "select", options: [NONE, ...ranks.slice(1).map((value) => ({ value, label: rankLimitLabel(ranks, value) }))] }] : []),
+  ...(control ? [{ name: "minimum_rank", label: "Model rank limit", type: "select", options: [NONE, ...ranks.slice(1).map((value) => ({ value, label: rankLimitLabel(ranks, value) }))] }] : []),
   { ...purchaseField(purchases), wide: true },
   NOTES_FIELD
 ].map((field) => ({ ...field, value: item[field.name] ?? "" }));

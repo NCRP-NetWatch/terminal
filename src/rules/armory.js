@@ -252,6 +252,8 @@ function weaponOrder(model) {
   return index < 0 ? WEAPON_TYPES.length : index;
 }
 
+export const isDutyWeapon = (item) => item.category === "WEAPON" && !item.minimum_rank;
+
 export function armoryGroups(models, ranks) {
   const groups = rankGroups(models, ranks, (model) => model.units[0]);
   // Stable sorting preserves alphabetical order within each type.
@@ -263,7 +265,7 @@ export function rankGroups(rows, ranks, itemOf = (row) => row, nameOf = (row) =>
   const duty = Symbol("Duty Weapons");
   const groups = Map.groupBy(rows, (row) => {
     const item = itemOf(row);
-    return item.category === "WEAPON" && item.duty_weapon ? duty : item.minimum_rank || "";
+    return isDutyWeapon(item) ? duty : item.minimum_rank || "";
   });
   const order = new Set([duty, "", ...ranks, ...groups.keys()]);
   if (order.delete("SSA")) order.add("SSA");

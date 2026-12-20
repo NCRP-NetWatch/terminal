@@ -32,16 +32,39 @@ function packMessages(embeds) {
   return messages;
 }
 
-export async function postDiscordEmbeds(webhookUrl, embeds) {
-  let sent = true;
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function retryDelay(response) {
+  const body = await response.json().catch(() => null);
+  const seconds = Math.max(Number(response.headers.get("Retry-After")) || 0, Number(body?.retry_after) || 0);
+  return Math.ceil((seconds || 1) * 1000);
+}
+
+export async function postDiscordEmbeds(webhook, embeds, wait = sleep) {
+  const url = new URL(webhook);
+  url.searchParams.set("wait", "true");
+  const deadline = Date.now() + 45000;
+  let sent = 0;
   for (const message of packMessages(embeds)) {
-    const response = await fetch(webhookUrl, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ embeds: message.embeds, allowed_mentions: { parse: [] } })
-    });
-    if (!response.ok) console.error("Discord webhook rejected a notification", response.status);
-    sent &&= response.ok;
+    const body = JSON.stringify({ embeds: message.embeds, allowed_mentions: { parse: [] } });
+    for (let attempt = 0; ; attempt++) {
+      const remaining = deadline - Date.now();
+      if (remaining < 1) return { sent, status: 408 };
+      const response = await fetch(url, {
+        method: "POST", redirect: "error", signal: AbortSignal.timeout(Math.min(remaining, 10000)),
+        headers: { "Content-Type": "application/json" }, body
+      });
+      if (response.status === 429 && attempt < 3) {
+        const delay = await retryDelay(response);
+        if (Date.now() + delay >= deadline) return { sent, status: 429 };
+        await wait(delay);
+        continue;
+      }
+      await response.body?.cancel();
+      if (!response.ok) return { sent, status: response.status };
+      sent++;
+      break;
+    }
   }
-  return sent;
+  return { sent };
 }

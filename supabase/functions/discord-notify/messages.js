@@ -1,8 +1,8 @@
 import { getWorldDateTimePresentation } from "../../../src/rules/dates.js";
-import { agentLabel, clipText, formatCents, personLabel, plural } from "../../../src/rules/format.js";
+import { agentLabel, clipText, formatCents, personLabel, plural, recordCode } from "../../../src/rules/format.js";
 import { getEntryLabel, getReferenceLabel, ledgerMemo } from "../../../src/rules/budget.js";
 import { describeSanction } from "../../../src/rules/watchtower.js";
-import { memoCode } from "../../../src/rules/cases.js";
+import { CASE_STATUS, caseCode, memoCode } from "../../../src/rules/cases.js";
 import { plainText } from "../../../src/rules/markdown.js";
 import { describeShift, logChanges, logReason, mergeLog, withCount, withSerial } from "../../../src/rules/armory.js";
 import { DISCORD_EMBED_COLOR, FIELDS_PER_EMBED, chunkFieldEmbeds, continuedTitle, escapeDiscordText as text } from "./discord.js";
@@ -26,7 +26,6 @@ const agent = (row) => text(agentLabel(row._by), 80);
 const actor = (row) => `**${agent(row)}**`;
 const embed = (title, description, extra) => ({ title, description, color: DISCORD_EMBED_COLOR, ...extra });
 const field = (name, value) => ({ name: text(name, 200), value: clipText(value || "—", 1024) });
-const ofTable = (rows, table) => rows.filter((row) => row._table === table);
 const stamp = (at) => {
   const date = getWorldDateTimePresentation(at);
   return date ? ` · ${date.label}` : "";
@@ -35,7 +34,7 @@ const batchEmbeds = (title, entries, summary, toField, at) => entries.length ? c
 const sanctionOf = (row) => row.sanction ? describeSanction(row.sanction, { amount: row.fine_amount, minutes: row.arrest_minutes }) : "";
 
 function traceEmbeds(rows, at) {
-  const records = ofTable(rows, "watchtower_trace_submissions").sort((a, b) => (a.batch_row ?? Infinity) - (b.batch_row ?? Infinity));
+  const records = rows.sort((a, b) => (a.batch_row ?? Infinity) - (b.batch_row ?? Infinity));
   if (!records.length) return [];
   const description = `${agent(records[0])} submitted ${plural(records.length, "trace")}${stamp(at)}.`;
   const fieldNames = records.map((record, index) => `#${index + 1} ${text(record.target_name, 220)}`);
@@ -58,7 +57,8 @@ function traceEmbeds(rows, at) {
 const sanctionEmbed = (row, at) => embed("WATCHTOWER // SANCTION", `${actor(row)} recorded ${sanctionOf(row)} on ${bold(row.target_name, 100)} (trace ${row.trace})${stamp(at)}.`, { fields: [field("Reason", text(plainText(row.note), 1000))] });
 
 function accessEmbed(row) {
-  const change = ACCESS[row.change];
+  const assignment = row.change === "FLAGS" && ["NODE assignment", "SUBNODE assignment"].includes(row.reason);
+  const change = assignment ? { title: `COMMAND // ${row.reason.toUpperCase()}`, noun: `'s ${row.reason}`, empty: "None" } : ACCESS[row.change];
   const value = (entry) => bold(entry || change.empty);
   if (row.change === "NAME" && !row.old_value && row.actor_id === row.target_id) return embed("COMMAND // ACCESS REQUEST", `${value(row.new_value)} set their agent name and requested Terminal access.`);
   return embed(change.title, row.change === "NAME" ? `${actor(row)} renamed ${value(row.old_value)} to ${value(row.new_value)}.` : `${actor(row)} changed ${bold(personLabel(row.target_id_name))}${change.noun} from ${value(row.old_value)} to ${value(row.new_value)}.`);
@@ -85,22 +85,15 @@ const ledgerField = (reasonLength) => (entry) => {
   };
 };
 
-function budgetEmbeds(rows, at) {
-  const entries = ofTable(rows, "command_budget_ledger");
-  return [
-    ...batchEmbeds("COMMAND // BUDGET", entries, `posted ${plural(entries.length, "ledger entry", "ledger entries")}`, ledgerField(Math.min(150, Math.floor(2200 / entries.length))), at),
-    ...ofTable(rows, "command_budget_purchase_requests").map((row) => requestEmbed("COMMAND // BUDGET REQUEST", row, `${REQUESTED[row.entry_type]} of ${formatCents(row.amount)} from fund ${bold(row.fund_code, 40)}`, [ledgerField(500)({ ...row, ref_id: row.purchase_id })]))
-  ];
+function budgetEmbeds(entries, at) {
+  return batchEmbeds("COMMAND // BUDGET", entries, `posted ${plural(entries.length, "ledger entry", "ledger entries")}`, ledgerField(Math.min(150, Math.floor(2200 / entries.length))), at);
 }
 
 const depotField = (entry) => field(`${entry.action} · ${withSerial(withCount(entry.item_name, entry.units), entry.serials.join(", "))}`, [...logChanges(entry).map((change) => `${change.label}: ${describeShift(change)}`), ...(logReason(entry) ? [`Reason: ${logReason(entry)}`] : [])].map((line) => text(line, 300)).join("\n"));
 
 function depotEmbeds(rows, at) {
-  const entries = mergeLog(ofTable(rows, "armory_log"));
-  return [
-    ...batchEmbeds("DEPOT // LOG", entries, `recorded ${plural(entries.length, "change")}`, depotField, at),
-    ...ofTable(rows, "armory_requests").map((row) => requestEmbed("DEPOT // REQUEST", row, `${REQUESTED[row.kind]} of ${bold(withSerial(row.item_name, row.item_serial), 120)}`, [field("Reason", text(row.reason, 500))]))
-  ];
+  const entries = mergeLog(rows);
+  return batchEmbeds("DEPOT // LOG", entries, `recorded ${plural(entries.length, "change")}`, depotField, at);
 }
 
 const isPublic = (doc) => doc?.classification === null;
@@ -116,13 +109,39 @@ function documentEmbed(row) {
 
 const memoEmbed = (row, at) => embed(row.kind === "TIP" ? "CALLBOX // NCPD TIP" : "CALLBOX // MEMORANDUM", `${actor(row)} filed ${bold(`${memoCode(row.id)} ${row.subject}`, 160)}${stamp(at)}.`, { fields: [field("Distribution", text(row.marking, 100)), field("Status", text(row.status_label, 80))] });
 
-const CHANNELS = {
-  trace: (rows, at) => [...traceEmbeds(rows, at), ...ofTable(rows, "sanction").map((row) => sanctionEmbed(row, at))],
-  access: (rows) => rows.map(accessEmbed),
-  budget: budgetEmbeds,
-  depot: depotEmbeds,
-  schoolhouse: (rows) => rows.flatMap(documentEmbed),
-  callbox: (rows, at) => rows.map((row) => memoEmbed(row, at))
-};
+function caseEmbed(row, at) {
+  const action = row.status === CASE_STATUS.REFERRED ? "REFERRED" : row.status === CASE_STATUS.CLOSED ? "CLOSED" : row.reassigned ? "LEAD CHANGED" : row.reopened ? "REOPENED" : "OPENED";
+  const next = row.status === CASE_STATUS.REFERRED ? "Review the referral and confirm a lead." : "See Cases for the authorized record.";
+  return embed(`WATCHTOWER // CASE ${action}`, `${caseCode(row.id)}${stamp(at)}. ${next}`);
+}
 
-export const buildEmbeds = (channel, rows, at) => CHANNELS[channel](rows, at);
+function breachEmbed(row, at) {
+  const recipients = row.group ? "the responsible NODE Chief, assigned supervising Special Agent and SAC" : "the responsible NODE Chief and assigned supervising Special Agent";
+  return embed("WELLHOUSE // HIGH-PRIORITY BREACH", `${recordCode("BR", row.id)}${stamp(at)}. Confirm direct notice to ${recipients} and the WATCHTOWER referral (SOP E.4.2).`);
+}
+
+const each = (build) => (rows, at) => rows.map((row) => build(row, at));
+const BUILDERS = new Map([
+  ["watchtower_trace_submissions", traceEmbeds],
+  ["sanction", each(sanctionEmbed)],
+  ["access_log", each(accessEmbed)],
+  ["command_budget_ledger", budgetEmbeds],
+  ["command_budget_purchase_requests", each((row) => requestEmbed("COMMAND // BUDGET REQUEST", row, `${REQUESTED[row.entry_type]} of ${formatCents(row.amount)} from fund ${bold(row.fund_code, 40)}`, [ledgerField(500)({ ...row, ref_id: row.purchase_id })]))],
+  ["armory_log", depotEmbeds],
+  ["armory_requests", each((row) => requestEmbed("DEPOT // REQUEST", row, `${REQUESTED[row.kind]} of ${bold(withSerial(row.item_name, row.item_serial), 120)}`, [field("Reason", text(row.reason, 500))]))],
+  ["schoolhouse_documents", (rows) => rows.flatMap(documentEmbed)],
+  ["callbox_memos", each(memoEmbed)],
+  ["watchtower_cases", each(caseEmbed)],
+  ["watchtower_breaches", each(breachEmbed)]
+]);
+
+export function buildEmbeds(rows, at) {
+  const groups = new Map();
+  for (const row of rows) {
+    if (!BUILDERS.has(row?._table)) throw new TypeError("Unknown notification event");
+    if (!groups.has(row._table)) groups.set(row._table, new Map());
+    const key = row.id == null ? row : JSON.stringify(row);
+    groups.get(row._table).set(key, row);
+  }
+  return [...groups].flatMap(([table, events]) => BUILDERS.get(table)([...events.values()], at));
+}

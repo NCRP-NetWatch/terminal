@@ -20,6 +20,10 @@
 
 /* Keep category choices together and give search a predictable row. */
 #depotView {
+  .stat:has(.link-button) { position: relative; }
+  .stat .link-button { font: inherit; text-decoration-color: currentColor; }
+  .stat .link-button::after { position: absolute; inset: 0; content: ""; }
+  .stat:has(.link-button):is(:hover, :focus-within) { background: var(--tint); }
   .section-head { gap: var(--sp-2) var(--sp-4); margin-bottom: var(--sp-4); }
   .section-head > .intro, .form-note, td small, .note-text { line-height: 1.45; overflow-wrap: anywhere; }
   .intro, .form-note, td small, .stat dt, .pick .data-label, .slot-count, .stock-results { color: var(--text-soft); }

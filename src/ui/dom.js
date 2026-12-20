@@ -75,7 +75,7 @@ export function statList(stats, list = element("dl", "stat-strip")) {
   return list;
 }
 
-export const countStrip = (counts, list) => statList(counts.map(([label, value]) => ({ label, value: String(value) })), list);
+export const countStrip = (counts, list) => statList(counts.map(([label, value]) => ({ label, value })), list);
 
 export function keyList(list, items) {
   list.replaceChildren(...items.map(({ term, description, tone, wide }) => {

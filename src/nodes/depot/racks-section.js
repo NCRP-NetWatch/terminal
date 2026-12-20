@@ -1,4 +1,6 @@
-import { actionBar, blockHeading, compose, element, part, pick, sheetHead, slot } from "../../ui/dom.js";
+import { actionBar, blockHeading, cell, compose, element, fillGroups, linkButton, part, pick, rowGroup, sheetHead, slot, tableWrap } from "../../ui/dom.js";
+import { getWorldDateLabel } from "../../rules/dates.js";
+import { compareText, plural, titleCase } from "../../rules/format.js";
 import { createPicker } from "../../ui/navigation.js";
 import { DAEMON_CATEGORY, armoryGroups, groupModels, holderLabel, isDutyWeapon, modelKey, orderCode, serialLabel, stockTone } from "../../rules/armory.js";
 import { createDaemonDetails } from "./daemons-section.js";
@@ -14,10 +16,31 @@ export function createRacksSection(context) {
   let sharedNotes;
   const models = createPicker({ keyOf: (model) => model.key, onPick: renderModel });
   const units = createPicker({ keyOf: (item) => item.id, onPick: renderUnit });
+  const issued = context.views.find((view) => view.value === "issued");
+
+  function openIssued(items) {
+    const holders = [...Map.groupBy(items.filter(issued.match), (item) => item.assigned_to).values()]
+      .sort(([a], [b]) => compareText(holderLabel(a), holderLabel(b)));
+    const columns = ["Item", "Category", "Serial", "Issued since"];
+    const wrap = tableWrap(columns, element("tbody"));
+    const table = wrap.querySelector("table");
+    table.setAttribute("aria-label", "Armory items by agent");
+    fillGroups(table, holders.map((units) => {
+      const [agent] = units;
+      const label = [holderLabel(agent), agent.assignee_rank].filter(Boolean).join(" · ");
+      const rows = units.sort((a, b) => compareText(a.name, b.name) || compareText(a.serial, b.serial)).map((item) =>
+        compose("tr", "", cell(item.name), cell(titleCase(item.category)), cell(serialLabel(item)), cell(getWorldDateLabel(item.holder_since, "—"))));
+      return rowGroup({ label, count: plural(units.length, "item"), columns: columns.length }, rows);
+    }), "No Armory items are currently issued.");
+    context.dialog.open({ kicker: "DEPOT // ARMORY", title: "Issued items by agent", blocks: [{ type: "content", content: wrap }] });
+  }
 
   const section = createStockSection({
     ...context,
     noun: "armory items",
+    stats: (items) => context.stats(items).map(([label, count]) => [
+      label, label === issued.label ? linkButton(String(count), `View issued roster, ${plural(count, "item")}`, () => openIssued(items)) : count
+    ]),
     all: { icon: "armory", label: "ALL" },
     search: "Search item, nickname, serial, or agent…",
     searchFields: (item) => [...context.searchFields(item), data.daemonById.get(item.id)?.nickname],

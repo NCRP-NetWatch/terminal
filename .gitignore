@@ -1,6 +1,7 @@
-supabase/migrations/
-supabase/.temp/
-supabase/.branches/
+supabase/migrations
+supabase/review
+supabase/rollback
+supabase/tests
 node_modules/
 tools/
 sop/

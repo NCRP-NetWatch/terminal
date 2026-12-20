@@ -35,7 +35,11 @@ export function createPersonnelRoster({ rootEl, dialog, rpc, getAccess, refreshA
   const reloadNote = async () => await reloaded(load) ? "" : ` ${RELOAD_FAILED}`;
   const write = (name, values) => rpc(name, values).catch(reloadIfRefused(load));
   const displayName = (person) => personLabel(person.agent_name);
-  const assignableFlags = (person) => person.flags.filter((flag) => getAccess().assignableFlags.includes(flag));
+  // CALLBOX returns external and unranked records, whose flags are all explicit.
+  const additionalFlags = (person) => person.additional_flags ?? (legendEl ? [] : person.flags);
+  const editableFlags = (person) => getAccess().assignableFlags.filter((flag) =>
+    flag !== "PERSONNEL" && (getAccess().ncfoRanks.includes(person.rank) || additionalFlags(person).includes(flag)));
+  const assignableFlags = (person) => additionalFlags(person).filter((flag) => editableFlags(person).includes(flag));
   const renderFlags = (flags) => cell(flags.length ? flagTags(flags) : EMPTY_FLAG);
   const holdingsNote = (person, data, suffix = "") => {
     const holdings = [[data?.armory_items, "issued item"], [data?.work_orders, "open work order"], [data?.armory_requests, "pending depot request"], [data?.pending_requests, "pending budget request"]].filter(([count]) => count > 0).map(([count, label]) => plural(count, label));
@@ -62,7 +66,8 @@ export function createPersonnelRoster({ rootEl, dialog, rpc, getAccess, refreshA
 
       const nodeCell = getAccess().ncfoRanks.includes(person.rank) ? cell(tag({ label: nodeAssignmentLabel(person.home_node), tone: person.home_node ? "case" : "neutral" })) : cell(EMPTY_FLAG);
       const subnodeCell = person.subnode_assignment ? cell(tag({ label: nodeAssignmentLabel(person.subnode_assignment), tone: "case" })) : cell(EMPTY_FLAG);
-      row.append(agentCell, rankCell, ...titleCells, ...(legendEl ? [nodeCell, subnodeCell, renderFlags(person.flags)] : []), actionCell);
+      const flags = [...new Set([...(person.duty_flags ?? []), ...(person.additional_flags ?? person.flags)])];
+      row.append(agentCell, rankCell, ...titleCells, ...(legendEl ? [nodeCell, subnodeCell, renderFlags(flags)] : []), actionCell);
       return row;
     }));
   }
@@ -88,7 +93,7 @@ export function createPersonnelRoster({ rootEl, dialog, rpc, getAccess, refreshA
       ...(person.can_rename ? [{ name: "agent_name", label: "Agent name", maxLength: 40, value: person.agent_name ?? "", required: true }] : []),
       ...(person.can_set_node ? [{ name: "home_node", label: "Home NODE", type: "select", value: person.home_node ?? "", options: nodeAssignmentOptions }] : []),
       ...(person.can_set_subnode ? [{ name: "subnode_assignment", label: "SUBNODE assignment", type: "select", value: person.subnode_assignment ?? "", options: subnodeAssignmentOptions }] : []),
-      ...(person.can_set_flags ? [{ name: "flags", label: "Additional permission flags", type: "checkboxes", value: assignableFlags(person), options: asOptions(getAccess().assignableFlags) }] : []),
+      ...(person.can_set_flags && (!legendEl || person.additional_flags) && editableFlags(person).length ? [{ name: "flags", label: "Additional permissions retained across assignments", type: "checkboxes", value: assignableFlags(person), options: asOptions(editableFlags(person)) }] : []),
       ...(person.can_set_post ? [{ name: "post", label: "Leadership post", type: "select", value: person.post ?? "", options: [{ value: "", label: "None" }, ...getAccess().leadershipPosts.filter((post) => post.key !== "sac" || person.post === "sac" || getAccess().rankKey === "ncrp-staff").map((post) => ({ value: post.key, label: postLabel(post) }))] }] : [])
     ];
     const history = {
@@ -104,7 +109,8 @@ export function createPersonnelRoster({ rootEl, dialog, rpc, getAccess, refreshA
     };
     const blocks = [
       person.user_id === access.userId && refreshAccess && emergencySacBlock(access, { rpc, refreshAccess, dialog }),
-      fields.length && { type: "form", heading: "Personnel record", note: person.can_set_post ? "For a Chief, first file an SSA appointment in COMMAND. Choose the matching office and member. Leaving a Chief seat returns the holder to Special Agent." : "", submitLabel: "Save record", fields, onSubmit: (values) => saveRecord(person, values) },
+      person.duty_flags?.length && { type: "facts", items: [{ label: "Inherited from current duties", value: person.duty_flags.join(", ") }] },
+      fields.length && { type: "form", heading: "Personnel record", note: person.can_set_post ? "Use File and appoint in the Register for an immediate chief appointment. A previously filed appointment can be activated here. Leaving a chief seat returns the holder to Special Agent." : "", submitLabel: "Save record", fields, onSubmit: (values) => saveRecord(person, values) },
       person.can_set_status && { type: "form", heading: "Status", submitLabel: person.active ? "Set inactive" : "Reactivate", note: person.active ? `Set ${displayName(person)} inactive? For NCFO dismissal, first record evidence, written notice, opportunity to respond, findings, outcome and review route in COMMAND (SOP B.2.3.2). Use a restriction for temporary protection.` : `Reactivate ${displayName(person)}? Their rank and flags apply again.`, fields: [], onSubmit: () => saveStatus(person) },
       ...restrictionBlocks(person)
     ].filter(Boolean);
@@ -160,7 +166,7 @@ export function createPersonnelRoster({ rootEl, dialog, rpc, getAccess, refreshA
     const changes = [
       person.can_rename && name !== (person.agent_name ?? "") && ["set_agent_name", { p_target_user_id: person.user_id, p_name: name }, "name changed"],
       (nextNode !== (person.home_node ?? null) || nextSubnode !== (person.subnode_assignment ?? null)) && ["set_node_assignments", { p_target_user_id: person.user_id, p_node: nextNode, p_subnode: nextSubnode }, "NODE assignments updated"],
-      person.can_set_flags && !sameFlags(flags, assignableFlags(person)) && ["set_flags", { p_target_user_id: person.user_id, p_flags: flags }, "flags updated"],
+      flags && !sameFlags(flags, assignableFlags(person)) && ["set_flags", { p_target_user_id: person.user_id, p_flags: [...flags, ...additionalFlags(person).filter((flag) => flag === "PERSONNEL")] }, "flags updated"],
       person.can_set_post && post !== (person.post ?? "") && ["set_post", { p_target_user_id: person.user_id, p_post: post || null }, "post updated"]
     ].filter(Boolean);
     if (!changes.length) throw new Error("No changes to save.");

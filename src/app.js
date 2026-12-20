@@ -314,7 +314,7 @@ async function activateSession(session) {
     return;
   }
 
-  if (!access.rank) return showAuthGate("Your agent name is on file. A rank has not been assigned yet; ranks are assigned by COMMAND flag holders.");
+  if (!access.rank) return showAuthGate("Your name is on file. Personnel will assign your rank. This screen refreshes automatically.");
   if (!access.nodes.length) return showAuthGate("Your rank does not grant Terminal access. Contact an administrator.");
 
   authGateEl.hidden = true;
@@ -430,8 +430,13 @@ async function init() {
   document.addEventListener("fullscreenchange", syncFullscreen);
   syncFullscreen();
   subNavEl.addEventListener("click", refreshIfStale);
-  document.addEventListener("visibilitychange", refreshIfStale);
-  window.setInterval(() => { if (access.actingSac && activeUserId) void nodeContext.refreshAccess(); }, 30_000);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && activeUserId) void nodeContext.refreshAccess();
+    refreshIfStale();
+  });
+  window.setInterval(() => {
+    if (activeUserId && !document.hidden) void nodeContext.refreshAccess();
+  }, 30_000);
   agentNameFormEl.addEventListener("submit", (event) => void saveAgentName(event));
 
   let authEventId = 0;

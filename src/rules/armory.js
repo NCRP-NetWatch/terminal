@@ -237,11 +237,15 @@ export const unitLabel = (item) => [serialLabel(item), ...item.orders.map(orderC
 export const rankLimitLabel = (ranks, limit) => limit === ranks.at(-1) ? limit : `${limit} and above`;
 
 export function rankGroups(rows, ranks, itemOf = (row) => row, nameOf = (row) => row.name) {
-  const groups = Map.groupBy(rows, (row) => itemOf(row).minimum_rank || "");
-  const order = new Set(["", ...ranks, ...groups.keys()]);
+  const duty = Symbol("Duty Weapons");
+  const groups = Map.groupBy(rows, (row) => {
+    const item = itemOf(row);
+    return item.category === "WEAPON" && item.duty_weapon ? duty : item.minimum_rank || "";
+  });
+  const order = new Set([duty, "", ...ranks, ...groups.keys()]);
   if (order.delete("SSA")) order.add("SSA");
   return [...order].filter((rank) => groups.has(rank)).map((rank) => ({
-    label: rank ? rankLimitLabel(ranks, rank) : "No rank restriction",
+    label: rank === duty ? "Duty Weapons" : rank ? rankLimitLabel(ranks, rank) : "No rank restriction",
     rows: groups.get(rank).sort((a, b) => compareText(nameOf(a), nameOf(b)) || compareText(itemOf(a).serial, itemOf(b).serial))
   }));
 }

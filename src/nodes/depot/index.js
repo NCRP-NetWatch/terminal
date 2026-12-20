@@ -37,7 +37,7 @@ export function createDepotNode({ viewEl, subNavEl, dialog, rpc, getAccess, can,
     const id = ++loadId;
     const list = (name, allowed = true) => rowsIf(allowed, () => rpc(name));
     const [items, parts, orders, requests, purchases, assignees, daemons, codex] = await Promise.all([
-      list("armory_items"),
+      list("armory_stock"),
       list("armory_parts"),
       list("armory_orders"),
       list("armory_requests", canManage() || can("armory.request")),

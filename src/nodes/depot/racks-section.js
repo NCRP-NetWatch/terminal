@@ -49,13 +49,30 @@ export function createRacksSection(context) {
 
   const unitEntry = (item) => pick(serialLabel(item), [data.daemonById.get(item.id)?.nickname, holderLabel(item), ...item.orders.map(orderCode)].filter(Boolean).join(" · "), pip(item));
 
+  function dutyControls(model) {
+    if (model.category !== "WEAPON" || !context.canManage() || !data.control) return [];
+    const item = model.units[0];
+    const mark = !item.duty_weapon;
+    const label = mark ? "Mark as duty weapon" : "Unmark duty weapon";
+    return actionBar([[label, () => section.openChange(model.name, {
+      submitLabel: label,
+      reasonLabel: null,
+      note: mark
+        ? "All serials of this model will move to Duty Weapons. This clears any rank limit so every agent can request or receive it."
+        : "All serials will move to No Rank Restriction. To restrict this model again, set a rank limit in Edit.",
+      run: () => context.rpc("armory_set_duty", { p_item_id: item.id, p_duty: mark }),
+      done: () => mark ? `${model.name} is now a duty weapon.` : `${model.name} is now unrestricted.`
+    })]]);
+  }
+
   function renderModel(model) {
     detailEl.hidden = !model;
     if (!model) return;
     sharedNotes = model.notes;
     detailEl.replaceChildren(
-      sheetHead(model.category, model.name, model.notes && element("p", "form-note", model.notes)),
+      sheetHead(model.units[0].duty_weapon ? "Duty weapon · All agents" : model.category, model.name, model.notes && element("p", "form-note", model.notes)),
       compose("p", "count-line", element("b", "", model.available), element("span", "", "in depot"), element("span", "data-label", `${model.units.length} on record`)),
+      ...dutyControls(model),
       blockHeading(model.shown.length === model.units.length ? "Serials" : `Matching serials (${model.shown.length})`),
       compose("div", "pick-list", ...units.draw(model.shown, unitEntry)),
       unitEl

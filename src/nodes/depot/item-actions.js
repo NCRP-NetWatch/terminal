@@ -47,7 +47,8 @@ export function createItemActions({ groups, data, rpc, canManage, canRequest, ge
     const count = modelUnits(data.items, item.name).length;
     openChange(item, {
       submitLabel: "Save item",
-      note: count > 1 && data.control ? "Rank limits apply to the whole model. Choose all units to change the limit. This also applies your other edits to all units except their serials." : "Correct the item's details. Changes are recorded in the depot log.",
+      note: item.duty_weapon ? "Duty weapons are available to all agents. Unmark the model before setting a rank limit." :
+        count > 1 && data.control ? "Rank limits apply to the whole model. Choose all units to change the limit. This also applies your other edits to all units except their serials." : "Correct the item's details. Changes are recorded in the depot log.",
       reasonLabel: null,
       fields: [...itemFields(data, item), ...(count > 1 ? [{ name: "scope", label: "Apply to", type: "select", options: [{ value: "one", label: "This item only" }, { value: "all", label: `All ${count} on record, each keeping its serial` }] }] : [])],
       run: async (values) => {

@@ -1,6 +1,6 @@
 import { actionBar, blockHeading, compose, element, part, pick, sheetHead, slot } from "../../ui/dom.js";
 import { createPicker } from "../../ui/navigation.js";
-import { DAEMON_CATEGORY, groupModels, holderLabel, modelKey, orderCode, rankGroups, serialLabel, stockTone } from "../../rules/armory.js";
+import { DAEMON_CATEGORY, armoryGroups, groupModels, holderLabel, modelKey, orderCode, serialLabel, stockTone } from "../../rules/armory.js";
 import { createDaemonDetails } from "./daemons-section.js";
 import { createItemActions } from "./item-actions.js";
 import { pip, thumbnail } from "./item-fields.js";
@@ -24,7 +24,7 @@ export function createRacksSection(context) {
     draw(shown, emptyText) {
       part(rootEl, "add").textContent = section.getGroup() === DAEMON_CATEGORY.id ? "Add daemon" : "Add item";
       const racks = groupModels(getRows(), shown);
-      const groups = rankGroups(racks, context.data.ranks, (model) => model.units[0]);
+      const groups = armoryGroups(racks, data.ranks);
       models.drawList(listEl, { groups, entry: modelSlot, emptyText });
     },
     onAdd: () => section.getGroup() === DAEMON_CATEGORY.id ? daemonActions.openAdd("daemon") : actions.openAdd("item")

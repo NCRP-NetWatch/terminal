@@ -236,6 +236,29 @@ export const unitLabel = (item) => [serialLabel(item), ...item.orders.map(orderC
 
 export const rankLimitLabel = (ranks, limit) => limit === ranks.at(-1) ? limit : `${limit} and above`;
 
+// Weapon types are recorded in unit notes, sometimes prefixed with "Duty".
+const WEAPON_TYPES = [
+  /\bside[ -]?arm\b/i,
+  /\b(?:sub[ -]?machine[ -]?gun|smg)\b/i,
+  /\bshotgun\b/i,
+  /\blong[ -]?arm\b/i,
+  /\bprecision[ -]rifle\b/i,
+  /\bsniper\b/i
+];
+
+function weaponOrder(model) {
+  if (model.category !== "WEAPON") return WEAPON_TYPES.length + 1;
+  const index = WEAPON_TYPES.findIndex((type) => model.units.some((unit) => type.test(unit.notes ?? "")));
+  return index < 0 ? WEAPON_TYPES.length : index;
+}
+
+export function armoryGroups(models, ranks) {
+  const groups = rankGroups(models, ranks, (model) => model.units[0]);
+  // Stable sorting preserves alphabetical order within each type.
+  for (const group of groups) group.rows.sort((a, b) => weaponOrder(a) - weaponOrder(b));
+  return groups;
+}
+
 export function rankGroups(rows, ranks, itemOf = (row) => row, nameOf = (row) => row.name) {
   const duty = Symbol("Duty Weapons");
   const groups = Map.groupBy(rows, (row) => {

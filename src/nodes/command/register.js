@@ -28,7 +28,7 @@ const when = (value) => getWorldDateTimeLabel(value, "—");
 const timeInput = (name, label, value) => ({ name, label, type: "datetime-local", value: value ? toWorldInput(value) : "" });
 
 function standing(entry) {
-  if (entry.ended_at) return { label: "Ended", tone: "neutral", note: `Ended ${when(entry.ended_at)} by ${agentLabel(entry.ended_name)}` };
+  if (entry.ended_at) return { label: "Ended", tone: "neutral", note: `Ended ${when(entry.ended_at)}${entry.ended_name ? ` by ${entry.ended_name}` : ""}` };
   if (scheduled(entry)) return { label: "Scheduled", tone: "warning", note: `Takes effect ${getRelativeLabel(entry.effective_at)}` };
   if (!entry.in_effect) return { label: "Expired", tone: "warning", note: `Expired ${when(entry.ends_at)}` };
   return { label: "In effect", tone: "case", note: entry.ends_at ? `Ends ${getRelativeLabel(entry.ends_at)}` : "Until ended" };

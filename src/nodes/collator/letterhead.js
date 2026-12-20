@@ -183,7 +183,7 @@ function placeMarking(slot, spec) {
 }
 
 async function placeBadge(slot, letterhead) {
-  const badge = await loadBadge(letterhead.rank_key, letterhead.badge_nodes ?? letterhead.badge_node) ?? await loadBadge("gatehouse");
+  const badge = await loadBadge(letterhead.rank_key, letterhead.badge_nodes) ?? await loadBadge("gatehouse");
   const badgeEl = parseSvg(renderBadgeSvg(badge.svgText, { "[AGENT NAME]": letterhead.agent_name }));
   BOX.forEach((name) => badgeEl.setAttribute(name, slot.getAttribute(name)));
   slot.replaceWith(badgeEl);

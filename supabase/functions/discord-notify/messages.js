@@ -103,13 +103,15 @@ function depotEmbeds(rows, at) {
   ];
 }
 
-const isPublic = (doc) => Boolean(doc) && !(doc.classification ?? doc.required_capability);
+const isPublic = (doc) => doc?.classification === null;
 const DOCUMENT_EVENTS = { published: "PUBLISHED", updated: "UPDATED", withdrew: "WITHDRAWN" };
 
 function documentEmbed(row) {
   const [before, after] = { insert: [null, row], update: [row._old, row], delete: [row, null] }[row._op];
+  if (!isPublic(before) && !isPublic(after)) return [];
   const verb = isPublic(before) ? (isPublic(after) ? "updated" : "withdrew") : "published";
-  return embed(`ACADEMY // DOCUMENT ${DOCUMENT_EVENTS[verb]}`, `${actor(row)} ${verb} ${bold(row.title)}.`, after?.description ? { fields: [field("Summary", text(after.description, 300))] } : {});
+  const visible = isPublic(after) ? after : before;
+  return [embed(`ACADEMY // DOCUMENT ${DOCUMENT_EVENTS[verb]}`, `${actor(row)} ${verb} ${bold(visible.title)}.`, isPublic(after) && after.description ? { fields: [field("Summary", text(after.description, 300))] } : {})];
 }
 
 const memoEmbed = (row, at) => embed(row.kind === "TIP" ? "CALLBOX // NCPD TIP" : "CALLBOX // MEMORANDUM", `${actor(row)} filed ${bold(`${memoCode(row.id)} ${row.subject}`, 160)}${stamp(at)}.`, { fields: [field("Distribution", text(row.marking, 100)), field("Status", text(row.status_label, 80))] });
@@ -119,7 +121,7 @@ const CHANNELS = {
   access: (rows) => rows.map(accessEmbed),
   budget: budgetEmbeds,
   depot: depotEmbeds,
-  schoolhouse: (rows) => rows.map(documentEmbed),
+  schoolhouse: (rows) => rows.flatMap(documentEmbed),
   callbox: (rows, at) => rows.map((row) => memoEmbed(row, at))
 };
 

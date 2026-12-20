@@ -88,7 +88,7 @@ export function createDocumentsSection({ rootEl, dialog, feed, rpc, canManage, g
     else showCatalog();
   }
 
-  const save = (doc, { title, description, classification = doc?.classification, body, font, size, agreement }, letter = false) => change("schoolhouse_document_save", { p_id: doc?.id ?? null, p_title: title, p_description: description ?? doc?.description ?? null, p_body: body, p_required_capability: classification ?? null, p_seen: doc?.updated_at ?? null, p_letter: letter, p_font: font ?? null, p_size: size ? Number(size) : null, p_agreement: agreement ? Number(agreement) : null });
+  const save = (doc, { title, description, classification = doc?.classification, body, font, size, agreement }, letter = false) => change("schoolhouse_document_save", { p_id: doc?.id ?? null, p_title: title, p_description: description ?? doc?.description ?? null, p_body: body, p_classification: classification ?? null, p_seen: doc?.updated_at ?? null, p_letter: letter, p_font: font ?? null, p_size: size ? Number(size) : null, p_agreement: agreement ? Number(agreement) : null });
 
   const openForm = dialog.formIn(kicker);
 

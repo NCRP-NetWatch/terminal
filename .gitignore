@@ -2,6 +2,6 @@ supabase/migrations
 supabase/review
 supabase/rollback
 supabase/tests
-node_modules/
+scripts/tests
 tools/
 sop/

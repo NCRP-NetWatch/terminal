@@ -587,6 +587,31 @@
         </section>
       </section>
 
+      <section data-section="classifications" data-list-editor hidden aria-labelledby="classificationsTitle">
+        <div class="section-head">
+          <div class="section-head-title">
+            <h2 id="classificationsTitle" class="node-title">CLASSIFICATIONS</h2>
+            <p class="intro" data-text="command.classifications"></p>
+          </div>
+          <dl class="stat-strip" data-part="stats" aria-live="polite"></dl>
+        </div>
+        <div class="table-wrap">
+          <table aria-label="Classifications">
+            <thead><tr><th scope="col">Marking</th><th scope="col">Who may read it</th><th scope="col">Offered for</th><th scope="col">In use</th></tr></thead>
+            <tbody data-part="catalog"></tbody>
+          </table>
+        </div>
+        <div class="form-actions"><button class="button-primary" data-part="add" type="button">Add classification</button></div>
+        <section class="log-block" aria-labelledby="classifiedTitle">
+          <h3 id="classifiedTitle" class="block-heading">RECORD TYPES</h3>
+          <div class="table-wrap">
+            <table aria-label="Record types">
+              <thead><tr><th scope="col">Record type</th><th scope="col">Default classification</th><th scope="col">Classification</th></tr></thead>
+              <tbody data-part="types"></tbody>
+            </table>
+          </div>
+        </section>
+      </section>
       <section data-section="datafort" hidden aria-labelledby="datafortTitle">
         <div class="section-head">
           <div class="section-head-title">
@@ -627,7 +652,6 @@
         </section>
         <section data-section="correspondence" hidden aria-labelledby="externalLettersTitle">
           <div class="section-head"><div class="section-head-title"><h2 id="externalLettersTitle" class="node-title">EXTERNAL CORRESPONDENCE</h2></div></div>
-          <div data-part="documents"></div>
         </section>
         <section data-section="agreements" hidden aria-labelledby="agreementsTitle">
           <div class="section-head">
@@ -766,31 +790,6 @@
             <p class="intro" data-text="collator.correspondence"></p>
           </div>
           <div data-part="documents"></div>
-        </section>
-        <section data-section="classifications" hidden aria-labelledby="classificationsTitle">
-          <div class="section-head">
-            <div class="section-head-title">
-              <h2 id="classificationsTitle" class="node-title">CLASSIFICATIONS</h2>
-              <p class="intro" data-text="collator.classifications"></p>
-            </div>
-            <dl class="stat-strip" data-part="stats" aria-live="polite"></dl>
-          </div>
-          <div class="table-wrap">
-            <table aria-label="Classifications">
-              <thead><tr><th scope="col">Marking</th><th scope="col">Who may read it</th><th scope="col">Offered for</th><th scope="col">In use</th></tr></thead>
-              <tbody data-part="catalog"></tbody>
-            </table>
-          </div>
-          <div class="form-actions"><button class="button-primary" data-part="add" type="button">Add classification</button></div>
-          <section class="log-block" aria-labelledby="classifiedTitle">
-            <h3 id="classifiedTitle" class="block-heading">RECORD TYPES</h3>
-            <div class="table-wrap">
-              <table aria-label="Record types">
-                <thead><tr><th scope="col">Record type</th><th scope="col">Default classification</th><th scope="col">Classification</th></tr></thead>
-                <tbody data-part="types"></tbody>
-              </table>
-            </div>
-          </section>
         </section>
         <section data-section="badges" hidden aria-labelledby="badgeCustomizerTitle">
           <div class="section-head">

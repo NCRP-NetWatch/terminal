@@ -45,9 +45,15 @@ export function createDocumentFeed(getSupabaseClient) {
   };
 }
 
-export const createCorrespondence = ({ can, affairs, ...context }) => createDocumentsSection({
-  ...context, letters: true, canManage: () => can("documents.manage"), agreements: affairs.options
-});
+export function createCorrespondence({ rootEl, can, affairs, ...context }) {
+  const section = createDocumentsSection({ ...context, rootEl, letters: true, place: "Correspondence",
+    canManage: () => can("documents.manage"), agreements: affairs.options, afterSave: affairs.load });
+  const tray = part(rootEl, "documents");
+  return { ...section, show(host) {
+    if (tray.parentElement !== host) host.append(tray);
+    section.show();
+  } };
+}
 
 export function createDocumentsSection({ afterSave, back, backLabel, rootEl, dialog, feed, rpc, canManage, getAccess, letters = false, place, places = [], agreements = () => [], listed = () => true }) {
   const contentEl = part(rootEl, "documents");
@@ -60,7 +66,8 @@ export function createDocumentsSection({ afterSave, back, backLabel, rootEl, dia
   const type = letters ? "letters" : "documents";
   const kicker = kickerOf(rootEl);
   const markOf = (doc) => combinedMark(getAccess(), doc.classification, doc.agreement_mark);
-  const indexButton = () => button("← DOCUMENT INDEX", showCatalog);
+  const indexButton = () => button(letters ? "← CORRESPONDENCE" : "← DOCUMENT INDEX", showCatalog);
+  const returnButton = (id) => back && id && button(backLabel(), () => back(id));
   const placesOf = (doc) => places.length && !doc.letterhead && (places.filter((option) => doc.places?.includes(option.value)).map((option) => option.label).join(", ") || "Unassigned");
   const ownLetterhead = ({ agentName, rank, rankKey, badgeNodes } = getAccess()) => ({ agent_name: agentName, rank, rank_key: rankKey, badge_nodes: badgeNodes });
   const canWrite = () => getAccess().can("letters.write");
@@ -69,7 +76,7 @@ export function createDocumentsSection({ afterSave, back, backLabel, rootEl, dia
     renderLetter({ letterhead, font, size, title, body, date: getWorldDateLabel(createdAt), reference: id ? recordCode("LTR", id) : "UNFILED", marking: markOf({ classification, agreement_mark }) });
 
   function closeDocument() {
-    classify(rootEl, null);
+    if (!letters) classify(rootEl, null);
     openId = undefined;
     composing = false;
   }
@@ -81,10 +88,30 @@ export function createDocumentsSection({ afterSave, back, backLabel, rootEl, dia
     return node;
   }
 
+  function draftList() {
+    if (!letters || !drafts.size) return;
+    const entries = [];
+    const visible = new Set(agreements().map((option) => option.value));
+    for (const [key, draft] of drafts) {
+      const doc = draft.id && documents.find((d) => d.id === draft.id && d.updated_at === draft.updated_at);
+      if (draft.id ? !doc || !canEdit(doc) : !canWrite()) continue;
+      if (draft.agreement_id && !visible.has(String(draft.agreement_id))) continue;
+      const title = draft.title || "Untitled letter";
+      const pick = button("", () => openComposer(doc, {}, key), "pick");
+      pick.append(compose("span", "pick-name", element("strong", "", title),
+        element("span", "data-label", [draft.id && recordCode("LTR", draft.id), draft.agreement_id && agreementCode(draft.agreement_id)].filter(Boolean).join(" · "))),
+        element("span", "pick-code", "Resume"));
+      entries.push(pick);
+    }
+    if (entries.length) return compose("div", "pick-list", groupHead({ label: "SESSION DRAFTS", count: plural(entries.length, "draft") }, "h3"), ...entries);
+  }
+
   function showCatalog() {
     closeDocument();
-    const actions = [letters ? canWrite() && button("Write a new letter", () => openComposer(), "button-primary") : canManage() && button("Add document", () => openEditor(), "button-primary")].filter(Boolean);
+    const actions = [letters ? canWrite() && button("Write a new letter", () => openComposer(null, {}, Symbol()), "button-primary") : canManage() && button("Add document", () => openEditor(), "button-primary")].filter(Boolean);
     const tools = actions.length ? [compose("div", "document-toolbar", ...actions)] : [];
+    const pending = draftList();
+    if (pending) tools.push(pending);
     if (!documents.length) return contentEl.replaceChildren(...tools, element("p", "panel intro", notice || `No ${letters ? "letters" : "documents"} recorded.`));
 
     const catalog = compose("div", "pick-list", groupHead({ label: letters ? "OUTBOUND TRAY" : "ARCHIVE INDEX", count: plural(documents.length, letters ? "letter" : "document") }, "h3"), ...documents.map(indexEntry));
@@ -123,13 +150,15 @@ export function createDocumentsSection({ afterSave, back, backLabel, rootEl, dia
     });
   }
 
-  function openComposer(doc, preset = {}) {
+  function openComposer(doc, preset = {}, draftKey) {
     closeDocument();
+    if (!doc && !canWrite()) return showCatalog();
     composing = true;
     openId = doc?.id;
-    const key = doc ? "letter-" + doc.id + "-" + doc.updated_at : preset.agreement_id ?? "new";
+    const key = draftKey ?? (doc ? "letter-" + doc.id + "-" + doc.updated_at : preset.agreement_id ?? Symbol());
     const start = { ...doc, ...doc?.letterhead, ...preset, ...drafts.get(key) };
     const options = agreements();
+    if (!doc && start.agreement_id && !options.some((option) => option.value === String(start.agreement_id))) return showCatalog();
     if (start.agreement_id && !options.some((option) => option.value === String(start.agreement_id))) {
       options.push({ value: String(start.agreement_id), label: agreementCode(start.agreement_id) + " (unavailable)", classification: start.agreement_mark });
     }
@@ -143,7 +172,7 @@ export function createDocumentsSection({ afterSave, back, backLabel, rootEl, dia
         ...(doc ? [] : [classificationField(getAccess(), type, start.classification)]),
         { name: "font", label: "Font", type: "select", value: start.font ?? LETTER_TEXT.font, options: asOptions([...letterFonts().keys()]) },
         { name: "size", label: "Text size", type: "number", min: LETTER_TEXT.min, max: LETTER_TEXT.max, step: 1, value: start.size ?? LETTER_TEXT.size },
-        ...(options.length ? [{ name: "agreement", label: "Agreement", type: "select", value: start.agreement_id ? String(start.agreement_id) : "", options: [NONE, ...options], wide: true }] : []),
+        ...(options.length ? [{ name: "agreement", label: "Agreement", type: "select", searchable: true, value: start.agreement_id ? String(start.agreement_id) : "", options: [NONE, ...options], wide: true }] : []),
         { name: "body", label: "Letter", type: "textarea", rows: 16, value: start.body ?? "", required: true, rich: true }
       ],
       onSubmit: async (values) => {
@@ -153,21 +182,22 @@ export function createDocumentsSection({ afterSave, back, backLabel, rootEl, dia
       }
     });
 
-    async function draw() {
+    form.querySelector(".form-submit").append(button("Discard draft", () => { drafts.delete(key); showCatalog(); }));
+    async function draw(event) {
       const id = ++drawId;
       const { title, body, classification, font, size } = form.elements;
       const values = { title: title.value, body: body.value, classification: classification ? classification.value || null : doc.classification, font: font.value, size: size.value };
       const agreement_id = Number(form.elements.agreement?.value) || null;
       values.agreement_mark = options.find((entry) => Number(entry.value) === agreement_id)?.classification;
-      drafts.set(key, { ...values, agreement_id });
+      if (event?.target.name) drafts.set(key, { ...values, agreement_id, id: doc?.id, updated_at: doc?.updated_at });
       const svgText = await letterOf({ ...doc, ...values });
       if (id === drawId) previewEl.innerHTML = svgText;
     }
 
-    form.addEventListener("input", () => draw().catch(console.error));
+    form.addEventListener("input", (event) => draw(event).catch(console.error));
     draw().catch((error) => { previewEl.textContent = `Could not draw the letterhead. ${error.message ?? "Try again."}`; });
     const editor = compose("section", "panel stack", element("h3", "block-heading", doc ? "EDIT LETTER" : "WRITE A NEW LETTER"), form);
-    contentEl.replaceChildren(compose("div", "document-toolbar", indexButton(), back && start.agreement_id && button(backLabel(), () => back(start.agreement_id))), compose("div", "split-layout badge-layout", previewEl, editor));
+    contentEl.replaceChildren(compose("div", "document-toolbar", indexButton(), returnButton(start.agreement_id)), compose("div", "split-layout badge-layout", previewEl, editor));
   }
 
   const openAssign = (doc) => openForm(doc.title, { submitLabel: "Save assignments", note: "Each place shows this one document. A place with no readable documents hides its DOCUMENTS tab.", fields: [{ name: "places", label: "Shown in", type: "checkboxes", value: doc.places ?? [], options: places }], run: (values) => change("document_assign", { p_id: doc.id, p_places: values.places, p_seen: doc.updated_at }, doc.id) });
@@ -186,9 +216,12 @@ export function createDocumentsSection({ afterSave, back, backLabel, rootEl, dia
     openId = doc.id;
     if (!doc.letterhead) classify(rootEl, markOf(doc));
     const toolbar = element("div", "document-toolbar");
-    const allowClass = canEdit(doc) || (doc.id !== SOP_ID && getAccess().can("documents.manage")) || (!doc.letterhead && doc.id !== SOP_ID && doc.places?.length === 1 && getAccess().can("classify." + doc.places[0]));
+    const access = getAccess();
+    const owner = doc.letterhead ? doc.agreement_id && "callbox" : doc.places?.length === 1 && doc.places[0];
+    const allowClass = doc.id !== SOP_ID && (canEdit(doc) || access.can("documents.manage") || (owner && access.can("classify." + owner)));
+    if (letters && markOf(doc)) toolbar.append(marking(markOf(doc)));
     if (allowClass) toolbar.append(button("Reclassify", () => openReclassify(doc)));
-    toolbar.append(indexButton(), ...(back && doc.agreement_id ? [button(backLabel(), () => back(doc.agreement_id))] : []), doc.letterhead ? letterDownload(doc) : markdownDownload(() => feed.source(doc, getAccess()), slugOf(doc.title) || "document"), ...(canEdit(doc) ? [button("Edit", () => openEditor(doc)), placesOf(doc) && button("Assign", () => openAssign(doc)), button("Remove", () => openRemove(doc))].filter(Boolean) : []), element("span", "data-label", updatedLabel(doc)));
+    toolbar.append(indexButton(), ...[returnButton(doc.agreement_id)].filter(Boolean), doc.letterhead ? letterDownload(doc) : markdownDownload(() => feed.source(doc, getAccess()), slugOf(doc.title) || "document"), ...(canEdit(doc) ? [button("Edit", () => openEditor(doc)), placesOf(doc) && button("Assign", () => openAssign(doc)), button("Remove", () => openRemove(doc))].filter(Boolean) : []), element("span", "data-label", updatedLabel(doc)));
 
     const article = doc.letterhead ? element("article", "document-letter") : documentPage(doc.body, doc.title);
     if (doc.letterhead) {
@@ -206,6 +239,7 @@ export function createDocumentsSection({ afterSave, back, backLabel, rootEl, dia
     if (!notice && JSON.stringify(own) === JSON.stringify(documents)) return;
     documents = own;
     notice = "";
+    for (const [key, draft] of drafts) if (draft.id && !own.some((row) => row.id === draft.id && row.updated_at === draft.updated_at)) drafts.delete(key);
     if (composing && (!openId || own.some((row) => row.id === openId))) return;
     if (composing) return showCatalog();
     const doc = documents.find((entry) => entry.id === openId);

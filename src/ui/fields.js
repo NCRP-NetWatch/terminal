@@ -106,7 +106,8 @@ export function createEntryTable({
           if (offset < 0) other.el.before(row.el);
           else other.el.after(row.el);
           updateCount();
-          row.inputs[fields[0].name].focus();
+          onChange?.(api.rows());
+          Object.values(row.inputs).find((input) => !input.hidden)?.focus();
           row.el.dispatchEvent(new Event("change", { bubbles: true }));
         };
         row.up = button("Up", () => move(-1));

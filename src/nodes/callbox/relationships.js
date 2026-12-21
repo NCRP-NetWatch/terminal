@@ -1,12 +1,10 @@
 import { agreementCode, relationships, reviewDue } from "../../rules/agreements.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
 import { compareText, plural, textMatcher } from "../../rules/format.js";
-import { paperCode } from "../../rules/paperwork.js";
-import { actionBar, blockHeading, codedPick, compose, countStrip, element, marking, part, readout, recordHead } from "../../ui/dom.js";
-import { timeline } from "../../ui/dialog.js";
+import { blockHeading, codedPick, compose, countStrip, element, marking, part, readout, recordHead } from "../../ui/dom.js";
 import { createPicker } from "../../ui/navigation.js";
 
-export function createRelationships({ rootEl, getData, getAccess, paperwork, agreements, openAgreement, openLetter, composeLetter }) {
+export function createRelationships({ rootEl, getData, getAccess, paperwork, agreements, openAgreement }) {
   const search = part(rootEl, "search");
   const add = part(rootEl, "add");
   const detail = part(rootEl, "detail");
@@ -15,25 +13,12 @@ export function createRelationships({ rootEl, getData, getAccess, paperwork, agr
   const mark = (row) => marking(getAccess().classification(row.classification));
   add.addEventListener("click", () => agreements.file());
 
-  function entry({ row, at, note, letter, report }) {
-    const title = letter?.title ?? report?.title ?? getData().codes.of("agreement_log", note.kind).label;
-    const meta = [agreementCode(row.id), letter && "Letter", report && paperCode(report.id), note?.details?.with].filter(Boolean).join(" · ");
-    return { title, addedAt: at, meta, text: note?.text, author: note?.author ?? report?.author.name,
-      visual: report ? paperwork.marked(report.classification, report.parent_mark) : mark(row), openLabel: "Open " + title,
-      onOpen: () => letter ? openLetter(letter.id) : report ? paperwork.read(report) : openAgreement(row.id) };
-  }
-
   function agreement(row) {
-    const access = getAccess();
     const due = reviewDue(row);
     const pick = codedPick({ title: row.title, code: agreementCode(row.id), tone: due ? "warning" : undefined,
       detail: [standing(row), row.lead_name || "No liaison", row.contact, row.review_on && (due ? "Review due " : "Review ") + getWorldDateLabel(row.review_on)].filter(Boolean).join(" · ") });
     pick.addEventListener("click", () => openAgreement(row.id));
-    const actions = [];
-    if (access.can("affairs.manage")) actions.push(["Log contact", () => agreements.contact(row)], [row.lead ? "Edit agreement" : "Assign liaison", () => agreements.edit(row)]);
-    if (access.can("letters.write")) actions.push(["Write letter", () => composeLetter(row.id)]);
-    return compose("section", "stack party-agreement", mark(row), pick, ...actionBar(actions),
-      paperwork.contextBar("agreement", row.id, agreementCode(row.id) + " · " + row.party, { parentMark: row.classification, actionsOnly: true }));
+    return compose("section", "stack party-agreement", mark(row), pick, ...agreements.actions(row));
   }
 
   function show(party) {
@@ -50,7 +35,7 @@ export function createRelationships({ rootEl, getData, getAccess, paperwork, agr
         { term: "NetWatch liaisons", description: party.leads.join(" · ") || "Unassigned" }]),
       compose("div", "party-columns",
         compose("div", "stack", blockHeading("AGREEMENTS", link), ...party.rows.map(agreement)),
-        compose("div", "stack", blockHeading("ACTIVITY"), timeline(party.events.map(entry), "No contacts, letters or reports on file."))));
+        compose("div", "stack", blockHeading("ACTIVITY"), agreements.history(party.events, openAgreement))));
   }
 
   function render() {

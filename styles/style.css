@@ -902,7 +902,7 @@ button.tag[aria-pressed="true"] { --edge: var(--tone, var(--blue-hi)); backgroun
 .paper-composer :is(.ql-editor, textarea), .document-page { background-color: var(--field-fill); }
 #paperDialog:has(.paper-composer, .template-editor, .paper-record) { width: min(1380px, calc(100vw - 2 * var(--dialog-gutter))); }
 .template-editor td:has(input, select, textarea) { min-width: 170px; vertical-align: top; }
-.template-editor td > :is(input, select, textarea) { width: 100%; margin-block: var(--sp-0); }
+.template-editor td > :is(input, select, textarea) { width: 100%; max-width: 100%; margin-block: var(--sp-0); }
 @media (max-width: 940px) {
   .paper-composer, .paper-library { grid-template-columns: minmax(0, 1fr); }
   .paper-preview { position: static; max-height: none; }

@@ -4,7 +4,7 @@ import { setOptions } from "../../ui/fields.js";
 import { showField } from "../../ui/forms.js";
 import { historyBlock } from "../../ui/dialog.js";
 import { classificationField } from "../../ui/classification.js";
-import { documentBlock, documentSheet } from "../../ui/markdown.js";
+import { documentBlock, documentSheet, markdownDownload } from "../../ui/markdown.js";
 import { rail } from "../../ui/rails.js";
 import { createPicker, focusPressed } from "../../ui/navigation.js";
 import { writer } from "../../db.js";
@@ -107,6 +107,10 @@ export function createRegister({ rootEl, dialog, rpc, can, text, getAccess, open
         if (!previousKind && preset?.subject) form.elements.subject.value = preset.subject;
         previousKind = kind;
       }
+      if (preset) {
+        showField(form, "kind", false);
+        showField(form, "subject", false);
+      }
       office.required = officeKind(kind);
       const eligible = offices.filter((post) => post.filing_kinds.includes(kind));
       for (const option of office.options) option.disabled = Boolean(option.value && option.value !== historicalOffice && !eligible.some((post) => post.key === option.value));
@@ -159,6 +163,18 @@ export function createRegister({ rootEl, dialog, rpc, can, text, getAccess, open
       readout([{ term: "Was", description: original.title ?? "—" }, { term: "Authority", description: original.authority ?? "—" }, { term: "Corrected by", description: agentLabel(note.author) }, { term: "Reason", description: note.text }], "readout readout-stack"));
   };
 
+  async function appointmentNotice(entry) {
+    const { entries } = await rpc("command_register");
+    const current = entries.find((row) => row.id === entry.id && row.updated_at === entry.updated_at);
+    if (!current) throw new Error("Reopen the appointment to check its current status and access.");
+    const mark = getAccess().classification(current.classification);
+    if (current.classification && !mark) throw new Error("Refresh to load the current classification.");
+    return [mark?.marking, "# Notice of appointment", entryCode(current) + " · " + current.title,
+      current.subject_name + " · Effective " + when(current.effective_at), current.body,
+      "Authority — " + current.authority, "Filed by " + agentLabel(current.filer_name) + " · " + when(current.created_at),
+      standing(current).label + " · " + standing(current).note].filter(Boolean).join("\n\n");
+  }
+
   function renderEntry(entry) {
     detailEl.hidden = !entry;
     if (!entry) return;
@@ -170,6 +186,7 @@ export function createRegister({ rootEl, dialog, rpc, can, text, getAccess, open
     detailEl.replaceChildren(
       recordHead({ icon: "command", kicker: `NETWATCH // COMMAND // ${type.label.toUpperCase()}`, title: entry.title, code: entryCode(entry), meta: [`Effective ${when(entry.effective_at)}`, entry.ended_at ? state.note : entry.ends_at && `Ends ${when(entry.ends_at)}`].filter(Boolean).join(" · "), mark: state }),
       ...actionBar(entry.can_edit && can("register.write") ? [...(!data.filing_kinds.includes(entry.kind) || !entry.can_correct ? [] : [["Correct", () => openCorrect(entry)]]), ["End", () => openEnd(entry)]] : []),
+      ...(entry.kind === "APPOINTMENT" ? [markdownDownload(() => appointmentNotice(entry), entryCode(entry))] : []),
       ...(entry.kind === RELEASE && entry.case_id ? [toned(compose("div", "callout", element("span", "data-label", `NCPD release · ${entry.case_code} · ${state.label}`), element("p", "", text("command.register.release"))), entry.in_effect ? "danger" : "neutral")] : []),
       documentSheet(
         rail("register-record", "register record", "stack case-rail",
@@ -218,7 +235,7 @@ export function createRegister({ rootEl, dialog, rpc, can, text, getAccess, open
       render();
     },
     appointment: (person) => data.filing_kinds.includes("APPOINTMENT") && data.agents.some((p) => p.user_id === person.user_id && !p.ncpd && p.user_id !== getAccess().userId)
-      && ["File appointment", () => openForm("Appointment", { submitLabel: "File entry", ...entryForm(null, { kind: "APPOINTMENT", subject: person.user_id }) })],
+      && ["File appointment", () => openForm("Appoint " + person.agent_name, { note: "Choose an office and record your decision. Filing alone leaves the current officeholder in place.", submitLabel: "File entry", ...entryForm(null, { kind: "APPOINTMENT", subject: person.user_id }) })],
     load,
     render,
     focus: () => focusPressed(listEl),

@@ -1,7 +1,7 @@
 import { writer } from "../db.js";
 import { getWorldDateTimeLabel } from "../rules/dates.js";
 import { asOptions, NONE, personOptions, toOptions } from "../rules/format.js";
-import { answersFor, choicesFor, initialAnswer, paperCode, paperText, workflows } from "../rules/paperwork.js";
+import { answersFor, choicesFor, initialAnswer, paperCode, paperText, workflowOf } from "../rules/paperwork.js";
 import { editTemplate } from "../nodes/collator/form-editor.js";
 import { classificationField, combinedMark, reclassifyForm } from "./classification.js";
 import { actionBar, blockHeading, button, codedPick, compose, element, marking, orEmpty, part, statusLine } from "./dom.js";
@@ -13,8 +13,8 @@ const EMPTY = { templates: [], records: [], people: [], cases: [] };
 const content = (node) => ({ type: "content", content: node });
 const index = (rows, draw, empty) => compose("div", "pick-list", ...orEmpty(rows.map(draw), empty));
 const recordLabel = (row) => [paperCode(row.id), row.context, getWorldDateTimeLabel(row.created_at)].filter(Boolean).join(" · ");
-const restricted = (flow) => ["intake", "review", "decision"].includes(flow);
-const contextName = (flow) => workflows.find(({ value }) => value === flow)?.label;
+const restricted = (flow) => workflowOf(flow)?.internal;
+const contextName = (flow) => workflowOf(flow)?.label;
 const fieldOf = (field, draft) => ({
   name: "answer_" + field.key, label: field.label + (field.required === "yes" ? "" : " (optional)"), required: field.required === "yes",
   type: ({ narrative: "textarea", choice: "select" })[field.type] ?? field.type,
@@ -77,9 +77,9 @@ export function createPaperwork({ dialog, rpc, getAccess }) {
     const ia = restricted(template.workflow);
     const subject = template.workflow === "intake" && !ctx.subject;
     const fields = [
-      ...(ctx.traces ? [{ name: "trace", label: "Trace", type: "select", required: true, wide: true, value: draft.trace, options: ctx.traces }] : []),
-      ...(subject ? [{ name: "subject", label: "Member concerned", type: "select", value: draft.subject, required: true, options: [{ value: "", label: "Choose a member" }, ...personOptions(data.people)] }] : []),
-      ...(template.workflow === "intake" && !ctx.case ? [{ name: "related", label: "Supporting case (optional)", type: "select", value: draft.related, options: [NONE, ...toOptions(data.cases, (row) => row.code + " · " + row.title)] }] : []),
+      ...(ctx.traces ? [{ name: "trace", label: "Trace", type: "select", searchable: true, required: true, wide: true, value: draft.trace, options: ctx.traces }] : []),
+      ...(subject ? [{ name: "subject", label: "Member concerned", type: "select", searchable: true, value: draft.subject, required: true, options: [{ value: "", label: "Choose a member" }, ...personOptions(data.people)] }] : []),
+      ...(template.workflow === "intake" && !ctx.case ? [{ name: "related", label: "Supporting case (optional)", type: "select", searchable: true, value: draft.related, options: [NONE, ...toOptions(data.cases, (row) => row.code + " · " + row.title)] }] : []),
       ...template.fields.map((field) => fieldOf(field, draft.answers ?? {})),
       ...(!ia && (sample || template.can_classify) ? [classificationField(access, "papers", draft.classification ?? template.classification)] : [])
     ];
@@ -110,15 +110,15 @@ export function createPaperwork({ dialog, rpc, getAccess }) {
       const values = Object.fromEntries(fields.map(({ name }) => [name, form.elements[name].value]));
       const answers = answersFor(template.fields, values);
       for (const field of template.fields) if (field.when) showField(form, "answer_" + field.key, Object.hasOwn(answers, field.key));
-      if (event && !sample) drafts.set(key, { ...values, answers });
+      if (event?.target.name && !sample) drafts.set(key, { ...values, answers });
       const author = { rank: access.rank, name: access.agentName, node: access.homeNode, subnode: access.subnodeAssignment };
       const person = data.people.find((p) => p.user_id === values.subject);
       const related = data.cases.find((c) => c.id === Number(values.related));
       const marking = markings(values.classification ?? template.classification, ctx.parentMark, related?.classification);
-      const context = [ctx.label, person?.agent_name, related?.code].filter(Boolean).join(" · ");
+      const context = [ctx.label, person && [person.rank, person.agent_name].filter(Boolean).join(" "), related && related.code + " · " + related.title].filter(Boolean).join(" · ");
       const source = paperText({ template, answers, author, context, created_at: new Date(), trace_at: values.trace, marking });
-      const required = template.fields.filter((field) => field.required === "yes" && Object.hasOwn(answers, field.key));
-      const missing = required.filter((field) => !answers[field.key]);
+      const required = fields.filter((field) => field.required && !form.elements[field.name].disabled);
+      const missing = required.filter((field) => !values[field.name].trim());
       progress.textContent = missing.length ? `${required.length - missing.length} / ${required.length} required · Next — ${missing[0].label}` : "Required answers complete";
       preview.replaceChildren(compose("div", "paper-preview-head", blockHeading("DOCUMENT PREVIEW"), progress), documentPage(source, template.title));
     };
@@ -148,6 +148,7 @@ export function createPaperwork({ dialog, rpc, getAccess }) {
     } });
   }
 
+  const formActions = (flow, ctx = {}) => allowed(flow).map((t) => [draftLabel(t, ctx), () => start(t, ctx)]);
   const links = new Map();
   const sourceOf = (row) => links.get(row.workflow)?.source?.(row);
   const bodyOf = (copy) => paperText({ ...copy, marking: markings(copy.classification, copy.parent_mark) });
@@ -196,12 +197,11 @@ export function createPaperwork({ dialog, rpc, getAccess }) {
     const el = element("div", "paper-actions");
     const ctx = { id, label, ...options, [flow === "personnel" ? "subject" : flow]: id };
     const draw = () => {
-      const forms = options.readOnly ? [] : allowed(flow);
-      const actions = forms.map((t) => [draftLabel(t, ctx), () => start(t, ctx)]);
+      const actions = options.readOnly ? [] : formActions(flow, ctx);
       if (flow === "personnel" || flow === "case") {
-        for (const t of allowed("intake")) actions.push([draftLabel(t, ctx), () => start(t, ctx)]);
+        actions.push(...formActions("intake", ctx));
       }
-      const records = data.records.filter((r) => r.workflow === flow && String(r.origin) === String(id));
+      const records = data.records.filter((r) => r.workflow === flow && r[workflowOf(flow).link] === id);
       if (records.length && !options.actionsOnly) {
         actions.push([`Documents (${records.length})`, () => dialog.open({ kicker: label, title: "Filed documents", blocks: [content(index(records, recordPick, ""))] })]);
       }
@@ -226,7 +226,11 @@ export function createPaperwork({ dialog, rpc, getAccess }) {
     const mine = Object.assign(element("input"), { type: "checkbox" });
     const workspace = element("select", "field-compact");
     workspace.setAttribute("aria-label", "Filter by workspace");
-    const filter = compose("div", "filter-bar", search, library && workspace, compose("label", "", mine, " My filings"));
+    const availability = element("select", "field-compact");
+    availability.setAttribute("aria-label", "Filter templates by availability");
+    setOptions(availability, [{ value: "enabled", label: "Enabled forms" }, { value: "disabled", label: "Disabled forms" }, { value: "archived", label: "Archived forms" }, { value: "", label: "All forms" }]);
+    availability.value = "enabled";
+    const filter = compose("div", "filter-bar", search, library && workspace, library && availability, compose("label", "", mine, " My filings"));
     const create = button("Create form", () => edit(), "button-primary");
     const draw = () => {
       const admin = library && getAccess().can("documents.manage");
@@ -237,7 +241,8 @@ export function createPaperwork({ dialog, rpc, getAccess }) {
       const matches = (row) => (!workspace.value || workspace.value === row.node) &&
         [row.title, row.context, row.node, row.author?.name, contextName(row.workflow), row.author && paperCode(row.id),
           markings(row.classification, row.parent_mark)].filter(Boolean).join(" ").toLowerCase().includes(search.value.trim().toLowerCase());
-      const forms = data.templates.filter((t) => (library || (t.node === node && t.workflow === "general" && t.can_use)) && matches(t));
+      availability.hidden = !admin;
+      const forms = data.templates.filter((t) => (!admin || !availability.value || t.state === availability.value) && (library || (t.node === node && t.workflow === "general" && t.can_use)) && matches(t));
       const records = data.records.filter((r) => !restricted(r.workflow) && (!mine.checked || r.is_mine) && (library || (r.node === node && r.workflow === "general")) && matches(r));
       const list = index(forms, (t) => {
         const detail = t.workflow === "general" ? t.node.toUpperCase() : contextName(t.workflow);
@@ -255,7 +260,7 @@ export function createPaperwork({ dialog, rpc, getAccess }) {
     };
     filter.addEventListener("input", draw);
     listeners.add(draw);
-    return { show: draw, reset() { search.value = ""; mine.checked = false; workspace.value = ""; catalog.replaceChildren(); } };
+    return { show: draw, reset() { search.value = ""; mine.checked = false; workspace.value = ""; availability.value = "enabled"; catalog.replaceChildren(); } };
   }
 
   function placement(root) {
@@ -269,7 +274,7 @@ export function createPaperwork({ dialog, rpc, getAccess }) {
       placed: () => allowed("general").some((t) => t.node === node) || data.records.some((r) => r.workflow === "general" && r.node === node) };
   }
 
-  return { load, placement, mount, contextBar, overview, marked, allowed, start, read, display, recordPick, draftLabel,
+  return { load, placement, mount, contextBar, overview, marked, formActions, read, display,
     connect: (flow, options) => links.set(flow, options), listen: (draw) => listeners.add(draw),
     records: () => data.records, notice: () => notice,
     reset() { generation++; contexts.clear(); drafts.clear(); data = EMPTY; notice = "Loading forms…"; dialog.close(); redraw(); } };

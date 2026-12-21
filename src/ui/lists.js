@@ -154,7 +154,7 @@ export function createLists({ dialog, rpc, getAccess, reload }) {
     for (const old of document.querySelectorAll("[data-lists]")) old.remove();
     for (const key of new Set(getAccess().lists.flatMap((list) => list.sections))) {
       const heading = sectionEl(key)?.querySelector(":scope > .section-head > .section-head-title > h2");
-      if (!heading) continue;
+      if (!heading || heading.closest("[data-list-editor]")) continue;
       const node = button("", () => void open(key), "lists-button");
       Object.assign(node.dataset, { lists: key, icon: "maintenance" });
       node.title = `Lists used in ${heading.textContent}`;

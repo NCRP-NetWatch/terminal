@@ -38,7 +38,7 @@ export function createAffairs({ documents, paperwork, getAccess, sections, openA
     if (record) intel.openTarget(record);
   }
   const agreements = createAgreements({ paperwork, getAccess, rootEl: sections.agreements, dialog, can, text, write, getData: () => data, openLetter, composeLetter, openGroup, openTarget });
-  const relationships = createRelationships({ rootEl: sections.relationships, getData: () => data, getAccess, paperwork, agreements, openAgreement, openLetter, composeLetter });
+  const relationships = createRelationships({ rootEl: sections.relationships, getData: () => data, getAccess, paperwork, agreements, openAgreement });
   const agreementNote = (row) => ({ title: agreementTitle(row), text: row.purpose ?? "", meta: data.codes.label("agreement_status", row.status), onOpen: () => { dialog.close(); open("callbox", "agreements"); agreements.reveal(row.id); }, openLabel: `Open ${agreementCode(row.id)}` });
   const visible = (keep) => can("affairs.view") ? data.agreements.filter(keep) : [];
   const groupBlock = (group) => {

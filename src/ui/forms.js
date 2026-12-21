@@ -19,7 +19,7 @@ function renderRows(field) {
   const countEl = element("span", "data-label");
   const group = compose("fieldset", "field field-wide", element("legend", "", field.label), tableWrap([...field.columns.map(({ label }) => label), ""], bodyEl), compose("div", "form-actions", countEl, addButton));
   group.dataset.rows = field.name;
-  group.entries = createEntryTable({ bodyEl, columns: field.columns, addButton, countEl, maxRows: field.maxRows ?? 20, initialRows: field.initialRows ?? 1, removable: true, reorder: field.reorder });
+  group.entries = createEntryTable({ bodyEl, columns: field.columns, addButton, countEl, maxRows: field.maxRows ?? 20, initialRows: field.initialRows ?? 1, removable: true, reorder: field.reorder, onChange: field.onRowsChange });
   group.entries.reset(field.value);
   return group;
 }
@@ -43,6 +43,15 @@ function renderField(field) {
     return group;
   }
   const wide = field.wide ?? field.type === "textarea";
+  if (field.searchable && field.options.length > 10) {
+    const select = createControl({ ...field, required: false }, { label: field.label });
+    const filter = createControl({ name: "", type: "search", placeholder: "Filter choices…" }, { label: "Filter " + field.label });
+    filter.addEventListener("input", () => {
+      const query = filter.value.trim().toLowerCase();
+      for (const option of select.options) option.hidden = Boolean(option.value && !option.selected && !option.text.toLowerCase().includes(query));
+    });
+    return compose("div", "field" + (wide ? " field-wide" : ""), element("span", "", field.label), filter, select);
+  }
   const label = element("label", `field${wide ? " field-wide" : ""}`, field.label);
   label.append(createControl({ ...field, required: false, className: wide ? undefined : "field-compact" }));
   return label;
@@ -123,7 +132,7 @@ export function renderForm(block) {
     const values = readFormValues(form, block.fields);
     const missing = block.fields.find((field) => field.required && !form.elements[field.name]?.disabled && !(Array.isArray(values[field.name]) ? values[field.name].length : values[field.name]));
     if (missing) return say(`${missing.label} is required.`);
-    const long = block.fields.find((field) => field.maxLength && typeof values[field.name] === "string" && values[field.name].length > field.maxLength);
+    const long = block.fields.find((field) => field.maxLength && !form.elements[field.name]?.disabled && typeof values[field.name] === "string" && values[field.name].length > field.maxLength);
     if (long) return say(`${long.label} is over ${formatCount(long.maxLength)} characters.`);
     const saved = await attempt([submit], say, "Saving…", "Not saved.", () => block.onSubmit(values, form));
     if (!saved) return;

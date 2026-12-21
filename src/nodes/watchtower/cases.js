@@ -1,4 +1,4 @@
-import { reclassifyForm } from "../../ui/classification.js";
+import { classificationField, reclassifyForm } from "../../ui/classification.js";
 import { actionBar, blockHeading as heading, button, card, cell, codedPick, compose, countStrip, element, fillRows, gauge, itemVisual, kickerOf, linkButton, listOr, marking, part, readout, sheetHead, tableWrap, tag, timeTag, toned, writeTo } from "../../ui/dom.js";
 import { createPicker, focusPressed } from "../../ui/navigation.js";
 import { editTabs, historyBlock, notesList } from "../../ui/dialog.js";
@@ -95,7 +95,7 @@ export function createCases({ paperwork, rootEl, dialog, getSupabaseClient, can,
 
   const caseForm = (item, tip) => ({
     submitLabel: item ? "Save case" : "Open case",
-    note: item ? "Every change is logged to the case. The case document is edited from the case itself." : text("watchtower.cases.open"),
+    note: item ? "The case history records each change. Edit the case document from the case file." : tip ? "This case will inherit the tip’s classification and link to the original report." : text("watchtower.cases.open"),
     fields: [
       { name: "title", label: "Title", maxLength: 120, required: true, wide: true, value: item?.title ?? tip?.subject ?? "" },
       { name: "grounds", label: "Grounds (SOP D.2)", type: "checkboxes", options: options("case_ground", item?.grounds), value: item?.grounds ?? [], required: true },
@@ -103,35 +103,23 @@ export function createCases({ paperwork, rootEl, dialog, getSupabaseClient, can,
       { name: "due", label: "Deadline", type: "date", value: toWorldDateInput(item?.due_on) },
       { name: "budget", label: "Budget (€$)", type: "number", min: 1, step: 0.01, value: item?.budget ?? "" },
       { name: "team", label: "Case team", type: "checkboxes", options: memberOptions(false), value: ids(item?.agents ?? []) },
-      ...(can("callbox.manage") ? [{ name: "ncpd", label: "NCPD team", type: "checkboxes", options: memberOptions(true), value: ids(item?.ncpd ?? []) }] : []),
+      ...(item && can("callbox.manage") ? [{ name: "ncpd", label: "NCPD team", type: "checkboxes", options: memberOptions(true), value: ids(item?.ncpd ?? []) }] : []),
+      ...(!item && !tip && can("classify.watchtower") ? [classificationField(getAccess(), "cases")] : []),
       ...(item ? [] : [documentField("summary", "Source report and case document", { required: true, value: tip?.body ?? "" })])
     ],
-    run: async (values) => {
-      let id;
-      const saved = await write("watchtower_case_save", {
+    run: (values) => write("watchtower_case_save", {
+        ...(tip && { p_memo: tip.id }),
         p_id: item?.id ?? null,
         p_title: values.title,
         p_grounds: values.grounds,
+        ...(values.classification !== undefined && { p_classification: values.classification }),
         p_summary: item ? null : values.summary,
         p_due: fromWorldDateInput(values.due),
         p_budget: values.budget ? Number(values.budget) : null,
         p_lead: values.lead || null,
         p_team: [...values.team, ...(values.ncpd ?? ids(item?.ncpd ?? []))],
         p_seen: item?.updated_at ?? null
-      }, (result) => {
-        id = result;
-        picker.select(caseCode(result));
-      });
-      if (!tip) return saved;
-      const checkLink = `${caseCode(id)} was created. Refresh and check its linked memos before linking ${memoCode(tip.id)}.`;
-      if (saved) return checkLink;
-      try {
-        return await write("watchtower_case_memo", { p_case: id, p_memo: tip.id });
-      } catch (error) {
-        console.error(error);
-        return checkLink;
-      }
-    }
+      }, (id) => picker.select(caseCode(id)))
   });
 
   const openCaseForm = (item, tip) => openForm(item?.code ?? "Open case", item ? "Edit case" : tip ? `Open case from ${memoCode(tip.id)}` : "Open case", caseForm(item, tip));

@@ -8,11 +8,13 @@ import { createBudgetView } from "./budget-view.js";
 import { DATAFORT_READERS, createDatafort } from "./datafort.js";
 import { createPersonnelRoster } from "./personnel-roster.js";
 import { createOversight } from "./oversight.js";
+import { createClassifications } from "./classifications.js";
 import { createRegister } from "./register.js";
 import { createPurchaseForm } from "./purchase-form.js";
 import { createPurchaseRequests } from "./purchase-requests.js";
 import { createAffairs } from "../callbox/affairs.js";
 import { createCallbox } from "../callbox/index.js";
+import { createCorrespondence } from "../collator/documents.js";
 import { createCollator } from "../collator/index.js";
 
 const SECTIONS = [
@@ -20,6 +22,7 @@ const SECTIONS = [
   { id: "personnel", icon: "personnel", label: "PERSONNEL ROSTER", capability: "personnel.view" },
   { id: "register", icon: "documents", label: "REGISTER", capability: "register.view" },
   { id: "budget", icon: "budget-ledger", label: "BUDGET", capability: ["budget.view", "budget.request", "budget.manage"] },
+  { id: "classifications", icon: "maintenance", label: "CLASSIFICATIONS", capability: "classifications.manage" },
   { id: "datafort", icon: "depot-log", label: "DATAFORT LOGS", capability: DATAFORT_READERS }
 ];
 const BUDGET_READERS = SECTIONS.find((section) => section.id === "budget").capability;
@@ -41,7 +44,12 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
   const getFunds = () => can("budget.view") ? budgetSummary.rows.filter((row) => row.status !== "NO INITIAL DEPOSIT") : fundDirectory;
   const getAgentName = (userId) => agentNames.get(userId) || (userId === getAccess().userId ? getAccess().agentName : undefined);
   const affairs = createAffairs({ documents, paperwork, getAccess, sections: sectionsOf(sections.callbox), openAgreement: (id) => callbox.revealAgreement(id), dialog, rpc, can, text, peer, ensure, open, openLetter: (id) => callbox.openLetter(id), composeLetter: (id) => callbox.composeLetter(id) });
-  const callbox = createCallbox({ affairs, documents, paperwork, rootEl: sections.callbox, navEl: subnodeNavEl, dialog, getSupabaseClient, rpc, getAccess, can, clearance, text });
+  const letters = createCorrespondence({ rootEl: sectionsOf(sections.collator).correspondence, dialog, feed: documents, rpc, getAccess, can, affairs,
+    back: (id) => { open("callbox", callbox.returnPage()); if (callbox.returnPage() === "agreements") affairs.reveal(id); },
+    backLabel: () => callbox.returnPage() === "relationships" ? "Return to relationship" : "Return to agreement"
+  });
+  const callbox = createCallbox({ affairs, letters, paperwork, rootEl: sections.callbox, navEl: subnodeNavEl, dialog, getSupabaseClient, rpc, getAccess, can, clearance, text });
+  const classifications = createClassifications({ rootEl: sections.classifications, rpc, lists });
   const datafort = createDatafort({ rootEl: sections.datafort, rpc, can, peer, ensure });
   const openCase = async (id) => {
     await ensure("watchtower");
@@ -53,12 +61,13 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
     label: "Open personnel record",
     open() { open("command", "personnel"); return roster.open(id); }
   };
+  const openEntry = (entry) => { dialog.close(); open("command", "register"); register.reveal(entry); };
   const oversight = createOversight({ rootEl: sections.oversight, paperwork, openCase, personnel,
     entries: (id) => can("register.view") && id ? register.forMember(id) : [],
-    openEntry(entry) { open("command", "register"); register.reveal(entry); }
+    openEntry
   });
   const register = createRegister({ rootEl: sections.register, dialog, rpc, can, text, getAccess, openCase, reloadRoster: () => roster.load() });
-  const collator = createCollator({ paperwork, affairs, rootEl: sections.collator, navEl: subnodeNavEl, dialog, rpc, getAccess, can, clearance, text, lists, documents });
+  const collator = createCollator({ paperwork, letters, rootEl: sections.collator, navEl: subnodeNavEl, dialog, rpc, getAccess, can, clearance, text, documents });
   const inners = { callbox, collator };
   const hideInners = () => Object.values(inners).forEach((controller) => controller.hide());
   const switcher = createSectionSwitcher({
@@ -71,6 +80,7 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
       if (inners[id]) return inners[id].show(section);
       if (id === "oversight") oversight.render();
       if (id === "budget") renderBudget();
+      if (id === "classifications") classifications.render();
       if (id === "datafort") datafort.render();
       if (id === "register") register.render();
     }
@@ -143,7 +153,7 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
     say(fresh ? successText : RELOAD_FAILED);
   }
 
-  const roster = createPersonnelRoster({ paperwork, appointment: register.appointment, rootEl: sections.personnel, dialog, rpc, getAccess, refreshAccess });
+  const roster = createPersonnelRoster({ paperwork, register, openEntry, rootEl: sections.personnel, dialog, rpc, getAccess, refreshAccess });
   const budgetView = createBudgetView({
     rootEl: budgetEl,
     dialog,
@@ -180,7 +190,7 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
   return {
     async load() {
       const access = getAccess();
-      await Promise.all([register.load(), can("personnel.view") && roster.load(), can("budget.view") && loadAgentNames(), loadBudget(), loadCodes(), can("node.callbox") && callbox.load(), can("node.collator") && collator.load()]);
+      await Promise.all([register.load(), can("personnel.view") && roster.load(), can("budget.view") && loadAgentNames(), loadBudget(), loadCodes(), can("node.callbox") && callbox.load()]);
       if (access !== getAccess()) return;
       datafort.reload();
       if (can("budget.request") || canPostBudget()) await purchaseRequests.load();
@@ -191,12 +201,14 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
       register.reset();
       oversight.reset();
       datafort.reset();
+      classifications.reset();
       codes = createCodeBook();
       agentNames = new Map();
       fundDirectory = [];
       replaceLedgerRows([]);
       purchaseRecords = new Map();
       purchaseRequests.clear();
+      letters.reset();
       callbox.reset();
       collator.reset();
       switcher.reset();
@@ -208,12 +220,12 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
         destination: route("Choose agreement", "callbox", "agreements", "affairs.view"),
         source: (row) => can("affairs.view") && {
           label: "Open agreement",
-          open() { open("callbox", "agreements"); affairs.reveal(Number(row.origin)); }
+          open() { open("callbox", "agreements"); affairs.reveal(row.agreement_id); }
         }
       });
       paperwork.connect("personnel", {
         destination: route("Choose member", "command", "personnel", "personnel.view"),
-        source: (row) => personnel(row.subject ?? row.origin)
+        source: (row) => personnel(row.subject)
       });
       for (const flow of ["intake", "review", "decision"]) paperwork.connect(flow, {
         destination: route("Internal Affairs", "command", "oversight", "affairs.internal"),
@@ -222,7 +234,7 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
           open() {
             dialog.close();
             open("command", "oversight");
-            oversight.reveal(row.workflow === "intake" ? row.id : Number(row.origin), row.id);
+            oversight.reveal(row.workflow === "intake" ? row.id : row.parent_id, row.id);
           }
         }
       });
@@ -237,7 +249,7 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
           async open() {
             await ensure("watchtower");
             const intel = peer("watchtower").intel;
-            const target = intel.findTargetById(Number(row.origin));
+            const target = intel.findTargetById(row.target_id);
             if (!target) throw new Error("This target is no longer available.");
             open("watchtower", "database");
             intel.openTarget(target);

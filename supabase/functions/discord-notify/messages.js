@@ -96,18 +96,18 @@ function depotEmbeds(rows, at) {
   return batchEmbeds("DEPOT // LOG", entries, `recorded ${plural(entries.length, "change")}`, depotField, at);
 }
 
-const isPublic = (doc) => doc?.classification === null;
+const isPublic = (doc) => doc?.classification === null && !doc.letterhead && !doc.agreement_id;
 const DOCUMENT_EVENTS = { published: "PUBLISHED", updated: "UPDATED", withdrew: "WITHDRAWN" };
 
 function documentEmbed(row) {
   const [before, after] = { insert: [null, row], update: [row._old, row], delete: [row, null] }[row._op];
-  if (!isPublic(before) && !isPublic(after)) return [];
+  if (after ? !isPublic(after) : !isPublic(before)) return [];
   const verb = isPublic(before) ? (isPublic(after) ? "updated" : "withdrew") : "published";
   const visible = isPublic(after) ? after : before;
-  return [embed(`ACADEMY // DOCUMENT ${DOCUMENT_EVENTS[verb]}`, `${actor(row)} ${verb} ${bold(visible.title)}.`, isPublic(after) && after.description ? { fields: [field("Summary", text(after.description, 300))] } : {})];
+  return [embed(`COLLATOR // DOCUMENT ${DOCUMENT_EVENTS[verb]}`, `${actor(row)} ${verb} ${bold(visible.title)}.`, isPublic(after) && after.description ? { fields: [field("Summary", text(after.description, 300))] } : {})];
 }
 
-const memoEmbed = (row, at) => embed(row.kind === "TIP" ? "CALLBOX // NCPD TIP" : "CALLBOX // MEMORANDUM", `${actor(row)} filed ${bold(`${memoCode(row.id)} ${row.subject}`, 160)}${stamp(at)}.`, { fields: [field("Distribution", text(row.marking, 100)), field("Status", text(row.status_label, 80))] });
+const memoEmbed = (row, at) => embed(row.kind === "TIP" ? "CALLBOX // NCPD TIP" : "CALLBOX // MEMORANDUM", `${bold(memoCode(row.id))} filed${stamp(at)}.`, { fields: [field("Distribution", text(row.marking, 100)), field("Status", text(row.status_label, 80))] });
 
 function caseEmbed(row, at) {
   const action = row.status === CASE_STATUS.REFERRED ? "REFERRED" : row.status === CASE_STATUS.CLOSED ? "CLOSED" : row.reassigned ? "LEAD CHANGED" : row.reopened ? "REOPENED" : "OPENED";

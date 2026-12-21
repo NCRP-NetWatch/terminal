@@ -15,7 +15,7 @@ export function createOversight({ rootEl, paperwork, openCase, personnel, entrie
   const stage = createControl({ name: "review_stage", type: "select", options: stages.map((label, i) => ({ label, value: String(i) })) }, { label: "Review stage" });
   search.after(stage);
   const detail = part(rootEl, "detail");
-  const actions = (flow, ctx = {}) => paperwork.allowed(flow).map((t) => [paperwork.draftLabel(t, ctx), () => paperwork.start(t, ctx)]);
+  const actions = paperwork.formActions;
   let selected;
 
   function show(file) {
@@ -64,7 +64,7 @@ export function createOversight({ rootEl, paperwork, openCase, personnel, entrie
   function render() {
     const matches = textMatcher(search.value);
     const records = paperwork.records();
-    const linked = Map.groupBy(records.filter((r) => r.workflow === "review" || r.workflow === "decision"), (r) => Number(r.parent_id ?? r.origin));
+    const linked = Map.groupBy(records.filter((r) => r.workflow === "review" || r.workflow === "decision"), (r) => r.parent_id);
     const files = records.filter((r) => r.workflow === "intake").map((row) => {
       const children = linked.get(row.id) ?? [];
       return { row, intake: [row], review: children.filter((r) => r.workflow === "review"),

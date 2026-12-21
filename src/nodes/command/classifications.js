@@ -31,8 +31,12 @@ export function createClassifications({ rootEl, rpc, lists }) {
     )), notice || "No record types on file.");
   }
 
+  let generation = 0;
   async function load() {
-    data = await rpc("config_rows", { p_lists: LISTS });
+    const current = ++generation;
+    const result = await rpc("config_rows", { p_lists: LISTS });
+    if (current !== generation) return;
+    data = result;
     notice = "";
     render();
   }
@@ -40,9 +44,9 @@ export function createClassifications({ rootEl, rpc, lists }) {
   addEl.addEventListener("click", () => void lists.edit("classifications", null));
 
   return {
-    load,
     render: () => load().catch((error) => { notice = `Could not load classifications. ${error.message}`; render(); }),
     reset() {
+      generation++;
       data = null;
       notice = "Loading classifications…";
       render();

@@ -1,6 +1,5 @@
 import { createSectionSwitcher } from "../../ui/navigation.js";
 import { sectionsOf } from "../../ui/dom.js";
-import { createCorrespondence } from "../collator/documents.js";
 import { createNcpd } from "./ncpd.js";
 
 const SECTIONS = [
@@ -10,20 +9,11 @@ const SECTIONS = [
   { id: "ncpd", icon: "callbox", label: "NCPD", capability: ["callbox.view", "callbox.manage"], group: true }
 ];
 
-export function createCallbox({ documents, affairs, rootEl, navEl, ...context }) {
-  const { dialog, rpc, getAccess, can, clearance } = context;
+export function createCallbox({ letters, affairs, rootEl, navEl, ...context }) {
+  const { can, clearance } = context;
   const main = sectionsOf(rootEl);
   const ncpd = createNcpd({ ...context, rootEl: main.ncpd });
   let returnPage;
-  const letters = createCorrespondence({
-    rootEl: main.correspondence, dialog, feed: documents, rpc, getAccess, place: "CALLBOX", can, affairs,
-    afterSave: affairs.load,
-    back: (id) => {
-      if (returnPage === "relationships") switcher.show(navEl, "relationships");
-      else revealAgreement(id);
-    },
-    backLabel: () => returnPage === "relationships" ? "Return to relationship" : "Return to agreement"
-  });
   const switcher = createSectionSwitcher({
     sections: main, items: SECTIONS, can, clearance,
     getCount: (id) => id === "ncpd" ? ncpd.awaiting() : id === "agreements" ? affairs.pending() : 0,
@@ -31,7 +21,7 @@ export function createCallbox({ documents, affairs, rootEl, navEl, ...context })
       if (id !== "correspondence") letters.hide();
       if (id === "ncpd") ncpd.show(page);
       if (id === "relationships") affairs.showRelationships();
-      if (id === "correspondence") letters.show();
+      if (id === "correspondence") letters.show(main.correspondence);
       if (id === "agreements") affairs.render();
     }
   });
@@ -48,12 +38,12 @@ export function createCallbox({ documents, affairs, rootEl, navEl, ...context })
 
   return {
     revealAgreement,
+    returnPage: () => returnPage === "relationships" ? "relationships" : "agreements",
     openLetter(id) { correspondence(); letters.open(id); },
     composeLetter(id) { correspondence(); letters.compose({ agreement_id: id }); },
     load: () => Promise.all([affairs.load(), ncpd.load()]),
     reset() {
       returnPage = undefined;
-      letters.reset();
       affairs.reset();
       ncpd.reset();
       switcher.reset();
@@ -63,6 +53,6 @@ export function createCallbox({ documents, affairs, rootEl, navEl, ...context })
       if (ncpd.includes(id)) switcher.show(navEl, "ncpd", id);
       else switcher.show(navEl, id);
     },
-    hide: () => { letters.hide(); navEl.replaceChildren(); }
+    hide: () => { returnPage = undefined; letters.hide(); navEl.replaceChildren(); }
   };
 }

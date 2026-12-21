@@ -2,11 +2,16 @@ import { getTodayIso, getWorldDateTimeLabel, toWorldDateInput } from "./dates.js
 import { recordCode } from "./format.js";
 
 export const workflows = [
-  ["general", "NODE workspace"], ["case", "WATCHTOWER · Case"], ["trace", "WATCHTOWER · Trace"], ["agreement", "CALLBOX · Agreement"],
-  ["personnel", "COMMAND · Personnel"], ["intake", "COMMAND · Internal Affairs"], ["review", "COMMAND · Findings"], ["decision", "COMMAND · Decision"]
-].map(([value, label]) => ({ value, label }));
-
-export const destinations = { trace: "watchtower", case: "watchtower", agreement: "callbox", personnel: "command", intake: "command", review: "command", decision: "command" };
+  { value: "general", label: "NODE workspace" },
+  { value: "case", label: "Case", node: "watchtower", link: "case_id" },
+  { value: "trace", label: "Trace", node: "watchtower", link: "target_id" },
+  { value: "agreement", label: "Agreement", node: "callbox", link: "agreement_id" },
+  { value: "personnel", label: "Personnel", node: "command", link: "subject" },
+  { value: "intake", label: "Allegation", node: "command", internal: true },
+  { value: "review", label: "Findings", node: "command", link: "parent_id", internal: true },
+  { value: "decision", label: "Decision", node: "command", link: "parent_id", internal: true }
+].map((flow) => ({ ...flow, label: flow.node ? flow.node.toUpperCase() + " · " + flow.label : flow.label }));
+export const workflowOf = (key) => workflows.find((flow) => flow.value === key);
 export const fieldTypes = ["text", "narrative", "date", "choice"];
 export const answersFor = (fields, values) => {
   const answers = {};
@@ -29,7 +34,14 @@ export function validateTemplate(fields) {
     if (!/^[a-z][a-z0-9_]{0,30}$/.test(field.key) || previous.has(field.key)) return `Row ${i + 1} needs a unique key. Start with a lowercase letter and use letters, digits or underscores.`;
     if (!field.label || !fieldTypes.includes(field.type)) return `Give ${field.key} a label and type.`;
     if (field.output && !field.output.includes("{value}")) return `Include {value} in the wording for ${field.label}.`;
-    if (field.type === "choice" && (!choicesFor(field).length || (field.initial && !choicesFor(field).includes(field.initial)))) return `Check the choices and default for ${field.label}.`;
+    if (field.type === "choice") {
+      const options = choicesFor(field);
+      if (!options.length || new Set(options).size !== options.length || (field.initial && !options.includes(field.initial))) return `Check the choices and default for ${field.label}.`;
+    }
+    if (field.type === "date" && field.initial && field.initial !== "today") {
+      const date = new Date(field.initial);
+      if (!Number.isFinite(date.valueOf()) || date.toISOString().slice(0, 10) !== field.initial) return `Use today or YYYY-MM-DD for ${field.label}.`;
+    }
     if (field.when) {
       const [key, match, extra] = field.when.split("=");
       const source = previous.get(key);

@@ -15,12 +15,8 @@
 #commandView [data-section="oversight"] .record .pick:hover { border-color: var(--blue-hi); }
 
 .review-file { display: grid; grid-template-columns: minmax(225px, 30%) minmax(0, 1fr); gap: var(--sp-4); align-items: start; }
-.review-file .review-index { min-width: 0; gap: var(--sp-2); }
-.review-file .review-index .pick { width: 100%; }
-.review-file .review-index .stat-row { flex-wrap: wrap; }
 .review-file .review-index .link-button { text-align: left; }
 .review-file .paper-record { min-width: 0; background: var(--inset-fill); padding: var(--sp-3); border-top: 2px solid var(--blue-dim); }
-.review-file .document-page { overflow-wrap: anywhere; }
 @container (max-width: 790px) {
   .review-file { grid-template-columns: minmax(0, 1fr); }
 }

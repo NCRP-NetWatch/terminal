@@ -92,7 +92,10 @@ export function createEntryTable({
       row.el.append(td);
     }
     if (removable) {
-      const tools = cell(button("Remove", () => removeRow(row)));
+      const tools = cell(button("Remove", () => {
+        removeRow(row);
+        bodyEl.dispatchEvent(new Event("change", { bubbles: true }));
+      }));
       if (reorder) {
         const move = (offset) => {
           const i = rows.indexOf(row);
@@ -141,7 +144,10 @@ export function createEntryTable({
     }
   };
 
-  addButton.addEventListener("click", () => addRow());
+  addButton.addEventListener("click", () => {
+    addRow();
+    bodyEl.dispatchEvent(new Event("change", { bubbles: true }));
+  });
   updateCount();
   return api;
 }

@@ -72,10 +72,10 @@ export function createPicker({ keyOf, onPick }) {
 let placement = () => undefined;
 export const installPlacement = (provider) => { placement = provider; };
 
-export function createSectionSwitcher({ sections, items, can, clearance, getCount = () => 0, onShow }) {
+export function createSectionSwitcher({ sections, items, can, clearance, getCount = () => 0, onShow, allowPlacement = true }) {
   let active;
   const rootEl = Object.values(sections)[0].parentElement;
-  const placed = sections.documents ? [] : placement(rootEl) ?? [];
+  const placed = !allowPlacement || sections.documents ? [] : placement(rootEl) ?? [];
   for (const section of placed) sections[section.item.id] = section.el;
   const own = items.filter((item) => !item.node);
   const listed = () => [...own, ...placed.filter((entry) => entry.placed()).map((entry) => entry.item), ...items.filter((item) => item.node)];
@@ -87,7 +87,7 @@ export function createSectionSwitcher({ sections, items, can, clearance, getCoun
     const item = options.find((option) => option.id === id) ?? options[0];
     active = item?.id;
     showOnly(sections, active);
-    if (item && !item.node) classify(sections[active], strictest(held(item).map(clearance)));
+    if (item && !item.node && !item.group) classify(sections[active], strictest(held(item).map(clearance)));
     for (const section of placed) active === section.item.id ? section.show() : section.hide?.();
     onShow(active);
   }

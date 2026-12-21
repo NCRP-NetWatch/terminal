@@ -104,7 +104,9 @@ export function createAgreements({ paperwork, getAccess, rootEl, dialog, can, te
   }
 
   function reveal(id) {
-    if (!inScope(getData().agreements.find((a) => a.id === id) ?? {})) scope.value = "0";
+    const row = getData().agreements.find((a) => a.id === id);
+    if (!row) return say("This agreement is no longer available.");
+    if (!inScope(row)) scope.value = "0";
     searchEl.value = "";
     say("");
     select(id);

@@ -12,6 +12,10 @@ import { createBadge } from "./badge.js";
 const SECTIONS = [
   { id: "agreements", icon: "documents", label: "AGREEMENTS", capability: "affairs.view" },
   { id: "correspondence", icon: "requests", label: "CORRESPONDENCE", capability: "affairs.view" },
+  { id: "ncpd", icon: "callbox", label: "NCPD", capability: ["callbox.view", "callbox.manage"], group: true }
+];
+
+const NCPD = [
   { id: "memoranda", icon: "documents", label: "MEMORANDA", capability: "callbox.view" },
   { id: "cases", icon: "database", label: "JOINT CASES", capability: "callbox.view" },
   { id: "training", icon: "instruction", label: "TRAINING SCHEDULE", capability: "callbox.view" },
@@ -20,7 +24,10 @@ const SECTIONS = [
 ];
 
 export function createCallbox({ paperwork, documents, affairs, rootEl, navEl, dialog, getSupabaseClient, rpc, getAccess, can, clearance, text }) {
-  const sections = sectionsOf(rootEl);
+  const main = sectionsOf(rootEl);
+  const sections = sectionsOf(main.ncpd);
+  const policeNav = main.ncpd.querySelector("nav");
+  let requestedPage;
   let codes = createCodeBook();
   let memos = [];
   let loadId = 0;
@@ -47,16 +54,23 @@ export function createCallbox({ paperwork, documents, affairs, rootEl, navEl, di
   const training = createTraining({ ...context, rootEl: sections.training });
   const roster = createPersonnelRoster({ rootEl: sections.roster, dialog, rpc, getAccess, args: { p_ncpd: true }, ranks: () => getAccess().assignableRanks.filter((rank) => getAccess().ncpdRanks.includes(rank)), titles, kicker: "CALLBOX // ACCESS LOG" });
   const badge = createBadge({ rootEl: sections.badge, getAccess });
-  const letters = createCorrespondence({ rootEl: sections.correspondence, dialog, feed: documents, rpc, getAccess, place: "CALLBOX", can, affairs,
+  const letters = createCorrespondence({ rootEl: main.correspondence, dialog, feed: documents, rpc, getAccess, place: "CALLBOX", can, affairs,
     afterSave: affairs.load, back: (id) => { switcher.show(navEl, "agreements"); affairs.reveal(id); } });
+  const police = createSectionSwitcher({
+    sections, items: NCPD, can, clearance, allowPlacement: false,
+    getCount: (id) => id === "memoranda" ? awaiting() : 0,
+    onShow: (id) => ({ training: training.render, badge: badge.render, cases: cases.render })[id]?.()
+  });
   const switcher = createSectionSwitcher({
-    sections,
+    sections: main,
     items: SECTIONS,
     can, clearance,
-    getCount: (id) => id === "memoranda" ? awaiting() : id === "agreements" ? affairs.pending() : 0,
+    getCount: (id) => id === "ncpd" ? awaiting() : id === "agreements" ? affairs.pending() : 0,
     onShow: (id) => {
       if (id !== "correspondence") letters.hide();
-      ({ correspondence: letters.show, agreements: affairs.render, training: training.render, badge: badge.render, cases: cases.render })[id]?.();
+      if (id === "ncpd") police.show(policeNav, requestedPage);
+      if (id === "correspondence") letters.show();
+      if (id === "agreements") affairs.render();
     }
   });
 
@@ -75,10 +89,15 @@ export function createCallbox({ paperwork, documents, affairs, rootEl, navEl, di
       training.reset();
       roster.reset();
       badge.reset();
+      police.reset();
       switcher.reset();
     },
-    pending: switcher.pending,
-    show: (id) => switcher.show(navEl, id),
+    pending: (counts) => [...switcher.pending(counts).filter(({ id }) => id !== "ncpd"), ...police.pending(counts)],
+    show(id) {
+      requestedPage = NCPD.some((item) => item.id === id) ? id : undefined;
+      switcher.show(navEl, requestedPage ? "ncpd" : id);
+      requestedPage = undefined;
+    },
     hide: () => { letters.hide(); navEl.replaceChildren(); }
   };
 }

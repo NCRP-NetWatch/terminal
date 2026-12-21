@@ -611,19 +611,6 @@
 
       <section id="callboxView" data-section="callbox" data-subnode hidden>
         <h1 class="node-title"></h1>
-        <section data-section="badge" hidden aria-labelledby="callboxBadgeTitle">
-          <div class="section-head">
-            <div class="section-head-title">
-              <h2 id="callboxBadgeTitle" class="node-title">BADGE</h2>
-            </div>
-            <p class="intro" data-text="callbox.badge"></p>
-          </div>
-          <div class="filter-bar">
-            <p class="status-line" data-part="status" role="status"></p>
-            <button class="button-primary" type="button" data-part="download" data-icon="download" hidden>Download badge</button>
-          </div>
-          <div class="panel preview" data-part="preview"></div>
-        </section>
         <section data-section="correspondence" hidden aria-labelledby="externalLettersTitle">
           <div class="section-head"><div class="section-head-title"><h2 id="externalLettersTitle" class="node-title">EXTERNAL CORRESPONDENCE</h2></div></div>
           <div data-part="documents"></div>
@@ -648,79 +635,95 @@
             <article class="panel stack record" data-part="detail" hidden></article>
           </div>
         </section>
-        <section data-section="memoranda" hidden aria-labelledby="memorandaTitle">
-          <div class="section-head">
-            <div class="section-head-title">
-              <h2 id="memorandaTitle" class="node-title">MEMORANDA</h2>
+        <section data-section="ncpd" aria-label="NCPD" hidden>
+          <nav class="sub-nav" aria-label="NCPD sections"></nav>
+          <section data-section="memoranda" hidden aria-labelledby="memorandaTitle">
+            <div class="section-head">
+              <div class="section-head-title">
+                <h2 id="memorandaTitle" class="node-title">MEMORANDA</h2>
+              </div>
+              <p class="intro" data-text="callbox.memoranda"></p>
             </div>
-            <p class="intro" data-text="callbox.memoranda"></p>
-          </div>
-          <div class="filter-bar">
-            <input class="field-search" data-part="search" name="memo_search" type="search" autocomplete="off" aria-label="Search memoranda" placeholder="Search reference, subject, author, or text…" />
-            <button type="button" data-part="tip" hidden>File tip</button>
-            <button class="button-primary" type="button" data-part="add" hidden>File memo</button>
-          </div>
-          <div class="stat-row"><p class="status-line" data-part="status" role="status"></p></div>
-          <div class="journal">
-            <div class="rail" data-rail="memo-list" data-label="memo list"><div class="journal-list" data-part="list"></div></div>
-            <div class="dock" data-part="detail" hidden></div>
-          </div>
-        </section>
-        <section data-section="cases" hidden aria-labelledby="jointCasesTitle">
-          <div class="section-head">
-            <div class="section-head-title">
-              <h2 id="jointCasesTitle" class="node-title">JOINT CASES</h2>
+            <div class="filter-bar">
+              <input class="field-search" data-part="search" name="memo_search" type="search" autocomplete="off" aria-label="Search memoranda" placeholder="Search reference, subject, author, or text…" />
+              <button type="button" data-part="tip" hidden>File tip</button>
+              <button class="button-primary" type="button" data-part="add" hidden>File memo</button>
             </div>
-            <p class="intro" data-part="intro"></p>
-            <dl class="stat-strip" data-part="stats" aria-live="polite"></dl>
-          </div>
-          <div class="filter-bar">
-            <input class="field-search" data-part="search" name="joint_case_search" type="search" autocomplete="off" aria-label="Search joint cases" placeholder="Search case, subject, lead, or entry…" />
-            <button class="button-primary" type="button" data-part="add" hidden>Open case</button>
-          </div>
-          <div class="stat-row">
-            <p class="status-line" data-part="status" role="status"></p>
-          </div>
-          <div class="journal">
-            <div class="rail" data-rail="case-list" data-label="case list"><div class="journal-list" data-part="list"></div></div>
-            <div class="panel stack" data-part="detail" hidden></div>
-          </div>
-        </section>
-        <section data-section="training" hidden aria-labelledby="trainingScheduleTitle">
-          <div class="section-head">
-            <div class="section-head-title">
-              <h2 id="trainingScheduleTitle" class="node-title">TRAINING SCHEDULE</h2>
+            <div class="stat-row"><p class="status-line" data-part="status" role="status"></p></div>
+            <div class="journal">
+              <div class="rail" data-rail="memo-list" data-label="memo list"><div class="journal-list" data-part="list"></div></div>
+              <div class="dock" data-part="detail" hidden></div>
             </div>
-            <p class="intro" data-text="callbox.training"></p>
-            <dl class="stat-strip" data-part="stats" aria-live="polite"></dl>
-          </div>
-          <div class="filter-bar">
-            <label>Show <select class="field-compact" data-part="view" name="shift_view" autocomplete="off"></select></label>
-            <button class="button-primary" type="button" data-part="add" hidden>Schedule shift</button>
-          </div>
-          <div class="stat-row">
-            <p class="status-line" data-part="status" role="status"></p>
-          </div>
-          <div class="table-wrap">
-            <table class="ledger" aria-label="Training schedule" data-part="list">
-              <thead><tr><th class="ledger-fit" scope="col">Time</th><th scope="col">Training</th><th class="ledger-fit" scope="col">Length</th><th class="ledger-fit" scope="col">Supervisor</th><th scope="col">Signed Up</th><th class="ledger-note" scope="col">Details</th></tr></thead>
-            </table>
-          </div>
-        </section>
-        <section data-section="roster" hidden aria-labelledby="ncpdRosterTitle">
-          <div class="section-head">
-            <div class="section-head-title">
-              <h2 id="ncpdRosterTitle" class="node-title">NCPD ROSTER</h2>
+          </section>
+          <section data-section="cases" hidden aria-labelledby="jointCasesTitle">
+            <div class="section-head">
+              <div class="section-head-title">
+                <h2 id="jointCasesTitle" class="node-title">JOINT CASES</h2>
+              </div>
+              <p class="intro" data-part="intro"></p>
+              <dl class="stat-strip" data-part="stats" aria-live="polite"></dl>
             </div>
-            <p class="intro" data-text="callbox.roster"></p>
-          </div>
-          <p class="status-line" data-part="roster-status" role="status"></p>
-          <div class="table-wrap">
-            <table aria-label="NCPD roster">
-              <thead><tr><th scope="col">Name</th><th scope="col">Rank</th><th scope="col">Title</th><th scope="col">Action</th></tr></thead>
-              <tbody data-part="roster-body"></tbody>
-            </table>
-          </div>
+            <div class="filter-bar">
+              <input class="field-search" data-part="search" name="joint_case_search" type="search" autocomplete="off" aria-label="Search joint cases" placeholder="Search case, subject, lead, or entry…" />
+              <button class="button-primary" type="button" data-part="add" hidden>Open case</button>
+            </div>
+            <div class="stat-row">
+              <p class="status-line" data-part="status" role="status"></p>
+            </div>
+            <div class="journal">
+              <div class="rail" data-rail="case-list" data-label="case list"><div class="journal-list" data-part="list"></div></div>
+              <div class="panel stack" data-part="detail" hidden></div>
+            </div>
+          </section>
+          <section data-section="training" hidden aria-labelledby="trainingScheduleTitle">
+            <div class="section-head">
+              <div class="section-head-title">
+                <h2 id="trainingScheduleTitle" class="node-title">TRAINING SCHEDULE</h2>
+              </div>
+              <p class="intro" data-text="callbox.training"></p>
+              <dl class="stat-strip" data-part="stats" aria-live="polite"></dl>
+            </div>
+            <div class="filter-bar">
+              <label>Show <select class="field-compact" data-part="view" name="shift_view" autocomplete="off"></select></label>
+              <button class="button-primary" type="button" data-part="add" hidden>Schedule shift</button>
+            </div>
+            <div class="stat-row">
+              <p class="status-line" data-part="status" role="status"></p>
+            </div>
+            <div class="table-wrap">
+              <table class="ledger" aria-label="Training schedule" data-part="list">
+                <thead><tr><th class="ledger-fit" scope="col">Time</th><th scope="col">Training</th><th class="ledger-fit" scope="col">Length</th><th class="ledger-fit" scope="col">Supervisor</th><th scope="col">Signed Up</th><th class="ledger-note" scope="col">Details</th></tr></thead>
+              </table>
+            </div>
+          </section>
+          <section data-section="roster" hidden aria-labelledby="ncpdRosterTitle">
+            <div class="section-head">
+              <div class="section-head-title">
+                <h2 id="ncpdRosterTitle" class="node-title">NCPD ROSTER</h2>
+              </div>
+              <p class="intro" data-text="callbox.roster"></p>
+            </div>
+            <p class="status-line" data-part="roster-status" role="status"></p>
+            <div class="table-wrap">
+              <table aria-label="NCPD roster">
+                <thead><tr><th scope="col">Name</th><th scope="col">Rank</th><th scope="col">Title</th><th scope="col">Action</th></tr></thead>
+                <tbody data-part="roster-body"></tbody>
+              </table>
+            </div>
+          </section>
+          <section data-section="badge" hidden aria-labelledby="callboxBadgeTitle">
+            <div class="section-head">
+              <div class="section-head-title">
+                <h2 id="callboxBadgeTitle" class="node-title">BADGE</h2>
+              </div>
+              <p class="intro" data-text="callbox.badge"></p>
+            </div>
+            <div class="filter-bar">
+              <p class="status-line" data-part="status" role="status"></p>
+              <button class="button-primary" type="button" data-part="download" data-icon="download" hidden>Download badge</button>
+            </div>
+            <div class="panel preview" data-part="preview"></div>
+          </section>
         </section>
       </section>
 

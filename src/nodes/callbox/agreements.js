@@ -44,7 +44,7 @@ export function createAgreements({ paperwork, getAccess, rootEl, dialog, can, te
   const saveArgs = (row, values) => ({ p_id: row?.id ?? null, p_title: values.title, p_party: values.party, p_group: values.group ? Number(values.group) : null, p_status: values.status, p_purpose: values.purpose, p_terms: values.terms, p_contact: values.contact, p_lead: values.lead || null, p_effective: fromWorldDateInput(values.effective), p_review: fromWorldDateInput(values.review), p_seen: row?.updated_at ?? null });
   const select = (id) => picker.select(id);
 
-  const openEdit = (row) => openForm(row ? agreementCode(row.id) : "File agreement", { submitLabel: row ? "Save agreement" : "File agreement", note: row ? [row.status === IN_FORCE ? "SAC authority is required to save an agreement in force." : "Changes are logged on the agreement.", row.protects?.length && `Moving it out of ${codeOf("agreement_status", IN_FORCE).label} returns ${plural(row.protects.length, "protected target")} to the default status.`].filter(Boolean).join(" ") : "SAC can put an agreement in force here with effective and review dates.", fields: fields(row), run: (values) => write("callbox_agreement_save", saveArgs(row, values), select) });
+  const openEdit = (row, party) => openForm(row ? agreementCode(row.id) : "File agreement", { submitLabel: row ? "Save agreement" : "File agreement", note: row ? [row.status === IN_FORCE ? "SAC authority is required to save an agreement in force." : "Changes are logged on the agreement.", row.protects?.length && `Moving it out of ${codeOf("agreement_status", IN_FORCE).label} returns ${plural(row.protects.length, "protected target")} to the default status.`].filter(Boolean).join(" ") : "SAC can put an agreement in force here with effective and review dates.", fields: fields(row ?? { party }), run: (values) => write("callbox_agreement_save", saveArgs(row, values), select) });
   const openContact = (row) => openForm(agreementCode(row.id), { submitLabel: "Log contact", fields: [{ name: "with", label: "Spoke with", maxLength: 120, value: row.contact ?? "" }, { name: "occurred", label: "When (Pacific)", type: "datetime-local" }, entryField("What was said or agreed", { required: true })], run: (values) => write("callbox_agreement_contact", { p_id: row.id, p_text: values.text, p_with: values.with, p_occurred: values.occurred ? fromWorldInput(values.occurred) : null }) });
   const openRemove = (row) => openForm(agreementCode(row.id), removalForm("agreement", "the register", () => write("callbox_agreement_remove", { p_id: row.id, p_seen: row.updated_at })));
 
@@ -117,5 +117,5 @@ export function createAgreements({ paperwork, getAccess, rootEl, dialog, can, te
   searchEl.addEventListener("input", render);
   addEl.addEventListener("click", () => openEdit());
 
-  return { render, reveal, reset() { scope.value = "0"; searchEl.value = ""; say(""); render(); } };
+  return { render, reveal, file: (party) => openEdit(null, party), edit: openEdit, contact: openContact, reset() { scope.value = "0"; searchEl.value = ""; say(""); render(); } };
 }

@@ -36,16 +36,27 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
   let purchaseRecords = new Map();
   let budgetSummary = aggregateBudgetRows(ledgerRows);
   let openCommitments = getOpenCommitments(ledgerRows);
-  let inner;
 
   const canPostBudget = () => can("budget.manage");
   const getFunds = () => can("budget.view") ? budgetSummary.rows.filter((row) => row.status !== "NO INITIAL DEPOSIT") : fundDirectory;
   const getAgentName = (userId) => agentNames.get(userId) || (userId === getAccess().userId ? getAccess().agentName : undefined);
-  const affairs = createAffairs({ documents, paperwork, getAccess, rootEl: sectionsOf(sections.callbox).agreements, dialog, rpc, can, text, peer, ensure, open, openLetter: (id) => callbox.openLetter(id), composeLetter: (id) => callbox.composeLetter(id) });
+  const affairs = createAffairs({ documents, paperwork, getAccess, sections: sectionsOf(sections.callbox), openAgreement: (id) => callbox.revealAgreement(id), dialog, rpc, can, text, peer, ensure, open, openLetter: (id) => callbox.openLetter(id), composeLetter: (id) => callbox.composeLetter(id) });
   const callbox = createCallbox({ affairs, documents, paperwork, rootEl: sections.callbox, navEl: subnodeNavEl, dialog, getSupabaseClient, rpc, getAccess, can, clearance, text });
   const datafort = createDatafort({ rootEl: sections.datafort, rpc, can, peer, ensure });
-  const openCase = async (id) => { await ensure("watchtower"); peer("watchtower").intel.openCase(id); };
-  const oversight = createOversight({ rootEl: sections.oversight, paperwork, openCase });
+  const openCase = async (id) => {
+    await ensure("watchtower");
+    const intel = peer("watchtower").intel;
+    if (!intel.cases().some((row) => row.id === id)) throw new Error("This case is no longer available.");
+    intel.openCase(id);
+  };
+  const personnel = (id) => can("personnel.view") && roster.has(id) && {
+    label: "Open personnel record",
+    open() { open("command", "personnel"); return roster.open(id); }
+  };
+  const oversight = createOversight({ rootEl: sections.oversight, paperwork, openCase, personnel,
+    entries: (id) => can("register.view") && id ? register.forMember(id) : [],
+    openEntry(entry) { open("command", "register"); register.reveal(entry); }
+  });
   const register = createRegister({ rootEl: sections.register, dialog, rpc, can, text, getAccess, openCase, reloadRoster: () => roster.load() });
   const collator = createCollator({ paperwork, affairs, rootEl: sections.collator, navEl: subnodeNavEl, dialog, rpc, getAccess, can, clearance, text, lists, documents });
   const inners = { callbox, collator };
@@ -55,9 +66,9 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
     items: [...SECTIONS, ...subnodes],
     can, clearance,
     getCount: (id) => id === "budget" && canPostBudget() ? purchaseRequests.getPending() : 0,
-    onShow: (id) => {
+    onShow: (id, section) => {
       for (const [name, controller] of Object.entries(inners)) if (name !== id) controller.hide();
-      if (inners[id]) return inners[id].show(inner);
+      if (inners[id]) return inners[id].show(section);
       if (id === "oversight") oversight.render();
       if (id === "budget") renderBudget();
       if (id === "datafort") datafort.render();
@@ -190,13 +201,53 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
       collator.reset();
       switcher.reset();
     },
-    connect: affairs.connect,
+    connect() {
+      affairs.connect();
+      const route = (label, node, section, capability) => () => can(capability) && { label, open: () => open(node, section) };
+      paperwork.connect("agreement", {
+        destination: route("Choose agreement", "callbox", "agreements", "affairs.view"),
+        source: (row) => can("affairs.view") && {
+          label: "Open agreement",
+          open() { open("callbox", "agreements"); affairs.reveal(Number(row.origin)); }
+        }
+      });
+      paperwork.connect("personnel", {
+        destination: route("Choose member", "command", "personnel", "personnel.view"),
+        source: (row) => personnel(row.subject ?? row.origin)
+      });
+      for (const flow of ["intake", "review", "decision"]) paperwork.connect(flow, {
+        destination: route("Internal Affairs", "command", "oversight", "affairs.internal"),
+        source: (row) => can("affairs.internal") && {
+          label: "Open review",
+          open() {
+            dialog.close();
+            open("command", "oversight");
+            oversight.reveal(row.workflow === "intake" ? row.id : Number(row.origin), row.id);
+          }
+        }
+      });
+      paperwork.connect("case", {
+        destination: route("Choose case", "watchtower", "cases", "watchtower.refer"),
+        source: (row) => can("watchtower.refer") && { label: "Open case", open: () => openCase(row.case_id) }
+      });
+      paperwork.connect("trace", {
+        destination: route("Choose trace", "watchtower", "database", "watchtower.view"),
+        source: (row) => can("watchtower.investigate") && {
+          label: "Open target file",
+          async open() {
+            await ensure("watchtower");
+            const intel = peer("watchtower").intel;
+            const target = intel.findTargetById(Number(row.origin));
+            if (!target) throw new Error("This target is no longer available.");
+            open("watchtower", "database");
+            intel.openTarget(target);
+          }
+        }
+      });
+    },
     pending: switcher.pending,
     subnodes: { callbox: { pending: callbox.pending }, collator: { pending: collator.pending } },
-    show: (id, section) => {
-      inner = section;
-      switcher.show(subNavEl, id);
-    },
+    show: (id, section) => switcher.show(subNavEl, id, section),
     hide: hideInners
   };
 }

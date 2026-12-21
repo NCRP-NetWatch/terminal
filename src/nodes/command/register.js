@@ -210,6 +210,13 @@ export function createRegister({ rootEl, dialog, rpc, can, text, getAccess, open
   addEl.addEventListener("click", openNew);
 
   return {
+    forMember: (id) => data.entries.filter((entry) => entry.subject === id),
+    reveal(entry) {
+      viewEl.value = "all";
+      searchEl.value = "";
+      picker.select(entry.id);
+      render();
+    },
     appointment: (person) => data.filing_kinds.includes("APPOINTMENT") && data.agents.some((p) => p.user_id === person.user_id && !p.ncpd && p.user_id !== getAccess().userId)
       && ["File appointment", () => openForm("Appointment", { submitLabel: "File entry", ...entryForm(null, { kind: "APPOINTMENT", subject: person.user_id }) })],
     load,

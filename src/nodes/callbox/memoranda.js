@@ -1,4 +1,4 @@
-import { actionBar, blockHeading, codedPick, compose, kickerOf, marking, part, readout, sheetHead, tag, writeTo } from "../../ui/dom.js";
+import { actionBar, blockHeading, codedPick, compose, kickerOf, marking, part, linkButton, readout, sheetHead, tag, writeTo } from "../../ui/dom.js";
 import { createPicker } from "../../ui/navigation.js";
 import { editTabs, timeline } from "../../ui/dialog.js";
 import { rail } from "../../ui/rails.js";
@@ -15,7 +15,7 @@ const LOADING = "Loading memoranda…";
 const MEMO = "MEMO";
 const memoCode = (memo) => codeOf(memo.id);
 
-export function createMemoranda({ rootEl, dialog, can, getAccess, getCodes, write }) {
+export function createMemoranda({ linkedCase, rootEl, dialog, can, getAccess, getCodes, write }) {
   const searchEl = part(rootEl, "search");
   const addEl = part(rootEl, "add");
   const tipEl = part(rootEl, "tip");
@@ -78,7 +78,9 @@ export function createMemoranda({ rootEl, dialog, can, getAccess, getCodes, writ
 
   function renderMemo(memo) {
     detailEl.hidden = !memo;
-    if (!memo) return;
+    if (!memo) return detailEl.replaceChildren();
+    const follow = memo.case && linkedCase(memo.case.id);
+    const label = memo.case && codedTitle(memo.case, caseCode(memo.case.id));
     detailEl.replaceChildren(
       sheetHead(`${memoCode(memo)} // ${kindOf(memo.kind).label}`, memo.subject, compose("div", "tag-list", statusTag(memo.status), marking(getAccess().classification(memo.classification)))),
       ...actionBar(canEdit(memo) ? [["Edit", () => openEdit(memo)]] : []),
@@ -87,7 +89,7 @@ export function createMemoranda({ rootEl, dialog, can, getAccess, getCodes, writ
           blockHeading("MEMO"),
           readout([
             { term: "Type", description: tag(kindOf(memo.kind)) },
-            ...(memo.case ? [{ term: "NetWatch case", description: codedTitle(memo.case, caseCode(memo.case.id)) }] : []),
+            ...(memo.case ? [{ term: "NetWatch case", description: follow ? linkButton(label, "Open joint case " + label, follow) : label }] : []),
             { term: "From", description: [agentLabel(memo.filer_name), memo.filer_rank].filter(Boolean).join(", ") },
             { term: "Filed", description: getWorldDateLabel(memo.created_at) }
           ], "readout readout-stack")
@@ -118,6 +120,7 @@ export function createMemoranda({ rootEl, dialog, can, getAccess, getCodes, writ
 
   return {
     render,
+    reveal(id) { searchEl.value = ""; picker.select(id); render(); },
     setData(rows) {
       memos = rows;
       notice = "";

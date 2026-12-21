@@ -32,7 +32,7 @@ async function toWebp(file) {
   return canvas.convertToBlob({ type: "image/webp", quality: 0.85 });
 }
 
-export function createCases({ paperwork, rootEl, dialog, getSupabaseClient, can, clearance, text, getAccess, write, joint = false, findTargetById = () => null, findGroupById = () => null, openTarget, openGroup }) {
+export function createCases({ paperwork, rootEl, dialog, getSupabaseClient, can, clearance, text, getAccess, write, joint = false, linkedMemo, findTargetById = () => null, findGroupById = () => null, openTarget, openGroup }) {
   const searchEl = part(rootEl, "search");
   const addEl = part(rootEl, "add");
   const referEl = button("Refer report", () => openReport());
@@ -381,7 +381,7 @@ export function createCases({ paperwork, rootEl, dialog, getSupabaseClient, can,
     ];
   }
 
-  const memoEntry = (memo) => ({ title: `${memoCode(memo.id)} · ${memo.subject}`, addedAt: memo.created_at, text: excerpt(memo.body, 280), author: agentLabel(memo.filer_name), meta: [codeOf("memo_kind", memo.kind).label, codeOf("memo_status", memo.status).label].join(" · "), tone: codeOf("memo_kind", memo.kind).tone });
+  const memoEntry = (memo) => ({ onOpen: linkedMemo?.(memo.id), openLabel: "Open " + memoCode(memo.id), title: `${memoCode(memo.id)} · ${memo.subject}`, addedAt: memo.created_at, text: excerpt(memo.body, 280), author: agentLabel(memo.filer_name), meta: [codeOf("memo_kind", memo.kind).label, codeOf("memo_status", memo.status).label].join(" · "), tone: codeOf("memo_kind", memo.kind).tone });
 
   function originEntry({ origin }) {
     const record = findTargetById(origin.target_id);

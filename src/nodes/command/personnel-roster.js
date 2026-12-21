@@ -199,6 +199,11 @@ export function createPersonnelRoster({ paperwork, appointment, rootEl, dialog, 
 
   return {
     load,
+    has: (id) => roster.some((person) => person.user_id === id),
+    open(id) {
+      const person = roster.find((row) => row.user_id === id);
+      if (person) return openHistory(person);
+    },
     reset() {
       loadId += 1;
       roster = [];

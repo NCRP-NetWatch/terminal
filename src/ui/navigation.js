@@ -82,23 +82,23 @@ export function createSectionSwitcher({ sections, items, can, clearance, getCoun
   const held = (item) => [item.capability].flat().filter(can);
   const available = () => listed().filter((item) => held(item).length);
 
-  function select(id) {
+  function select(id, page) {
     const options = available();
     const item = options.find((option) => option.id === id) ?? options[0];
     active = item?.id;
     showOnly(sections, active);
     if (item && !item.node && !item.group) classify(sections[active], strictest(held(item).map(clearance)));
     for (const section of placed) active === section.item.id ? section.show() : section.hide?.();
-    onShow(active);
+    onShow(active, page);
   }
 
   return {
     get active() {
       return active;
     },
-    show(navEl, id = active) {
+    show(navEl, id = active, page) {
       const focused = navEl.contains(document.activeElement);
-      select(id);
+      select(id, page);
       renderNavButtons(navEl, available().map((item) => {
         const count = getCount(item.id);
         return { ...item, label: count ? `${item.label} (${formatCount(count)})` : item.label };

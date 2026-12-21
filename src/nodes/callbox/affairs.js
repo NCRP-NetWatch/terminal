@@ -3,11 +3,12 @@ import { notesList } from "../../ui/dialog.js";
 import { writer } from "../../db.js";
 import { createCodeBook } from "../../rules/watchtower.js";
 import { agreementCode, agreementTitle, reviewDue } from "../../rules/agreements.js";
+import { createRelationships } from "./relationships.js";
 import { createAgreements } from "./agreements.js";
 
 const EMPTY = { codes: createCodeBook(), agreements: [], groups: [], agents: [], notice: "Loading agreements…" };
 
-export function createAffairs({ documents, paperwork, getAccess, rootEl, dialog, rpc, can, text, peer, ensure, open, openLetter, composeLetter }) {
+export function createAffairs({ documents, paperwork, getAccess, sections, openAgreement, dialog, rpc, can, text, peer, ensure, open, openLetter, composeLetter }) {
   let data = EMPTY;
   let loadId = 0;
 
@@ -18,6 +19,7 @@ export function createAffairs({ documents, paperwork, getAccess, rootEl, dialog,
     if (id !== loadId) return;
     data = { ...next, codes: createCodeBook(next.codes), notice: "" };
     agreements.render();
+    relationships.render();
   }
 
   const write = (name, ...args) => writer(rpc, () => name === "reclassify" || name === "callbox_agreement_remove"
@@ -35,7 +37,8 @@ export function createAffairs({ documents, paperwork, getAccess, rootEl, dialog,
     const record = intel.findTargetById(id);
     if (record) intel.openTarget(record);
   }
-  const agreements = createAgreements({ paperwork, getAccess, rootEl, dialog, can, text, write, getData: () => data, openLetter, composeLetter, openGroup, openTarget });
+  const agreements = createAgreements({ paperwork, getAccess, rootEl: sections.agreements, dialog, can, text, write, getData: () => data, openLetter, composeLetter, openGroup, openTarget });
+  const relationships = createRelationships({ rootEl: sections.relationships, getData: () => data, getAccess, paperwork, agreements, openAgreement, openLetter, composeLetter });
   const agreementNote = (row) => ({ title: agreementTitle(row), text: row.purpose ?? "", meta: data.codes.label("agreement_status", row.status), onOpen: () => { dialog.close(); open("callbox", "agreements"); agreements.reveal(row.id); }, openLabel: `Open ${agreementCode(row.id)}` });
   const visible = (keep) => can("affairs.view") ? data.agreements.filter(keep) : [];
   const groupBlock = (group) => {
@@ -52,9 +55,10 @@ export function createAffairs({ documents, paperwork, getAccess, rootEl, dialog,
     },
     load: refresh,
     render: agreements.render,
+    showRelationships: relationships.render,
     reveal: agreements.reveal,
     options: () => visible(() => true).map((row) => ({ value: String(row.id), label: agreementTitle(row), classification: row.classification })),
     pending: () => visible(reviewDue).length,
-    reset() { loadId++; data = EMPTY; agreements.reset(); }
+    reset() { loadId++; data = EMPTY; agreements.reset(); relationships.reset(); }
   };
 }

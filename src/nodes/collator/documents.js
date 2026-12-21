@@ -49,7 +49,7 @@ export const createCorrespondence = ({ can, affairs, ...context }) => createDocu
   ...context, letters: true, canManage: () => can("documents.manage"), agreements: affairs.options
 });
 
-export function createDocumentsSection({ afterSave, back, rootEl, dialog, feed, rpc, canManage, getAccess, letters = false, place, places = [], agreements = () => [], listed = () => true }) {
+export function createDocumentsSection({ afterSave, back, backLabel, rootEl, dialog, feed, rpc, canManage, getAccess, letters = false, place, places = [], agreements = () => [], listed = () => true }) {
   const contentEl = part(rootEl, "documents");
   let documents = [];
   let notice = LOADING;
@@ -167,7 +167,7 @@ export function createDocumentsSection({ afterSave, back, rootEl, dialog, feed, 
     form.addEventListener("input", () => draw().catch(console.error));
     draw().catch((error) => { previewEl.textContent = `Could not draw the letterhead. ${error.message ?? "Try again."}`; });
     const editor = compose("section", "panel stack", element("h3", "block-heading", doc ? "EDIT LETTER" : "WRITE A NEW LETTER"), form);
-    contentEl.replaceChildren(compose("div", "document-toolbar", indexButton(), back && start.agreement_id && button("Return to agreement", () => back(start.agreement_id))), compose("div", "split-layout badge-layout", previewEl, editor));
+    contentEl.replaceChildren(compose("div", "document-toolbar", indexButton(), back && start.agreement_id && button(backLabel(), () => back(start.agreement_id))), compose("div", "split-layout badge-layout", previewEl, editor));
   }
 
   const openAssign = (doc) => openForm(doc.title, { submitLabel: "Save assignments", note: "Each place shows this one document. A place with no readable documents hides its DOCUMENTS tab.", fields: [{ name: "places", label: "Shown in", type: "checkboxes", value: doc.places ?? [], options: places }], run: (values) => change("document_assign", { p_id: doc.id, p_places: values.places, p_seen: doc.updated_at }, doc.id) });
@@ -188,7 +188,7 @@ export function createDocumentsSection({ afterSave, back, rootEl, dialog, feed, 
     const toolbar = element("div", "document-toolbar");
     const allowClass = canEdit(doc) || (doc.id !== SOP_ID && getAccess().can("documents.manage")) || (!doc.letterhead && doc.id !== SOP_ID && doc.places?.length === 1 && getAccess().can("classify." + doc.places[0]));
     if (allowClass) toolbar.append(button("Reclassify", () => openReclassify(doc)));
-    toolbar.append(indexButton(), ...(back && doc.agreement_id ? [button("Return to agreement", () => back(doc.agreement_id))] : []), doc.letterhead ? letterDownload(doc) : markdownDownload(() => feed.source(doc, getAccess()), slugOf(doc.title) || "document"), ...(canEdit(doc) ? [button("Edit", () => openEditor(doc)), placesOf(doc) && button("Assign", () => openAssign(doc)), button("Remove", () => openRemove(doc))].filter(Boolean) : []), element("span", "data-label", updatedLabel(doc)));
+    toolbar.append(indexButton(), ...(back && doc.agreement_id ? [button(backLabel(), () => back(doc.agreement_id))] : []), doc.letterhead ? letterDownload(doc) : markdownDownload(() => feed.source(doc, getAccess()), slugOf(doc.title) || "document"), ...(canEdit(doc) ? [button("Edit", () => openEditor(doc)), placesOf(doc) && button("Assign", () => openAssign(doc)), button("Remove", () => openRemove(doc))].filter(Boolean) : []), element("span", "data-label", updatedLabel(doc)));
 
     const article = doc.letterhead ? element("article", "document-letter") : documentPage(doc.body, doc.title);
     if (doc.letterhead) {

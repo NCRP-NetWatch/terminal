@@ -3,3 +3,21 @@
 
 #callboxView [data-section="agreements"] .record-parties { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--sp-3); padding-block: var(--sp-2); border-block: 1px solid var(--line); font-size: var(--type-lead); }
 #callboxView [data-section="agreements"] .document-side { border-inline-start: 1px solid var(--rule); padding-inline-start: var(--sp-3); }
+
+#callboxView .ncpd-pages {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3);
+  margin-bottom: var(--sp-4); padding: var(--sp-2) var(--sp-3);
+  background: var(--inset-fill); border-block: 1px solid var(--rule);
+}
+#callboxView .ncpd-pages .node-title { margin: 0; color: var(--blue-hi); }
+#callboxView .ncpd-pages nav { flex: 1 1 auto; flex-wrap: wrap; }
+.party-columns { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: var(--sp-5); }
+.party-columns > .stack { min-width: 0; align-content: start; }
+.party-columns > .stack + .stack { border-inline-start: 1px solid var(--rule); padding-inline-start: var(--sp-4); }
+.party-agreement { background: var(--inset-fill); border-left: 2px solid var(--blue-dim); padding: var(--sp-3); gap: var(--sp-2); }
+.party-agreement > .tag { justify-self: start; }
+.party-agreement .action-bar { margin: 0; padding: 0; border: 0; }
+@container (max-width: 780px) {
+  .party-columns { grid-template-columns: minmax(0, 1fr); }
+  .party-columns > .stack + .stack { border: 0; padding: 0; }
+}

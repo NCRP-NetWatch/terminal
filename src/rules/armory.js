@@ -24,6 +24,7 @@ const ARMORY_IMAGES = new Set([
   "quadra-type-66-javelina",
   "raiju",
   "salvaged-pre-krash-os",
+  "techtronika-vst-37-pozhar",
   "tier-1-item-component",
   "tier-2-item-component",
   "tier-3-item-component",

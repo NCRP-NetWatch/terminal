@@ -58,6 +58,11 @@ export function createEntryTable({
   const rows = [];
 
   function updateCount() {
+    if (reorder) rows.forEach((row, i) => {
+      for (const field of fields) row.inputs[field.name].setAttribute("aria-label", `Row ${i + 1} ${field.label}`);
+      row.up.disabled = i === 0;
+      row.down.disabled = i === rows.length - 1;
+    });
     if (countEl) countEl.textContent = Number.isFinite(maxRows) ? `${rows.length} / ${maxRows} rows` : `${rows.length} ${rows.length === 1 ? "row" : "rows"}`;
     addButton.disabled = rows.length >= maxRows;
   }
@@ -97,10 +102,13 @@ export function createEntryTable({
           rows.splice(i + offset, 0, row);
           if (offset < 0) other.el.before(row.el);
           else other.el.after(row.el);
+          updateCount();
           row.inputs[fields[0].name].focus();
           row.el.dispatchEvent(new Event("change", { bubbles: true }));
         };
-        tools.prepend(button("Up", () => move(-1)), button("Down", () => move(1)));
+        row.up = button("Up", () => move(-1));
+        row.down = button("Down", () => move(1));
+        tools.prepend(row.up, row.down);
       }
       row.el.append(tools);
     }

@@ -4,15 +4,15 @@ import { actionBar, blockHeading as heading, codedPick, compose, countStrip, ele
 import { documentBlock, documentSheet, passage } from "../../ui/markdown.js";
 import { rail } from "../../ui/rails.js";
 import { documentField } from "../../rules/markdown.js";
-import { createPicker, focusPressed } from "../../ui/navigation.js";
+import { createPicker } from "../../ui/navigation.js";
 import { historyBlock, notesList, timeline } from "../../ui/dialog.js";
 import { removalForm } from "../../ui/forms.js";
 import { fromWorldDateInput, fromWorldInput, getRelativeLabel, getWorldDateLabel, toWorldDateInput } from "../../rules/dates.js";
 import { NONE, agentLabel, formatCount, groupByChoice, noneShown, personOptions, plural, textMatcher, toOptions } from "../../rules/format.js";
 import { entryField, noteField } from "../../rules/watchtower.js";
-import { CLOSED_STANDINGS, IN_FORCE, agreementCode, reviewDue } from "../../rules/collator.js";
+import { CLOSED_STANDINGS, IN_FORCE, agreementCode, reviewDue } from "../../rules/agreements.js";
 
-export function createAgreements({ paperwork, getAccess, rootEl, dialog, can, clearance, text, write, getData, openLetter, composeLetter, openGroup, openTarget }) {
+export function createAgreements({ paperwork, getAccess, rootEl, dialog, can, text, write, getData, openLetter, composeLetter, openGroup, openTarget }) {
   const searchEl = part(rootEl, "search");
   const scope = createControl({ name: "agreement_scope", type: "select", options: ["All agreements", "My agreements", "Review due", "In force", "No liaison"].map((label, i) => ({ label, value: String(i) })) }, { label: "Agreement filter" });
   searchEl.after(scope);
@@ -50,17 +50,18 @@ export function createAgreements({ paperwork, getAccess, rootEl, dialog, can, cl
 
   function renderAgreement(row) {
     detailEl.hidden = !row;
-    if (!row) return;
+    if (!row) return detailEl.replaceChildren();
     const status = codeOf("agreement_status", row.status);
     const group = groupOf(row);
     const due = reviewDue(row);
+    const spec = getAccess().classification(row.classification);
     const notes = (row.notes ?? []).map((note) => ({ ...note, title: [codeOf("agreement_log", note.kind).label, note.details?.with].filter(Boolean).join(" · "), meta: note.details?.occurred ? `Happened ${getWorldDateLabel(note.details.occurred)}` : "", tone: note.kind === "EDIT" ? "log" : "case" }));
     const contacts = notes.filter((note) => note.kind !== "EDIT");
     const writeLetter = can("letters.write") && ["Write letter", () => composeLetter(row.id)];
     detailEl.replaceChildren(
       recordHead({ icon: "callbox", kicker: "NETWATCH // CALLBOX // INTERCOOPERATION AGREEMENT", title: row.title, code: agreementCode(row.id), meta: `Filed ${dateLabel(row.created_at)}`, mark: status }),
-      compose("p", "record-parties", element("span", "", "NetWatch"), element("span", "data-label", "and"), element("span", "", row.party), row.classification && marking(getAccess().classification(row.classification))),
-      ...actionBar([...(group ? [["Open intelligence file", () => openGroup(group)]] : []), ...(row.can_classify ? [["Reclassify", () => openForm(agreementCode(row.id), reclassifyForm(getAccess(), "agreements", row, (args) => write("reclassify", args)))]] : []), ...(canManage() ? [["Edit", () => openEdit(row)], ["Remove", () => openRemove(row)]] : [])]),
+      compose("p", "record-parties", element("span", "", "NetWatch"), element("span", "data-label", "and"), element("span", "", row.party), spec && marking(spec)),
+      ...actionBar([...(group ? [["Open intelligence file", () => void openGroup(group).catch((error) => say(error.message))]] : []), ...(row.can_classify ? [["Reclassify", () => openForm(agreementCode(row.id), reclassifyForm(getAccess(), "agreements", row, (args) => write("reclassify", args)))]] : []), ...(canManage() ? [["Edit", () => openEdit(row)], ["Remove", () => openRemove(row)]] : [])]),
       paperwork.contextBar("agreement", row.id, agreementCode(row.id) + " · " + row.party, { parentMark: row.classification }),
       documentSheet(
         rail("agreement-record", "agreement record", "stack case-rail",
@@ -71,7 +72,7 @@ export function createAgreements({ paperwork, getAccess, rootEl, dialog, can, cl
             { term: "Review by", description: row.review_on ? compose("span", "", dateLabel(row.review_on), element("small", "", due ? "Review due" : getRelativeLabel(row.review_on))) : "—", tone: due ? "warning" : undefined },
             { term: "NetWatch lead", description: row.lead_name ?? "Unassigned" },
             { term: "Their point of contact", description: row.contact || "—" },
-            { term: "Group on file", description: group ? linkButton(group.name, `Open intelligence file for ${group.name}`, () => openGroup(group)) : "—" },
+            { term: "Group on file", description: group ? linkButton(group.name, `Open intelligence file for ${group.name}`, () => void openGroup(group).catch((error) => say(error.message))) : "—" },
             { term: "Filed by", description: agentLabel(row.filer_name) }
           ], "readout readout-stack"),
           ...passage("PURPOSE", row.purpose || "No purpose recorded.")
@@ -114,5 +115,5 @@ export function createAgreements({ paperwork, getAccess, rootEl, dialog, can, cl
   searchEl.addEventListener("input", render);
   addEl.addEventListener("click", () => openEdit());
 
-  return { render, reveal, focus: () => focusPressed(listEl), reset() { scope.value = "0"; searchEl.value = ""; say(""); render(); } };
+  return { render, reveal, reset() { scope.value = "0"; searchEl.value = ""; say(""); render(); } };
 }

@@ -3,11 +3,11 @@ import { removalForm, renderForm } from "../../ui/forms.js";
 import { unwrap, writer } from "../../db.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
 import { NONE, asOptions, plural, recordCode, slugOf } from "../../rules/format.js";
-import { agreementCode } from "../../rules/collator.js";
-import { SOP_ID } from "./sop.js";
+import { agreementCode } from "../../rules/agreements.js";
+import { SOP_ID } from "../academy/sop.js";
 import { documentPage, markdownDownload, verifiedDownload } from "../../ui/markdown.js";
 import { documentField } from "../../rules/markdown.js";
-import { LETTER_TEXT, letterFonts, renderLetter } from "../collator/letterhead.js";
+import { LETTER_TEXT, letterFonts, renderLetter } from "./letterhead.js";
 import { downloadPng } from "../../badges/export.js";
 import { classificationField, combinedMark, reclassifyForm } from "../../ui/classification.js";
 
@@ -49,7 +49,7 @@ export const createCorrespondence = ({ can, affairs, ...context }) => createDocu
   ...context, letters: true, canManage: () => can("documents.manage"), agreements: affairs.options
 });
 
-export function createDocumentsSection({ afterSave, back, rootEl, dialog, feed, rpc, canManage, getAccess, letters = false, place = "ACADEMY", places = [], agreements = () => [], onLoad = () => {}, listed = () => true }) {
+export function createDocumentsSection({ afterSave, back, rootEl, dialog, feed, rpc, canManage, getAccess, letters = false, place, places = [], agreements = () => [], listed = () => true }) {
   const contentEl = part(rootEl, "documents");
   let documents = [];
   let notice = LOADING;
@@ -126,8 +126,13 @@ export function createDocumentsSection({ afterSave, back, rootEl, dialog, feed, 
   function openComposer(doc, preset = {}) {
     closeDocument();
     composing = true;
+    openId = doc?.id;
     const key = doc ? "letter-" + doc.id + "-" + doc.updated_at : preset.agreement_id ?? "new";
     const start = { ...doc, ...doc?.letterhead, ...preset, ...drafts.get(key) };
+    const options = agreements();
+    if (start.agreement_id && !options.some((option) => option.value === String(start.agreement_id))) {
+      options.push({ value: String(start.agreement_id), label: agreementCode(start.agreement_id) + " (unavailable)", classification: start.agreement_mark });
+    }
     const previewEl = element("div", "panel preview");
     let drawId = 0;
     const form = renderForm({
@@ -138,7 +143,7 @@ export function createDocumentsSection({ afterSave, back, rootEl, dialog, feed, 
         ...(doc ? [] : [classificationField(getAccess(), type, start.classification)]),
         { name: "font", label: "Font", type: "select", value: start.font ?? LETTER_TEXT.font, options: asOptions([...letterFonts().keys()]) },
         { name: "size", label: "Text size", type: "number", min: LETTER_TEXT.min, max: LETTER_TEXT.max, step: 1, value: start.size ?? LETTER_TEXT.size },
-        ...(agreements().length ? [{ name: "agreement", label: "Agreement", type: "select", value: start.agreement_id ? String(start.agreement_id) : "", options: [NONE, ...agreements()], wide: true }] : []),
+        ...(options.length ? [{ name: "agreement", label: "Agreement", type: "select", value: start.agreement_id ? String(start.agreement_id) : "", options: [NONE, ...options], wide: true }] : []),
         { name: "body", label: "Letter", type: "textarea", rows: 16, value: start.body ?? "", required: true, rich: true }
       ],
       onSubmit: async (values) => {
@@ -153,7 +158,7 @@ export function createDocumentsSection({ afterSave, back, rootEl, dialog, feed, 
       const { title, body, classification, font, size } = form.elements;
       const values = { title: title.value, body: body.value, classification: classification ? classification.value || null : doc.classification, font: font.value, size: size.value };
       const agreement_id = Number(form.elements.agreement?.value) || null;
-      values.agreement_mark = agreements().find((entry) => Number(entry.value) === agreement_id)?.classification ?? (agreement_id === doc?.agreement_id ? doc.agreement_mark : null);
+      values.agreement_mark = options.find((entry) => Number(entry.value) === agreement_id)?.classification;
       drafts.set(key, { ...values, agreement_id });
       const svgText = await letterOf({ ...doc, ...values });
       if (id === drawId) previewEl.innerHTML = svgText;
@@ -200,9 +205,9 @@ export function createDocumentsSection({ afterSave, back, rootEl, dialog, feed, 
     const own = data.filter((doc) => doc.id !== SOP_ID && Boolean(doc.letterhead) === letters && listed(doc));
     if (!notice && JSON.stringify(own) === JSON.stringify(documents)) return;
     documents = own;
-    onLoad(documents, Boolean(notice));
     notice = "";
-    if (composing) return;
+    if (composing && (!openId || own.some((row) => row.id === openId))) return;
+    if (composing) return showCatalog();
     const doc = documents.find((entry) => entry.id === openId);
     if (doc) drawDocument(doc);
     else showCatalog();
@@ -215,10 +220,6 @@ export function createDocumentsSection({ afterSave, back, rootEl, dialog, feed, 
       drafts.clear();
       notice = LOADING;
       showCatalog();
-    },
-    showError(message) {
-      notice = message;
-      if (!composing) showCatalog();
     },
     show: () => { if (!composing && !openId) showCatalog(); },
     open: (id) => { const doc = documents.find((entry) => entry.id === id); if (doc) openDocument(doc); },

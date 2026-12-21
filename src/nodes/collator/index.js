@@ -2,7 +2,7 @@ import { createSectionSwitcher, shortCode } from "../../ui/navigation.js";
 import { sectionsOf } from "../../ui/dom.js";
 import { createBadgeSection } from "./badge-section.js";
 import { createClassifications } from "./classifications.js";
-import { createCorrespondence, createDocumentsSection } from "../academy/documents.js";
+import { createCorrespondence, createDocumentsSection } from "./documents.js";
 import { NODES } from "../../access.js";
 
 const SECTIONS = [

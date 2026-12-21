@@ -93,7 +93,8 @@ export function createWatchtowerDatabase({
   const inFilter = (row) => (FILTERS[shown] ?? ((record) => record.status === shown))(row);
 
   function chip(value, label, count, tone, tip) {
-    const node = tag({ label: `${label} (${formatCount(count)})`, tone, onClick: () => { shown = shown === value ? "" : value; renderChips(); renderRows(); } });
+    const node = tag({ label, tone, onClick: () => { shown = shown === value ? "" : value; renderChips(); renderRows(); } });
+    node.append(` (${formatCount(count)})`);
     node.setAttribute("aria-pressed", String(shown === value));
     node.dataset.value = value;
     return describe(node, tip);
@@ -103,12 +104,17 @@ export function createWatchtowerDatabase({
 
   function renderChips() {
     const investigate = can("watchtower.investigate");
+    const statuses = getStatuses().list
+      .map((status) => [status, records.filter((row) => row.status === status.code).length])
+      .filter(([status, count]) => count || !status.retired);
+    if (shown === CASE_FILTER && !investigate) shown = "";
+    if (!Object.hasOwn(FILTERS, shown) && !statuses.some(([status]) => status.code === shown)) shown = "";
     const focused = totalsEl.contains(document.activeElement) ? document.activeElement.dataset.value : null;
     totalsEl.replaceChildren(
       chip("", "All targets", records.length),
       chip(RECENT_FILTER, `Traced in ${RECENT_DAYS} days`, countOf(RECENT_FILTER), "case", "Targets with a trace in the last week."),
       chip(WANTED_FILTER, "Most Wanted", countOf(WANTED_FILTER), "danger", "Targets on NODE-04-BRIDEWELL's Most Wanted list."),
-      ...getStatuses().list.map((status) => [status, records.filter((row) => row.status === status.code).length]).filter(([status, count]) => count || !status.retired).map(([status, count]) => chip(status.code, status.code, count, status.tone, status.description)),
+      ...statuses.map(([status, count]) => chip(status.code, status.code, count, status.tone, status.description)),
       ...(investigate ? [chip(CASE_FILTER, portion("Under investigation", clearance("watchtower.investigate")), countOf(CASE_FILTER), "case")] : [])
     );
     if (focused !== null) [...totalsEl.children].find((node) => node.dataset.value === focused)?.focus();
@@ -159,6 +165,18 @@ export function createWatchtowerDatabase({
 
   for (const control of [searchEl, sortEl]) control.addEventListener("input", renderRows);
 
+  function setData(data, extra = {}, reset = false) {
+    if (reset) {
+      shown = "";
+      searchEl.value = "";
+      sortEl.selectedIndex = 0;
+    }
+    records = data;
+    updateSuggestions(extra);
+    renderChips();
+    renderRows();
+  }
+
   return {
     findByName,
     findById: (id) => records.find((record) => record.id === id),
@@ -166,11 +184,6 @@ export function createWatchtowerDatabase({
     targetLink,
     groupLink,
     wantedOf,
-    setData(data, extra = {}) {
-      records = data;
-      updateSuggestions(extra);
-      renderChips();
-      renderRows();
-    }
+    setData
   };
 }

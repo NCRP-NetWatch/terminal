@@ -41,7 +41,7 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
   const canPostBudget = () => can("budget.manage");
   const getFunds = () => can("budget.view") ? budgetSummary.rows.filter((row) => row.status !== "NO INITIAL DEPOSIT") : fundDirectory;
   const getAgentName = (userId) => agentNames.get(userId) || (userId === getAccess().userId ? getAccess().agentName : undefined);
-  const affairs = createAffairs({ documents, paperwork, getAccess, rootEl: sectionsOf(sections.callbox).agreements, dialog, rpc, can, clearance, text, peer, ensure, open, openLetter: (id) => callbox.openLetter(id), composeLetter: (id) => callbox.composeLetter(id) });
+  const affairs = createAffairs({ documents, paperwork, getAccess, rootEl: sectionsOf(sections.callbox).agreements, dialog, rpc, can, text, peer, ensure, open, openLetter: (id) => callbox.openLetter(id), composeLetter: (id) => callbox.composeLetter(id) });
   const callbox = createCallbox({ affairs, documents, paperwork, rootEl: sections.callbox, navEl: subnodeNavEl, dialog, getSupabaseClient, rpc, getAccess, can, clearance, text });
   const datafort = createDatafort({ rootEl: sections.datafort, rpc, can, peer, ensure });
   const openCase = async (id) => { await ensure("watchtower"); peer("watchtower").intel.openCase(id); };

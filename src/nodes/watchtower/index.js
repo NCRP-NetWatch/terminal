@@ -1,5 +1,5 @@
 import { toOptions } from "../../rules/format.js";
-import { agreementTitle } from "../../rules/collator.js";
+import { agreementTitle } from "../../rules/agreements.js";
 import { createSectionSwitcher } from "../../ui/navigation.js";
 import { fillDatalist, keyList, part, sectionsOf, tag } from "../../ui/dom.js";
 import { rowsIf, unwrap, writer } from "../../db.js";
@@ -187,7 +187,7 @@ export function createWatchtowerNode({ paperwork, viewEl, subNavEl, subnodeNavEl
       codes = createCodeBook();
       charges = createChargeBook();
       codex = createCodex();
-      database.setData([]);
+      database.setData([], {}, true);
       intel.reset();
       groupSuggestions.replaceChildren();
       protective = [];

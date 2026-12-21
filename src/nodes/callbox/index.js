@@ -6,7 +6,7 @@ import { createPersonnelRoster } from "../command/personnel-roster.js";
 import { createCases } from "../watchtower/cases.js";
 import { createMemoranda } from "./memoranda.js";
 import { createTraining } from "./training.js";
-import { createCorrespondence } from "../academy/documents.js";
+import { createCorrespondence } from "../collator/documents.js";
 import { createBadge } from "./badge.js";
 
 const SECTIONS = [

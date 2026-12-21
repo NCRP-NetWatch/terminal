@@ -7,7 +7,7 @@ import { createPaperwork } from "./ui/paperwork.js";
 import { createDialog } from "./ui/dialog.js";
 import { linkButton, part, writeTo } from "./ui/dom.js";
 import { installPlacement, renderNavButtons } from "./ui/navigation.js";
-import { createDocumentFeed, createPlacedDocuments } from "./nodes/academy/documents.js";
+import { createDocumentFeed, createPlacedDocuments } from "./nodes/collator/documents.js";
 import { installIntros, installTips } from "./ui/tips.js";
 import { installSopRefs } from "./ui/refs.js";
 import { installRails } from "./ui/rails.js";

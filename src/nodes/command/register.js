@@ -58,7 +58,7 @@ export function createRegister({ rootEl, dialog, rpc, can, text, getAccess, open
   const kindOf = (entry) => codes.of("register_kind", entry.kind);
   const caseLabel = (entry) => [entry.case_code, entry.case_title].filter(Boolean).join(" · ");
 
-  function entryForm(entry) {
+  function entryForm(entry, preset) {
     const access = getAccess();
     const offices = access.leadershipPosts.filter((post) => post.filing_kinds?.length);
     const officeKind = (kind) => offices.some((post) => post.filing_kinds.includes(kind));
@@ -76,11 +76,11 @@ export function createRegister({ rootEl, dialog, rpc, can, text, getAccess, open
     classification.options.unshift({ value: "", label: "Choose an audience" });
     classification.value = defaultClass === null ? UNCLASSIFIED : defaultClass;
     const fields = [
-      { name: "kind", label: "Kind", type: "select", value: entry?.kind ?? (kinds.length === 1 ? kinds[0].value : ""), options: kinds.length === 1 ? kinds : [{ value: "", label: "Choose a kind" }, ...kinds], required: true },
+      { name: "kind", label: "Kind", type: "select", value: entry?.kind ?? preset?.kind ?? (kinds.length === 1 ? kinds[0].value : ""), options: kinds.length === 1 ? kinds : [{ value: "", label: "Choose a kind" }, ...kinds], required: true },
       linked("office", "Office", selectedOffice?.key ?? historicalOffice, entry?.title, offices.map((post) => ({ value: post.key, label: postLabel(post) }))),
       entryField("Decision", { name: "body", value: entry?.body ?? "", required: true }),
       classification,
-      linked("subject", "Member concerned", entry?.subject, entry?.subject_name, personOptions(data.agents)),
+      linked("subject", "Member concerned", entry?.subject ?? preset?.subject, entry?.subject_name, personOptions(data.agents)),
       linked("case", "Case", entry?.case_id, entry && caseLabel(entry), toOptions(data.cases, (row) => `${row.code} · ${row.title}`)),
       { name: "ends", label: "Ends (Pacific)", type: "datetime-local", value: entry?.ends_at ? toWorldInput(entry.ends_at) : "" },
       ...(!entry && can("personnel.post") ? [{ name: "appointment", label: "Appointment action", type: "select", options: [{ value: "file", label: "File entry only" }, { value: "appoint", label: "File and appoint now" }] }] : []),
@@ -104,6 +104,7 @@ export function createRegister({ rootEl, dialog, rpc, can, text, getAccess, open
         const choices = linked("subject", "", entry?.subject, entry?.subject_name, personOptions(people)).options;
         choices[0] = { value: "", label: release ? "Choose an NCPD recipient" : "Choose a member" };
         setOptions(form.elements.subject, choices);
+        if (!previousKind && preset?.subject) form.elements.subject.value = preset.subject;
         previousKind = kind;
       }
       office.required = officeKind(kind);
@@ -209,6 +210,8 @@ export function createRegister({ rootEl, dialog, rpc, can, text, getAccess, open
   addEl.addEventListener("click", openNew);
 
   return {
+    appointment: (person) => data.filing_kinds.includes("APPOINTMENT") && data.agents.some((p) => p.user_id === person.user_id && !p.ncpd && p.user_id !== getAccess().userId)
+      && ["File appointment", () => openForm("Appointment", { submitLabel: "File entry", ...entryForm(null, { kind: "APPOINTMENT", subject: person.user_id }) })],
     load,
     render,
     focus: () => focusPressed(listEl),

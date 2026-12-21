@@ -6,9 +6,12 @@ import { createPersonnelRoster } from "../command/personnel-roster.js";
 import { createCases } from "../watchtower/cases.js";
 import { createMemoranda } from "./memoranda.js";
 import { createTraining } from "./training.js";
+import { createCorrespondence } from "../academy/documents.js";
 import { createBadge } from "./badge.js";
 
 const SECTIONS = [
+  { id: "agreements", icon: "documents", label: "AGREEMENTS", capability: "affairs.view" },
+  { id: "correspondence", icon: "requests", label: "CORRESPONDENCE", capability: "affairs.view" },
   { id: "memoranda", icon: "documents", label: "MEMORANDA", capability: "callbox.view" },
   { id: "cases", icon: "database", label: "JOINT CASES", capability: "callbox.view" },
   { id: "training", icon: "instruction", label: "TRAINING SCHEDULE", capability: "callbox.view" },
@@ -16,7 +19,7 @@ const SECTIONS = [
   { id: "badge", icon: "badges", label: "BADGE", capability: "callbox.view" }
 ];
 
-export function createCallbox({ rootEl, navEl, dialog, getSupabaseClient, rpc, getAccess, can, clearance, text }) {
+export function createCallbox({ paperwork, documents, affairs, rootEl, navEl, dialog, getSupabaseClient, rpc, getAccess, can, clearance, text }) {
   const sections = sectionsOf(rootEl);
   let codes = createCodeBook();
   let memos = [];
@@ -40,24 +43,33 @@ export function createCallbox({ rootEl, navEl, dialog, getSupabaseClient, rpc, g
   const write = writer(rpc, refresh);
   const context = { dialog, can, clearance, text, getAccess, getCodes, write };
   const memoranda = createMemoranda({ ...context, rootEl: sections.memoranda });
-  const cases = createCases({ ...context, rootEl: sections.cases, getSupabaseClient, joint: true });
+  const cases = createCases({ ...context, paperwork, rootEl: sections.cases, getSupabaseClient, joint: true });
   const training = createTraining({ ...context, rootEl: sections.training });
   const roster = createPersonnelRoster({ rootEl: sections.roster, dialog, rpc, getAccess, args: { p_ncpd: true }, ranks: () => getAccess().assignableRanks.filter((rank) => getAccess().ncpdRanks.includes(rank)), titles, kicker: "CALLBOX // ACCESS LOG" });
   const badge = createBadge({ rootEl: sections.badge, getAccess });
+  const letters = createCorrespondence({ rootEl: sections.correspondence, dialog, feed: documents, rpc, getAccess, place: "CALLBOX", can, affairs,
+    afterSave: affairs.load, back: (id) => { switcher.show(navEl, "agreements"); affairs.reveal(id); } });
   const switcher = createSectionSwitcher({
     sections,
     items: SECTIONS,
     can, clearance,
-    getCount: (id) => id === "memoranda" ? awaiting() : 0,
-    onShow: (id) => ({ training: training.render, badge: badge.render, cases: cases.render })[id]?.()
+    getCount: (id) => id === "memoranda" ? awaiting() : id === "agreements" ? affairs.pending() : 0,
+    onShow: (id) => {
+      if (id !== "correspondence") letters.hide();
+      ({ correspondence: letters.show, agreements: affairs.render, training: training.render, badge: badge.render, cases: cases.render })[id]?.();
+    }
   });
 
   return {
-    load: () => refresh().then(() => can("callbox.manage") && roster.load()),
+    openLetter: (id) => { switcher.show(navEl, "correspondence"); letters.open(id); },
+    composeLetter: (id) => { switcher.show(navEl, "correspondence"); letters.compose({ agreement_id: id }); },
+    load: () => Promise.all([affairs.load(), can("callbox.view") && refresh(), can("callbox.manage") && roster.load()]),
     reset() {
       loadId += 1;
       codes = createCodeBook();
       memos = [];
+      letters.reset();
+      affairs.reset();
       memoranda.reset();
       cases.reset();
       training.reset();
@@ -67,6 +79,6 @@ export function createCallbox({ rootEl, navEl, dialog, getSupabaseClient, rpc, g
     },
     pending: switcher.pending,
     show: (id) => switcher.show(navEl, id),
-    hide: () => navEl.replaceChildren()
+    hide: () => { letters.hide(); navEl.replaceChildren(); }
   };
 }

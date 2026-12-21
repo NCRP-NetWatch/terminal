@@ -11,7 +11,7 @@ const SECTIONS = [
 
 export function createAcademyNode({ viewEl, subNavEl, getAccess, can, clearance, text, open, documents }) {
   const sections = sectionsOf(viewEl);
-  const sop = createSop({ rootEl: sections.sop, getAccess, canManage: () => can("command.override"), onEdit: documents.edit, openNode: (id) => open(id) });
+  const sop = createSop({ documents, rootEl: sections.sop, getAccess, canManage: () => can("command.override"), onEdit: documents.edit, openNode: (id) => open(id) });
   documents.listen((docs) => sop.update(docs.find((doc) => doc.id === SOP_ID)));
   const switcher = createSectionSwitcher({
     sections,

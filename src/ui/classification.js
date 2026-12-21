@@ -1,3 +1,10 @@
+export function combinedMark(access, ...keys) {
+  const marks = [...new Set(keys.filter(Boolean))].map((key) => access.classification(key));
+  if (marks.some((spec) => !spec)) throw new Error("Refresh to load the current classifications.");
+  marks.sort((a, b) => b.level - a.level);
+  return marks.length ? { ...marks[0], marking: marks.map((spec) => spec.marking).join(" · "), audience: marks.map((spec) => spec.audience).join(" · ") } : null;
+}
+
 const RECLASSIFY_NOTE = "The record stays as it is. The Datafort keeps the old and new classification, who changed it, and why. Only classifications you are cleared for are offered.";
 
 function classificationOptions(access, type, keep) {

@@ -7,13 +7,16 @@ import { createCodeBook } from "../../rules/watchtower.js";
 import { createBudgetView } from "./budget-view.js";
 import { DATAFORT_READERS, createDatafort } from "./datafort.js";
 import { createPersonnelRoster } from "./personnel-roster.js";
+import { createOversight } from "./oversight.js";
 import { createRegister } from "./register.js";
 import { createPurchaseForm } from "./purchase-form.js";
 import { createPurchaseRequests } from "./purchase-requests.js";
+import { createAffairs } from "../callbox/affairs.js";
 import { createCallbox } from "../callbox/index.js";
 import { createCollator } from "../collator/index.js";
 
 const SECTIONS = [
+  { id: "oversight", icon: "command", label: "INTERNAL AFFAIRS", capability: "affairs.internal" },
   { id: "personnel", icon: "personnel", label: "PERSONNEL ROSTER", capability: "personnel.view" },
   { id: "register", icon: "documents", label: "REGISTER", capability: "register.view" },
   { id: "budget", icon: "budget-ledger", label: "BUDGET", capability: ["budget.view", "budget.request", "budget.manage"] },
@@ -21,7 +24,7 @@ const SECTIONS = [
 ];
 const BUDGET_READERS = SECTIONS.find((section) => section.id === "budget").capability;
 
-export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, dialog, activeNodeNames, getSupabaseClient, rpc, getAccess, refreshAccess, can, clearance, text, peer, ensure, open, lists, documents }) {
+export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, dialog, activeNodeNames, getSupabaseClient, rpc, getAccess, refreshAccess, can, clearance, text, peer, ensure, open, lists, documents, paperwork }) {
   const sections = sectionsOf(viewEl);
   const budgetEl = sections.budget;
   const fundsEl = part(budgetEl, "funds");
@@ -38,11 +41,13 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
   const canPostBudget = () => can("budget.manage");
   const getFunds = () => can("budget.view") ? budgetSummary.rows.filter((row) => row.status !== "NO INITIAL DEPOSIT") : fundDirectory;
   const getAgentName = (userId) => agentNames.get(userId) || (userId === getAccess().userId ? getAccess().agentName : undefined);
-  const callbox = createCallbox({ rootEl: sections.callbox, navEl: subnodeNavEl, dialog, getSupabaseClient, rpc, getAccess, can, clearance, text });
+  const affairs = createAffairs({ documents, paperwork, getAccess, rootEl: sectionsOf(sections.callbox).agreements, dialog, rpc, can, clearance, text, peer, ensure, open, openLetter: (id) => callbox.openLetter(id), composeLetter: (id) => callbox.composeLetter(id) });
+  const callbox = createCallbox({ affairs, documents, paperwork, rootEl: sections.callbox, navEl: subnodeNavEl, dialog, getSupabaseClient, rpc, getAccess, can, clearance, text });
   const datafort = createDatafort({ rootEl: sections.datafort, rpc, can, peer, ensure });
   const openCase = async (id) => { await ensure("watchtower"); peer("watchtower").intel.openCase(id); };
+  const oversight = createOversight({ rootEl: sections.oversight, paperwork, openCase });
   const register = createRegister({ rootEl: sections.register, dialog, rpc, can, text, getAccess, openCase, reloadRoster: () => roster.load() });
-  const collator = createCollator({ rootEl: sections.collator, navEl: subnodeNavEl, dialog, rpc, getAccess, can, clearance, text, peer, ensure, open, lists, documents });
+  const collator = createCollator({ paperwork, affairs, rootEl: sections.collator, navEl: subnodeNavEl, dialog, rpc, getAccess, can, clearance, text, lists, documents });
   const inners = { callbox, collator };
   const hideInners = () => Object.values(inners).forEach((controller) => controller.hide());
   const switcher = createSectionSwitcher({
@@ -51,8 +56,9 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
     can, clearance,
     getCount: (id) => id === "budget" && canPostBudget() ? purchaseRequests.getPending() : 0,
     onShow: (id) => {
-      hideInners();
+      for (const [name, controller] of Object.entries(inners)) if (name !== id) controller.hide();
       if (inners[id]) return inners[id].show(inner);
+      if (id === "oversight") oversight.render();
       if (id === "budget") renderBudget();
       if (id === "datafort") datafort.render();
       if (id === "register") register.render();
@@ -126,7 +132,7 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
     say(fresh ? successText : RELOAD_FAILED);
   }
 
-  const roster = createPersonnelRoster({ rootEl: sections.personnel, dialog, rpc, getAccess, refreshAccess });
+  const roster = createPersonnelRoster({ paperwork, appointment: register.appointment, rootEl: sections.personnel, dialog, rpc, getAccess, refreshAccess });
   const budgetView = createBudgetView({
     rootEl: budgetEl,
     dialog,
@@ -172,6 +178,7 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
     reset() {
       roster.reset();
       register.reset();
+      oversight.reset();
       datafort.reset();
       codes = createCodeBook();
       agentNames = new Map();
@@ -183,7 +190,7 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
       collator.reset();
       switcher.reset();
     },
-    connect: collator.connect,
+    connect: affairs.connect,
     pending: switcher.pending,
     subnodes: { callbox: { pending: callbox.pending }, collator: { pending: collator.pending } },
     show: (id, section) => {

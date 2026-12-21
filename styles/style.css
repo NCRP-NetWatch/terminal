@@ -887,3 +887,23 @@ button.tag[aria-pressed="true"] { --edge: var(--tone, var(--blue-hi)); backgroun
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
 }
+
+.paper-composer, .paper-library { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: var(--panel-pad); }
+.paper-item { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); padding: var(--sp-3); border-bottom: 1px solid var(--rule); background: var(--inset-fill); }
+.paper-item > .stack { flex: 1 1 190px; gap: var(--sp-1); }
+.paper-actions:empty { display: none; }
+.paper-preview { position: sticky; top: 0; overflow: auto; max-height: 65vh; }
+.paper-preview-head, .review-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2); padding: var(--sp-3); background: var(--inset-fill); border-bottom: 1px solid var(--line); }
+.paper-preview-head { position: sticky; top: 0; z-index: 1; }
+.template-editor tbody td:last-child { min-width: 120px; }
+.template-editor tbody td:last-child button { margin: var(--sp-1); }
+.paper-preview .document-page, .paper-record .document-page { width: 100%; }
+.paper-composer :is(.ql-editor, textarea), .document-page, .document-page * { font-family: var(--font-read); line-height: var(--lh-read); text-shadow: none; }
+.paper-composer :is(.ql-editor, textarea), .document-page { background-color: var(--field-fill); }
+#paperDialog:has(.paper-composer, .template-editor, .paper-record) { width: min(1380px, calc(100vw - 2 * var(--dialog-gutter))); }
+.template-editor td:has(input, select, textarea) { min-width: 170px; vertical-align: top; }
+.template-editor td > :is(input, select, textarea) { width: 100%; margin-block: var(--sp-0); }
+@media (max-width: 940px) {
+  .paper-composer, .paper-library { grid-template-columns: minmax(0, 1fr); }
+  .paper-preview { position: static; max-height: none; }
+}

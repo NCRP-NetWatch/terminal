@@ -3,6 +3,7 @@ import { createTerminalClient, reloaded, unwrap } from "./db.js";
 import { createAnnouncements } from "./announcements.js";
 import { createHome } from "./home.js";
 import { createRoster } from "./roster.js";
+import { createPaperwork } from "./ui/paperwork.js";
 import { createDialog } from "./ui/dialog.js";
 import { linkButton, part, writeTo } from "./ui/dom.js";
 import { installPlacement, renderNavButtons } from "./ui/navigation.js";
@@ -52,7 +53,7 @@ let supabaseClient;
 
 const reads = new Map();
 const summaries = new Map();
-const parameterizedReads = new Set(["access_roster", "access_history", "armory_log", "config_rows", "datafort_log"]);
+const parameterizedReads = new Set(["access_roster", "access_history", "armory_log", "config_rows", "datafort_log", "paper_read"]);
 const rpc = (name, args) => {
   if (args && !parameterizedReads.has(name)) {
     reads.clear();
@@ -68,18 +69,24 @@ const rpc = (name, args) => {
   return reads.get(key);
 };
 const dialog = createDialog($("dialog"));
-const sopPopupEl = $("dialog").cloneNode(true);
-sopPopupEl.id = "sopPopup";
-part(sopPopupEl, "title").id = "sopPopupTitle";
-sopPopupEl.setAttribute("aria-labelledby", "sopPopupTitle");
-$("dialog").after(sopPopupEl);
-const sopPopup = createDialog(sopPopupEl);
+function secondaryDialog(id) {
+  const el = $("dialog").cloneNode(true);
+  el.id = id;
+  part(el, "title").id = id + "Title";
+  el.setAttribute("aria-labelledby", id + "Title");
+  $("dialog").after(el);
+  return createDialog(el);
+}
+const sopPopup = secondaryDialog("sopPopup");
+const paperDialog = secondaryDialog("paperDialog");
+const paperwork = createPaperwork({ dialog: paperDialog, rpc, getAccess: () => access });
 const lists = createLists({ dialog, rpc, getAccess: () => access, reload: (list) => reloaded(() => reloadAfterChange(list)) });
 const documents = createDocumentFeed(() => supabaseClient);
-installPlacement((rootEl) => createPlacedDocuments({ rootEl, template: $("placedDocuments"), dialog, feed: documents, rpc, getAccess: () => access }));
+installPlacement((rootEl) => [paperwork.placement(rootEl), createPlacedDocuments({ rootEl, template: $("placedDocuments"), dialog, feed: documents, rpc, getAccess: () => access })]);
 const nodeContext = {
   lists,
   documents,
+  paperwork,
   subNavEl,
   subnodeNavEl,
   dialog,
@@ -140,6 +147,7 @@ function showAuthGate(message, { signIn = false, signOut = !signIn, agentNameFor
 
 function hideNodes(exceptId) {
   sopPopup.close();
+  paperDialog.close();
   dialog.close();
   for (const [nodeId, { viewEl, controller }] of Object.entries(nodes)) {
     if (nodeId === exceptId) continue;
@@ -158,6 +166,7 @@ function clearTerminalData() {
   loadedAt.clear();
   loading.clear();
   documents.reset();
+  paperwork.reset();
   homeViewEl.hidden = true;
   hideNodes();
   for (const { controller } of Object.values(nodes)) controller.reset();
@@ -217,7 +226,8 @@ async function loadHomeNode(nodeId) {
 function loadData(id, controller = nodes[id].controller) {
   if (loading.has(id)) return loading.get(id);
   const needsDocuments = nodes[id] && access.can("documents.view") && !isFresh("documents");
-  const request = Promise.all([controller.load(), needsDocuments && loadData("documents", documents)]).then(() => {
+  const needsForms = nodes[id] && access.can("forms.use") && !isFresh("paperwork");
+  const request = Promise.all([controller.load(), needsDocuments && loadData("documents", documents), needsForms && loadData("paperwork", paperwork).catch(console.error)]).then(() => {
     if (loading.get(id) === request) loadedAt.set(id, Date.now());
   }).finally(() => {
     if (loading.get(id) === request) loading.delete(id);

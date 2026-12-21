@@ -23,8 +23,10 @@ export const fileLink = (record, onOpen, kind = "target file") => record ? { onO
 
 const noteTab = (actions) => formTab("note", "Add note", "Add note", { fields: [entryField("Note", { required: true })], onSubmit: ({ text }) => actions.onAddEntry(NOTE_KINDS.NOTE, text, null) });
 
+export const traceOptions = (row) => row.traceNotes.toReversed().map((note) => ({ value: note.addedAt, label: [getWorldStampPresentation(note.addedAt)?.label ?? note.addedAt, excerpt(traceText(note) || "No notes", 60)].join(" · ") }));
+
 function referTab(row, grounds, actions, text) {
-  const traces = row.traceNotes.toReversed().map((note) => ({ value: note.addedAt, label: [getWorldStampPresentation(note.addedAt)?.label ?? note.addedAt, excerpt(traceText(note) || "No notes", 60)].join(" · ") }));
+  const traces = traceOptions(row);
   return formTab("refer", "Refer", "Refer for investigation", {
     note: text("watchtower.target.refer"),
     fields: [

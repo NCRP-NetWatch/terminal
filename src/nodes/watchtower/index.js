@@ -1,9 +1,12 @@
+import { toOptions } from "../../rules/format.js";
+import { agreementTitle } from "../../rules/collator.js";
 import { createSectionSwitcher } from "../../ui/navigation.js";
 import { fillDatalist, keyList, part, sectionsOf, tag } from "../../ui/dom.js";
 import { rowsIf, unwrap, writer } from "../../db.js";
 import { createChargeBook, createCodeBook, createStatusRegistry, prepareTargets } from "../../rules/watchtower.js";
 import { createCodex, loadCodex } from "../../rules/codex.js";
 import { createTraceRecorder } from "./recorder.js";
+import { traceOptions } from "./case-file.js";
 import { createWatchtowerDatabase } from "./database.js";
 import { createCyberintel, groupTag } from "./groups.js";
 import { createCases } from "./cases.js";
@@ -16,7 +19,7 @@ const SECTIONS = [
 ];
 const CHARGE_COLUMNS = "code, label, tone, description, method, value_key, value_min, value_max, reason_required, sort_order, retired_at";
 
-export function createWatchtowerNode({ viewEl, subNavEl, subnodeNavEl, subnodes, dialog, getSupabaseClient, rpc, getAccess, can, clearance, text, open, lists }) {
+export function createWatchtowerNode({ paperwork, viewEl, subNavEl, subnodeNavEl, subnodes, dialog, getSupabaseClient, rpc, getAccess, can, clearance, text, open, lists }) {
   const sections = sectionsOf(viewEl);
   const suggestionLists = {
     name: part(viewEl, "name-suggestions"),
@@ -37,7 +40,8 @@ export function createWatchtowerNode({ viewEl, subNavEl, subnodeNavEl, subnodes,
   const getCharges = () => charges;
   const getCodex = () => codex;
   const extraBlocks = (kind) => (item) => extensions[kind].flatMap((extension) => extension.blocks(item) ?? []);
-  const agreements = () => extensions.target.flatMap((extension) => extension.agreements?.() ?? []);
+  let protective = [];
+  const agreements = () => protective;
   const renderStatusKey = (list) => keyList(list, statuses.active.map((status) => ({ term: tag({ label: status.code, tone: status.tone, ...(lists.can("statuses") && { onClick: () => void lists.edit("statuses", status.code), ariaLabel: `Edit ${status.code}` }) }), description: status.description })));
 
   async function load() {
@@ -61,6 +65,7 @@ export function createWatchtowerNode({ viewEl, subNavEl, subnodeNavEl, subnodes,
     intel.setData(groups, targets);
     fillDatalist(groupSuggestions, intel.names());
     database.setData(targets, { affiliation: intel.names() });
+    protective = toOptions(caseData?.agreements ?? [], agreementTitle);
     const caseLoad = cases.setData(caseData);
     wellhouse.setData({ breachRows, agentRows, items, daemonRows });
     for (const recorder of recorders) recorder.refresh();
@@ -68,7 +73,8 @@ export function createWatchtowerNode({ viewEl, subNavEl, subnodeNavEl, subnodes,
     await caseLoad;
   }
 
-  const write = writer(rpc, load);
+  const write = (name, ...args) => writer(rpc, () => can("forms.use") && ["reclassify", "watchtower_merge_targets", "watchtower_case_status", "watchtower_case_save", "watchtower_case_remove"].includes(name)
+    ? Promise.all([load(), paperwork.load()]) : load())(name, ...args);
 
   function reveal(id, key) {
     const sub = { groups: intel, cases }[id];
@@ -106,7 +112,10 @@ export function createWatchtowerNode({ viewEl, subNavEl, subnodeNavEl, subnodes,
     getCharges,
     can,
     clearance,
-    extraBlocks: extraBlocks("target"),
+    extraBlocks: (row) => [
+      ...extraBlocks("target")(row),
+      ...(row.traceNotes.length && can("watchtower.investigate") ? [{ type: "content", content: paperwork.contextBar("trace", row.id, row.name, { traces: traceOptions(row) }) }] : [])
+    ],
     agreements,
     findGroup: (affiliation) => intel.groupFor(affiliation),
     onOpenGroup: openGroup,
@@ -135,6 +144,7 @@ export function createWatchtowerNode({ viewEl, subNavEl, subnodeNavEl, subnodes,
     extraBlocks: extraBlocks("group")
   });
   const cases = createCases({
+    paperwork,
     rootEl: sections.cases,
     dialog,
     getSupabaseClient,
@@ -180,6 +190,7 @@ export function createWatchtowerNode({ viewEl, subNavEl, subnodeNavEl, subnodes,
       database.setData([]);
       intel.reset();
       groupSuggestions.replaceChildren();
+      protective = [];
       cases.reset();
       for (const recorder of recorders) recorder.clear();
       wellhouse.reset();

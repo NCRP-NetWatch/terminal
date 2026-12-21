@@ -150,6 +150,7 @@ export function createDialog(dialogEl) {
   function close() {
     revision += 1;
     if (dialogEl.open) dialogEl.close();
+    bodyEl.replaceChildren();
   }
 
   closeEl.addEventListener("click", close);

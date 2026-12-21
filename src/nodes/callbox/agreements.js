@@ -1,3 +1,5 @@
+import { createControl } from "../../ui/fields.js";
+import { reclassifyForm } from "../../ui/classification.js";
 import { actionBar, blockHeading as heading, codedPick, compose, countStrip, element, kickerOf, linkButton, marking, part, readout, recordHead, writeTo } from "../../ui/dom.js";
 import { documentBlock, documentSheet, passage } from "../../ui/markdown.js";
 import { rail } from "../../ui/rails.js";
@@ -10,15 +12,18 @@ import { NONE, agentLabel, formatCount, groupByChoice, noneShown, personOptions,
 import { entryField, noteField } from "../../rules/watchtower.js";
 import { CLOSED_STANDINGS, IN_FORCE, agreementCode, reviewDue } from "../../rules/collator.js";
 
-export function createAgreements({ rootEl, dialog, can, clearance, text, write, getData, openLetter, composeLetter, openGroup, openTarget }) {
+export function createAgreements({ paperwork, getAccess, rootEl, dialog, can, clearance, text, write, getData, openLetter, composeLetter, openGroup, openTarget }) {
   const searchEl = part(rootEl, "search");
+  const scope = createControl({ name: "agreement_scope", type: "select", options: ["All agreements", "My agreements", "Review due", "In force", "No liaison"].map((label, i) => ({ label, value: String(i) })) }, { label: "Agreement filter" });
+  searchEl.after(scope);
+  const inScope = (row) => [true, row.lead === getAccess().userId, reviewDue(row), row.status === IN_FORCE, !row.lead][Number(scope.value)];
   const addEl = part(rootEl, "add");
   const listEl = part(rootEl, "list");
   const detailEl = part(rootEl, "detail");
   const say = writeTo(part(rootEl, "status"));
   const openForm = dialog.formIn(kickerOf(rootEl));
   const picker = createPicker({ keyOf: (row) => row.id, onPick: renderAgreement });
-  const canManage = () => can("collator.manage");
+  const canManage = () => can("affairs.manage");
   const codeOf = (category, code) => getData().codes.of(category, code);
   const groupOf = (row) => getData().groups.find((group) => group.id === row.group_id);
   const dateLabel = (value) => getWorldDateLabel(value, "—");
@@ -32,16 +37,16 @@ export function createAgreements({ rootEl, dialog, can, clearance, text, write, 
     { name: "contact", label: "Their point of contact", value: row?.contact ?? "", maxLength: 200 },
     { name: "effective", label: "In force from", type: "date", value: toWorldDateInput(row?.effective_on) },
     { name: "review", label: "Review by", type: "date", value: toWorldDateInput(row?.review_on) },
-    noteField("Purpose: what each side wants from it", { name: "purpose", value: row?.purpose ?? "", maxLength: 2000, rich: true }),
+    noteField("Purpose", { name: "purpose", value: row?.purpose ?? "", maxLength: 2000, rich: true }),
     documentField("terms", "Terms, scope, period of authority and any named protected runners", { value: row?.terms ?? "" })
   ];
 
   const saveArgs = (row, values) => ({ p_id: row?.id ?? null, p_title: values.title, p_party: values.party, p_group: values.group ? Number(values.group) : null, p_status: values.status, p_purpose: values.purpose, p_terms: values.terms, p_contact: values.contact, p_lead: values.lead || null, p_effective: fromWorldDateInput(values.effective), p_review: fromWorldDateInput(values.review), p_seen: row?.updated_at ?? null });
   const select = (id) => picker.select(id);
 
-  const openEdit = (row) => openForm(row ? agreementCode(row.id) : "File agreement", { submitLabel: row ? "Save agreement" : "File agreement", note: row ? [row.status === IN_FORCE ? "SAC authority is required to save an agreement in force." : "Changes are logged on the agreement.", row.protects?.length && `Moving it out of ${codeOf("agreement_status", IN_FORCE).label} returns ${plural(row.protects.length, "protected target")} to the default status.`].filter(Boolean).join(" ") : "SAC can put an agreement in force here with effective and review dates.", fields: fields(row), run: (values) => write("collator_agreement_save", saveArgs(row, values), select) });
-  const openContact = (row) => openForm(agreementCode(row.id), { submitLabel: "Log contact", fields: [{ name: "with", label: "Spoke with", maxLength: 120, value: row.contact ?? "" }, { name: "occurred", label: "When (Pacific)", type: "datetime-local" }, entryField("What was said or agreed", { required: true })], run: (values) => write("collator_agreement_contact", { p_id: row.id, p_text: values.text, p_with: values.with, p_occurred: values.occurred ? fromWorldInput(values.occurred) : null }) });
-  const openRemove = (row) => openForm(agreementCode(row.id), removalForm("agreement", "the register", () => write("collator_agreement_remove", { p_id: row.id, p_seen: row.updated_at })));
+  const openEdit = (row) => openForm(row ? agreementCode(row.id) : "File agreement", { submitLabel: row ? "Save agreement" : "File agreement", note: row ? [row.status === IN_FORCE ? "SAC authority is required to save an agreement in force." : "Changes are logged on the agreement.", row.protects?.length && `Moving it out of ${codeOf("agreement_status", IN_FORCE).label} returns ${plural(row.protects.length, "protected target")} to the default status.`].filter(Boolean).join(" ") : "SAC can put an agreement in force here with effective and review dates.", fields: fields(row), run: (values) => write("callbox_agreement_save", saveArgs(row, values), select) });
+  const openContact = (row) => openForm(agreementCode(row.id), { submitLabel: "Log contact", fields: [{ name: "with", label: "Spoke with", maxLength: 120, value: row.contact ?? "" }, { name: "occurred", label: "When (Pacific)", type: "datetime-local" }, entryField("What was said or agreed", { required: true })], run: (values) => write("callbox_agreement_contact", { p_id: row.id, p_text: values.text, p_with: values.with, p_occurred: values.occurred ? fromWorldInput(values.occurred) : null }) });
+  const openRemove = (row) => openForm(agreementCode(row.id), removalForm("agreement", "the register", () => write("callbox_agreement_remove", { p_id: row.id, p_seen: row.updated_at })));
 
   function renderAgreement(row) {
     detailEl.hidden = !row;
@@ -53,9 +58,10 @@ export function createAgreements({ rootEl, dialog, can, clearance, text, write, 
     const contacts = notes.filter((note) => note.kind !== "EDIT");
     const writeLetter = can("letters.write") && ["Write letter", () => composeLetter(row.id)];
     detailEl.replaceChildren(
-      recordHead({ icon: "collator", kicker: "NETWATCH // COLLATOR // INTERCOOPERATION AGREEMENT", title: row.title, code: agreementCode(row.id), meta: `Filed ${dateLabel(row.created_at)}`, mark: status }),
-      compose("p", "record-parties", element("span", "", "NetWatch"), element("span", "data-label", "and"), element("span", "", row.party), clearance("collator.view") && marking(clearance("collator.view"))),
-      ...actionBar([...(group ? [["Open intelligence file", () => openGroup(group)]] : []), ...(canManage() ? [["Edit", () => openEdit(row)], ["Remove", () => openRemove(row)]] : [])]),
+      recordHead({ icon: "callbox", kicker: "NETWATCH // CALLBOX // INTERCOOPERATION AGREEMENT", title: row.title, code: agreementCode(row.id), meta: `Filed ${dateLabel(row.created_at)}`, mark: status }),
+      compose("p", "record-parties", element("span", "", "NetWatch"), element("span", "data-label", "and"), element("span", "", row.party), row.classification && marking(getAccess().classification(row.classification))),
+      ...actionBar([...(group ? [["Open intelligence file", () => openGroup(group)]] : []), ...(row.can_classify ? [["Reclassify", () => openForm(agreementCode(row.id), reclassifyForm(getAccess(), "agreements", row, (args) => write("reclassify", args)))]] : []), ...(canManage() ? [["Edit", () => openEdit(row)], ["Remove", () => openRemove(row)]] : [])]),
+      paperwork.contextBar("agreement", row.id, agreementCode(row.id) + " · " + row.party, { parentMark: row.classification }),
       documentSheet(
         rail("agreement-record", "agreement record", "stack case-rail",
           heading("AGREEMENT"),
@@ -72,7 +78,7 @@ export function createAgreements({ rootEl, dialog, can, clearance, text, write, 
         ),
         [documentBlock({ label: "TERMS", title: `${agreementCode(row.id)} terms`, text: row.terms, empty: "No terms recorded." })],
         [
-          heading(`CONTACT LOG (${formatCount(contacts.length)})`, ["Log contact", () => openContact(row)]),
+          heading(`CONTACT LOG (${formatCount(contacts.length)})`, canManage() && ["Log contact", () => openContact(row)]),
           timeline(contacts, "No contacts logged. Log every meeting or exchange so the next agent knows where things stand."),
           heading(`LETTERS (${formatCount(row.letters.length)})`, writeLetter),
           notesList(row.letters.map((letter) => ({ title: letter.title, addedAt: letter.created_at, onOpen: () => openLetter(letter.id), openLabel: `Open ${letter.title}` })), "No letters filed against this agreement."),
@@ -86,25 +92,27 @@ export function createAgreements({ rootEl, dialog, can, clearance, text, write, 
   const entry = (row) => codedPick({ title: row.title, detail: [row.party, reviewDue(row) && "Review due"].filter(Boolean).join(" · "), code: agreementCode(row.id), tone: reviewDue(row) ? "warning" : codeOf("agreement_status", row.status).tone });
 
   function render() {
-    part(rootEl, "intro").textContent = text(canManage() ? "collator.agreements.manage" : "collator.agreements");
+    part(rootEl, "intro").textContent = text(canManage() ? "callbox.agreements.manage" : "callbox.agreements");
     addEl.hidden = !canManage();
     const { agreements, codes, notice } = getData();
     const matches = textMatcher(searchEl.value);
-    const shown = agreements.filter((row) => matches([agreementCode(row.id), row.title, row.party, row.contact, row.purpose, row.terms, row.lead_name, groupOf(row)?.name]));
+    const shown = agreements.filter((row) => inScope(row) && matches([agreementCode(row.id), ...row.letters.map((letter) => letter.title), row.title, row.party, row.contact, row.purpose, row.terms, row.lead_name, groupOf(row)?.name]));
     const standings = codes.list("agreement_status");
     countStrip([...standings.filter(({ value }) => !CLOSED_STANDINGS.includes(value)).map(({ value, label }) => [label, agreements.filter((row) => row.status === value).length]), ["Review due", agreements.filter((row) => reviewDue(row)).length]], part(rootEl, "stats"));
     picker.drawList(listEl, { groups: groupByChoice(standings, shown), entry, emptyText: noneShown("agreements", agreements.length, notice) });
   }
 
   function reveal(id) {
+    if (!inScope(getData().agreements.find((a) => a.id === id) ?? {})) scope.value = "0";
     searchEl.value = "";
     say("");
     select(id);
     render();
   }
 
+  scope.addEventListener("change", render);
   searchEl.addEventListener("input", render);
   addEl.addEventListener("click", () => openEdit());
 
-  return { render, reveal, focus: () => focusPressed(listEl), reset() { searchEl.value = ""; say(""); render(); } };
+  return { render, reveal, focus: () => focusPressed(listEl), reset() { scope.value = "0"; searchEl.value = ""; say(""); render(); } };
 }

@@ -6,3 +6,10 @@
 .review-clock > b { color: var(--text); font-size: var(--type-meta); white-space: nowrap; }
 .superseded { padding-left: var(--sp-3); border-left: 2px solid var(--rule); }
 .superseded .key-item:first-child dd { color: var(--muted); text-decoration: line-through; }
+
+#commandView .review-head { border-block: 1px solid var(--line); padding-block: var(--sp-4); }
+#commandView .review-head strong { color: var(--blue-hi); text-transform: uppercase; letter-spacing: var(--track); }
+#commandView [data-section="oversight"] .record { background: var(--inset-fill); border-left: 3px double var(--blue-dim); }
+#commandView [data-section="oversight"] .record .block-heading { padding-block: var(--sp-2); border-bottom: 1px solid var(--line); }
+#commandView [data-section="oversight"] .record .pick { border-inline-start: 2px solid var(--line); padding-inline-start: var(--sp-4); }
+#commandView [data-section="oversight"] .record .pick:hover { border-color: var(--blue-hi); }

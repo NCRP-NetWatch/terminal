@@ -75,10 +75,10 @@ export const installPlacement = (provider) => { placement = provider; };
 export function createSectionSwitcher({ sections, items, can, clearance, getCount = () => 0, onShow }) {
   let active;
   const rootEl = Object.values(sections)[0].parentElement;
-  const placed = sections.documents ? undefined : placement(rootEl);
-  if (placed) sections.documents = placed.el;
+  const placed = sections.documents ? [] : placement(rootEl) ?? [];
+  for (const section of placed) sections[section.item.id] = section.el;
   const own = items.filter((item) => !item.node);
-  const listed = () => placed?.placed() ? [...own, placed.item, ...items.filter((item) => item.node)] : items;
+  const listed = () => [...own, ...placed.filter((entry) => entry.placed()).map((entry) => entry.item), ...items.filter((item) => item.node)];
   const held = (item) => [item.capability].flat().filter(can);
   const available = () => listed().filter((item) => held(item).length);
 
@@ -88,7 +88,7 @@ export function createSectionSwitcher({ sections, items, can, clearance, getCoun
     active = item?.id;
     showOnly(sections, active);
     if (item && !item.node) classify(sections[active], strictest(held(item).map(clearance)));
-    if (placed) active === "documents" ? placed.show() : placed.hide();
+    for (const section of placed) active === section.item.id ? section.show() : section.hide?.();
     onShow(active);
   }
 
@@ -108,7 +108,7 @@ export function createSectionSwitcher({ sections, items, can, clearance, getCoun
     pending: (counts) => available().map(({ id }) => ({ id, count: counts ? counts[id] : getCount(id) })).filter(({ count }) => count),
     reset() {
       active = undefined;
-      placed?.reset();
+      placed.forEach((entry) => entry.reset());
       showOnly(sections);
     }
   };

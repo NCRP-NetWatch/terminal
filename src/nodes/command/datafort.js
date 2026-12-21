@@ -4,7 +4,7 @@ import { renderNavButtons } from "../../ui/navigation.js";
 import { agentLabel, compareText, formatEddies, noneShown, plural, textMatcher, titleCase } from "../../rules/format.js";
 import { ACTION_TONES, LOG_VIEWS, categoryName, logChanges, logReason, mergeLog, withCount, withSerial } from "../../rules/armory.js";
 
-export const DATAFORT_READERS = ["personnel.view", "armory.manage", "watchtower.control", "bridewell.control", "collator.manage", "callbox.manage", "budget.manage", "codex.manage", "documents.manage", "announcements.manage", "classifications.manage"];
+export const DATAFORT_READERS = ["personnel.view", "armory.manage", "watchtower.control", "bridewell.control", "affairs.manage", "callbox.manage", "budget.manage", "codex.manage", "documents.manage", "announcements.manage", "classifications.manage"];
 
 const MANUAL = "Database (manual edit)";
 const TONES = { ...ACTION_TONES, RETIRED: "warning", RESTORED: "case", RECLASSIFIED: "danger", RANK: "case", FLAGS: "case", STATUS: "warning", TRACE: "neutral" };

@@ -1,4 +1,4 @@
-import { blockHeading, cell, compose, element, tableWrap } from "./dom.js";
+import { button, blockHeading, cell, compose, element, tableWrap } from "./dom.js";
 import { parseMarkdown, safeHref } from "../rules/markdown.js";
 
 const WRAPS = [["code", "code"], ["italic", "em"], ["bold", "strong"], ["strike", "s"], ["underline", "u"]];
@@ -65,14 +65,31 @@ export function documentPage(source, label, empty = "", framed = true) {
   return page;
 }
 
-export function markdownDownload(source, name) {
-  const link = Object.assign(element("a", "document-download", "DOWNLOAD DOCUMENT"), { download: `${name}.md`, href: "#" });
-  link.dataset.icon = "download";
-  link.addEventListener("click", () => {
-    link.href = URL.createObjectURL(new Blob([source], { type: "text/markdown;charset=utf-8" }));
-    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+export function verifiedDownload(label, run) {
+  const control = button(label, async () => {
+    control.disabled = true;
+    control.textContent = "Checking access…";
+    try {
+      await run();
+      control.textContent = label;
+    } catch (error) {
+      control.textContent = "Download unavailable · Retry";
+      control.title = error.message;
+    } finally {
+      control.disabled = false;
+    }
+  }, "document-download");
+  control.dataset.icon = "download";
+  return control;
+}
+
+export function markdownDownload(read, name) {
+  return verifiedDownload("Download document", async () => {
+    const source = await read();
+    const url = URL.createObjectURL(new Blob([source], { type: "text/markdown;charset=utf-8" }));
+    Object.assign(element("a"), { download: name + ".md", href: url }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   });
-  return link;
 }
 
 export const documentBlock = ({ label, title = label, text, empty, stamp, actions = [], framed }) => compose("section", "document-block", blockHeading(label, ...actions), documentPage(text, title, empty, framed), stamp && element("p", "data-label document-stamp", stamp));

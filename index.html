@@ -460,6 +460,20 @@
     <section id="commandView" hidden>
       <h1 class="node-title"></h1>
 
+      <section data-section="oversight" hidden aria-labelledby="oversightTitle">
+        <div class="section-head">
+          <div class="section-head-title"><h2 class="node-title" id="oversightTitle">INTERNAL AFFAIRS</h2></div>
+          <dl class="stat-strip" data-part="stats" aria-live="polite"></dl>
+        </div>
+        <div class="filter-bar">
+          <input class="field-search" data-part="search" name="oversight_search" type="search" aria-label="Search reviews" placeholder="Search by member, case, filer or reference…" />
+          <div data-part="actions"></div>
+        </div>
+        <div class="journal">
+          <div class="rail" data-rail="oversight" data-label="reviews"><div class="journal-list" data-part="list"></div></div>
+          <article class="panel stack record" data-part="detail" hidden></article>
+        </div>
+      </section>
       <section data-section="personnel" hidden aria-labelledby="personnelRosterTitle">
         <div class="section-head">
           <div class="section-head-title">
@@ -610,6 +624,30 @@
           </div>
           <div class="panel preview" data-part="preview"></div>
         </section>
+        <section data-section="correspondence" hidden aria-labelledby="externalLettersTitle">
+          <div class="section-head"><div class="section-head-title"><h2 id="externalLettersTitle" class="node-title">EXTERNAL CORRESPONDENCE</h2></div></div>
+          <div data-part="documents"></div>
+        </section>
+        <section data-section="agreements" hidden aria-labelledby="agreementsTitle">
+          <div class="section-head">
+            <div class="section-head-title">
+              <h2 id="agreementsTitle" class="node-title">AGREEMENTS</h2>
+            </div>
+            <p class="intro" data-part="intro"></p>
+            <dl class="stat-strip" data-part="stats" aria-live="polite"></dl>
+          </div>
+          <div class="filter-bar">
+            <input class="field-search" data-part="search" name="agreement_search" type="search" autocomplete="off" aria-label="Search agreements" placeholder="Search agreement, party, contact, or terms…" />
+            <button class="button-primary" type="button" data-part="add" hidden>File agreement</button>
+          </div>
+          <div class="stat-row">
+            <p class="status-line" data-part="status" role="status"></p>
+          </div>
+          <div class="journal">
+            <div class="rail" data-rail="agreement-register" data-label="register"><div class="journal-list" data-part="list"></div></div>
+            <article class="panel stack record" data-part="detail" hidden></article>
+          </div>
+        </section>
         <section data-section="memoranda" hidden aria-labelledby="memorandaTitle">
           <div class="section-head">
             <div class="section-head-title">
@@ -688,25 +726,9 @@
 
       <section id="collatorView" data-section="collator" data-subnode hidden>
         <h1 class="node-title"></h1>
-        <section data-section="agreements" hidden aria-labelledby="agreementsTitle">
-          <div class="section-head">
-            <div class="section-head-title">
-              <h2 id="agreementsTitle" class="node-title">AGREEMENTS</h2>
-            </div>
-            <p class="intro" data-part="intro"></p>
-            <dl class="stat-strip" data-part="stats" aria-live="polite"></dl>
-          </div>
-          <div class="filter-bar">
-            <input class="field-search" data-part="search" name="agreement_search" type="search" autocomplete="off" aria-label="Search agreements" placeholder="Search agreement, party, contact, or terms…" />
-            <button class="button-primary" type="button" data-part="add" hidden>File agreement</button>
-          </div>
-          <div class="stat-row">
-            <p class="status-line" data-part="status" role="status"></p>
-          </div>
-          <div class="journal">
-            <div class="rail" data-rail="agreement-register" data-label="register"><div class="journal-list" data-part="list"></div></div>
-            <article class="panel stack record" data-part="detail" hidden></article>
-          </div>
+        <section data-section="forms" hidden>
+          <div class="section-head"><div class="section-head-title"><h2 class="node-title">FORMS</h2></div></div>
+          <div class="stack" data-part="catalog"></div>
         </section>
         <section data-section="documents" hidden aria-labelledby="collatorDocumentsTitle">
           <div class="section-head">
@@ -719,7 +741,7 @@
         <section data-section="correspondence" hidden aria-labelledby="correspondenceTitle">
           <div class="section-head">
             <div class="section-head-title">
-              <h2 id="correspondenceTitle" class="node-title">CORRESPONDENCE</h2>
+              <h2 id="correspondenceTitle" class="node-title">LETTERHEAD &amp; CORRESPONDENCE</h2>
             </div>
             <p class="intro" data-text="collator.correspondence"></p>
           </div>

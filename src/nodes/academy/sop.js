@@ -49,7 +49,7 @@ function structure(source) {
   return { cover: withoutContents(cover), parts };
 }
 
-export function createSop({ rootEl, getAccess, canManage, onEdit, openNode }) {
+export function createSop({ documents, rootEl, getAccess, canManage, onEdit, openNode }) {
   const manualEl = part(rootEl, "manual");
   const statsEl = part(rootEl, "stats");
   let doc;
@@ -221,7 +221,7 @@ export function createSop({ rootEl, getAccess, canManage, onEdit, openNode }) {
       moveMatch(event.shiftKey ? -1 : 1);
     });
     const finder = compose("div", "sop-find", searchEl, compose("div", "sop-find-row", countEl, button("Previous", () => moveMatch(-1)), button("Next", () => moveMatch(1))));
-    const tools = compose("div", "sop-tools", markdownDownload(doc.body, "standard-operating-procedures"), canManage() && button("Edit", () => onEdit(doc)), element("span", "data-label", `Revised ${getWorldDateLabel(doc.updated_at)}`));
+    const tools = compose("div", "sop-tools", markdownDownload(() => documents.source(doc, getAccess()), "standard-operating-procedures"), canManage() && button("Edit", () => onEdit(doc)), element("span", "data-label", `Revised ${getWorldDateLabel(doc.updated_at)}`));
     manualEl.replaceChildren(compose("div", "sop", compose("aside", "sop-rail", finder, toc, tools), article));
 
     const words = plainText(doc.body).split(/\s+/).filter(Boolean).length;

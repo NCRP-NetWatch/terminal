@@ -23,7 +23,7 @@ const reviewClock = (restriction) => {
   ), restriction.expired ? "warning" : "danger");
 };
 
-export function createPersonnelRoster({ rootEl, dialog, rpc, getAccess, refreshAccess, args, ranks = () => getAccess().assignableRanks, titles, kicker = "COMMAND // ACCESS LOG" }) {
+export function createPersonnelRoster({ paperwork, appointment, rootEl, dialog, rpc, getAccess, refreshAccess, args, ranks = () => getAccess().assignableRanks, titles, kicker = "COMMAND // ACCESS LOG" }) {
   const bodyEl = part(rootEl, "roster-body");
   const statusEl = part(rootEl, "roster-status");
   const legendEl = part(rootEl, "flag-legend");
@@ -105,7 +105,10 @@ export function createPersonnelRoster({ rootEl, dialog, rpc, getAccess, refreshA
         meta: entry.reason
       }))
     };
+    const appoint = appointment?.(person);
     const blocks = [
+      appoint && { type: "actions", actions: [appoint] },
+      paperwork && access.ncfoRanks.includes(person.rank) && { type: "content", content: paperwork.contextBar("personnel", person.user_id, displayName(person)) },
       person.user_id === access.userId && refreshAccess && emergencySacBlock(access, { rpc, refreshAccess, dialog }),
       person.duty_flags?.length && { type: "facts", items: [{ label: "Inherited from current duties", value: person.duty_flags.join(", ") }] },
       fields.length && { type: "form", heading: "Personnel record", note: person.can_set_post ? access.text("command.personnel.post") : "", submitLabel: "Save record", fields, onSubmit: (values) => saveRecord(person, values) },

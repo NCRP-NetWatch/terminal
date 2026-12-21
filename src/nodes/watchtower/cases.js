@@ -1,3 +1,4 @@
+import { reclassifyForm } from "../../ui/classification.js";
 import { actionBar, blockHeading as heading, button, card, cell, codedPick, compose, countStrip, element, fillRows, gauge, itemVisual, kickerOf, linkButton, listOr, marking, part, readout, sheetHead, tableWrap, tag, timeTag, toned, writeTo } from "../../ui/dom.js";
 import { createPicker, focusPressed } from "../../ui/navigation.js";
 import { editTabs, historyBlock, notesList } from "../../ui/dialog.js";
@@ -31,7 +32,7 @@ async function toWebp(file) {
   return canvas.convertToBlob({ type: "image/webp", quality: 0.85 });
 }
 
-export function createCases({ rootEl, dialog, getSupabaseClient, can, clearance, text, getAccess, write, joint = false, findTargetById = () => null, findGroupById = () => null, openTarget, openGroup }) {
+export function createCases({ paperwork, rootEl, dialog, getSupabaseClient, can, clearance, text, getAccess, write, joint = false, findTargetById = () => null, findGroupById = () => null, openTarget, openGroup }) {
   const searchEl = part(rootEl, "search");
   const addEl = part(rootEl, "add");
   const referEl = button("Refer report", () => openReport());
@@ -397,8 +398,9 @@ export function createCases({ rootEl, dialog, getSupabaseClient, can, clearance,
 
   function renderCase(item) {
     detailEl.replaceChildren(
-      sheetHead(item.code, item.title, compose("div", "tag-list", tag({ label: item.statusOf.label, tone: item.statusOf.tone }), marking(clearance(item.joint ? "callbox.view" : "watchtower.investigate")))),
-      ...actionBar(caseActions(item)),
+      sheetHead(item.code, item.title, compose("div", "tag-list", tag({ label: item.statusOf.label, tone: item.statusOf.tone }), marking(getAccess().classification(item.classification) ?? clearance(item.joint ? "callbox.view" : "watchtower.investigate")))),
+      ...actionBar([...caseActions(item), ...(item.can_classify ? [["Reclassify", () => openForm(item.code, "Classification", reclassifyForm(getAccess(), "cases", item, (args) => write("reclassify", args)))]] : [])]),
+      paperwork.contextBar("case", item.id, item.code + " · " + item.title, { readOnly: !item.can_log, parentMark: item.classification }),
       documentSheet(
         rail("case-file", "case file", "stack case-rail",
           heading("CASE FILE"),

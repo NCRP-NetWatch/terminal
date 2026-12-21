@@ -49,6 +49,7 @@ export function createEntryTable({
   maxRows,
   initialRows = 1,
   removable = false,
+  reorder = false,
   defaults = () => ({}),
   onRowCreate,
   onChange
@@ -85,7 +86,24 @@ export function createEntryTable({
       }
       row.el.append(td);
     }
-    if (removable) row.el.append(cell(button("Remove", () => removeRow(row))));
+    if (removable) {
+      const tools = cell(button("Remove", () => removeRow(row)));
+      if (reorder) {
+        const move = (offset) => {
+          const i = rows.indexOf(row);
+          const other = rows[i + offset];
+          if (!other) return;
+          rows.splice(i, 1);
+          rows.splice(i + offset, 0, row);
+          if (offset < 0) other.el.before(row.el);
+          else other.el.after(row.el);
+          row.inputs[fields[0].name].focus();
+          row.el.dispatchEvent(new Event("change", { bubbles: true }));
+        };
+        tools.prepend(button("Up", () => move(-1)), button("Down", () => move(1)));
+      }
+      row.el.append(tools);
+    }
     for (const type of ["input", "change"]) row.el.addEventListener(type, () => onChange?.(api.rows()));
     rows.push(row);
     bodyEl.append(row.el);

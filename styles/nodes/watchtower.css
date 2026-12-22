@@ -10,8 +10,8 @@
 
 .faction { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-3); }
 .faction-hero { display: grid; grid-template-columns: clamp(120px, 10vw, 150px) minmax(0, 1fr); align-items: start; gap: var(--sp-4); }
-.faction-hero > .stage { --item-visual: clamp(72px, 6vw, 100px); min-height: 0; padding: var(--sp-3); }
-.faction-hero .stat-strip > .stat { flex: 1 1 0; min-width: 120px; }
+.faction-hero > .stage { --item-visual: clamp(72px, 6vw, 100px); min-height: 0; padding: var(--sp-3) var(--sp-3) var(--sp-5); }
+.faction-hero .stat-strip > .stat { flex: 1 1 auto; min-width: 120px; white-space: nowrap; }
 .faction > .panel > .document-sheet { margin-top: 0; }
 .faction-traces { grid-auto-flow: column; grid-auto-columns: min(100%, 320px); gap: var(--sp-2); min-width: 0; overflow-x: auto; scrollbar-width: thin; padding-bottom: var(--sp-2); }
 @container (width < 760px) { .faction-hero { grid-template-columns: minmax(0, 1fr); } }

@@ -46,11 +46,20 @@ export function createPersonnelRoster({ paperwork, register, openEntry, rootEl, 
 
   const choose = (person, name, values, empty) => createControl({ name, type: "select", className: "field-compact", options: [...asOptions(values), ...(!getAccess().ncfoRanks.includes(person.rank) ? [{ value: "", label: empty }] : [])], value: person[name] ?? "" }, { label: `${titleCase(name)} for ${displayName(person)}` });
 
+  const dismissed = (person) => Boolean(register?.forMember(person.user_id).some((entry) => entry.kind === "DISMISSAL" && entry.in_effect));
+
+  function statusBlock(person) {
+    const access = getAccess();
+    if (dismissed(person) && !person.active) return { type: "facts", items: [{ label: "Status", value: "Dismissed. Access returns only if the dismissal entry is closed.", wide: true }] };
+    const fields = person.active && !dismissed(person) && access.ncfoRanks.includes(person.rank) ? [{ name: "reason", label: "Reason and when last on duty", type: "textarea", rows: 2, maxLength: 500, required: true }] : [];
+    return { type: "form", heading: "Status", submitLabel: person.active ? "Set inactive" : "Reactivate", note: person.active ? `Set ${displayName(person)} inactive? ${access.text("command.personnel.dismiss")}` : `Reactivate ${displayName(person)}? Their rank and flags apply again.`, fields, onSubmit: (values) => saveStatus(person, values) };
+  }
+
   function render() {
     bodyEl.replaceChildren(...roster.map((person) => {
       const row = element("tr");
       const agentCell = cell(linkButton(displayName(person), `Access history for ${displayName(person)}`, () => void openHistory(person)));
-      if (!person.active) agentCell.append(" ", tag({ label: "INACTIVE", tone: "neutral" }));
+      if (!person.active) agentCell.append(" ", tag(dismissed(person) ? { label: "DISMISSED", tone: "danger" } : { label: "INACTIVE", tone: "neutral" }));
       if (person.restriction) agentCell.append(" ", tag(restrictionTag(person.restriction)));
       const rankCell = cell(person.acting_sac ? "Acting Special Agent in Charge" : person.can_change_rank ? undefined : person.rank || "Unassigned");
       const titleCells = titles ? [cell(person.can_change_rank ? undefined : person.title || EMPTY_FLAG)] : [];
@@ -118,7 +127,7 @@ export function createPersonnelRoster({ paperwork, register, openEntry, rootEl, 
       person.user_id === access.userId && refreshAccess && emergencySacBlock(access, { rpc, refreshAccess, dialog }),
       person.duty_flags?.length && { type: "facts", items: [{ label: "Inherited from current duties", value: person.duty_flags.join(", ") }] },
       fields.length && { type: "form", heading: "Personnel record", note: person.can_set_post ? access.text("command.personnel.post") : "", submitLabel: "Save record", fields, onSubmit: (values) => saveRecord(person, values) },
-      person.can_set_status && { type: "form", heading: "Status", submitLabel: person.active ? "Set inactive" : "Reactivate", note: person.active ? `Set ${displayName(person)} inactive? ${access.text("command.personnel.dismiss")}` : `Reactivate ${displayName(person)}? Their rank and flags apply again.`, fields: [], onSubmit: () => saveStatus(person) },
+      person.can_set_status && statusBlock(person),
       ...restrictionBlocks(person)
     ].filter(Boolean);
     dialog.open({ kicker, title: displayName(person), blocks: [...blocks, { ...history, ...(blocks.length && { heading: "Access history" }) }] });
@@ -161,8 +170,8 @@ export function createPersonnelRoster({ paperwork, register, openEntry, rootEl, 
     setStatus(`${done} for ${displayName(person)}.${await reloadNote()}`);
   }
 
-  async function saveStatus(person) {
-    const data = await write("set_active", { p_target_user_id: person.user_id, p_active: !person.active });
+  async function saveStatus(person, { reason } = {}) {
+    const data = await write("set_active", { p_target_user_id: person.user_id, p_active: !person.active, ...(reason && { p_reason: reason }) });
     dialog.close();
     setStatus(`${displayName(person)} ${person.active ? "set inactive" : "reactivated"}.${holdingsNote(person, data)}${await reloadNote()}`);
   }

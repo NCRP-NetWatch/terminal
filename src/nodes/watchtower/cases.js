@@ -93,13 +93,19 @@ export function createCases({ paperwork, rootEl, dialog, getSupabaseClient, can,
     });
   }
 
+  const leadField = (item) => {
+    const eligible = agents.filter((agent) => agent.watchtower || agent.user_id === item?.lead);
+    const value = item?.lead ?? (eligible.some((agent) => agent.user_id === getAccess().userId) ? getAccess().userId : "");
+    return { name: "lead", label: "Case lead", type: "select", required: true, value, options: [...(value ? [] : [{ value: "", label: "Choose a WATCHTOWER lead" }]), ...eligible.map((agent) => ({ value: agent.user_id, label: agent.agent_name }))] };
+  };
+
   const caseForm = (item, tip) => ({
     submitLabel: item ? "Save case" : "Open case",
     note: item ? "The case history records each change. Edit the case document from the case file." : tip ? "This case will inherit the tip’s classification and link to the original report." : text("watchtower.cases.open"),
     fields: [
       { name: "title", label: "Title", maxLength: 120, required: true, wide: true, value: item?.title ?? tip?.subject ?? "" },
       { name: "grounds", label: "Grounds", type: "checkboxes", options: options("case_ground", item?.grounds), value: item?.grounds ?? [], required: true },
-      { name: "lead", label: "Case lead", type: "select", value: item?.lead ?? getAccess().userId, options: agents.filter((agent) => agent.can_lead).map((agent) => ({ value: agent.user_id, label: agent.agent_name })) },
+      leadField(item),
       { name: "due", label: "Deadline", type: "date", value: toWorldDateInput(item?.due_on) },
       { name: "budget", label: "Budget (€$)", type: "number", min: 1, step: 0.01, value: item?.budget ?? "" },
       { name: "team", label: "Case team", type: "checkboxes", options: memberOptions(false), value: ids(item?.agents ?? []) },

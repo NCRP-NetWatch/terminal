@@ -190,7 +190,7 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
   return {
     async load() {
       const access = getAccess();
-      await Promise.all([register.load(), can("personnel.view") && roster.load(), can("budget.view") && loadAgentNames(), loadBudget(), loadCodes(), can("node.callbox") && callbox.load()]);
+      await Promise.all([register.load().then(() => can("personnel.view") && roster.load()), can("budget.view") && loadAgentNames(), loadBudget(), loadCodes(), can("node.callbox") && callbox.load()]);
       if (access !== getAccess()) return;
       datafort.reload();
       if (can("budget.request") || canPostBudget()) await purchaseRequests.load();

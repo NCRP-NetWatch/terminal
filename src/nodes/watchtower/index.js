@@ -13,10 +13,10 @@ import { createCases } from "./cases.js";
 import { createWellhouse } from "../wellhouse/index.js";
 
 const SECTIONS = [
+  { id: "recorder", icon: "recorder", label: "TRACE RECORDER", capability: "watchtower.record" },
   { id: "database", icon: "database", label: "TRACE DATABASE", capability: "watchtower.view" },
   { id: "groups", icon: "groups", label: "CYBERINTELLIGENCE", capability: "watchtower.view" },
-  { id: "cases", icon: "documents", label: "CASES", capability: "watchtower.refer" },
-  { id: "recorder", icon: "recorder", label: "TRACE RECORDER", capability: "watchtower.record" }
+  { id: "cases", icon: "documents", label: "CASES", capability: "watchtower.refer" }
 ];
 const CHARGE_COLUMNS = "code, label, tone, description, method, value_key, value_min, value_max, reason_required, sort_order, retired_at";
 

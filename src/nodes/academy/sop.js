@@ -1,8 +1,7 @@
-import { button, classify, compose, element, part, statList } from "../../ui/dom.js";
+import { button, classify, compose, element, part } from "../../ui/dom.js";
 import { markdownDownload, renderMarkdown } from "../../ui/markdown.js";
 import { linkRefs, sopButton, sopCode } from "../../ui/refs.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
-import { plainText } from "../../rules/markdown.js";
 import { formatCount, plural } from "../../rules/format.js";
 import { NODES } from "../../access.js";
 
@@ -12,7 +11,6 @@ const SECTION = /^([A-Z]\.\s?\d+(?:\.\d+)*)\s*(?:[-–—:]\s*)?(.+)$/;
 const CODE = /\b([A-Z]\.\d+(?:\.\d+)*)\b/g;
 const LISTED_DEPTH = 2;
 const READING_LINE = 80;
-const WORDS_PER_MINUTE = 200;
 const levelOf = (node) => Number(node?.dataset.level ?? 0);
 const isContents = (node) => /^[OU]L$/.test(node.tagName) && /^[A-Z]\.\s/.test(node.querySelector("li")?.textContent.trim() ?? "");
 
@@ -51,7 +49,6 @@ function structure(source) {
 
 export function createSop({ documents, rootEl, getAccess, canManage, onEdit, openNode }) {
   const manualEl = part(rootEl, "manual");
-  const statsEl = part(rootEl, "stats");
   let doc;
   let entries = [];
   let matches = [];
@@ -175,7 +172,6 @@ export function createSop({ documents, rootEl, getAccess, canManage, onEdit, ope
     clearSearch();
     entries = [];
     if (!doc) {
-      statsEl.replaceChildren();
       return manualEl.replaceChildren(element("p", "panel intro", "The Standard Operating Procedures are not on file."));
     }
     const { cover, parts } = structure(doc.body);
@@ -223,9 +219,6 @@ export function createSop({ documents, rootEl, getAccess, canManage, onEdit, ope
     const finder = compose("div", "sop-find", searchEl, compose("div", "sop-find-row", countEl, button("Previous", () => moveMatch(-1)), button("Next", () => moveMatch(1))));
     const tools = compose("div", "sop-tools", markdownDownload(() => documents.source(doc, getAccess()), "standard-operating-procedures"), canManage() && button("Edit", () => onEdit(doc)), element("span", "data-label", `Revised ${getWorldDateLabel(doc.updated_at)}`));
     manualEl.replaceChildren(compose("div", "sop", compose("aside", "sop-rail", finder, toc, tools), article));
-
-    const words = plainText(doc.body).split(/\s+/).filter(Boolean).length;
-    statList([{ label: "Parts", value: formatCount(parts.length) }, { label: "Sections", value: formatCount(parts.reduce((total, item) => total + item.sections.length, 0)) }, { label: "Reading time", value: `${Math.max(1, Math.round(words / WORDS_PER_MINUTE))} min` }], statsEl);
     classify(rootEl, getAccess().classification(doc.classification));
     if (!rootEl.hidden) watch();
     if (pending && !rootEl.hidden) reveal(pending);
@@ -277,7 +270,6 @@ export function createSop({ documents, rootEl, getAccess, canManage, onEdit, ope
       spy?.disconnect();
       entries = [];
       showLoading();
-      statsEl.replaceChildren();
     },
     popup(code) {
       if (!doc || !entries.some((entry) => entry.code === code)) return null;

@@ -443,22 +443,29 @@ def cage(b, r, z0, z1, bars=6):
     return fill(slots) + stroke(rods, GLINT, 2, ' opacity="0.85"')
 
 
-PAD = (((-16.5, -6), (-7.5, 6), (1.5, -6)), ((-12.7, -2.4), (-2.3, -2.4)), ((-1.5, 6), (7.5, -6), (16.5, 6)))
+def dome(b, r, z, height, levels=4):
+    rings = [octagon(b, r * math.cos(a), z + height * math.sin(a)) for a in (math.pi / 2 * k / levels for k in range(levels))]
+    crown = b.p(0, 0, z + height)
+    tone = {1: "url(#nodeLit)", 2: "url(#nodeLit)", 3: "url(#nodeLit)", 4: LEDGE}
+    shell = lambda i: trace([at(*ring[i]) for ring in rings] + [crown] + [at(*ring[(i + 1) % 8]) for ring in rings[::-1]], True)
+    hull = trace(convex([at(*q) for ring in rings for q in ring] + [crown]), True)
+    bands = "".join(route(*ring[2:7], ring[7]) for ring in rings[1:3])
+    return outline(hull), g(f'stroke="{OUT}" stroke-width="1.8"', *(path(shell(i), f'fill="{tone.get(i, "url(#nodeShade)")}"') for i in (0, 7, 1, 6, 2, 5, 3, 4))), stroke(bands, OUT, 1.4, ' opacity="0.55"'), scan(hull)
 
 
 def bridewell(b):
-    rings = [tier(b, *spec) for spec in ((80, -9, 0, LEDGE, 8), (68, 0, 9, BLUSH, 8), (60, 9, 48, BLUSH, 8), (66, 48, 55, BLUSH, 8), (36, 55, 78, BLUSH, 8), (41, 78, 83, DEEP, 7))]
+    rings = [tier(b, *spec) for spec in ((80, -9, 0, LEDGE, 8), (68, 0, 9, BLUSH, 8), (60, 9, 48, BLUSH, 8), (66, 48, 55, BLUSH, 8), (36, 55, 78, BLUSH, 8), (40, 78, 82, BLUSH, 7))]
     port = b.box(-84, -50, -17, 17, 0, 27)
-    apron, base, drum, cornice, watch, pad = (markup + scan(hull) for hull, markup in rings)
+    mast, tip = b.mast(0, 0, 115, 14, [])
+    apron, base, drum, cornice, watch, collar = (markup + scan(hull) for hull, markup in rings)
     west, south = b.facing(dark, bright)
     return (
         apron, base, drum, cage(b, 60, 16, 40),
         cornice, watch,
         cage(b, 36, 62, 71, 4),
-        pad,
-        stroke(route(*octagon(b, 33, 83.2), close=True), CYAN, 1.6, ' stroke-dasharray="5 3"'),
-        stroke(route(*[(b.cu + 21 * b.s * math.cos(a / 8), b.cv + 21 * b.s * math.sin(a / 8), 83.2 * b.s) for a in range(50)], close=True), TEAL, 2.2),
-        stroke("".join(b.line(*((y + b.sx * x / 2, y - b.sx * x / 2, 83.2) for x, y in points)) for points in PAD), TEAL, 3, ' stroke-linecap="butt" stroke-linejoin="miter"'),
+        collar,
+        *dome(b, 35, 82, 33),
+        antenna(mast, tip),
         solid(port),
         grille(b, ((-84, 13), (-84, -13), 0, 19), pitch=4, color=GLINT, width=1.8),
         stroke(b.line((-84, 13, 0), (-84, 13, 19), (-84, -13, 19), (-84, -13, 0)), GLINT, 1.8),

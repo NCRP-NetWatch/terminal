@@ -43,6 +43,12 @@ class I:
         sides = "".join(face(self.pts(lo[i], lo[i + 1], hi[i + 1], hi[i]), o) for i, o in ((3, 0.45), (4, 0.3), (5, 0.2)))
         return face(self.pts(*hi), 0.75) + sides, self.pts(*hi[6:], *hi[:4], *lo[3:7])
 
+    def dome(self, r, z, height, levels=4):
+        rings = [self.ring(r * math.cos(a), z + height * math.sin(a)) for a in (math.pi / 2 * k / levels for k in range(levels))]
+        shell = lambda i: self.pts(*(q[i] for q in rings), (0, 0, z + height), *(q[(i + 1) % 8] for q in rings[::-1]))
+        hull = self.pts(*rings[0][2:8], rings[1][7], rings[2][7], rings[3][0], rings[3][1], rings[2][2], rings[1][2])
+        return poly(hull, 'stroke-width="1.3"') + "".join(face(shell(i), o, 0.9) for i, o in ((2, 0.55), (3, 0.45), (4, 0.3), (5, 0.2), (6, 0.15))), hull
+
     def slab(self, half, d, z0, z1, front=0.45):
         f = lambda x, z, e=d: (x - e, -x - e, z)
         lo, hi, back = (f(-half, z0), f(half, z0)), (f(half, z1), f(-half, z1)), (f(half, z1, -d), f(-half, z1, -d))
@@ -214,12 +220,12 @@ def callbox():
 def bridewell():
     b = I(22.6, 33.5, 0.225)
     seg = b.pts
-    body = occlude(b.prism(68, 0, 9), b.prism(60, 9, 48), b.prism(66, 48, 55), b.prism(36, 55, 78), b.prism(41, 78, 84), b.box(-17, 17, -84, -50, 0, 27))
+    body = occlude(b.prism(68, 0, 9), b.prism(60, 9, 48), b.prism(66, 48, 55), b.prism(36, 55, 78), b.prism(40, 78, 82), b.dome(35, 82, 33), b.box(-17, 17, -84, -50, 0, 27))
     along = lambda i, t, z: tuple(p + (q - p) * t for p, q in zip(b.ring(60, z)[i], b.ring(60, z)[i + 1]))
     bars = [(i, t) for i, ts in ((3, (0.2, 0.4, 0.6, 0.8)), (4, (0.12, 0.31, 0.5, 0.69, 0.88)), (5, (0.6, 0.8))) for t in ts]
     body += lines('stroke-width="1.3"', *(seg(along(i, t, 17), along(i, t, 41)) for i, t in bars))
     body += "".join(face(b.wall((u, -84), (u - 4, -84), 0, 19), 0.85, 0) for u in range(13, -13, -6))
-    body += lines('stroke-width="0.9"', *(seg(*((y + x / 2, y - x / 2, 84) for x, y in points)) for points in (((-22, -8), (-11, 8), (0, -8)), ((-16, -2), (-5, -2)), ((0, 8), (11, -8), (22, 8)))))
+    body += lines('stroke-width="1.1"', seg((0, 0, 115), (0, 0, 126)))
     body += lines('stroke-width="0.6" opacity="0.5"', "3,6 8,6", "3,9 6,9", "40,46 45,46")
     return svg(body)
 

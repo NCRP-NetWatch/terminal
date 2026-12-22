@@ -84,11 +84,10 @@ export function createTuning({ rootEl, dialog, data, rpc, text, getAccess, canMa
     },
     details(item) {
       const rows = tunesOf(data.tuning, item.id);
-      const log = records((record) => record.item_id === item.id);
       return rows.length ? [blockHeading("Tuning"), readout(rows.map(({ tune, pips, tuned_by_name: by, tuned_at: at }) => ({
         term: tune.label,
         description: compose("span", "", meter(pips, tune.max_pips), element("small", "", `${tuneEffect(tune, pips)} · ${agentLabel(by)} · ${getWorldDateLabel(at, "—")}`))
-      }))), ...(log.length ? [notesList(log.map((record) => recordNote(record, `Tuning · ${plural(record.lines.length, "category", "categories")}`)), "")] : [])] : [];
+      })))] : [];
     }
   };
 }

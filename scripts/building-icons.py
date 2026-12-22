@@ -35,6 +35,14 @@ class I:
         hull = self.pts((u0, v1, z0), (u0, v0, z0), (u1, v0, z0), (u1, v0, z1), (u1, v1, z1), (u0, v1, z1))
         return cube(top, self.wall((u0, v1), (u0, v0), z0, z1), self.wall((u0, v0), (u1, v0), z0, z1)), hull
 
+    def ring(self, r, z, cu=0, cv=0):
+        return [(cu + r * math.cos(a), cv + r * math.sin(a), z) for a in (math.radians(22.5 + 45 * i) for i in range(8))]
+
+    def prism(self, r, z0, z1, cu=0, cv=0):
+        lo, hi = self.ring(r, z0, cu, cv), self.ring(r, z1, cu, cv)
+        sides = "".join(face(self.pts(lo[i], lo[i + 1], hi[i + 1], hi[i]), o) for i, o in ((3, 0.45), (4, 0.3), (5, 0.2)))
+        return face(self.pts(*hi), 0.75) + sides, self.pts(*hi[6:], *hi[:4], *lo[3:7])
+
     def slab(self, half, d, z0, z1, front=0.45):
         f = lambda x, z, e=d: (x - e, -x - e, z)
         lo, hi, back = (f(-half, z0), f(half, z0)), (f(half, z1), f(-half, z1)), (f(half, z1, -d), f(-half, z1, -d))
@@ -107,45 +115,46 @@ def command():
     podium = cube("10,36.5 24,29.5 38,36.5 24,43.5", "10,36.5 24,43.5 24,46 10,39", "24,43.5 38,36.5 38,39 24,46")
     frustum = cube("", "11.5,36.5 24,42.75 24,16 20,14", "24,42.75 36.5,36.5 28,14 24,16")
     deck = cube("19,10.5 24,8 29,10.5 24,13", "19,10.5 24,13 24,17 19,14.5", "24,13 29,10.5 29,14.5 24,17")
-    body = occlude((podium, "10,36.5 24,29.5 38,36.5 38,39 24,46 10,39"), (frustum, "11.5,36.5 24,42.75 36.5,36.5 28,14 24,12 20,14"), (deck, "19,14.5 24,17 29,14.5 29,10.5 24,8 19,10.5"))
+    porch = face("19.4,41.9 28.6,41.9 28.6,38.6 24,40.9 19.4,38.6", 0.75) + face("19.4,41.9 28.6,41.9 28.6,46.9 19.4,46.9", 0.3)
+    body = occlude((podium, "10,36.5 24,29.5 38,36.5 38,39 24,46 10,39"), (frustum, "11.5,36.5 24,42.75 36.5,36.5 28,14 24,12 20,14"), (porch, "19.4,46.9 28.6,46.9 28.6,38.6 24,40.9 19.4,38.6"), (deck, "19,14.5 24,17 29,14.5 29,10.5 24,8 19,10.5"))
     body += lines('stroke-width="1.6"', xy(*band(21)), "19.8,12.9 24,15 28.2,12.9")
     body += lines('stroke-width="1.1"', "24,8 24,2", "21.8,4.5 26.2,4.5", "28,10 28,6.5")
-    body += lines('stroke-width="0.9" opacity="0.75"', *(xy(*band(y)[:2]) for y in (26.5, 31.5)), "22,15 22,41.75", "15,38.25 15,40.75", "18,39.75 18,42.25")
-    body += lines('stroke-width="0.8" opacity="0.6"', *(xy(*band(y)[1:]) for y in (26.5, 31.5)), "26,15 26,41.75", "30,40.5 34,38.5")
+    body += lines('stroke-width="0.9" opacity="0.75"', *(xy(*band(y)[:2]) for y in (26.5, 31.5)), "22,15 22,39.4", "15,38.25 15,40.75", "18,39.75 18,42.25")
+    body += lines('stroke-width="0.8" opacity="0.6"', *(xy(*band(y)[1:]) for y in (26.5, 31.5)), "26,15 26,39.4", "32,40.2 32,42.2", "35,38.7 35,40.7")
+    body += face("21.6,43.7 26.4,43.7 26.4,46.9 21.6,46.9", 0.85, 0.9)
     body += dot(24, 1.6, 1)
     body += lines('stroke-width="0.6" opacity="0.5"', "5,8 5,30", "5,14 8,14", "5,22 7,22", "40,6 44,6", "41,9 44,9")
     return svg(body)
 
 
 def depot():
-    b = I(24, 36.5, 0.225)
+    b = I(24, 36, 0.205)
     seg = b.pts
-    slab, back, stack = b.box(-52, 52, -30, 30, 0, 44), b.box(8, 44, -4, 12, 44, 58), b.box(8, 44, -24, -8, 44, 72)
-    block, plant = b.box(-46, -12, 0, 26, 44, 114), b.box(-38, -18, 6, 22, 114, 126)
-    body = occlude(slab, back, stack, block, plant)
-    body += b.door((-46, -30), (-26, -30), 26)
-    body += poly(b.wall((-42, 0), (-16, 0), 90, 100), 'fill="#000" fill-opacity="0.85" stroke="none"')
-    body += lines('stroke-width="0.9" opacity="0.75"', *(seg((-52, v, 8), (-52, v, 36)) for v in (-20, -10, 0, 10, 20)), seg((-46, 13, 52), (-46, 13, 106)))
-    body += lines('stroke-width="0.8" opacity="0.6"', *(seg((a, -30, 0), (a, -30, 26), (c, -30, 26), (c, -30, 0)) for a, c in ((-16, 6), (14, 36))), seg((-12, -30, 13), (2, -30, 13)), seg((18, -30, 13), (32, -30, 13)), seg((8, -24, 58), (44, -24, 58)), seg((26, -24, 46), (26, -24, 70)))
-    body += lines('stroke-width="0.6" opacity="0.5"', "3,12 8,12", "3,15 6,15", "3,18 8,18", seg((-58, -36, 0), (52, -36, 0)))
+    legs = lambda v: [b.box(u, u + 5, v, v + 5, 0, 92) for u in (61, 9)] + [b.box(6, 69, v - 1, v + 6, 92, 100)]
+    hall, stack = b.box(-62, 2, -32, 36, 0, 46), b.box(18, 56, -20, -4, 0, 30)
+    body = occlude(*legs(30), stack, hall, b.box(-52, -8, -20, 24, 46, 58), b.box(18, 56, -9, 7, 54, 70), b.box(33, 41, -40, 38, 100, 108), *legs(-36))
+    body += b.door((-14, -32), (-4, -32), 28)
+    body += lines('stroke-width="0.9" opacity="0.75"', *(seg((-62, v, 8), (-62, v, 38)) for v in (-20, -6, 8, 22)))
+    body += lines('stroke-width="0.8" opacity="0.6"', *(seg((a, -32, 0), (a, -32, 28), (c, -32, 28), (c, -32, 0)) for a, c in ((-57, -40), (-36, -19))))
+    body += lines('stroke-width="0.6" opacity="0.5"', "3,8 8,8", "3,11 6,11", "3,14 8,14")
     return svg(body)
 
 
 def academy():
-    b = I(24, 37.5, 0.19)
-    tiers = [(6 - h, 6 + h, -h, h, z0, z1) for h, z0, z1 in ((22, 30, 100), (16, 100, 122), (10, 122, 134))]
+    b = I(24, 34.5, 0.23)
+    tiers = [(-h, h, -h, h, z0, z1) for h, z0, z1 in ((46, 0, 24), (36, 24, 46), (26, 46, 74), (15, 74, 84))]
     seg = b.pts
-    body = occlude(b.box(-26, 34, -30, 30, 0, 30), *(b.box(*t) for t in tiers), b.box(-32, -26, -18, 18, 22, 25))
-    body += b.door((-26, 14), (-26, -14), 19)
-    body += lines('stroke-width="0.9" opacity="0.75"', *(seg((u0, v1, z), (u0, v0, z)) for u0, _, v0, v1, z0, z1 in tiers[:2] for z in range(z0 + 14, z1 - 9, 14)))
-    body += lines('stroke-width="0.8" opacity="0.6"', *(seg((u, v0, z0 + 4), (u, v0, z1 - 4)) for u0, u1, v0, _, z0, z1 in tiers[:2] for u in range(u0 + 9, u1 - 4, 9)), seg((-22, -30, 16), (30, -30, 16)))
-    x, y = b.p(6, 0, 134)
-    gy, r = y - 2.3 - 2.8, 2.8
-    body += lines('stroke-width="1.1"', xy((x, y), (x, gy + r)))
+    body = occlude(*(b.box(*t) for t in tiers), b.box(-60, -46, -13, 13, 0, 9), b.box(-53, -46, -13, 13, 9, 18))
+    body += b.door((-36, 8), (-36, -8), 38)
+    body += lines('stroke-width="1.2" stroke-dasharray="0.6 1.1" opacity="0.75"', *(seg((u0 + 5, v0, z1 - 10), (u1 - 5, v0, z1 - 10)) for u0, u1, v0, _, _, z1 in tiers[:3]))
+    x, y = b.p(0, 0, 84)
+    r = 4.4
+    gy = y - r - 1.2
+    body += lines('stroke-width="1.3"', xy((x, y), (x, gy + r)))
     body += dot(x, gy, r, 'fill="#000" fill-opacity="0.45" stroke-width="1.1"')
-    body += f'  <ellipse cx="{n(x)}" cy="{n(gy)}" rx="1.2" ry="{r}" stroke-width="0.7" />\n'
+    body += f'  <ellipse cx="{n(x)}" cy="{n(gy)}" rx="1.9" ry="{r}" stroke-width="0.7" />\n'
     body += lines('stroke-width="0.7"', xy((x - r, gy), (x + r, gy)))
-    body += lines('stroke-width="0.6" opacity="0.5"', "41,6 45,6", "42,9 45,9", "3,40 8,40", "3,43 6,43")
+    body += lines('stroke-width="0.6" opacity="0.5"', "41,6 45,6", "42,9 45,9", "3,43 8,43", "3,46 6,46")
     return svg(body)
 
 
@@ -173,16 +182,10 @@ def gatehouse():
 def wellhouse():
     b = I(24, 35.5, 0.34)
     seg = b.pts
-    ring = lambda r, z, cu=0, cv=0: [(cu + r * math.cos(a), cv + r * math.sin(a), z) for a in (math.radians(22.5 + 45 * i) for i in range(8))]
-
-    def prism(r, z0, z1, cu=0, cv=0):
-        lo, hi = ring(r, z0, cu, cv), ring(r, z1, cu, cv)
-        sides = "".join(face(seg(lo[i], lo[i + 1], hi[i + 1], hi[i]), o) for i, o in ((3, 0.45), (4, 0.3), (5, 0.2)))
-        return face(seg(*hi), 0.75) + sides, seg(*hi[6:], *hi[:4], *lo[3:7])
 
     roof, beam = 26, 66
-    body = occlude(prism(8, 0, 30, 38, -10), prism(6, 30, 34, 38, -10), b.box(-24, 24, -24, 24, 0, roof), prism(15, roof, 29))
-    body += face(seg(*ring(11, 29)), 0.9, 1)
+    body = occlude(b.prism(8, 0, 30, 38, -10), b.prism(6, 30, 34, 38, -10), b.box(-24, 24, -24, 24, 0, roof), b.prism(15, roof, 29))
+    body += face(seg(*b.ring(11, 29)), 0.9, 1)
     body += b.door((-24, 5), (-24, -5), 16)
     body += lines('stroke-width="0.8" opacity="0.6"', *(seg((-16, -24, z), (-4, -24, z)) for z in (10, 14, 18)))
     body += lines('stroke-width="1.1"', seg((0, 0, beam), (0, 0, 29)))
@@ -209,17 +212,15 @@ def callbox():
 
 
 def bridewell():
-    b = I(24, 36, 0.25)
+    b = I(22.6, 33.5, 0.225)
     seg = b.pts
-    pad = [(30 + 11 * math.cos(a), 16 + 11 * math.sin(a), 64) for a in (math.radians(22.5 + 45 * i) for i in range(8))]
-    body = occlude(b.box(-50, 50, -14, 36, 0, 44), b.box(-26, 26, -38, -14, 0, 28), b.box(16, 44, 2, 30, 44, 64))
-    body += face(seg(*pad), 0.85, 0.8)
-    body += lines('stroke-width="0.7"', seg((24, 16, 64), (36, 16, 64)), seg((30, 10, 64), (30, 22, 64)))
-    body += "".join(face(b.wall((u, -38), (u - 5, -38), 0, 20), 0.85, 0) for u in range(18, -18, -7))
-    body += lines('stroke-width="0.9"', seg((18, -38, 23.5), (-18, -38, 23.5)))
-    body += lines('stroke-width="1.5" stroke-dasharray="0.5 1" opacity="0.8"', *(seg(a, c) for z in (15.5, 32.5) for a, c in (((-50, -11, z), (-50, 33, z)), ((-47, -14, z), (-28, -14, z)), ((28, -14, z), (47, -14, z)))), seg((-26, -14, 32.5), (26, -14, 32.5)))
-    body += lines('stroke-width="0.8" opacity="0.6"', seg((-26, -38, 12), (-26, -14, 12)), seg((16, 2, 55), (16, 30, 55)))
-    body += lines('stroke-width="0.6" opacity="0.5"', "3,6 8,6", "3,9 6,9", "40,42 45,42")
+    body = occlude(b.prism(68, 0, 9), b.prism(60, 9, 48), b.prism(66, 48, 55), b.prism(36, 55, 78), b.prism(41, 78, 84), b.box(-17, 17, -84, -50, 0, 27))
+    along = lambda i, t, z: tuple(p + (q - p) * t for p, q in zip(b.ring(60, z)[i], b.ring(60, z)[i + 1]))
+    bars = [(i, t) for i, ts in ((3, (0.2, 0.4, 0.6, 0.8)), (4, (0.12, 0.31, 0.5, 0.69, 0.88)), (5, (0.6, 0.8))) for t in ts]
+    body += lines('stroke-width="1.3"', *(seg(along(i, t, 17), along(i, t, 41)) for i, t in bars))
+    body += "".join(face(b.wall((u, -84), (u - 4, -84), 0, 19), 0.85, 0) for u in range(13, -13, -6))
+    body += lines('stroke-width="0.9"', *(seg(*((y + x / 2, y - x / 2, 84) for x, y in points)) for points in (((-22, -8), (-11, 8), (0, -8)), ((-16, -2), (-5, -2)), ((0, 8), (11, -8), (22, 8)))))
+    body += lines('stroke-width="0.6" opacity="0.5"', "3,6 8,6", "3,9 6,9", "40,46 45,46")
     return svg(body)
 
 

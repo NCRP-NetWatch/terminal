@@ -59,7 +59,7 @@ export const badgeNodes = NODES;
 
 async function building(node) {
   const svg = await fetchText(new URL(`../../assets/icons/${node.icon}.svg`, import.meta.url).href);
-  return svg.trim().replace(/^<svg [^>]*>/, "").replace(/<\/svg>$/, "")
+  return svg.trim().replace(/^<svg [^>]*>/, "").replace(/<\/svg>$|<metadata>[\s\S]*?<\/metadata>/g, "")
     .replace(/<defs>[\s\S]*?<\/defs>|#000/g, (part) => part === "#000" ? "#340d11" : part);
 }
 

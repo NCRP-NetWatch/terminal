@@ -12,17 +12,17 @@ export const rosterFlags = (flags) => flags?.length ? compose("span", "roster-fl
 export const ROSTER_COLUMNS = {
   agent: { label: "Agent", sort: (a, b) => compareText(personLabel(a.agent_name), personLabel(b.agent_name)), cell: (person, view) => {
     const name = view.onOpen ? linkButton(personLabel(person.agent_name), `Open ${personLabel(person.agent_name)}`, () => view.onOpen(person)) : element("strong", "", personLabel(person.agent_name));
-    return compose("td", "", compose("span", "ledger-name", name, view.postOf(person) && element("small", "data-label", view.postOf(person))), ...view.badges(person).map((spec) => compose("span", "", " ", tag(spec))));
+    return compose("td", "", compose("span", "ledger-name", name), ...view.badges(person).map((spec) => compose("span", "", " ", tag(spec))));
   } },
   rank: { label: "Rank", sort: (a, b) => (b.level ?? -1) - (a.level ?? -1), cell: (person) => cell(person.rank || "Unassigned") },
   node: { label: "NODE", sort: (a, b) => compareText(nodeName(a.home_node), nodeName(b.home_node)), cell: (person) => cell(person.kind === "ncfo" ? nodeTag(person.home_node) : "—") },
   subnode: { label: "SUBNODE", cell: (person) => cell(nodeTag(person.subnode_assignment)) },
-  flags: { label: "Flags", cell: (person) => cell(rosterFlags(person.flags), "roster-flag-cell") }
+  flags: { label: "Flags", className: "roster-wrap", cell: (person) => cell(rosterFlags(person.flags)) }
 };
 
-export function createRosterView({ label, columns, rows: initial = [], filters = [], search = false, sort = "rank", onOpen, badges = () => [], postOf = () => "", emptyText = "No agents recorded.", searchFields = (person) => [person.agent_name, person.rank, ...(person.flags ?? [])] }) {
+export function createRosterView({ label, columns, rows: initial = [], filters = [], search = false, sort = "rank", onOpen, badges = () => [], emptyText = "No agents recorded.", searchFields = (person) => [person.agent_name, person.rank, ...(person.flags ?? [])] }) {
   const specs = columns.map((column) => typeof column === "string" ? { key: column, ...ROSTER_COLUMNS[column] } : column);
-  const view = { onOpen, badges, postOf };
+  const view = { onOpen, badges };
   const bodyEl = element("tbody");
   const headEl = element("tr");
   const chipsEl = element("div", "chip-row");
@@ -39,8 +39,8 @@ export function createRosterView({ label, columns, rows: initial = [], filters =
   const table = compose("table", "", compose("thead", "", headEl), bodyEl);
   table.setAttribute("aria-label", label);
   const el = compose("div", "stack agent-roster",
-    (search || filters.length) && compose("div", "filter-bar", search && searchEl, countEl),
-    filters.length && chipsEl,
+    (search || filters.length > 0) && compose("div", "filter-bar", search && searchEl, countEl),
+    filters.length > 0 && chipsEl,
     compose("div", "table-wrap roster", table)
   );
 
@@ -84,7 +84,7 @@ export function createRosterView({ label, columns, rows: initial = [], filters =
     const by = specs.find((spec) => spec.key === order)?.sort ?? ROSTER_COLUMNS.rank.sort;
     const visible = rows.filter((person) => filter(person) && matches(searchFields(person))).sort((a, b) => (descending ? by(b, a) : by(a, b)) || ROSTER_COLUMNS.rank.sort(a, b) || ROSTER_COLUMNS.agent.sort(a, b));
     countEl.textContent = visible.length === rows.length ? "" : `Showing ${formatCount(visible.length)} of ${formatCount(rows.length)}`;
-    bodyEl.replaceChildren(...(visible.length ? visible.map((person) => compose("tr", "", ...specs.map((spec) => spec.cell(person, view)))) : [noteRow(rows.length ? "No agents match." : emptyText, specs.length)]));
+    bodyEl.replaceChildren(...(visible.length ? visible.map((person) => compose("tr", "", ...specs.map((spec) => Object.assign(spec.cell(person, view), spec.className && { className: spec.className })))) : [noteRow(rows.length ? "No agents match." : emptyText, specs.length)]));
   }
 
   searchEl.addEventListener("input", render);

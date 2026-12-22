@@ -71,7 +71,7 @@ export function createPersonnelRoster({ paperwork, register, openEntry, rootEl, 
     ...(titles ? [{ key: "title", label: "Title", cell: selectCell(1, (person) => person.title || EMPTY_FLAG) }] : ["node", "subnode", "flags"]),
     { key: "action", label: "Action", cell: (person) => cell(controlsOf(person)?.save ?? "") }
   ];
-  const view = createRosterView({ label: titles ? "NCPD roster" : "Personnel roster", columns, filters: titles ? [] : ["node"], search: !titles, onOpen: (person) => void openHistory(person), badges: statusTags, postOf: (person) => person.post ? getAccess().leadershipPosts.find((post) => post.key === person.post)?.label ?? "" : "" });
+  const view = createRosterView({ label: titles ? "NCPD roster" : "Personnel roster", columns, filters: titles ? [] : ["node"], search: !titles, onOpen: (person) => void openHistory(person), badges: statusTags });
   part(rootEl, "roster").replaceWith(view.el);
   const render = () => { controls = new WeakMap(); view.setRows(roster); };
 

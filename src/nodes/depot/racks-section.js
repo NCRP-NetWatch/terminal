@@ -27,7 +27,7 @@ export function createRacksSection(context) {
       units: units.sort((a, b) => compareText(a.name, b.name) || compareText(a.serial, b.serial))
     }));
     const view = createRosterView({ label: "Issued items by agent", rows, search: true, filters: ["node"], emptyText: "No issued items recorded.", searchFields: (person) => [person.agent_name, person.rank, ...person.units.flatMap((item) => [item.name, item.serial])], columns: ["agent", "rank", "node",
-      { key: "items", label: "Issued items", sort: (a, b) => b.units.length - a.units.length, cell: (person) => compose("td", "roster-items", ...person.units.map((item) => element("small", "", `${item.name} · ${serialLabel(item)} · ${titleCase(item.category)} · since ${getWorldDateLabel(item.holder_since, "—")}`))) }] });
+      { key: "items", label: "Issued items", className: "roster-wrap roster-items", sort: (a, b) => b.units.length - a.units.length, cell: (person) => compose("td", "", ...person.units.map((item) => element("small", "", `${item.name} · ${serialLabel(item)} · ${titleCase(item.category)} · since ${getWorldDateLabel(item.holder_since, "—")}`))) }] });
     context.dialog.open({ kicker: kickerOf(rootEl), title: "Issued items by agent", blocks: [{ type: "content", content: view.el }] });
   }
 

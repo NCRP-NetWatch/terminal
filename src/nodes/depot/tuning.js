@@ -57,7 +57,7 @@ export function createTuning({ rootEl, dialog, data, rpc, text, getAccess, canMa
   function specialistRoster(people) {
     const byUser = new Map(people.map((person) => [person.user_id, person]));
     const rows = data.tuning.specialists.map((row) => ({ ...(byUser.get(row.user_id) ?? { agent_name: row.agent_name, rank: row.rank }), tunes: row.tunes }));
-    return createRosterView({ label: "Tuning specialists", columns: ["agent", "rank", "node", { key: "tunes", label: "Specializations", cell: (person) => compose("td", "", tagsOr(person.tunes.map((key) => ({ label: labelOf(key), tone: "case" })))) }], rows, emptyText: "No tuning specializations recorded." }).el;
+    return createRosterView({ label: "Tuning specialists", columns: ["agent", "rank", "node", { key: "tunes", label: "Specializations", className: "roster-wrap", cell: (person) => compose("td", "", tagsOr(person.tunes.map((key) => ({ label: labelOf(key), tone: "case" })))) }], rows, emptyText: "No tuning specializations recorded." }).el;
   }
 
   async function openTuning() {

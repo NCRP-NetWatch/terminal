@@ -149,8 +149,14 @@ def mullions(b, us, vs, z0, z1):
     return "".join(b.line((u, v, z0), (u, v, z1)) for u in us for v in vs)
 
 
-def door(b, u, half, height, frame=1.6, mid=1.2):
-    return path(b.wall((u, half), (u, -half), 0, height), f'fill="{OUT}" fill-opacity="0.6" stroke="{GLINT}" stroke-width="{frame}"') + stroke(b.line((u, 0, 0), (u, 0, height)), GLINT, mid)
+def door(b, u, half, height, frame=1.6, mid=1.2, z=0):
+    return path(b.wall((u, half), (u, -half), z, z + height), f'fill="{OUT}" stroke="{GLINT}" stroke-width="{frame}"') + stroke(b.line((u, 0, z), (u, 0, z + height)), GLINT, mid)
+
+
+def entrance(b, u, back, half, z0, z1, wide, tall):
+    portal = b.box(u, back, -half, half, z0, z1)
+    lintel = (tall + z1 - z0) / 2 + z0
+    return solid(portal, edge=6) + scan(portal["hull"]) + door(b, u, wide, tall, z=z0) + stroke(b.line((u, wide + 2, lintel), (u, -wide - 2, lintel)), OUT, 2.2)
 
 
 def shutters(b, spans, height):
@@ -246,8 +252,9 @@ def depot(b):
     load = b.box(18, 56, -9, 7, 54, 70)
     frames = [[b.box(u, u + 4, v, v + 4, 0, 92) for u in (62, 10)] + [b.box(7, 69, v - 1, v + 5, 92, 99)] for v in (30, -36)]
     bridge = b.box(33, 41, -40, 38, 99, 107)
-    doors = [(-57, -40), (-36, -19), (-15, -4)]
-    slats = "".join(b.line((a + 2, -32, z), (c - 2, -32, z)) for a, c in doors[:2] for z in (6, 12, 18, 24))
+    bays = ((-59, -43), (-40, -24))
+    slats = "".join(b.line((a + 2, -32, z), (c - 2, -32, z)) for a, c in bays for z in (6, 11, 16, 21, 26))
+    gate, steps = B(*b.spot(-11, 0), b.s, not b.mirror), [b.box(-20, 8, -44 - d, -44, z, z + 4.5) for d, z in ((14, -9), (7, -4.5))]
     ribs = lambda v, *levels: "".join(b.line((u, v, z + 3), (u, v, z + 13)) for u in range(23, 55, 6) for z in levels)
     west, south = b.facing(dark, bright)
     portal = lambda boxes: outline("".join(box["hull"] for box in boxes), 7) + "".join(inked(faces(box)) + scan(box["hull"]) for box in boxes)
@@ -256,14 +263,16 @@ def depot(b):
         portal(frames[0]),
         mass(*stack), south(ribs(-20, 0, 16), 1.6),
         solid(hall),
-        shutters(b, [((a, -32), (c, -32)) for a, c in doors], 29),
+        shutters(b, [((a, -32), (c, -32)) for a, c in bays], 30),
         west(mullions(b, [-62], (-24, -14, -4, 6, 16, 26), 6, 38)),
         south(slats),
-        stroke(b.line((-57, -32, 35), (-4, -32, 35)), CYAN, 2.2),
+        stroke(b.line((-59, -32, 36), (-24, -32, 36)), CYAN, 2.2),
         scan(hall["hull"]),
         solid(ridge),
         windows(b, *strip(-52, -8, -20, 24, 49, 55)),
         scan(ridge["hull"]),
+        *(solid(step, edge=6, top=LEDGE) for step in steps),
+        entrance(gate, -40, -32, 11, 0, 31, 8, 20),
         cable(b.line((22, -1, 70), (37, -1, 99), (52, -1, 70)), 5),
         solid(load), south(ribs(-9, 54), 1.6), scan(load["hull"]),
         solid(bridge, edge=7), scan(bridge["hull"]),
@@ -299,8 +308,8 @@ def academy(b, R=25):
         mass(*boxes),
         *(f("".join(d)) for f, d in zip((west, south), zip(*(bands(b, *t[:4], (t[5] - 3,)) for t in tiers[:3])))),
         windows(b, *(span for t in tiers[:3] for span in strip(*t[:4], t[5] - 14, t[5] - 7, 6))),
-        door(b, -36, 8, 17),
         outline("".join(step["hull"] for step in stair), 6), *(inked(faces(step)) for step in stair),
+        entrance(b, -46, -36, 13, 24, 44, 8, 14),
         cable(mast, 9, BLUSH),
         *hologlobe(top[0], top[1] - R * b.s + 4, R * b.s),
     )
@@ -426,15 +435,6 @@ def callbox(b):
     )
 
 
-def grille(b, *spans, pitch=4.5, color=TEAL, width=1.4):
-    along = lambda a, c, t: tuple(p + (q - p) * t for p, q in zip(a, c))
-    rails = ""
-    for a, c, z0, z1 in spans:
-        k = max(1, int(max(abs(q - p) for p, q in zip(a, c)) // pitch))
-        rails += "".join(b.line((*along(a, c, (i + 0.5) / k), z0 + 1), (*along(a, c, (i + 0.5) / k), z1 - 1)) for i in range(k))
-    return fill("".join(b.wall(a, c, z0, z1) for a, c, z0, z1 in spans)) + stroke(rails, color, width, ' opacity="0.8"')
-
-
 def cage(b, r, z0, z1, bars=6):
     rim = octagon(b, r, 0)
     along = lambda i, t, z: (*(p + (q - p) * t for p, q in zip(rim[i][:2], rim[i + 1][:2])), z * b.s)
@@ -450,52 +450,48 @@ def dome(b, r, z, height, levels=4):
     shell = lambda i: trace([at(*ring[i]) for ring in rings] + [crown] + [at(*ring[(i + 1) % 8]) for ring in rings[::-1]], True)
     hull = trace(convex([at(*q) for ring in rings for q in ring] + [crown]), True)
     bands = "".join(route(*ring[2:7], ring[7]) for ring in rings[1:3])
-    return outline(hull), g(f'stroke="{OUT}" stroke-width="1.8"', *(path(shell(i), f'fill="{tone.get(i, "url(#nodeShade)")}"') for i in (0, 7, 1, 6, 2, 5, 3, 4))), stroke(bands, OUT, 1.4, ' opacity="0.55"'), scan(hull)
+    return hull, outline(hull, 4) + g(f'stroke="{OUT}" stroke-width="1.8"', *(path(shell(i), f'fill="{tone.get(i, "url(#nodeShade)")}"') for i in (0, 7, 1, 6, 2, 5, 3, 4))) + stroke(bands, OUT, 1.4, ' opacity="0.55"')
 
 
 def bridewell(b):
-    rings = [tier(b, *spec) for spec in ((80, -9, 0, LEDGE, 8), (68, 0, 9, BLUSH, 8), (60, 9, 48, BLUSH, 8), (66, 48, 55, BLUSH, 8), (36, 55, 78, BLUSH, 8), (40, 78, 82, BLUSH, 7))]
-    port = b.box(-84, -50, -17, 17, 0, 27)
-    mast, tip = b.mast(0, 0, 115, 14, [])
-    apron, base, drum, cornice, watch, collar = (markup + scan(hull) for hull, markup in rings)
-    west, south = b.facing(dark, bright)
+    levels = ((74, 0, 30), (58, 30, 60))
+    base, footer = tier(b, 82, -9, 0, LEDGE, 8)
+    stack = [*(tier(b, *level, BLUSH, 0) for level in levels), dome(b, 42, 60, 42)]
+    steps = [b.box(-95, -72, -20, 20, -9, -4.5), b.box(-87, -72, -17, 17, -4.5, 0)]
+    mast, tip = b.mast(0, 0, 102, 13, [])
     return (
-        apron, base, drum, cage(b, 60, 16, 40),
-        cornice, watch,
-        cage(b, 36, 62, 71, 4),
-        collar,
-        *dome(b, 35, 82, 33),
+        footer, scan(base),
+        outline("".join(hull for hull, _ in stack)),
+        *(markup + scan(hull) for hull, markup in stack),
+        *(cage(b, r, z0 + 7, z1 - 8) for r, z0, z1 in levels),
+        bright("".join(route(*octagon(b, r, z1 - 3)[3:7]) for r, _, z1 in levels)),
         antenna(mast, tip),
-        solid(port),
-        grille(b, ((-84, 13), (-84, -13), 0, 19), pitch=4, color=GLINT, width=1.8),
-        stroke(b.line((-84, 13, 0), (-84, 13, 19), (-84, -13, 19), (-84, -13, 0)), GLINT, 1.8),
-        path(b.wall((-84, 13), (-84, -13), 21, 24), f'fill="{BULB}" stroke="{OUT}" stroke-width="1.2"'),
-        south(b.line((-82, -17, 21), (-56, -17, 21))),
-        scan(port["hull"]),
+        *(solid(step, edge=6, top=LEDGE) for step in steps),
+        entrance(b, -79, -60, 15, 0, 26, 9, 17),
     )
 
 
-def collator(b, levels=((10, -2), (22, 2), (34, -2), (46, 2))):
-    base = b.box(-14, 14, -14, 14, 0, 10)
+def collator(b, levels=((16, -2), (28, 2), (40, -2), (52, 2))):
+    base = b.box(-14, 14, -14, 14, 0, 16)
     stack = [part for z, o in levels for part in ((b.box(-16, 16, o - 16, o + 16, z, z + 3), ""), (b.box(-11, 11, -11, 11, z + 3, z + 12), windows(b, *strip(-11, 11, -11, 11, z + 5, z + 10))))][:-1]
-    feed = b.box(-3, 3, -8, 8, 49, 52)
-    sheet = b.wall((0, 7), (0, -7), 51, 69)
+    feed = b.box(-3, 3, -8, 8, 55, 58)
+    sheet = b.wall((0, 7), (0, -7), 57, 75)
     west, south = b.facing(dark, bright)
     return (
         footing(b, 18, 18),
         solid(base),
-        door(b, -14, 4, 8, 1.4, 1),
+        door(b, -14, 6, 12, 1.4, 1),
         scan(base["hull"]),
         outline("".join(box["hull"] for box, _ in stack)),
         *(inked(faces(box)) + glass + scan(box["hull"]) for box, glass in stack),
         west("".join(b.line((-16, o + 16, z + 1.5), (-16, o - 16, z + 1.5)) for z, o in levels), 1.6),
         south("".join(b.line((-16, o - 16, z + 1.5), (16, o - 16, z + 1.5)) for z, o in levels), 1.4),
         solid(feed, edge=4),
-        fill(b.poly((-1, -6.5, 52), (-1, 6.5, 52), (1, 6.5, 52), (1, -6.5, 52))),
+        fill(b.poly((-1, -6.5, 58), (-1, 6.5, 58), (1, 6.5, 58), (1, -6.5, 58))),
         path(sheet, f'fill="{CYAN}" fill-opacity="0.16" stroke="{OUT}" stroke-width="3.4"'),
         path(sheet, f'fill="url(#nodeScan)" stroke="{GLINT}" stroke-width="1.6"'),
-        stroke(b.line((0, 5, 65), (0, 0, 65)), GLINT, 2.4),
-        stroke("".join(b.line((0, 5, z), (0, -5 + 4 * (z < 57), z)) for z in (55, 58, 61)), GLINT, 1.2, ' opacity="0.8"'),
+        stroke(b.line((0, 5, 71), (0, 0, 71)), GLINT, 2.4),
+        stroke("".join(b.line((0, 5, z), (0, -5 + 4 * (z < 63), z)) for z in (61, 64, 67)), GLINT, 1.2, ' opacity="0.8"'),
     )
 
 

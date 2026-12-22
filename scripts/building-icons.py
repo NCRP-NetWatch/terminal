@@ -27,8 +27,8 @@ class I:
     def wall(self, a, c, z0, z1):
         return self.pts((*a, z0), (*c, z0), (*c, z1), (*a, z1))
 
-    def door(self, a, c, height):
-        return face(self.wall(a, c, 0, height), 0.85, 0.9)
+    def door(self, a, c, height, z=0):
+        return face(self.wall(a, c, z, z + height), 0.85, 0.9)
 
     def box(self, u0, u1, v0, v1, z0, z1):
         top = self.pts((u0, v0, z1), (u1, v0, z1), (u1, v1, z1), (u0, v1, z1))
@@ -138,10 +138,10 @@ def depot():
     seg = b.pts
     legs = lambda v: [b.box(u, u + 5, v, v + 5, 0, 92) for u in (61, 9)] + [b.box(6, 69, v - 1, v + 6, 92, 100)]
     hall, stack = b.box(-62, 2, -32, 36, 0, 46), b.box(18, 56, -20, -4, 0, 30)
-    body = occlude(*legs(30), stack, hall, b.box(-52, -8, -20, 24, 46, 58), b.box(18, 56, -9, 7, 54, 70), b.box(33, 41, -40, 38, 100, 108), *legs(-36))
-    body += b.door((-14, -32), (-4, -32), 28)
+    body = occlude(*legs(30), stack, hall, b.box(-52, -8, -20, 24, 46, 58), b.box(18, 56, -9, 7, 54, 70), b.box(33, 41, -40, 38, 100, 108), *legs(-36), b.box(-22, 0, -40, -32, 0, 31))
+    body += b.door((-19, -40), (-3, -40), 21)
     body += lines('stroke-width="0.9" opacity="0.75"', *(seg((-62, v, 8), (-62, v, 38)) for v in (-20, -6, 8, 22)))
-    body += lines('stroke-width="0.8" opacity="0.6"', *(seg((a, -32, 0), (a, -32, 28), (c, -32, 28), (c, -32, 0)) for a, c in ((-57, -40), (-36, -19))))
+    body += lines('stroke-width="0.8" opacity="0.6"', *(seg((a, -32, 0), (a, -32, 28), (c, -32, 28), (c, -32, 0)) for a, c in ((-59, -43), (-40, -24))))
     body += lines('stroke-width="0.6" opacity="0.5"', "3,8 8,8", "3,11 6,11", "3,14 8,14")
     return svg(body)
 
@@ -150,8 +150,8 @@ def academy():
     b = I(24, 34.5, 0.23)
     tiers = [(-h, h, -h, h, z0, z1) for h, z0, z1 in ((46, 0, 24), (36, 24, 46), (26, 46, 74), (15, 74, 84))]
     seg = b.pts
-    body = occlude(*(b.box(*t) for t in tiers), b.box(-60, -46, -13, 13, 0, 9), b.box(-53, -46, -13, 13, 9, 18))
-    body += b.door((-36, 8), (-36, -8), 38)
+    body = occlude(*(b.box(*t) for t in tiers), b.box(-62, -46, -13, 13, 0, 12), b.box(-54, -46, -13, 13, 12, 24), b.box(-46, -36, -13, 13, 24, 44))
+    body += b.door((-46, 8), (-46, -8), 14, 24)
     body += lines('stroke-width="1.2" stroke-dasharray="0.6 1.1" opacity="0.75"', *(seg((u0 + 5, v0, z1 - 10), (u1 - 5, v0, z1 - 10)) for u0, u1, v0, _, _, z1 in tiers[:3]))
     x, y = b.p(0, 0, 84)
     r = 4.4
@@ -218,28 +218,29 @@ def callbox():
 
 
 def bridewell():
-    b = I(22.6, 33.5, 0.225)
+    b = I(23, 33, 0.21)
     seg = b.pts
-    body = occlude(b.prism(68, 0, 9), b.prism(60, 9, 48), b.prism(66, 48, 55), b.prism(36, 55, 78), b.prism(40, 78, 82), b.dome(35, 82, 33), b.box(-17, 17, -84, -50, 0, 27))
-    along = lambda i, t, z: tuple(p + (q - p) * t for p, q in zip(b.ring(60, z)[i], b.ring(60, z)[i + 1]))
-    bars = [(i, t) for i, ts in ((3, (0.2, 0.4, 0.6, 0.8)), (4, (0.12, 0.31, 0.5, 0.69, 0.88)), (5, (0.6, 0.8))) for t in ts]
-    body += lines('stroke-width="1.3"', *(seg(along(i, t, 17), along(i, t, 41)) for i, t in bars))
-    body += "".join(face(b.wall((u, -84), (u - 4, -84), 0, 19), 0.85, 0) for u in range(13, -13, -6))
-    body += lines('stroke-width="1.1"', seg((0, 0, 115), (0, 0, 126)))
+    body = occlude(b.prism(74, 0, 30), b.prism(58, 30, 60), b.dome(42, 60, 42), b.box(-17, 17, -87, -68, -8, 0), b.box(-15, 15, -79, -60, 0, 26))
+    along = lambda i, t, z, r=74: tuple(p + (q - p) * t for p, q in zip(b.ring(r, z)[i], b.ring(r, z)[i + 1]))
+    bars = [(i, t) for i, ts in ((3, (0.2, 0.4, 0.6, 0.8)), (4, (0.12, 0.31, 0.5, 0.69, 0.88))) for t in ts]
+    body += lines('stroke-width="1.3"', *(seg(along(i, t, 7), along(i, t, 22)) for i, t in bars))
+    body += lines('stroke-width="1.1"', *(seg(along(i, t, 37, 58), along(i, t, 52, 58)) for i in (3, 4, 5) for t in (0.2, 0.4, 0.6, 0.8)))
+    body += b.door((9, -79), (-9, -79), 17)
+    body += lines('stroke-width="1.1"', seg((0, 0, 102), (0, 0, 115)))
     body += lines('stroke-width="0.6" opacity="0.5"', "3,6 8,6", "3,9 6,9", "40,46 45,46")
     return svg(body)
 
 
 def collator():
-    b = I(24, 36.4, 0.42)
+    b = I(24, 37.4, 0.4)
     seg = b.pts
-    levels = ((10, -2), (22, 2), (34, -2), (46, 2))
-    stack = [b.box(-14, 14, -14, 14, 0, 10)] + [box for z, o in levels for box in (b.box(o - 16, o + 16, -16, 16, z, z + 3), b.box(-11, 11, -11, 11, z + 3, z + 12))][:-1]
-    body = occlude(*stack, b.box(-8, 8, -3, 3, 49, 52))
-    body += b.door((4, -14), (-4, -14), 8)
-    body += face(b.wall((7, 0), (-7, 0), 51, 69), 0.15, 1.1)
-    body += lines('stroke-width="0.9"', seg((5, 0, 65), (0, 0, 65)))
-    body += lines('stroke-width="0.6" opacity="0.8"', *(seg((5, 0, z), (-5 + 4 * (z < 57), 0, z)) for z in (55, 58, 61)))
+    levels = ((16, -2), (28, 2), (40, -2), (52, 2))
+    stack = [b.box(-14, 14, -14, 14, 0, 16)] + [box for z, o in levels for box in (b.box(o - 16, o + 16, -16, 16, z, z + 3), b.box(-11, 11, -11, 11, z + 3, z + 12))][:-1]
+    body = occlude(*stack, b.box(-8, 8, -3, 3, 55, 58))
+    body += b.door((6, -14), (-6, -14), 12)
+    body += face(b.wall((7, 0), (-7, 0), 57, 75), 0.15, 1.1)
+    body += lines('stroke-width="0.9"', seg((5, 0, 71), (0, 0, 71)))
+    body += lines('stroke-width="0.6" opacity="0.8"', *(seg((5, 0, z), (-5 + 4 * (z < 63), 0, z)) for z in (61, 64, 67)))
     body += lines('stroke-width="1.3" stroke-dasharray="0.6 0.9" opacity="0.7"', *(seg((-9, -11, z + 7.5), (9, -11, z + 7.5)) for z, _ in levels[:3]))
     body += lines('stroke-width="0.6" opacity="0.5"', "3,8 8,8", "3,11 6,11", "40,40 45,40")
     return svg(body)

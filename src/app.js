@@ -426,12 +426,7 @@ async function openSop(code) {
   }
 }
 
-const markIdle = () => document.documentElement.toggleAttribute("data-idle", document.hidden || !document.hasFocus());
-
 async function init() {
-  for (const type of ["focus", "blur"]) window.addEventListener(type, markIdle);
-  document.addEventListener("visibilitychange", markIdle);
-  markIdle();
   if (!window.supabase?.createClient) return showAuthGate("The Supabase client could not be loaded. Refresh the page and try again.", { signOut: false });
 
   supabaseClient = createTerminalClient(window.supabase);

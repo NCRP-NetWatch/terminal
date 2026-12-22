@@ -808,7 +808,7 @@ def tower(kind, x, w, h):
 
 
 SKYLINE = (
-    ("#4a131b", 27, 0.6, "slab crown step slab spire slab slant step slab needle slab crown", (92, 134, 108, 74, 176, 122, 146, 88, 116, 168, 98, 138)),
+    ("#2a0d15", 27, 0.6, "slab crown step slab spire slab slant step slab needle slab crown", (92, 134, 108, 74, 176, 122, 146, 88, 116, 168, 98, 138)),
     ("#0b0b13", 34, 0.9, "slab spire step gable slab crown needle slab slant slab step slab", (58, 172, 104, 128, 66, 116, 158, 84, 132, 52, 120, 92)),
 )
 
@@ -839,7 +839,7 @@ def lattice():
 def blackwall(specs=((5, 1, 1), (23, 9, 0.1), (37, 14, 0.1))):
     patterns = "".join(f'<pattern id="bars{width}" width="{width}" height="8" patternUnits="userSpaceOnUse"><rect width="{bar}" height="8" fill="{RED}" fill-opacity="{opacity}"/></pattern>' for width, bar, opacity in specs)
     bars = "".join(f'<rect x="{OX - FAR}" y="{n(HORIZON - WALL)}" width="{2 * FAR}" height="{WALL + 2}" fill="url(#bars{width})"/>' for width, *_ in specs)
-    return patterns, g('mask="url(#wallSides)"', ellipse(OX, HORIZON, 1350, 270, 'fill="url(#ember)"')) + g('class="blackwall" mask="url(#wallSides)"', g('mask="url(#wallRise)"', bars, f'<path d="M{OX - FAR} {n(HORIZON)}H{OX + FAR}" stroke="{RED}"/>'))
+    return patterns, g('class="blackwall" mask="url(#wallSides)"', ellipse(OX, HORIZON, 1350, 270, 'fill="url(#ember)"'), g('mask="url(#wallRise)"', bars, f'<path d="M{OX - FAR} {n(HORIZON)}H{OX + FAR}" stroke="{RED}"/>'))
 
 
 def fade(key, attrs, *stops):

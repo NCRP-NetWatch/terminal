@@ -1,18 +1,14 @@
-#callboxView { --mark-w: 3px; --mark: repeating-linear-gradient(var(--blue) 0 5px, transparent 0 8px); --rule-inset: 24px; --rule-end: linear-gradient(var(--blue), var(--blue)) right 0 bottom / 3px 5px no-repeat, linear-gradient(var(--blue), var(--blue)) right 5px bottom / 3px 4px no-repeat, linear-gradient(var(--blue-dim), var(--blue-dim)) right 10px bottom / 3px 3px no-repeat, linear-gradient(var(--blue-dim), var(--blue-dim)) right 15px bottom / 3px 2px no-repeat; }
+#callboxView { --mark-w: 3px; --mark: repeating-linear-gradient(var(--blue) 0 5px, transparent 0 8px); --rule-inset: 24px; --rule-end: linear-gradient(var(--blue), var(--blue)) right 0 bottom / 3px 5px no-repeat, linear-gradient(var(--blue), var(--blue)) right 5px bottom / 3px 4px no-repeat, linear-gradient(var(--blue-dim), var(--blue-dim)) right 10px bottom / 3px 3px no-repeat, linear-gradient(var(--blue-dim), var(--blue-dim)) right 15px bottom / 3px 2px no-repeat; --head-rule: repeating-linear-gradient(90deg, var(--rule) 0 40px, transparent 0 44px, var(--line) 0 48px, transparent 0 52px) left bottom / 100% 1px no-repeat; }
 #callboxView::after { position: fixed; inset: auto 0 2vh; height: 72px; background: var(--blue); mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='72'%3E%3Cpath d='M0 36H140l5-9 5 18 5-28 5 40 5-34 5 22 5-12 5 3H330l4-6 4 12 4-6H470l5-14 5 28 5-20 5 12 5-6H640' fill='none' stroke='%23000' stroke-width='1.5'/%3E%3Cpath d='M0 52H640' stroke='%23000' stroke-opacity='.4' stroke-dasharray='2 6'/%3E%3C/svg%3E") left center / 640px 72px repeat-x; opacity: .15; }
 
-#callboxView [data-section="agreements"] .record-parties { padding-block: var(--sp-2); border-block: 1px solid var(--line); }
+#callboxView [data-section="agreements"] .record-parties { padding-block: var(--sp-2); border-bottom: 1px solid var(--line); }
 
-#callboxView .ncpd-pages {
-  display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3);
-  margin-bottom: var(--sp-4); padding: var(--sp-2) var(--sp-3);
-  background: var(--inset-fill); border-block: 1px solid var(--rule);
-}
+#callboxView .ncpd-pages { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); margin-bottom: var(--sp-4); padding: var(--sp-2) var(--sp-3); border-block: 1px solid var(--rule); background: var(--inset-fill); }
 #callboxView .ncpd-pages .node-title { margin: 0; color: var(--blue-hi); }
 #callboxView .ncpd-pages nav { flex: 1 1 auto; flex-wrap: wrap; }
 .party-columns { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: var(--sp-5); }
-.party-columns > .stack + .stack { border-inline-start: 1px solid var(--rule); padding-inline-start: var(--sp-4); }
-.party-agreement { background: var(--inset-fill); border-left: 2px solid var(--blue-dim); padding: var(--sp-3); gap: var(--sp-2); }
+.party-columns > .stack + .stack { padding-left: var(--sp-4); border-left: 1px solid var(--rule); }
+.party-agreement { gap: var(--sp-2); padding: var(--sp-3); border-left: var(--bar-thin) solid var(--blue-dim); background: var(--inset-fill); }
 .party-agreement > .tag { justify-self: start; }
 @container (max-width: 780px) {
   .party-columns { grid-template-columns: minmax(0, 1fr); }

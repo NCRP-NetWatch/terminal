@@ -1,4 +1,4 @@
-#watchtowerView { --mark-w: 6px; --mark: linear-gradient(var(--blue), var(--blue)) left / 2px 100% no-repeat, linear-gradient(var(--blue-hi), var(--blue-hi)) left center / 6px 2px no-repeat; --rule-end: repeating-linear-gradient(90deg, var(--line) 0 1px, transparent 0 4px) right center / 25px 3px no-repeat, linear-gradient(var(--blue), var(--blue)) right 12px center / 1px 5px no-repeat; }
+#watchtowerView { --mark-w: 6px; --mark: linear-gradient(var(--blue), var(--blue)) left / 2px 100% no-repeat, linear-gradient(var(--blue-hi), var(--blue-hi)) left center / 6px 2px no-repeat; --rule-end: repeating-linear-gradient(90deg, var(--line) 0 1px, transparent 0 4px) right center / 25px 3px no-repeat, linear-gradient(var(--blue), var(--blue)) right 12px center / 1px 5px no-repeat; --head-rule: linear-gradient(var(--rule), var(--rule)) left bottom / 100% 1px no-repeat, repeating-linear-gradient(90deg, var(--line) 0 1px, transparent 0 12px) right bottom / 145px 4px no-repeat, linear-gradient(var(--blue), var(--blue)) right 72px bottom / 1px 6px no-repeat; }
 @property --reach { syntax: "<length>"; inherits: false; initial-value: 300px; }
 #watchtowerView::after { --reach: 560px; background: repeating-radial-gradient(circle at 100% 0, transparent 0 55px, var(--line) 55px 56px), conic-gradient(from 180deg at 100% 0, transparent 0 22deg, var(--blue-dim) 0 22.15deg, transparent 0 58deg, var(--line) 0 58.2deg, transparent 0); mask: radial-gradient(circle at 100% 0, var(--black) 30%, transparent var(--reach)); opacity: .5; transition: --reach 700ms ease-out; }
 #watchtowerView:has(> [data-section="groups"]:not([hidden]))::after { --reach: 430px; }
@@ -16,5 +16,5 @@
 .faction-traces { grid-auto-flow: column; grid-auto-columns: min(100%, 320px); gap: var(--sp-2); min-width: 0; overflow-x: auto; scrollbar-width: thin; padding-bottom: var(--sp-2); }
 @container (width < 760px) { .faction-hero { grid-template-columns: minmax(0, 1fr); } }
 
-.case-log td { vertical-align: top; overflow-wrap: anywhere; }
-.case-log-entry { width: 60%; min-width: 24ch; }
+.case-log td { min-width: 17ch; vertical-align: top; overflow-wrap: break-word; }
+.case-log .case-log-entry { width: 60%; min-width: 24ch; overflow-wrap: anywhere; }

@@ -1,22 +1,20 @@
-#commandView { --mark-w: 7px; --mark: linear-gradient(90deg, var(--blue) 0 3px, transparent 0 5px, var(--blue-dim) 0); }
-#commandView > [data-section]:not([data-subnode]) { --head-rule: 3px double var(--line); }
+#commandView { --mark-w: 7px; --mark: linear-gradient(90deg, var(--blue) 0 3px, transparent 0 5px, var(--blue-dim) 0); --head-rule: linear-gradient(var(--line), var(--line)) left bottom / 100% 1px no-repeat, linear-gradient(var(--line), var(--line)) left bottom 3px / 100% 1px no-repeat; }
+#commandView::after { position: fixed; inset: auto auto 0 3vw; width: 420px; height: 340px; background: var(--blue); mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 420 340' fill='none' stroke='%23000'%3E%3Cpath d='M210 0V84M196 28H224M202 46H218M178 84H242L372 340M178 84 48 340' stroke-width='2'/%3E%3Cpath d='M160 120H260M141 156H279M123 192H297M105 228H315M86 264H334M68 300H352M198 84 162 340M222 84 258 340' stroke-opacity='.55'/%3E%3C/svg%3E") left bottom / contain no-repeat, linear-gradient(var(--black), transparent); mask-composite: intersect; opacity: .32; }
 
 .review-clock { flex-wrap: nowrap; }
 .review-clock > .gauge { --rest: var(--rule); flex: 1; min-width: 96px; }
 .review-clock > b { color: var(--text); font-size: var(--type-meta); white-space: nowrap; }
-.superseded { padding-left: var(--sp-3); border-left: 2px solid var(--rule); }
+.superseded { padding-left: var(--sp-3); border-left: var(--bar-thin) solid var(--rule); }
 .superseded .key-item:first-child dd { color: var(--muted); text-decoration: line-through; }
 
 #commandView .review-head { border-block: 1px solid var(--line); padding-block: var(--sp-4); }
 #commandView .review-head strong { color: var(--blue-hi); text-transform: uppercase; letter-spacing: var(--track); }
-#commandView [data-section="oversight"] .record { background: var(--inset-fill); border-left: 3px double var(--blue-dim); }
+#commandView [data-section="oversight"] .record { background: var(--inset-fill); border-left: var(--bar) double var(--blue-dim); }
 #commandView [data-section="oversight"] .record .block-heading { padding-block: var(--sp-2); border-bottom: 1px solid var(--line); }
-#commandView [data-section="oversight"] .record .pick { border-inline-start: 2px solid var(--line); padding-inline-start: var(--sp-4); }
-#commandView [data-section="oversight"] .record .pick:hover { border-color: var(--blue-hi); }
 
 .review-file { display: grid; grid-template-columns: minmax(225px, 30%) minmax(0, 1fr); gap: var(--sp-4); align-items: start; }
 .review-file .review-index .link-button { text-align: left; }
-.review-file .paper-record { min-width: 0; background: var(--inset-fill); padding: var(--sp-3); border-top: 2px solid var(--blue-dim); }
+.review-file .paper-record { min-width: 0; background: var(--inset-fill); padding: var(--sp-3); border-top: var(--bar-thin) solid var(--blue-dim); }
 @container (max-width: 790px) {
   .review-file { grid-template-columns: minmax(0, 1fr); }
 }

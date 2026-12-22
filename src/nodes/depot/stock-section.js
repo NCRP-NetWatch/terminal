@@ -28,7 +28,8 @@ export function createStockSection({ rootEl, dialog, data, rpc, canManage, canAd
     searchEl.focus();
   });
   result.setAttribute("role", "status");
-  searchEl.closest(".filter-bar").append(result, clear);
+  const barEl = searchEl.closest(".filter-bar");
+  barEl.insertBefore(result, barEl.querySelector(".button-primary")).after(clear);
 
   const setStatus = writeTo(statusEl);
 

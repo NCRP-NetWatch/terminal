@@ -1,4 +1,4 @@
-.wellhouse { --depth: 1; --mark-w: 3px; --mark: linear-gradient(var(--blue), var(--danger)); --rule-end: repeating-linear-gradient(90deg, var(--danger) 0 1px, transparent 0 4px) right center / 25px 5px no-repeat; --head-rule: 1px solid color-mix(in srgb, var(--danger) 26%, var(--black)); }
+.wellhouse { --depth: 1; --mark-w: 3px; --mark: linear-gradient(var(--blue), var(--danger)); --rule-end: repeating-linear-gradient(90deg, var(--danger) 0 1px, transparent 0 4px) right center / 25px 5px no-repeat; --breach: color-mix(in srgb, var(--danger) 26%, var(--black)); --head-rule: linear-gradient(var(--breach), var(--breach)) left bottom / 100% 1px no-repeat, repeating-linear-gradient(90deg, var(--breach) 0 1px, transparent 0 5px, var(--breach) 0 6px, transparent 0 13px) right bottom / 145px 5px no-repeat; }
 .wellhouse:has(> [data-depth="2"]:not([hidden])) { --depth: 2; }
 .wellhouse:has(> [data-depth="3"]:not([hidden])) { --depth: 3; }
 .wellhouse:has(> [data-depth="4"]:not([hidden])) { --depth: 4; }

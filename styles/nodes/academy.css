@@ -1,4 +1,4 @@
-#academyView { --mark-w: 8px; --mark: var(--blue); --mark-clip: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 6px), 0 100%); --rule-inset: 11px; --rule-end: linear-gradient(var(--blue), var(--blue)) right center / 5px 5px no-repeat; }
+#academyView { --mark-w: 8px; --mark: var(--blue); --mark-clip: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 6px), 0 100%); --rule-inset: 11px; --rule-end: linear-gradient(var(--blue), var(--blue)) right center / 5px 5px no-repeat; --head-rule: linear-gradient(var(--rule), var(--rule)) left bottom / 100% 1px no-repeat, linear-gradient(var(--rule), var(--rule)) left bottom 3px / 66% 1px no-repeat, linear-gradient(var(--rule), var(--rule)) left bottom 6px / 33% 1px no-repeat; }
 #academyView::after { background: linear-gradient(90deg, transparent calc(var(--panel-pad) - 9px), var(--blue-dim) 0 calc(var(--panel-pad) - 8px), transparent 0 calc(var(--panel-pad) - 5px), var(--blue-dim) 0 calc(var(--panel-pad) - 4px), transparent 0); opacity: .6; }
 
 .syllabus { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(420px, 45%)), 1fr)); gap: var(--sp-4); margin: var(--sp-2) 0 0; padding: 0; list-style: none; counter-reset: module; }
@@ -7,7 +7,7 @@
 .syllabus > li > .note-title::before { flex: none; color: var(--blue); font: 700 var(--type-meta)/1 var(--font-deco); content: counter(module, decimal-leading-zero); }
 .syllabus > li > .prose { --flow-gap: 1em; min-width: 0; }
 
-.sop-letter { --notch: var(--notch-lg); z-index: 1; display: grid; place-items: center; width: 56px; aspect-ratio: 1; border: 1px solid var(--line); border-top: 2px solid var(--blue); background: var(--black); color: var(--blue-hi); font: 800 var(--type-lead)/1 var(--font-deco); clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--notch)), calc(100% - var(--notch)) 100%, 0 100%); }
+.sop-letter { --notch: var(--notch-lg); z-index: 1; display: grid; place-items: center; width: 56px; aspect-ratio: 1; border: 1px solid var(--line); border-top: var(--bar-thin) solid var(--blue); background: var(--black); color: var(--blue-hi); font: 800 var(--type-lead)/1 var(--font-deco); clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--notch)), calc(100% - var(--notch)) 100%, 0 100%); }
 
 .sop { display: grid; grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); align-items: start; gap: var(--sp-6); }
 .sop-rail { position: sticky; top: calc(var(--header-h) + var(--sp-3)); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: var(--sp-3); max-height: calc(100vh - var(--header-h) - var(--sp-6)); padding-right: var(--sp-4); border-right: 1px solid var(--rule); }
@@ -17,7 +17,7 @@
 .sop-find-row:has(> .data-label:empty) { display: none; }
 .sop-find-row > button { min-height: var(--control-h-sm); padding: var(--sp-1) var(--sp-2); font-size: var(--type-micro); }
 .sop-toc { position: relative; display: grid; grid-auto-rows: max-content; align-content: start; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
-.sop-toc button { --notch: 0px; display: grid; grid-template-columns: 2.8em minmax(0, 1fr) auto; align-items: baseline; gap: var(--sp-2); min-height: 0; padding: 3px var(--sp-2); border: 0; border-left: 2px solid var(--rule); background: none; color: var(--muted); font-size: var(--type-meta); font-weight: 600; letter-spacing: normal; line-height: var(--lh-snug); text-align: left; text-transform: none; }
+.sop-toc button { --notch: 0px; display: grid; grid-template-columns: 2.8em minmax(0, 1fr) auto; align-items: baseline; gap: var(--sp-2); min-height: 0; padding: 3px var(--sp-2); border: 0; border-left: var(--bar-thin) solid var(--rule); background: none; color: var(--muted); font-size: var(--type-meta); font-weight: 600; letter-spacing: normal; line-height: var(--lh-snug); text-align: left; text-transform: none; }
 .sop-toc button:hover:not([aria-current="true"]) { border-left-color: var(--blue); }
 .sop-toc b { color: var(--blue-dim); }
 .sop-toc small { color: var(--blue-hi); font-weight: 700; }
@@ -53,7 +53,7 @@
 .sop-code { flex: none; min-width: 4.2em; color: var(--blue); font: 700 .68em/1 var(--font-deco); letter-spacing: var(--track); }
 .sop-heading:focus-visible { box-shadow: var(--focus-outer); }
 .sop-section[data-flash], .sop-part[data-flash] > .sop-part-head { animation: sop-flash 1.6s ease-out; }
-@keyframes sop-flash { from { background-color: var(--tint); box-shadow: inset 3px 0 var(--blue-hi); } }
+@keyframes sop-flash { from { background-color: var(--tint); box-shadow: inset var(--bar) 0 var(--blue-hi); } }
 ::highlight(sop-match) { background-color: color-mix(in srgb, var(--blue-hi) 30%, transparent); color: var(--white); }
 ::highlight(sop-current) { background-color: var(--blue-hi); color: var(--black); }
 @media print {

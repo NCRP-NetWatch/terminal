@@ -8,9 +8,10 @@ import { agentLabel, asOptions, formatList, personLabel, plural, titleCase } fro
 import { getRelativeLabel, getWorldDateTimeLabel } from "../../rules/dates.js";
 import { nodeAssignmentOptions, subnodeAssignmentOptions } from "../../rules/roster.js";
 import { emergencySacBlock } from "./emergency-sac.js";
+import { AUTOMATED } from "../../ui/history.js";
 
 const EMPTY_FLAG = "—";
-const CHANGES = { RANK: { title: "RANK CHANGE", empty: "Unassigned" }, FLAGS: { title: "FLAG CHANGE", empty: EMPTY_FLAG }, NAME: { title: "NAME CHANGE", empty: EMPTY_FLAG }, TITLE: { title: "TITLE CHANGE", empty: EMPTY_FLAG }, STATUS: { title: "STATUS CHANGE", empty: EMPTY_FLAG }, POST: { title: "POST CHANGE", empty: "None" } };
+const CHANGES = { RANK: { title: "RANK CHANGE", empty: "Unassigned" }, FLAGS: { title: "FLAG CHANGE", empty: EMPTY_FLAG }, NAME: { title: "NAME CHANGE", empty: EMPTY_FLAG }, TITLE: { title: "TITLE CHANGE", empty: EMPTY_FLAG }, STATUS: { title: "STATUS CHANGE", empty: EMPTY_FLAG }, POST: { title: "POST CHANGE", empty: "None" }, NODE: { title: "NODE ASSIGNMENT", empty: "Unsorted" }, SUBNODE: { title: "SUBNODE ASSIGNMENT", empty: "None" } };
 const sameFlags = (a, b) => [...a].sort().join() === [...b].sort().join();
 const RESTRICTION_KINDS = { EMERGENCY: "Emergency suspension", REVIEW: "Terminal access restricted pending review" };
 const restrictionTag = (restriction) => restriction.expired ? { label: "RESTRICTION EXPIRED", tone: "warning" } : { label: restriction.kind === "EMERGENCY" ? "SUSPENDED" : "RESTRICTED", tone: "danger" };
@@ -103,10 +104,10 @@ export function createPersonnelRoster({ paperwork, register, openEntry, rootEl, 
       type: "notes",
       emptyText: "No rank, flag, name, or post changes recorded.",
       notes: data.map((entry) => ({
-        title: entry.change === "FLAGS" && ["NODE assignment", "SUBNODE assignment"].includes(entry.reason) ? entry.reason.toUpperCase() : CHANGES[entry.change].title,
-        text: [entry.old_value, entry.new_value].map((value) => value || CHANGES[entry.change].empty).join(" → "),
+        title: CHANGES[entry.change]?.title ?? entry.change.toUpperCase(),
+        text: CHANGES[entry.change] ? [entry.old_value, entry.new_value].map((value) => value || CHANGES[entry.change].empty).join(" → ") : entry.new_value,
         addedAt: entry.created_at,
-        author: entry.actor_id ? agentLabel(entry.actor_name) : "Database (manual edit)",
+        author: entry.actor_id ? agentLabel(entry.actor_name) : AUTOMATED,
         meta: entry.reason
       }))
     };

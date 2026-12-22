@@ -12,12 +12,14 @@ const MAX_TRACE_TEXT = 5600;
 const DIVIDER = "────────────────────────";
 const FIXED_VALUE_LENGTH = "S: \nA: ".length + `\n${DIVIDER}`.length;
 const ACCESS = {
-  RANK: { title: "COMMAND // RANK CHANGE", noun: "", empty: "Unassigned" },
-  FLAGS: { title: "COMMAND // FLAG CHANGE", noun: "'s flags", empty: "no flags" },
-  NAME: { title: "COMMAND // NAME CHANGE", noun: "", empty: "Unnamed agent" },
-  TITLE: { title: "COMMAND // TITLE CHANGE", noun: "'s title", empty: "no title" },
-  STATUS: { title: "COMMAND // STATUS CHANGE", noun: "'s status", empty: "Active" },
-  POST: { title: "COMMAND // POST CHANGE", noun: "'s leadership post", empty: "no post" }
+  RANK: { title: "RANK CHANGE", label: "Rank", empty: "Unassigned" },
+  FLAGS: { title: "PERMISSION CHANGE", label: "Permissions", empty: "none" },
+  NAME: { title: "NAME CHANGE", label: "Agent name", empty: "Unnamed agent" },
+  TITLE: { title: "TITLE CHANGE", label: "Title", empty: "no title" },
+  STATUS: { title: "STATUS CHANGE", label: "Status", empty: "Active" },
+  POST: { title: "POST CHANGE", label: "Leadership post", empty: "no post" },
+  NODE: { title: "NODE ASSIGNMENT", label: "Home NODE", empty: "Unsorted" },
+  SUBNODE: { title: "SUBNODE ASSIGNMENT", label: "SUBNODE", empty: "None" }
 };
 const REQUESTED = { ENCUMBRANCE: "a hold", PURCHASE: "a paid purchase", ISSUE: "issue", REPAIR: "repair" };
 
@@ -56,12 +58,17 @@ function traceEmbeds(rows, at) {
 
 const sanctionEmbed = (row, at) => embed("WATCHTOWER // SANCTION", `${actor(row)} recorded ${sanctionOf(row)} on ${bold(row.target_name, 100)} (trace ${row.trace})${stamp(at)}.`, { fields: [field("Reason", text(plainText(row.note), 1000))] });
 
-function accessEmbed(row) {
-  const assignment = row.change === "FLAGS" && ["NODE assignment", "SUBNODE assignment"].includes(row.reason);
-  const change = assignment ? { title: `COMMAND // ${row.reason.toUpperCase()}`, noun: `'s ${row.reason}`, empty: "None" } : ACCESS[row.change];
-  const value = (entry) => bold(entry || change.empty);
-  if (row.change === "NAME" && !row.old_value && row.actor_id === row.target_id) return embed("COMMAND // ACCESS REQUEST", `${value(row.new_value)} set their agent name and requested Terminal access.`);
-  return embed(change.title, row.change === "NAME" ? `${actor(row)} renamed ${value(row.old_value)} to ${value(row.new_value)}.` : `${actor(row)} changed ${bold(personLabel(row.target_id_name))}${change.noun} from ${value(row.old_value)} to ${value(row.new_value)}.`);
+const changeOf = (row) => ACCESS[row.action] ?? { title: "PERSONNEL CHANGE", label: row.action, empty: "—" };
+const shift = (row) => `${bold(row.from || changeOf(row).empty)} → ${bold(row.to || changeOf(row).empty)}`;
+
+function personnelEmbeds(rows, at) {
+  const people = Map.groupBy(rows, (row) => row.target_id);
+  return [...people.values()].map((changes) => {
+    const [row] = changes;
+    if (changes.length === 1 && row.action === "NAME" && !row.from && row.actor_id === row.target_id) return embed("COMMAND // ACCESS REQUEST", `${bold(row.to)} set their agent name and requested Terminal access${stamp(at)}.`);
+    if (changes.length === 1) return embed(`COMMAND // ${changeOf(row).title}`, `${actor(row)} changed ${bold(personLabel(row.subject))}'s ${changeOf(row).label.toLowerCase()}: ${shift(row)}${stamp(at)}.`);
+    return embed("COMMAND // PERSONNEL CHANGES", `${actor(row)} updated ${bold(personLabel(row.subject))}${stamp(at)}.`, { fields: changes.map((change) => field(changeOf(change).label, shift(change))) });
+  });
 }
 
 function requestEmbed(title, row, subject, fields) {
@@ -115,30 +122,38 @@ function caseEmbed(row, at) {
   return embed(`WATCHTOWER // CASE ${action}`, `${caseCode(row.id)}${stamp(at)}. ${next}`);
 }
 
+const wantedEmbed = (row, at) => row.status === "ACTIVE"
+  ? embed("BRIDEWELL // MOST WANTED", `${bold(row.target_name, 100)} placed on Most Wanted${stamp(at)}.`, { fields: [field("Priority", text(row.priority_label, 40))] })
+  : embed("BRIDEWELL // MOST WANTED CLOSED", `${bold(row.target_name, 100)} removed from Most Wanted${stamp(at)}.`, { fields: [field("Outcome", text(row.outcome_label, 40))] });
+
+const actingEmbed = (row, at) => embed(row.emergency ? "COMMAND // EMERGENCY ACTING COMMAND" : "COMMAND // ACTING APPOINTMENT",
+  row.ended ? `${bold(personLabel(row.subject))} is no longer acting ${bold(row.title, 100)}${stamp(at)}.` : `${bold(personLabel(row.subject))} is acting ${bold(row.title, 100)}${stamp(at)}.`);
+
 const breachEmbed = (row, at) => embed("WELLHOUSE // BREACH", `${bold(recordCode("BR", row.id))} recorded${stamp(at)}.`, { fields: [field("Relay", text(row.relay, 100)), field("Breached", getWorldDateTimePresentation(row.occurred_at)?.label), field("Outcome", text(row.outcome_label, 80)), field("Hostile runners", String(row.hostiles ?? ""))] });
 
 const each = (build) => (rows, at) => rows.map((row) => build(row, at));
 const BUILDERS = new Map([
-  ["watchtower_trace_submissions", traceEmbeds],
+  ["trace", traceEmbeds],
   ["sanction", each(sanctionEmbed)],
-  ["access_log", each(accessEmbed)],
-  ["command_budget_ledger", budgetEmbeds],
-  ["command_budget_purchase_requests", each((row) => requestEmbed("COMMAND // BUDGET REQUEST", row, `${REQUESTED[row.entry_type]} of ${formatCents(row.amount)} from fund ${bold(row.fund_code, 40)}`, [ledgerField(500)({ ...row, ref_id: row.purchase_id })]))],
-  ["armory_log", depotEmbeds],
-  ["armory_requests", each((row) => requestEmbed("DEPOT // REQUEST", row, `${REQUESTED[row.kind]} of ${bold(withSerial(row.item_name, row.item_serial), 120)}`, [field("Reason", text(row.reason, 500))]))],
-  ["schoolhouse_documents", (rows) => rows.flatMap(documentEmbed)],
-  ["callbox_memos", each(memoEmbed)],
-  ["watchtower_cases", each(caseEmbed)],
-  ["watchtower_breaches", each(breachEmbed)]
+  ["agent", personnelEmbeds],
+  ["acting", each(actingEmbed)],
+  ["wanted", each(wantedEmbed)],
+  ["budget", budgetEmbeds],
+  ["budget_request", each((row) => requestEmbed("COMMAND // BUDGET REQUEST", row, `${REQUESTED[row.entry_type]} of ${formatCents(row.amount)} from fund ${bold(row.fund_code, 40)}`, [ledgerField(500)({ ...row, ref_id: row.purchase_id })]))],
+  ["item", depotEmbeds],
+  ["depot_request", each((row) => requestEmbed("DEPOT // REQUEST", row, `${REQUESTED[row.kind]} of ${bold(withSerial(row.item_name, row.item_serial), 120)}`, [field("Reason", text(row.reason, 500))]))],
+  ["document", (rows) => rows.flatMap(documentEmbed)],
+  ["memo", each(memoEmbed)],
+  ["case", each(caseEmbed)],
+  ["breach", each(breachEmbed)]
 ]);
 
-export function buildEmbeds(rows, at) {
-  const groups = new Map();
-  for (const row of rows) {
-    if (!BUILDERS.has(row?._table)) throw new TypeError("Unknown notification event");
-    if (!groups.has(row._table)) groups.set(row._table, new Map());
-    const key = row.id == null ? row : JSON.stringify(row);
-    groups.get(row._table).set(key, row);
-  }
-  return [...groups].flatMap(([table, events]) => BUILDERS.get(table)([...events.values()], at));
+export function groupDeliveries(rows) {
+  const groups = Map.groupBy(rows, (row) => `${row.kind}:${row.batch}`);
+  return [...groups.values()].map((group) => ({ kind: group[0].kind, at: group[0].created_at, ids: group.map((row) => row.id), events: group.map((row) => row.event) }));
+}
+
+export function buildEmbeds({ kind, at, events }) {
+  if (!BUILDERS.has(kind)) throw new TypeError("Unknown notification event");
+  return BUILDERS.get(kind)(events, at);
 }

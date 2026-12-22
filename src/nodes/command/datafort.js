@@ -1,17 +1,17 @@
-import { compose, countStrip, element, fillDays, keyList, linkButton, logTimeCell, part, statusCell, cell, writeTo } from "../../ui/dom.js";
+import { button, compose, countStrip, element, fillDays, keyList, linkButton, logTimeCell, part, statusCell, cell, writeTo } from "../../ui/dom.js";
 import { setOptions } from "../../ui/fields.js";
 import { renderNavButtons } from "../../ui/navigation.js";
 import { agentLabel, compareText, formatEddies, noneShown, plural, textMatcher, titleCase } from "../../rules/format.js";
+import { getWorldDateTimeLabel } from "../../rules/dates.js";
+import { authorOf } from "../../ui/history.js";
 import { ACTION_TONES, LOG_VIEWS, categoryName, logChanges, logReason, mergeLog, withCount, withSerial } from "../../rules/armory.js";
 
-export const DATAFORT_READERS = ["personnel.view", "armory.manage", "watchtower.control", "bridewell.control", "affairs.manage", "callbox.manage", "budget.manage", "codex.manage", "documents.manage", "announcements.manage", "classifications.manage"];
+export const DATAFORT_READERS = ["personnel.view", "armory.manage", "watchtower.control", "bridewell.control", "affairs.manage", "callbox.manage", "budget.manage", "codex.manage", "documents.manage", "announcements.manage", "classifications.manage", "command.override"];
 
-const MANUAL = "Database (manual edit)";
-const TONES = { ...ACTION_TONES, RETIRED: "warning", RESTORED: "case", RECLASSIFIED: "danger", RANK: "case", FLAGS: "case", STATUS: "warning", TRACE: "neutral" };
-const EMPTY_VALUES = { RANK: "Unassigned", POST: "None" };
+const TONES = { ...ACTION_TONES, RETIRED: "warning", RESTORED: "case", RECLASSIFIED: "danger", ENDED: "warning", CLOSED: "warning", SANCTION: "warning", RANK: "case", FLAGS: "case", POST: "case", NODE: "case", SUBNODE: "case", STATUS: "warning", TRACE: "neutral", SENT: "case", FAILED: "danger", PENDING: "warning", SENDING: "neutral" };
 const ALL = { value: "", label: "All", match: () => true };
+const PERIODS = [ALL, ...[["Last 24 hours", 1], ["Last 7 days", 7], ["Last 30 days", 30]].map(([label, days]) => ({ value: String(days), label, match: (row) => Date.now() - Date.parse(row.at) <= days * 86400000 }))];
 
-const actorOf = (entry) => entry.manual ? MANUAL : agentLabel(entry.actor);
 const recordCell = (subject, detail) => cell(compose("div", "ledger-name", subject instanceof Node ? subject : element("strong", "", subject), detail && element("small", "", detail)));
 const shift = (label, from, to) => ({ term: label, description: compose("span", "", from !== undefined && `${from} → `, element("b", "", to ?? "—")) });
 const parseChanges = (text) => (text ? text.split("; ") : []).map((line) => {
@@ -21,10 +21,14 @@ const parseChanges = (text) => (text ? text.split("; ") : []).map((line) => {
 const counts = (pairs) => (shown) => pairs.map(([label, action]) => [label, shown.filter((row) => row.action === action).length]);
 const valuesOf = (rows, keyOf, labelOf = (value) => value) => [ALL, ...[...new Set(rows.map(keyOf))].sort(compareText).map((value) => ({ value, label: labelOf(value), match: (row) => keyOf(row) === value }))];
 
-export function createDatafort({ rootEl, rpc, can, peer, ensure }) {
+export function createDatafort({ rootEl, rpc, can, peer, ensure, dialog, text }) {
   const sourcesEl = part(rootEl, "sources");
   const searchEl = part(rootEl, "search");
   const viewEl = part(rootEl, "view");
+  const actorEl = part(rootEl, "actor");
+  const nodeEl = part(rootEl, "node");
+  const periodEl = part(rootEl, "period");
+  const toolsEl = part(rootEl, "tools");
   const tableEl = part(rootEl, "list");
   const moreEl = part(rootEl, "more");
   const moreLabel = moreEl.textContent;
@@ -44,22 +48,55 @@ export function createDatafort({ rootEl, rpc, can, peer, ensure }) {
     await ensure("depot");
     if (!peer("depot").openEntry(id)) say("That depot record is no longer on file.");
   }
+  async function openCase(id) {
+    await ensure("watchtower");
+    const intel = peer("watchtower").intel;
+    if (!intel.cases().some((row) => row.id === id)) return say("That case is not open to you.");
+    intel.openCase(id);
+  }
+  const OPENERS = { case: (entry) => openCase(Number(entry.record)), target: (entry) => openTarget(entry.subject), item: (entry) => openDepot(entry.record) };
+  const subjectOf = (entry) => OPENERS[entry.entity] && entry.action !== "REMOVED" ? opener(entry.subject, () => OPENERS[entry.entity](entry)) : entry.subject;
+
+  async function act(run, done) {
+    try {
+      say(done(await run()));
+      reload();
+    } catch (error) {
+      say(error.message);
+    }
+  }
+  function openRoutes(state) {
+    dialog.open({
+      kicker: "COMMAND // DATAFORT", title: "Discord notifications",
+      blocks: [{
+        type: "form", submitLabel: "Save", note: text("command.datafort.discord"),
+        fields: [{ name: "routes", label: "Post to Discord", type: "checkboxes", value: state.routes.filter((route) => route.notify).map((route) => route.key), options: state.routes.map((route) => ({ value: route.key, label: route.label })) }],
+        onSubmit: async ({ routes }) => {
+          for (const route of state.routes.filter((entry) => entry.notify !== routes.includes(entry.key))) await rpc("discord_route_set", { p_key: route.key, p_notify: !route.notify });
+          dialog.close();
+          reload();
+        }
+      }]
+    });
+  }
+  const discordTools = (state) => [
+    button("Check webhook", () => act(() => rpc("discord_check"), () => "Webhook check queued. Its result appears here in a few seconds.")),
+    button("Retry failed", () => act(() => rpc("discord_retry", { p_ids: null }), (count) => count ? `${plural(count, "notification")} queued again.` : "Nothing has failed.")),
+    button("Settings", () => openRoutes(state))
+  ];
 
   const SOURCES = [
     {
       id: "changes", label: "Changes", capability: DATAFORT_READERS, at: "at",
       stats: counts([["Added", "ADDED"], ["Edited", "EDITED"], ["Reclassified", "RECLASSIFIED"], ["Retired", "RETIRED"], ["Removed", "REMOVED"]]),
       views: (rows) => valuesOf(rows, (row) => row.area),
-      row: (entry) => ({ at: entry.at, action: entry.action, area: entry.area, record: recordCell(entry.subject, entry.area), changes: parseChanges(entry.changes), reason: entry.reason, actor: actorOf(entry), search: [entry.subject, entry.area, entry.changes, entry.reason] })
+      row: (entry) => ({ at: entry.at, action: entry.action, area: entry.area, node: entry.node, record: recordCell(subjectOf(entry), entry.area), changes: parseChanges(entry.changes), reason: entry.reason, actor: authorOf(entry), search: [entry.subject, entry.area, entry.changes, entry.reason] })
     },
     {
-      id: "access", label: "Access", capability: "personnel.view", at: "at",
-      stats: counts([["Rank", "RANK"], ["Flags", "FLAGS"], ["Post", "POST"], ["Status", "STATUS"]]),
+      id: "access", label: "Personnel", capability: "personnel.view", at: "at",
+      stats: counts([["Rank", "RANK"], ["Post", "POST"], ["NODE", "NODE"], ["Status", "STATUS"]]),
       views: (rows) => valuesOf(rows, (row) => row.action, titleCase),
-      row: (entry) => {
-        const empty = EMPTY_VALUES[entry.action] ?? "—";
-        return { at: entry.at, action: entry.action, record: recordCell(entry.subject), changes: [shift(titleCase(entry.action), entry.from || empty, entry.to || empty)], reason: entry.reason, actor: actorOf(entry), search: [entry.subject, entry.from, entry.to, entry.reason] };
-      }
+      row: (entry) => ({ at: entry.at, action: entry.action, node: entry.node, record: recordCell(entry.subject), changes: parseChanges(entry.changes), reason: entry.reason, actor: authorOf(entry), search: [entry.subject, entry.changes, entry.reason] })
     },
     {
       id: "traces", label: "Traces", capability: "watchtower.control", at: "at",
@@ -69,7 +106,7 @@ export function createDatafort({ rootEl, rpc, can, peer, ensure }) {
         const charge = entry.sanction_label ?? (entry.sanction && titleCase(entry.sanction));
         const sanction = charge && [charge, entry.amount && formatEddies(entry.amount), entry.minutes && plural(entry.minutes, "minute")].filter(Boolean).join(" · ");
         return {
-          at: entry.at, action: charge ? charge.toUpperCase() : "TRACE", tone: charge ? "warning" : "neutral", sanctioned: Boolean(charge),
+          at: entry.at, action: charge ? charge.toUpperCase() : "TRACE", tone: charge ? "warning" : "neutral", sanctioned: Boolean(charge), node: "watchtower",
           record: recordCell(opener(entry.subject, () => openTarget(entry.subject)), entry.affiliation),
           changes: [entry.status && shift("Status", undefined, entry.status), sanction && shift("Sanction", undefined, sanction), entry.method && shift("Route", undefined, [entry.method, entry.relay && `via ${entry.relay}`].filter(Boolean).join(" "))].filter(Boolean),
           reason: entry.note, actor: agentLabel(entry.actor), search: [entry.subject, entry.affiliation, entry.status, sanction, entry.note, entry.relay]
@@ -81,11 +118,21 @@ export function createDatafort({ rootEl, rpc, can, peer, ensure }) {
       stats: counts([["Added", "ADDED"], ["Issued", "ISSUED"], ["Returned", "RETURNED"], ["Removed", "REMOVED"]]),
       views: () => LOG_VIEWS.map((view) => ({ value: view === LOG_VIEWS[0] ? "" : view.value, label: view.label, match: (row) => view.match(row.raw) })),
       row: (entry) => ({
-        at: entry.created_at, action: entry.action, raw: entry,
+        at: entry.created_at, action: entry.action, raw: entry, node: "depot",
         record: recordCell(opener(withCount(entry.item_name, entry.units), () => openDepot(entry.item_id)), withSerial(categoryName(entry.item_category), entry.serials.join(", "))),
         changes: logChanges(entry).map(({ label, from, to }) => shift(label, from, to)),
         reason: logReason(entry), actor: agentLabel(entry.actor_name),
         search: [entry.item_name, entry.item_serial, categoryName(entry.item_category), entry.from_name, entry.to_name, entry.reason, entry.changes, entry.purchase_id]
+      })
+    },
+    {
+      id: "discord", label: "Discord", capability: "command.override", at: "at", tools: discordTools,
+      stats: counts([["Sent", "SENT"], ["Failed", "FAILED"], ["Waiting", "PENDING"]]),
+      views: (rows) => valuesOf(rows, (row) => row.area),
+      row: (entry) => ({
+        at: entry.at, action: entry.status, area: entry.label, node: "command", record: recordCell(entry.summary, entry.label),
+        changes: [shift("Attempts", undefined, String(entry.attempts)), entry.sent_at && shift("Delivered", undefined, getWorldDateTimeLabel(entry.sent_at))].filter(Boolean),
+        reason: entry.error, actor: agentLabel(entry.actor), search: [entry.summary, entry.label, entry.error]
       })
     }
   ];
@@ -105,7 +152,7 @@ export function createDatafort({ rootEl, rpc, can, peer, ensure }) {
       if (id !== generation) return;
       const raw = older ? [...state.raw, ...page.rows] : page.rows;
       const rows = source.merge ? source.merge(raw).map(source.row) : [...(older ? state.rows : []), ...page.rows.map(source.row)];
-      Object.assign(state, { raw, rows, more: page.more, notice: "" });
+      Object.assign(state, { raw, rows, more: page.more, notice: "", routes: page.routes ?? state.routes });
     } catch (error) {
       if (id !== generation) return;
       state.notice = `Could not load this log. ${error.message}`;
@@ -118,15 +165,24 @@ export function createDatafort({ rootEl, rpc, can, peer, ensure }) {
   function render() {
     const available = SOURCES.filter((source) => [source.capability].flat().some(can));
     active = available.find((source) => source === active) ?? available[0];
-    renderNavButtons(sourcesEl, available, { activeId: active?.id, onSelect: (id) => { active = available.find((source) => source.id === id); viewEl.value = ""; render(); } });
+    renderNavButtons(sourcesEl, available, { activeId: active?.id, onSelect: (id) => { active = available.find((source) => source.id === id); for (const el of [viewEl, actorEl, nodeEl]) el.value = ""; render(); } });
     if (!active) return;
     const state = stateOf(active);
     if (!state.loaded && !state.loading) void fetchPage(active);
-    const views = active.views(state.rows);
-    setOptions(viewEl, views);
-    const view = views.find((option) => option.value === viewEl.value) ?? ALL;
+    toolsEl.replaceChildren(...(active.tools?.(state) ?? []));
+    const pick = (el, options) => {
+      setOptions(el, options);
+      el.closest("label").hidden = options.length < 3;
+      return options.find((option) => option.value === el.value) ?? ALL;
+    };
+    const filters = [
+      pick(viewEl, active.views(state.rows)),
+      pick(actorEl, valuesOf(state.rows.filter((row) => row.actor), (row) => row.actor)),
+      pick(nodeEl, valuesOf(state.rows.filter((row) => row.node), (row) => row.node, (node) => node.toUpperCase())),
+      pick(periodEl, PERIODS)
+    ];
     const matches = textMatcher(searchEl.value);
-    const shown = state.rows.filter((row) => view.match(row) && matches([...row.search, row.action, row.actor]));
+    const shown = state.rows.filter((row) => filters.every((filter) => filter.match(row)) && matches([...row.search, row.action, row.actor]));
     countStrip([["Entries", shown.length], ...active.stats(shown)], part(rootEl, "stats"));
     fillDays(tableEl, shown, draw, noneShown("entries", state.rows.length, state.notice), ["entry", "entries"], (row) => row.at);
     say(state.failed && shown.length ? state.notice : "");
@@ -135,25 +191,29 @@ export function createDatafort({ rootEl, rpc, can, peer, ensure }) {
     moreEl.textContent = state.failed ? "Retry" : moreLabel;
   }
 
-  for (const control of [searchEl, viewEl]) control.addEventListener("input", render);
+  for (const control of [searchEl, viewEl, actorEl, nodeEl, periodEl]) control.addEventListener("input", render);
   moreEl.addEventListener("click", () => {
     if (!active) return;
     void fetchPage(active, stateOf(active).more);
     moreEl.disabled = true;
   });
 
+  function reload() {
+    generation += 1;
+    states.clear();
+    if (!rootEl.hidden) render();
+  }
+
   return {
     render,
-    reload() {
-      generation += 1;
-      states.clear();
-      if (!rootEl.hidden) render();
-    },
+    reload,
     reset() {
       generation += 1;
       states.clear();
       active = undefined;
       searchEl.value = "";
+      periodEl.value = "";
+      toolsEl.replaceChildren();
       say("");
       sourcesEl.replaceChildren();
       tableEl.replaceChildren(tableEl.tHead);

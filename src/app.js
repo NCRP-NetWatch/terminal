@@ -6,6 +6,7 @@ import { createRoster } from "./roster.js";
 import { createPaperwork } from "./ui/paperwork.js";
 import { createDialog } from "./ui/dialog.js";
 import { createImages } from "./ui/images.js";
+import { createHistory } from "./ui/history.js";
 import { linkButton, part, writeTo } from "./ui/dom.js";
 import { installPlacement, renderNavButtons } from "./ui/navigation.js";
 import { createDocumentFeed, createPlacedDocuments } from "./nodes/collator/documents.js";
@@ -54,7 +55,7 @@ let supabaseClient;
 
 const reads = new Map();
 const summaries = new Map();
-const parameterizedReads = new Set(["roster", "access_history", "armory_log", "config_rows", "datafort_log", "paper_read"]);
+const parameterizedReads = new Set(["roster", "access_history", "armory_log", "config_rows", "datafort_log", "paper_read", "record_history"]);
 const rpc = (name, args) => {
   if (args && !parameterizedReads.has(name)) {
     reads.clear();
@@ -89,6 +90,7 @@ const nodeContext = {
   lists,
   documents,
   images,
+  history: createHistory(rpc),
   paperwork,
   subNavEl,
   subnodeNavEl,

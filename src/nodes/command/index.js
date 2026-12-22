@@ -50,7 +50,7 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
   });
   const callbox = createCallbox({ affairs, letters, paperwork, rootEl: sections.callbox, navEl: subnodeNavEl, dialog, images, rpc, getAccess, can, clearance, text });
   const classifications = createClassifications({ rootEl: sections.classifications, rpc, lists });
-  const datafort = createDatafort({ rootEl: sections.datafort, rpc, can, peer, ensure });
+  const datafort = createDatafort({ rootEl: sections.datafort, rpc, can, peer, ensure, dialog, text });
   const openCase = async (id) => {
     await ensure("watchtower");
     const intel = peer("watchtower").intel;

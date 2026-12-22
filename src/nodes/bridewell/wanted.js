@@ -8,7 +8,7 @@ import { NOTE_KINDS, TARGET_FIELDS, noteField } from "../../rules/watchtower.js"
 import { ACTIVE, reviewLapsed } from "../../rules/bridewell.js";
 import { arrestNote, caseLinkButton, idOrNull, lastSeen, locationsReadout } from "./field.js";
 
-export function createMostWanted({ rootEl, dialog, can, text, write, wt, data, codeOf, options, choicesOf, caseOptions, caseLink, openCase, goTo, images }) {
+export function createMostWanted({ rootEl, dialog, can, text, write, wt, data, codeOf, options, choicesOf, caseOptions, caseLink, openCase, goTo, images, history }) {
   const searchEl = part(rootEl, "search");
   const viewEl = part(rootEl, "view");
   const addEl = part(rootEl, "add");
@@ -70,9 +70,10 @@ export function createMostWanted({ rootEl, dialog, can, text, write, wt, data, c
     ];
   }
 
-  function openProfile(entry) {
+  async function openProfile(entry) {
     const { target } = entry;
     if (!target) return;
+    const log = await history("wanted", entry.id);
     const status = wt().getStatuses().get(target.status);
     const group = wt().groupFor(target.affiliation);
     const item = entry.case_id && caseLink(entry.case_id);
@@ -106,6 +107,7 @@ export function createMostWanted({ rootEl, dialog, can, text, write, wt, data, c
         { type: "content", area: "main", heading: "Description", content: prose(entry.identifiers || "No identification recorded. Add appearance, vehicles, crew, and habits so agents can recognize this target.", "brief") },
         { type: "notes", area: "main", timeline: true, heading: "Last seen", emptyText: "No traces recorded.", notes: lastSeen(target, 5) },
         { type: "notes", area: "main", heading: "Arrests", emptyText: "No arrests on file.", notes: entry.arrests.map((arrest) => arrestNote(arrest, goTo, `${arrest.code} · ${getWorldDateLabel(arrest.trace_at)}`)) },
+        ...(log ? [log] : []),
         ...(actions.length ? [{ type: "actions", area: "ops", heading: "Actions", actions }] : []),
         ...photo
       ]

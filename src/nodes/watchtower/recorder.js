@@ -3,7 +3,7 @@ import { notesList } from "../../ui/dialog.js";
 import { createEntryTable, setOptions } from "../../ui/fields.js";
 import { IMAGE_ACCEPT } from "../../ui/images.js";
 import { NONE, foldText, plural, textMatcher } from "../../rules/format.js";
-import { ACCESS_POINT, MAX_TRACE_BATCH, NOTE_KINDS, TARGET_FIELDS, VALUE_FIELDS, noteField, traceBody, traceMeta } from "../../rules/watchtower.js";
+import { ACCESS_POINT, DEEP_DIVE, MAX_TRACE_BATCH, TARGET_FIELDS, VALUE_FIELDS, noteField, traceBody, traceMeta } from "../../rules/watchtower.js";
 import { codexOptions } from "../../rules/codex.js";
 import { underInvestigation } from "../../rules/cases.js";
 
@@ -12,10 +12,11 @@ const RECENT = 12;
 
 function buildColumns(options) {
   return [
+    { name: "method", label: "Trace type", type: "select", options: options.method },
     { ...TARGET_FIELDS.name, label: "Target" },
     TARGET_FIELDS.affiliation,
     { ...TARGET_FIELDS.status, options: options.status },
-    ...(options.relay ? [{ name: "relay", label: "Relay flagged at", type: "select", options: options.relay }] : []),
+    { name: "relay", label: "Relay flagged at", type: "select", options: options.relay },
     { label: "Sanction", fields: [{ name: "sanction", label: "Sanction", type: "select", options: options.sanction }, ...VALUE_FIELDS.map((name) => ({ name, label: name, type: "number", inputMode: "numeric", step: 1, hidden: true }))] },
     noteField("Notes / Reason", { name: "note", rows: 1 })
   ];
@@ -35,12 +36,14 @@ function describeResults(results) {
   return lines;
 }
 
-export function createTraceRecorder({ rootEl, intro, submitLabel, method = null, initialRows = 3, text, images, findRecord, recentTraces, linkOf, getStatuses, getCodes, getCharges, getCodex, canLookup, canReview, renderStatusKey, followUp = () => [], onSubmitTraceBatch }) {
-  const route = method ?? ACCESS_POINT;
+export function createTraceRecorder({ rootEl, intro, submitLabel, initialRows = 1, text, images, findRecord, recentTraces, linkOf, getStatuses, getCodes, getCharges, getCodex, canLookup, canReview, renderStatusKey, followUp = () => [], onSubmitTraceBatch }) {
+  const methodOf = (values) => values.method || ACCESS_POINT;
+  const sanctionsFor = (method) => [NONE, ...getCharges().options(method)];
   const options = {
+    method: () => getCodes().list("method"),
     status: () => [{ value: "", label: "—" }, ...getStatuses().options()],
-    sanction: () => [NONE, ...getCharges().options(route)],
-    ...(method && { relay: () => codexOptions(getCodex(), "relay") })
+    sanction: () => sanctionsFor(ACCESS_POINT),
+    relay: () => codexOptions(getCodex(), "relay")
   };
   const columns = buildColumns(options);
   const deckEl = element("div", "trace-deck");
@@ -83,6 +86,15 @@ export function createTraceRecorder({ rootEl, intro, submitLabel, method = null,
   function refreshRows(rows = table.rows()) {
     const firstRows = new Map();
     rows.forEach(({ el, inputs, values, contextEl }, index) => {
+      const method = methodOf(values);
+      const deep = method === DEEP_DIVE;
+      if (el.dataset.method !== method) {
+        el.dataset.method = method;
+        setOptions(inputs.sanction, sanctionsFor(method));
+        const relayBox = inputs.relay.closest(".field");
+        relayBox.hidden = !deep;
+        inputs.relay.disabled = !deep;
+      }
       const charge = getCharges().get(inputs.sanction.value);
       for (const name of VALUE_FIELDS) {
         const chosen = charge?.value_key === name;
@@ -90,7 +102,7 @@ export function createTraceRecorder({ rootEl, intro, submitLabel, method = null,
         if (chosen) Object.assign(inputs[name], { min: charge.value_min, max: charge.value_max, placeholder: charge.field.placeholder, title: charge.field.label });
         if (chosen) inputs[name].setAttribute("aria-label", `Trace ${index + 1} ${charge.field.label}`);
       }
-      if (inputs.relay) inputs.relay.required = Boolean(values.name);
+      inputs.relay.required = deep && Boolean(values.name);
       const key = foldText(values.name);
       const repeat = key && firstRows.has(key) ? `Same target as trace ${firstRows.get(key)}` : "";
       if (key && !firstRows.has(key)) firstRows.set(key, index + 1);
@@ -136,6 +148,7 @@ export function createTraceRecorder({ rootEl, intro, submitLabel, method = null,
     initialRows,
     removable: true,
     card: "TRACE",
+    defaults: () => ({ method: table.rows().at(-1)?.values.method ?? ACCESS_POINT }),
     onRowCreate(row) {
       row.contextEl = element("small", "data-label entry-card-context");
       row.contextEl.setAttribute("aria-live", "polite");
@@ -152,7 +165,8 @@ export function createTraceRecorder({ rootEl, intro, submitLabel, method = null,
     const entries = [];
     for (const [index, { inputs, values, files }] of rows.entries()) {
       const row = index + 1;
-      if (!values.name && (values.affiliation || values.status || values.note || values.sanction || values.relay || files.files.length)) {
+      const deep = methodOf(values) === DEEP_DIVE;
+      if (!values.name && (values.affiliation || values.status || values.note || values.sanction || (deep && values.relay) || files.files.length)) {
         inputs.name.focus();
         return { error: `Trace ${row}: add a target to every trace that has other information, or remove that trace.` };
       }
@@ -162,7 +176,7 @@ export function createTraceRecorder({ rootEl, intro, submitLabel, method = null,
         inputs[problem.field === "reason" ? "note" : problem.field].focus();
         return { error: `Trace ${row} (${values.name}): ${problem.message}` };
       }
-      entries.push({ entry: { row, ...values, method, sanction: values.sanction || null, ...getCharges().read(values), relay: values.relay || null }, files: [...files.files] });
+      entries.push({ entry: { row, ...values, method: deep ? DEEP_DIVE : null, sanction: values.sanction || null, ...getCharges().read(values), relay: deep && values.relay || null }, files: [...files.files] });
     }
     if (!entries.length) {
       rows[0]?.inputs.name.focus();
@@ -186,7 +200,6 @@ export function createTraceRecorder({ rootEl, intro, submitLabel, method = null,
     if (recentPanel.hidden) return;
     const matches = textMatcher(searchEl.value);
     const shown = recentTraces()
-      .filter(({ note }) => note.kind === NOTE_KINDS.TRACE && (note.details.method ?? ACCESS_POINT) === route)
       .filter(({ note, record }) => matches([record.name, record.affiliation, note.route, note.text]))
       .sort((a, b) => Date.parse(b.note.addedAt) - Date.parse(a.note.addedAt))
       .slice(0, RECENT);
@@ -230,7 +243,10 @@ export function createTraceRecorder({ rootEl, intro, submitLabel, method = null,
       part(rootEl, "intro").textContent = text(intro, { status: getStatuses().defaultCode || "the default status" });
       renderStatusKey(keyEl);
       const lists = Object.entries(options).map(([name, list]) => [name, list()]);
-      for (const { inputs } of table.rows()) for (const [name, list] of lists) setOptions(inputs[name], list);
+      for (const { el, inputs } of table.rows()) {
+        for (const [name, list] of lists) if (name !== "sanction") setOptions(inputs[name], list);
+        delete el.dataset.method;
+      }
       refreshRows();
       renderRecent();
     }

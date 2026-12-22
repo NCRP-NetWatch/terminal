@@ -2,7 +2,6 @@ import { createSectionSwitcher } from "../../ui/navigation.js";
 import { sectionsOf } from "../../ui/dom.js";
 import { writer } from "../../db.js";
 import { NONE, codedTitle, personOptions, plural, toOptions } from "../../rules/format.js";
-import { ARREST } from "../../rules/watchtower.js";
 import { ACTIVE, arrestCode, arrestKey, missionCode, reviewLapsed, wantedCode } from "../../rules/bridewell.js";
 import { createMostWanted } from "./wanted.js";
 import { createArrestReports } from "./arrests.js";
@@ -13,7 +12,6 @@ import { arrestNote, missionNote } from "./field.js";
 const SECTIONS = [
   { id: "wanted", icon: "personnel", label: "MOST WANTED", capability: "bridewell.view" },
   { id: "missions", icon: "logistics", label: "MISSION PLANNING", capability: "bridewell.view" },
-  { id: "traces", icon: "recorder", label: "ACCESS POINT TRACES", capability: "watchtower.record" },
   { id: "arrests", icon: "requests", label: "ARREST REPORTS", capability: "bridewell.view" },
   { id: "charges", icon: "instruction", label: "CHARGES", capability: "watchtower.record" }
 ];
@@ -25,7 +23,6 @@ export function createBridewellNode({ viewEl, subNavEl, dialog, rpc, can, cleara
   let raw = EMPTY;
   let data = { wanted: [], arrests: [], missions: [] };
   let loadId = 0;
-  let recorder;
 
   const codeOf = (category, code) => wt().getCodes().of(category, code);
   const options = (category, keep) => wt().getCodes().list(category, keep);
@@ -76,7 +73,7 @@ export function createBridewellNode({ viewEl, subNavEl, dialog, rpc, can, cleara
     items: SECTIONS,
     can, clearance,
     getCount: (id) => id === "missions" ? data.missions.filter((mission) => mission.review).length : id === "wanted" && can("bridewell.wanted") ? data.wanted.filter(reviewLapsed).length : 0,
-    onShow: (id) => id === "traces" ? recorder?.ensureRows() : subs[id]?.render()
+    onShow: (id) => subs[id]?.render()
   });
 
   function renderAll() {
@@ -97,16 +94,10 @@ export function createBridewellNode({ viewEl, subNavEl, dialog, rpc, can, cleara
     return notes.length ? [{ type: "notes", heading: "Field record (BRIDEWELL)", notes }] : [];
   }
 
-  const followUp = (results) => {
-    const arrests = results.filter((result) => result.sanction === ARREST).length;
-    return arrests && can("bridewell.view") ? [`${plural(arrests, "arrest")} recorded. File an arrest report as well if lethal force was used, someone was hurt or a case depends on it.`] : [];
-  };
-
   return {
     connect() {
       wt().extend("target", { load: refresh, blocks: fieldRecord });
       wt().onChange(renderAll);
-      recorder = wt().createRecorder(sections.traces, "bridewell.traces", "Submit traces", null, { initialRows: 1, followUp });
     },
     async load() {
       await Promise.all([ensure("watchtower"), refresh(), images.load().catch(console.error)]);

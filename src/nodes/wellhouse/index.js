@@ -1,6 +1,5 @@
 import { createSectionSwitcher } from "../../ui/navigation.js";
 import { sectionsOf } from "../../ui/dom.js";
-import { DEEP_DIVE } from "../../rules/watchtower.js";
 import { prepareItems } from "../../rules/armory.js";
 import { createDaemonsSection } from "../depot/daemons-section.js";
 import { createBreachLog } from "./breaches.js";
@@ -9,15 +8,13 @@ import { createCodexSection } from "./codex.js";
 const SECTIONS = [
   { id: "codex", icon: "codex", label: "DEEP DIVE CODEX", capability: "codex.view" },
   { id: "daemons", icon: "daemon", label: "DAEMONS", capability: "armory.view" },
-  { id: "deep-dive", icon: "deep-dive", label: "DEEP DIVE RECORDER", capability: "watchtower.record" },
   { id: "blackwall", icon: "blackwall", label: "BLACKWALL BREACHES", capability: "watchtower.record" }
 ];
 const EMPTY = { items: [], daemons: [], control: false, notice: "Loading daemons…" };
 
-export function createWellhouse({ rootEl, navEl, dialog, rpc, getAccess, can, clearance, text, getCodes, getCodex, getCases, openCase, write, reload, createRecorder }) {
+export function createWellhouse({ rootEl, navEl, dialog, rpc, getAccess, can, clearance, text, getCodes, getCodex, getCases, openCase, write, reload }) {
   const sections = sectionsOf(rootEl);
   const data = { ...EMPTY, codex: getCodex() };
-  const recorder = createRecorder(sections["deep-dive"], "wellhouse.deep-dive", "Submit deep dive traces", DEEP_DIVE);
   const breaches = createBreachLog({ rootEl: sections.blackwall, dialog, can, text, getCodes, getCodex, getCases, openCase, getUserId: () => getAccess().userId, write });
   const codex = createCodexSection({ rootEl: sections.codex, dialog, can, clearance, text, getCodex, write });
   const daemons = createDaemonsSection({ rootEl: sections.daemons, dialog, data, rpc, text, getAccess, refresh: reload, canManage: () => can("armory.manage"), canRig: () => can("armory.rig"), intro: () => "wellhouse.daemons" });
@@ -25,7 +22,7 @@ export function createWellhouse({ rootEl, navEl, dialog, rpc, getAccess, can, cl
     sections,
     items: SECTIONS,
     can, clearance,
-    onShow: (id) => ({ "deep-dive": recorder.ensureRows, daemons: daemons.render, codex: codex.render })[id]?.()
+    onShow: (id) => ({ daemons: daemons.render, codex: codex.render })[id]?.()
   });
 
   return {

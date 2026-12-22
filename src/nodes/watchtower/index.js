@@ -1,9 +1,9 @@
-import { toOptions } from "../../rules/format.js";
+import { plural, toOptions } from "../../rules/format.js";
 import { agreementTitle } from "../../rules/agreements.js";
 import { createSectionSwitcher } from "../../ui/navigation.js";
 import { fillDatalist, keyList, part, sectionsOf, tag } from "../../ui/dom.js";
 import { rowsIf, unwrap, writer } from "../../db.js";
-import { createChargeBook, createCodeBook, createStatusRegistry, prepareTargets } from "../../rules/watchtower.js";
+import { ARREST, createChargeBook, createCodeBook, createStatusRegistry, prepareTargets } from "../../rules/watchtower.js";
 import { createCodex, loadCodex } from "../../rules/codex.js";
 import { createTraceRecorder } from "./recorder.js";
 import { fileLink, traceOptions } from "./case-file.js";
@@ -15,7 +15,8 @@ import { createWellhouse } from "../wellhouse/index.js";
 const SECTIONS = [
   { id: "database", icon: "database", label: "TRACE DATABASE", capability: "watchtower.view" },
   { id: "groups", icon: "groups", label: "CYBERINTELLIGENCE", capability: "watchtower.view" },
-  { id: "cases", icon: "documents", label: "CASES", capability: "watchtower.refer" }
+  { id: "cases", icon: "documents", label: "CASES", capability: "watchtower.refer" },
+  { id: "recorder", icon: "recorder", label: "TRACE RECORDER", capability: "watchtower.record" }
 ];
 const CHARGE_COLUMNS = "code, label, tone, description, method, value_key, value_min, value_max, reason_required, sort_order, retired_at";
 
@@ -25,7 +26,6 @@ export function createWatchtowerNode({ paperwork, viewEl, subNavEl, subnodeNavEl
     name: part(viewEl, "name-suggestions"),
     affiliation: part(viewEl, "affiliation-suggestions")
   };
-  const recorders = new Set();
   const groupSuggestions = part(viewEl, "group-suggestions");
   const listeners = new Set();
   const extensions = { target: [], group: [] };
@@ -68,7 +68,7 @@ export function createWatchtowerNode({ paperwork, viewEl, subNavEl, subnodeNavEl
     protective = toOptions(caseData?.agreements ?? [], agreementTitle);
     const caseLoad = cases.setData(caseData);
     wellhouse.setData({ breachRows, agentRows, items, daemonRows });
-    for (const recorder of recorders) recorder.refresh();
+    recorder.refresh();
     for (const listener of listeners) listener();
     await caseLoad;
   }
@@ -160,12 +160,12 @@ export function createWatchtowerNode({ paperwork, viewEl, subNavEl, subnodeNavEl
     openGroup,
     write
   });
-  function createRecorder(rootEl, intro, submitLabel, method, options = {}) {
-    const recorder = createTraceRecorder({ rootEl, intro, submitLabel, method, ...options, text, images, getCodes, getCharges, renderStatusKey, findRecord: database.findByName, recentTraces: database.traces, linkOf: (record) => can("watchtower.file") ? fileLink(record, database.openTarget) : {}, getStatuses, getCodex, canLookup: () => can("watchtower.view"), canReview: () => can("watchtower.file"), onSubmitTraceBatch: submitTraceBatch });
-    recorders.add(recorder);
-    return recorder;
-  }
-  const wellhouse = createWellhouse({ rootEl: sections.wellhouse, navEl: subnodeNavEl, dialog, rpc, getAccess, can, clearance, text, getCodes, getCodex, getCases: () => cases.all(), openCase, write, reload: load, createRecorder });
+  const followUp = (results) => {
+    const arrests = results.filter((result) => result.sanction === ARREST).length;
+    return arrests && can("bridewell.view") ? [`${plural(arrests, "arrest")} recorded. File an arrest report in BRIDEWELL as well if lethal force was used, someone was hurt or a case depends on it.`] : [];
+  };
+  const recorder = createTraceRecorder({ rootEl: sections.recorder, intro: "watchtower.recorder", submitLabel: "Submit traces", followUp, text, images, getCodes, getCharges, renderStatusKey, findRecord: database.findByName, recentTraces: database.traces, linkOf: (record) => can("watchtower.file") ? fileLink(record, database.openTarget) : {}, getStatuses, getCodex, canLookup: () => can("watchtower.view"), canReview: () => can("watchtower.file"), onSubmitTraceBatch: submitTraceBatch });
+  const wellhouse = createWellhouse({ rootEl: sections.wellhouse, navEl: subnodeNavEl, dialog, rpc, getAccess, can, clearance, text, getCodes, getCodex, getCases: () => cases.all(), openCase, write, reload: load });
   const switcher = createSectionSwitcher({
     sections,
     items: [...SECTIONS, ...subnodes],
@@ -174,7 +174,7 @@ export function createWatchtowerNode({ paperwork, viewEl, subNavEl, subnodeNavEl
     onShow: (id) => {
       if (id === "wellhouse") return wellhouse.show(inner);
       wellhouse.hide();
-      ({ cases: cases.render, groups: intel.render })[id]?.();
+      ({ cases: cases.render, groups: intel.render, recorder: recorder.ensureRows })[id]?.();
     }
   });
   const show = (id, section) => {
@@ -196,7 +196,7 @@ export function createWatchtowerNode({ paperwork, viewEl, subNavEl, subnodeNavEl
       groupSuggestions.replaceChildren();
       protective = [];
       cases.reset();
-      for (const recorder of recorders) recorder.clear();
+      recorder.clear();
       wellhouse.reset();
       switcher.reset();
     },
@@ -209,7 +209,6 @@ export function createWatchtowerNode({ paperwork, viewEl, subNavEl, subnodeNavEl
       getCodes,
       getCharges,
       renderStatusKey,
-      createRecorder,
       groupTag,
       findTarget: database.findByName,
       findTargetById: database.findById,

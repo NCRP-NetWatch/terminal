@@ -238,7 +238,6 @@ button[data-icon] { justify-content: center; }
 [data-icon="repair"] { --icon: url("../assets/icons/repair.svg"); }
 [data-icon="daemon"] { --icon: url("../assets/icons/daemon.svg"); }
 [data-icon="blackwall"] { --icon: url("../assets/icons/blackwall.svg"); }
-[data-icon="deep-dive"] { --icon: url("../assets/icons/deep-dive.svg"); }
 [data-icon="wellhouse"] { --icon: url("../assets/icons/wellhouse.svg"); }
 [data-icon="callbox"] { --icon: url("../assets/icons/callbox.svg"); }
 [data-icon="collator"] { --icon: url("../assets/icons/collator.svg"); }
@@ -400,6 +399,8 @@ fieldset.field > legend { margin-bottom: var(--sp-1); padding: 0; }
 .entry-card-head { display: flex; flex-basis: 100%; align-items: center; gap: var(--sp-3); min-width: 0; padding-bottom: var(--sp-2); border-bottom: 1px solid var(--line); }
 .entry-card-number { flex: none; color: var(--edge); font-family: var(--font-deco); font-size: var(--type-meta); letter-spacing: var(--track-wide); }
 .entry-card-context { flex: 1; min-width: 0; }
+.entry-card[data-method="DEEP_DIVE"] > .entry-card-head { border-bottom-color: color-mix(in srgb, var(--danger) 45%, var(--line)); }
+.entry-card[data-method="DEEP_DIVE"] .entry-card-number { color: var(--danger); }
 .entry-card-head > button { flex: none; margin-left: auto; }
 .trace-recorder-bar { position: sticky; bottom: 0; z-index: 1; margin: 0; padding: var(--sp-3) var(--sp-4); border: 1px solid var(--line); background: var(--panel-fill); }
 .trace-recent { max-height: 60vh; overflow: auto; }

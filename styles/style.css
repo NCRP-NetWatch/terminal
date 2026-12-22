@@ -576,6 +576,10 @@ fieldset.field > legend { margin-bottom: var(--sp-1); padding: 0; }
 .image-frame > figcaption, .image-frame > small { overflow-wrap: anywhere; }
 .image-frame > .image-remove { justify-self: start; }
 .image-strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: var(--sp-3); }
+.image-drop { display: grid; gap: var(--sp-2); min-width: 0; padding: var(--sp-2); border: 1px dashed var(--line); background: var(--inset-fill); transition: border-color var(--quick); }
+.image-drop:is([data-over], :focus-within) { border-color: var(--blue-hi); }
+.image-drop > input { width: 100%; min-width: 0; }
+.image-drop > :is(.image-strip, small):empty { display: none; }
 .ledger-name { min-width: 108px; }
 .ledger-name strong { color: var(--text); letter-spacing: var(--track-tight); text-transform: uppercase; }
 .ledger-name small { display: block; }

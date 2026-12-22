@@ -81,7 +81,7 @@ export function createMostWanted({ rootEl, dialog, can, text, write, wt, data, c
     const charges = wt().getCharges();
     const offenses = target.notes.filter((note) => note.kind === NOTE_KINDS.SANCTION).map((note) => ({ ...note, title: charges.describe(note.details.sanction, note.details), tone: "warning" })).reverse();
     const actions = actionsOf(entry);
-    const photo = active && canManage() ? [{ type: "form", area: "ops", heading: "File photo", submitLabel: "Upload photo", fields: [images.field("Photo", { required: true })], onSubmit: ({ image }) => reopen(entry, async () => { await images.upload({ kind: "target", id: target.id, purpose: "portrait", file: image }); await images.load(); }) }] : [];
+    const photo = active && canManage() ? [{ type: "form", area: "ops", heading: "File photo", submitLabel: "Upload photo", fields: [images.field("Photo", { required: true, profile: "portrait" })], onSubmit: ({ image }) => reopen(entry, async () => { await images.upload({ kind: "target", id: target.id, purpose: "portrait", file: image }); await images.load(); }) }] : [];
     dialog.open({
       kicker: `${kicker} // ${entry.code}`,
       title: target.name,

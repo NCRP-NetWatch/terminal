@@ -1,7 +1,7 @@
 import { button, compose, element, part, statusLine, submitButton, toned, writeTo } from "../../ui/dom.js";
 import { notesList } from "../../ui/dialog.js";
 import { createEntryTable, setOptions } from "../../ui/fields.js";
-import { IMAGE_ACCEPT } from "../../ui/images.js";
+import { imageDrop } from "../../ui/images.js";
 import { NONE, foldText, plural, textMatcher } from "../../rules/format.js";
 import { ACCESS_POINT, DEEP_DIVE, MAX_TRACE_BATCH, TARGET_FIELDS, VALUE_FIELDS, noteField, traceBody, traceMeta } from "../../rules/watchtower.js";
 import { codexOptions } from "../../rules/codex.js";
@@ -134,9 +134,9 @@ export function createTraceRecorder({ rootEl, intro, submitLabel, initialRows = 
   }
 
   function attachImages(row) {
-    row.files = Object.assign(element("input"), { type: "file", accept: IMAGE_ACCEPT, multiple: true, name: "" });
+    row.files = Object.assign(element("input"), { type: "file", multiple: true, name: "" });
     row.files.setAttribute("aria-label", "Trace images");
-    row.el.append(compose("label", "field", element("span", "", "Images"), row.files));
+    row.el.append(compose("div", "field field-wide", element("span", "", "Images"), imageDrop(row.files)));
   }
 
   const table = createEntryTable({
@@ -220,9 +220,9 @@ export function createTraceRecorder({ rootEl, intro, submitLabel, initialRows = 
       const { results, notice } = await onSubmitTraceBatch(entries.map(({ entry }) => entry));
       table.reset();
       const lines = [...describeResults(results), ...followUp(results)];
-      say([...lines, notice].filter(Boolean).join("\n"));
+      say([...lines, entries.some(({ files }) => files.length) && "Uploading images…", notice].filter(Boolean).join("\n"));
       const failed = await attachFiles(entries, results);
-      if (failed.length) say([...lines, ...failed, notice].filter(Boolean).join("\n"));
+      say([...lines, ...failed, notice].filter(Boolean).join("\n"));
     } catch (submitError) {
       console.error(submitError);
       say(`Could not submit the traces. ${submitError.message ?? "Check your connection and try again."}`);

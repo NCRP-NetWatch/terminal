@@ -1,5 +1,6 @@
 import { button, compose, element, statusLine, submitButton, tableWrap, writeTo } from "./dom.js";
 import { createControl, createEntryTable } from "./fields.js";
+import { imageDrop } from "./images.js";
 import { formatCount, plural } from "../rules/format.js";
 import { mergeText } from "../rules/merge.js";
 
@@ -27,6 +28,7 @@ function renderRows(field) {
 function renderField(field) {
   if (field.type === "rows") return renderRows(field);
   if (field.type === "textarea" && field.rich) return renderRich(field);
+  if (field.type === "file") return compose("div", "field field-wide", element("span", "", field.label), imageDrop(createControl({ ...field, required: false }, { label: field.label }), field.profile));
   if (field.type === "checkboxes") {
     const group = element("fieldset", "field field-checks");
     group.append(element("legend", "", field.label));

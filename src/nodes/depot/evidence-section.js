@@ -51,7 +51,7 @@ export function createEvidenceSection(context) {
         { name: "seized", label: "Taken at (Pacific)", type: "datetime-local", required: true, value: toWorldInput(row?.seized_at ?? new Date().toISOString()) },
         { name: "case", label: "Case", type: "select", wide: true, value: row?.case_id ? String(row.case_id) : "", options: [row?.linked && !row.case_id ? { value: "", label: "Linked to a case you cannot open" } : NONE, ...toOptions(open, codedTitle)] },
         row ? noteField("Reason for the change", { name: "note" }) : entryField("Where and how it was taken", { name: "note", required: true, maxLength: 2000 }),
-        ...(row ? [] : [images.field("Photo")])
+        ...(row ? [] : [images.field("Photo", { profile: "evidence" })])
       ],
       run: async (values) => {
         const id = await rpc("depot_evidence_save", {
@@ -59,7 +59,7 @@ export function createEvidenceSection(context) {
           p_seized: fromWorldInputKeeping(values.seized, row?.seized_at), p_note: values.note, p_seen: row?.updated_at ?? null
         });
         picker.select(id);
-        if (values.image) await images.upload({ kind: "evidence", id, file: values.image, keepOriginal: true }).catch((error) => section.setStatus(`Evidence saved, but the photo was not: ${error.message}`));
+        if (values.image) await images.upload({ kind: "evidence", id, file: values.image }).catch((error) => section.setStatus(`Evidence saved, but the photo was not: ${error.message}`));
         return id;
       },
       done: ({ title }, id) => `${evidenceCode({ id })} · ${title} ${row ? "saved" : canManage() ? "recorded in DEPOT" : "submitted. Hand it to DEPOT when you can"}.`
@@ -86,8 +86,8 @@ export function createEvidenceSection(context) {
   });
   const openPhoto = (row) => openChange(row, {
     submitLabel: "Upload photo",
-    fields: [{ name: "caption", label: "Caption", maxLength: 200, wide: true }, images.field("Photo", { required: true })],
-    run: ({ caption, image }) => images.upload({ kind: "evidence", id: row.id, file: image, caption, keepOriginal: true }),
+    fields: [{ name: "caption", label: "Caption", maxLength: 200, wide: true }, images.field("Photo", { required: true, profile: "evidence" })],
+    run: ({ caption, image }) => images.upload({ kind: "evidence", id: row.id, file: image, caption }),
     done: () => `Photo added to ${evidenceCode(row)}.`
   });
   const openRemove = (row) => openChange(row, { ...removalForm("record", "Evidence", () => rpc("depot_evidence_remove", { p_id: row.id, p_seen: row.updated_at })), done: () => `${evidenceCode(row)} removed.` });

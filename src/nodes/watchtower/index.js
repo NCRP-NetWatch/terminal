@@ -6,7 +6,7 @@ import { rowsIf, unwrap, writer } from "../../db.js";
 import { createChargeBook, createCodeBook, createStatusRegistry, prepareTargets } from "../../rules/watchtower.js";
 import { createCodex, loadCodex } from "../../rules/codex.js";
 import { createTraceRecorder } from "./recorder.js";
-import { traceOptions } from "./case-file.js";
+import { fileLink, traceOptions } from "./case-file.js";
 import { createWatchtowerDatabase } from "./database.js";
 import { createCyberintel, groupTag } from "./groups.js";
 import { createCases } from "./cases.js";
@@ -19,7 +19,7 @@ const SECTIONS = [
 ];
 const CHARGE_COLUMNS = "code, label, tone, description, method, value_key, value_min, value_max, reason_required, sort_order, retired_at";
 
-export function createWatchtowerNode({ paperwork, viewEl, subNavEl, subnodeNavEl, subnodes, dialog, getSupabaseClient, rpc, getAccess, can, clearance, text, open, lists }) {
+export function createWatchtowerNode({ paperwork, viewEl, subNavEl, subnodeNavEl, subnodes, dialog, getSupabaseClient, rpc, getAccess, can, clearance, text, open, lists, images }) {
   const sections = sectionsOf(viewEl);
   const suggestionLists = {
     name: part(viewEl, "name-suggestions"),
@@ -55,7 +55,7 @@ export function createWatchtowerNode({ paperwork, viewEl, subNavEl, subnodeNavEl
       ...["armory_items", "armory_daemons"].map((name) => rowsIf(deep && can("armory.view"), () => rpc(name))),
       loadCodex(rpc, can("codex.view")),
       can("watchtower.refer") ? rpc("watchtower_cases") : null
-    ]), ...Object.values(extensions).flat().map((extension) => extension.load?.().catch(console.error))]);
+    ]), images.load().catch(console.error), ...Object.values(extensions).flat().map((extension) => extension.load?.().catch(console.error))]);
     if (id !== loadId) return;
     codes = createCodeBook(codeRows);
     charges = createChargeBook(chargeRows);
@@ -124,10 +124,12 @@ export function createWatchtowerNode({ paperwork, viewEl, subNavEl, subnodeNavEl
     onUpdateTarget: updateTarget,
     onMergeTargets: (row, duplicate) => write("watchtower_merge_targets", { p_keep_id: row.id, p_merge_id: duplicate.id }),
     onRefer: (row, values) => write("watchtower_case_refer", { p_target: row.id, p_trace_at: values.trace || null, p_grounds: values.grounds, p_text: values.text }),
+    images,
     casesFor: (row) => cases.forTarget(row.id),
     onOpenCase: openCase
   });
   const intel = createCyberintel({
+    images,
     rootEl: sections.groups,
     dialog,
     can,
@@ -147,7 +149,7 @@ export function createWatchtowerNode({ paperwork, viewEl, subNavEl, subnodeNavEl
     paperwork,
     rootEl: sections.cases,
     dialog,
-    getSupabaseClient,
+    images,
     can,
     clearance,
     text,
@@ -159,7 +161,7 @@ export function createWatchtowerNode({ paperwork, viewEl, subNavEl, subnodeNavEl
     write
   });
   function createRecorder(rootEl, intro, submitLabel, method, options = {}) {
-    const recorder = createTraceRecorder({ rootEl, intro, submitLabel, method, ...options, text, getCodes, getCharges, renderStatusKey, findRecord: database.findByName, getStatuses, getCodex, canLookup: () => can("watchtower.view"), onSubmitTraceBatch: submitTraceBatch });
+    const recorder = createTraceRecorder({ rootEl, intro, submitLabel, method, ...options, text, images, getCodes, getCharges, renderStatusKey, findRecord: database.findByName, recentTraces: database.traces, linkOf: (record) => can("watchtower.file") ? fileLink(record, database.openTarget) : {}, getStatuses, getCodex, canLookup: () => can("watchtower.view"), canReview: () => can("watchtower.file"), onSubmitTraceBatch: submitTraceBatch });
     recorders.add(recorder);
     return recorder;
   }

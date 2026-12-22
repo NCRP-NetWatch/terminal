@@ -21,6 +21,15 @@ function traceLog(notes, charges) {
 
 export const fileLink = (record, onOpen, kind = "target file") => record ? { onOpen: () => onOpen(record), openLabel: `Open ${kind} for ${record.name}` } : {};
 
+const imageTab = (images, actions) => formTab("image", "Add image", "Upload image", {
+  fields: [
+    { name: "purpose", label: "Use as", type: "select", options: [{ value: "attachment", label: "Attachment" }, { value: "portrait", label: "File photo (replaces the current one)" }] },
+    { name: "caption", label: "Caption", maxLength: 200, wide: true },
+    images.field("Image", { required: true })
+  ],
+  onSubmit: actions.onAddImage
+});
+
 const noteTab = (actions) => formTab("note", "Add note", "Add note", { fields: [entryField("Note", { required: true })], onSubmit: ({ text }) => actions.onAddEntry(NOTE_KINDS.NOTE, text, null) });
 
 export const traceOptions = (row) => row.traceNotes.toReversed().map((note) => ({ value: note.addedAt, label: [getWorldStampPresentation(note.addedAt)?.label ?? note.addedAt, excerpt(traceText(note) || "No notes", 60)].join(" · ") }));
@@ -97,7 +106,7 @@ function fileTabs(row, { can, statuses, roles, charges, agreements, actions }) {
 
 const caseNotes = (row, cases, onOpenCase) => cases.map((item) => caseNote(item, onOpenCase, item.subjects.find((subject) => subject.target_id === row.id)?.involvementOf.label));
 
-export function buildTargetFileView(row, { can, clearance, text, statuses, roles, grounds, charges, wanted, cases, affiliation, extraBlocks = [], agreements = [], actions }) {
+export function buildTargetFileView(row, { can, clearance, text, images, statuses, roles, grounds, charges, wanted, cases, affiliation, extraBlocks = [], agreements = [], actions }) {
   const { notes, openCases, traceNotes } = row;
   const statusTone = statuses.toneOf(row.status);
   const profile = [
@@ -107,18 +116,23 @@ export function buildTargetFileView(row, { can, clearance, text, statuses, roles
     { label: "Affiliation", value: affiliation || "—" },
     ...(row.role ? [{ label: "Group role", value: row.roleLabel }] : []),
     { label: "First trace", value: dateLabel(traceNotes[0]?.addedAt, "—") },
-    { label: "Last trace", value: dateLabel(traceNotes.at(-1)?.addedAt, "—") }
+    { label: "Last trace", value: dateLabel(row.lastTrace?.addedAt, "—") }
   ];
   const tags = [...(wanted ? [{ label: `MOST WANTED · ${wanted.label}`, tone: "danger" }] : []), { label: row.status, tone: statusTone ?? "neutral" }, ...underInvestigation(openCases).map((label) => ({ label, tone: "case" }))];
   const stats = [
     { label: "Times traced", value: String(row.traces) },
     { label: "Notes", value: String(notes.filter((note) => note.kind === NOTE_KINDS.NOTE).length) }
   ];
-  const blocks = [{ type: "facts", area: "aside", heading: "Target profile", items: profile }];
+  const attachments = images.of("target", row.id, "attachment");
+  const blocks = [
+    { type: "content", area: "aside", content: images.frame(images.portraitOf("target", row.id), { size: "portrait", label: `File photo of ${row.name}`, onRemove: actions.onRemoveImage }) },
+    { type: "facts", area: "aside", heading: "Target profile", items: profile },
+    ...(attachments.length ? [{ type: "content", area: "aside", heading: "Images", content: images.gallery(attachments, { label: row.name, onRemove: actions.onRemoveImage }) }] : [])
+  ];
   const linked = caseNotes(row, cases, actions.onOpenCase);
   if (linked.length) blocks.push({ type: "notes", area: "aside", heading: "Cases", notes: linked });
   blocks.push(...extraBlocks.map((block) => ({ area: "aside", ...block })));
-  const tabs = can("watchtower.note") ? [noteTab(actions), ...(openCases.length ? [] : [referTab(row, grounds, actions, text)]), ...fileTabs(row, { can, statuses, roles, charges, agreements, actions })] : [];
+  const tabs = can("watchtower.note") ? [noteTab(actions), ...(openCases.length ? [] : [referTab(row, grounds, actions, text)]), imageTab(images, actions), ...fileTabs(row, { can, statuses, roles, charges, agreements, actions })] : [];
   const sanctions = notes.filter((note) => note.kind === NOTE_KINDS.SANCTION);
   stats.push(...charges.totals(sanctions));
   blocks.push({

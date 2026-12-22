@@ -5,6 +5,7 @@ import { createHome } from "./home.js";
 import { createRoster } from "./roster.js";
 import { createPaperwork } from "./ui/paperwork.js";
 import { createDialog } from "./ui/dialog.js";
+import { createImages } from "./ui/images.js";
 import { linkButton, part, writeTo } from "./ui/dom.js";
 import { installPlacement, renderNavButtons } from "./ui/navigation.js";
 import { createDocumentFeed, createPlacedDocuments } from "./nodes/collator/documents.js";
@@ -53,7 +54,7 @@ let supabaseClient;
 
 const reads = new Map();
 const summaries = new Map();
-const parameterizedReads = new Set(["access_roster", "access_history", "armory_log", "config_rows", "datafort_log", "paper_read"]);
+const parameterizedReads = new Set(["roster", "access_history", "armory_log", "config_rows", "datafort_log", "paper_read"]);
 const rpc = (name, args) => {
   if (args && !parameterizedReads.has(name)) {
     reads.clear();
@@ -82,10 +83,12 @@ const paperDialog = secondaryDialog("paperDialog");
 const paperwork = createPaperwork({ dialog: paperDialog, rpc, getAccess: () => access });
 const lists = createLists({ dialog, rpc, getAccess: () => access, reload: (list) => reloaded(() => reloadAfterChange(list)) });
 const documents = createDocumentFeed(() => supabaseClient);
+const images = createImages({ getSupabaseClient: () => supabaseClient, rpc });
 installPlacement((rootEl) => [paperwork.placement(rootEl), createPlacedDocuments({ rootEl, template: $("placedDocuments"), dialog, feed: documents, rpc, getAccess: () => access })]);
 const nodeContext = {
   lists,
   documents,
+  images,
   paperwork,
   subNavEl,
   subnodeNavEl,
@@ -166,6 +169,7 @@ function clearTerminalData() {
   loadedAt.clear();
   loading.clear();
   documents.reset();
+  images.reset();
   paperwork.reset();
   homeViewEl.hidden = true;
   hideNodes();

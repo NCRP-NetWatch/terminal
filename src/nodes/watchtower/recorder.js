@@ -1,15 +1,18 @@
-import { button, compose, element, part, statusLine, submitButton, tableWrap, toned, writeTo } from "../../ui/dom.js";
+import { button, compose, element, part, statusLine, submitButton, toned, writeTo } from "../../ui/dom.js";
+import { notesList } from "../../ui/dialog.js";
 import { createEntryTable, setOptions } from "../../ui/fields.js";
-import { NONE, foldText, plural } from "../../rules/format.js";
-import { ACCESS_POINT, MAX_TRACE_BATCH, TARGET_FIELDS, VALUE_FIELDS, noteField } from "../../rules/watchtower.js";
+import { IMAGE_ACCEPT } from "../../ui/images.js";
+import { NONE, foldText, plural, textMatcher } from "../../rules/format.js";
+import { ACCESS_POINT, MAX_TRACE_BATCH, NOTE_KINDS, TARGET_FIELDS, VALUE_FIELDS, noteField, traceBody, traceMeta } from "../../rules/watchtower.js";
 import { codexOptions } from "../../rules/codex.js";
 import { underInvestigation } from "../../rules/cases.js";
 
 const DETAIL_FIELDS = ["affiliation", "status"];
+const RECENT = 12;
 
 function buildColumns(options) {
   return [
-    TARGET_FIELDS.name,
+    { ...TARGET_FIELDS.name, label: "Target" },
     TARGET_FIELDS.affiliation,
     { ...TARGET_FIELDS.status, options: options.status },
     ...(options.relay ? [{ name: "relay", label: "Relay flagged at", type: "select", options: options.relay }] : []),
@@ -25,30 +28,35 @@ function describeResults(results) {
     `${plural(results.length, "trace")}${sanctions ? ` and ${plural(sanctions, "sanction")}` : ""} recorded${created ? ` · ${plural(created, "new target")} filed` : ""}.`
   ];
   for (const result of results) {
-    if (result.statusResult === "kept") lines.push(`Row ${result.row} (${result.name}): status stays ${result.status}; WATCHTOWER can lower it from the target file.`);
-    if (result.statusResult === "agreement") lines.push(`Row ${result.row} (${result.name}): status is ${result.status}. ${result.requestedStatus} is for colleagues with NetWatch as their affiliation; WATCHTOWER sets it for a runner under a protective agreement.`);
-    if (result.affiliationResult === "kept") lines.push(`Row ${result.row} (${result.name}): affiliation stays ${result.affiliation}; WATCHTOWER can change it from the target file.`);
+    if (result.statusResult === "kept") lines.push(`Trace ${result.row} (${result.name}): status stays ${result.status}; WATCHTOWER can lower it from the target file.`);
+    if (result.statusResult === "agreement") lines.push(`Trace ${result.row} (${result.name}): status is ${result.status}. ${result.requestedStatus} is for colleagues with NetWatch as their affiliation; WATCHTOWER sets it for a runner under a protective agreement.`);
+    if (result.affiliationResult === "kept") lines.push(`Trace ${result.row} (${result.name}): affiliation stays ${result.affiliation}; WATCHTOWER can change it from the target file.`);
   }
   return lines;
 }
 
-export function createTraceRecorder({ rootEl, intro, submitLabel, method = null, initialRows = 10, text, findRecord, getStatuses, getCodes, getCharges, getCodex, canLookup, renderStatusKey, followUp = () => [], onSubmitTraceBatch }) {
+export function createTraceRecorder({ rootEl, intro, submitLabel, method = null, initialRows = 3, text, images, findRecord, recentTraces, linkOf, getStatuses, getCodes, getCharges, getCodex, canLookup, canReview, renderStatusKey, followUp = () => [], onSubmitTraceBatch }) {
+  const route = method ?? ACCESS_POINT;
   const options = {
     status: () => [{ value: "", label: "—" }, ...getStatuses().options()],
-    sanction: () => [NONE, ...getCharges().options(method ?? ACCESS_POINT)],
+    sanction: () => [NONE, ...getCharges().options(route)],
     ...(method && { relay: () => codexOptions(getCodex(), "relay") })
   };
   const columns = buildColumns(options);
-  const bodyEl = element("tbody");
+  const deckEl = element("div", "trace-deck");
   const countEl = element("span", "data-label");
-  const addButton = button("Add row");
+  const addButton = button("Add trace");
   const submitBatchBtn = submitButton(submitLabel);
   const messageEl = statusLine();
   const keyEl = element("dl", "key-list");
-  const recorderFormEl = compose("form", "panel", tableWrap(columns.map(({ label }) => label), bodyEl), compose("div", "form-actions", countEl, compose("div", "button-row", button("Clear rows", () => table.reset()), addButton, submitBatchBtn)), messageEl);
+  const searchEl = Object.assign(element("input", "field-search"), { type: "search", autocomplete: "off", placeholder: "Search target, route, or notes…" });
+  searchEl.setAttribute("aria-label", "Search recent traces");
+  const recentEl = element("div", "trace-recent");
+  const recentPanel = compose("section", "panel", element("h3", "block-heading", "RECENT TRACES"), searchEl, recentEl);
+  const formEl = compose("form", "trace-recorder", deckEl, compose("div", "form-actions trace-recorder-bar", countEl, compose("div", "button-row", button("Clear", () => { table.reset(); say(""); }), addButton, submitBatchBtn)), messageEl);
   const say = writeTo(messageEl);
   countEl.setAttribute("aria-live", "polite");
-  rootEl.append(compose("div", "split-layout", recorderFormEl, compose("aside", "panel", element("h3", "block-heading", "STATUS KEY"), keyEl)));
+  rootEl.append(compose("div", "split-layout", formEl, compose("aside", "stack", compose("section", "panel", element("h3", "block-heading", "STATUS KEY"), keyEl), recentPanel)));
 
   function describeTarget(name, chosenStatus) {
     if (!name || !canLookup()) return { text: "" };
@@ -74,22 +82,21 @@ export function createTraceRecorder({ rootEl, intro, submitLabel, method = null,
 
   function refreshRows(rows = table.rows()) {
     const firstRows = new Map();
-    rows.forEach(({ inputs, values, contextEl }, index) => {
+    rows.forEach(({ el, inputs, values, contextEl }, index) => {
       const charge = getCharges().get(inputs.sanction.value);
       for (const name of VALUE_FIELDS) {
         const chosen = charge?.value_key === name;
         Object.assign(inputs[name], { hidden: !chosen, disabled: !chosen, required: chosen });
         if (chosen) Object.assign(inputs[name], { min: charge.value_min, max: charge.value_max, placeholder: charge.field.placeholder, title: charge.field.label });
-        if (chosen) inputs[name].setAttribute("aria-label", `Row ${index + 1} ${charge.field.label}`);
+        if (chosen) inputs[name].setAttribute("aria-label", `Trace ${index + 1} ${charge.field.label}`);
       }
       if (inputs.relay) inputs.relay.required = Boolean(values.name);
-
       const key = foldText(values.name);
-      const repeat = key && firstRows.has(key) ? `Same target as row ${firstRows.get(key)}` : "";
+      const repeat = key && firstRows.has(key) ? `Same target as trace ${firstRows.get(key)}` : "";
       if (key && !firstRows.has(key)) firstRows.set(key, index + 1);
       const context = describeTarget(values.name, values.status);
       contextEl.textContent = [repeat, context.text].filter(Boolean).join(" · ");
-      toned(contextEl, context.tone);
+      toned(el, context.tone);
     });
   }
 
@@ -114,18 +121,27 @@ export function createTraceRecorder({ rootEl, intro, submitLabel, method = null,
     row.inputs.name.addEventListener("change", fill);
   }
 
+  function attachImages(row) {
+    row.files = Object.assign(element("input"), { type: "file", accept: IMAGE_ACCEPT, multiple: true, name: "" });
+    row.files.setAttribute("aria-label", "Trace images");
+    row.el.append(compose("label", "field", element("span", "", "Images"), row.files));
+  }
+
   const table = createEntryTable({
-    bodyEl,
+    bodyEl: deckEl,
     columns,
     addButton,
     countEl,
     maxRows: MAX_TRACE_BATCH,
     initialRows,
+    removable: true,
+    card: "TRACE",
     onRowCreate(row) {
-      row.contextEl = element("small", "data-label");
+      row.contextEl = element("small", "data-label entry-card-context");
       row.contextEl.setAttribute("aria-live", "polite");
-      row.inputs.name.after(row.contextEl);
+      row.numberEl.after(row.contextEl);
       attachAutofill(row);
+      attachImages(row);
       say("");
     },
     onChange: refreshRows
@@ -134,26 +150,19 @@ export function createTraceRecorder({ rootEl, intro, submitLabel, method = null,
   function collectEntries() {
     const rows = table.rows();
     const entries = [];
-    for (const [index, { inputs, values }] of rows.entries()) {
+    for (const [index, { inputs, values, files }] of rows.entries()) {
       const row = index + 1;
-      if (!values.name && (values.affiliation || values.status || values.note || values.sanction || values.relay)) {
+      if (!values.name && (values.affiliation || values.status || values.note || values.sanction || values.relay || files.files.length)) {
         inputs.name.focus();
-        return { error: `Row ${row}: add a name to every row that has other information, or clear that row.` };
+        return { error: `Trace ${row}: add a target to every trace that has other information, or remove that trace.` };
       }
       if (!values.name) continue;
       const problem = getCharges().validate({ ...values, reason: values.note });
       if (problem) {
         inputs[problem.field === "reason" ? "note" : problem.field].focus();
-        return { error: `Row ${row} (${values.name}): ${problem.message}` };
+        return { error: `Trace ${row} (${values.name}): ${problem.message}` };
       }
-      entries.push({
-        row,
-        ...values,
-        method,
-        sanction: values.sanction || null,
-        ...getCharges().read(values),
-        relay: values.relay || null
-      });
+      entries.push({ entry: { row, ...values, method, sanction: values.sanction || null, ...getCharges().read(values), relay: values.relay || null }, files: [...files.files] });
     }
     if (!entries.length) {
       rows[0]?.inputs.name.focus();
@@ -162,23 +171,48 @@ export function createTraceRecorder({ rootEl, intro, submitLabel, method = null,
     return { entries };
   }
 
+  async function attachFiles(entries, results) {
+    const failed = [];
+    for (const { entry, files } of entries) {
+      const targetId = results.find((result) => result.row === entry.row)?.targetId;
+      for (const file of files) await images.upload({ kind: "target", id: targetId, file }).catch((error) => failed.push(`${entry.name}: ${error.message}`));
+    }
+    if (entries.some(({ files }) => files.length)) await images.load().catch(console.error);
+    return failed.map((line) => `Image not attached for ${line}`);
+  }
+
+  function renderRecent() {
+    recentPanel.hidden = !canReview();
+    if (recentPanel.hidden) return;
+    const matches = textMatcher(searchEl.value);
+    const shown = recentTraces()
+      .filter(({ note }) => note.kind === NOTE_KINDS.TRACE && (note.details.method ?? ACCESS_POINT) === route)
+      .filter(({ note, record }) => matches([record.name, record.affiliation, note.route, note.text]))
+      .sort((a, b) => Date.parse(b.note.addedAt) - Date.parse(a.note.addedAt))
+      .slice(0, RECENT);
+    recentEl.replaceChildren(notesList(shown.map(({ note, record }) => ({ ...note, title: record.name, ...linkOf(record), text: traceBody(note), meta: traceMeta(note), tone: getStatuses().toneOf(record.status) })), "No traces recorded."));
+  }
+
+  searchEl.addEventListener("input", renderRecent);
   window.addEventListener("beforeunload", (event) => { if (table.rows().some(({ values }) => values.name || values.note)) event.preventDefault(); });
 
-  recorderFormEl.addEventListener("submit", async (event) => {
+  formEl.addEventListener("submit", async (event) => {
     event.preventDefault();
     const { entries, error } = collectEntries();
     if (error) return say(error);
-
     table.setDisabled(true);
     submitBatchBtn.disabled = true;
-    say("Submitting trace batch…");
+    say("Submitting traces…");
     try {
-      const { results, notice } = await onSubmitTraceBatch(entries);
+      const { results, notice } = await onSubmitTraceBatch(entries.map(({ entry }) => entry));
       table.reset();
-      say([...describeResults(results), ...followUp(results), notice].filter(Boolean).join("\n"));
+      const lines = [...describeResults(results), ...followUp(results)];
+      say([...lines, notice].filter(Boolean).join("\n"));
+      const failed = await attachFiles(entries, results);
+      if (failed.length) say([...lines, ...failed, notice].filter(Boolean).join("\n"));
     } catch (submitError) {
       console.error(submitError);
-      say(`Could not submit the trace batch. ${submitError.message ?? "Check your connection and try again."}`);
+      say(`Could not submit the traces. ${submitError.message ?? "Check your connection and try again."}`);
     } finally {
       submitBatchBtn.disabled = false;
       table.setDisabled(false);
@@ -189,6 +223,7 @@ export function createTraceRecorder({ rootEl, intro, submitLabel, method = null,
     ensureRows: table.ensureRows,
     clear() {
       table.clear();
+      searchEl.value = "";
       say("");
     },
     refresh() {
@@ -197,6 +232,7 @@ export function createTraceRecorder({ rootEl, intro, submitLabel, method = null,
       const lists = Object.entries(options).map(([name, list]) => [name, list()]);
       for (const { inputs } of table.rows()) for (const [name, list] of lists) setOptions(inputs[name], list);
       refreshRows();
+      renderRecent();
     }
   };
 }

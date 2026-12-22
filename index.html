@@ -132,6 +132,7 @@
             <h2 id="traceDatabaseTitle" class="node-title">TRACE DATABASE</h2>
           </div>
           <p class="intro" data-text="watchtower.database"></p>
+          <p class="data-label" data-part="file-note" data-text="watchtower.database.file" hidden></p>
         </div>
         <div class="filter-bar">
           <input class="field-search" data-part="search" name="trace_search" type="search" autocomplete="off" aria-label="Search trace database" placeholder="Search name, affiliation, status, or notes…" />
@@ -424,10 +425,7 @@
           <label>Show <select class="field-compact" data-part="view" name="wanted_view" autocomplete="off"></select></label>
           <button class="button-primary" type="button" data-part="add" hidden>Add to Most Wanted</button>
         </div>
-        <div class="journal">
-          <div class="rail" data-rail="wanted-board" data-label="wanted board"><div class="journal-list" data-part="list"></div></div>
-          <article class="panel stack dossier" data-part="detail" hidden></article>
-        </div>
+        <div class="stack" data-part="list"></div>
       </section>
       <section data-section="arrests" hidden aria-labelledby="arrestReportsTitle">
         <div class="section-head">
@@ -504,12 +502,7 @@
         </div>
         <p class="status-line" data-part="roster-status" role="status"></p>
         <div class="split-layout">
-          <div class="table-wrap">
-            <table aria-label="Personnel roster">
-              <thead><tr><th scope="col">Agent</th><th scope="col">Rank</th><th scope="col">Home NODE</th><th scope="col">SUBNODE</th><th scope="col">Permission flags</th><th scope="col">Action</th></tr></thead>
-              <tbody data-part="roster-body"></tbody>
-            </table>
-          </div>
+          <div data-part="roster"></div>
           <aside class="panel" aria-labelledby="flagLegendTitle">
             <h3 id="flagLegendTitle" class="block-heading">PERMISSION FLAG KEY</h3>
             <dl class="key-list" data-part="flag-legend"></dl>
@@ -766,12 +759,7 @@
               <p class="intro" data-text="callbox.roster"></p>
             </div>
             <p class="status-line" data-part="roster-status" role="status"></p>
-            <div class="table-wrap">
-              <table aria-label="NCPD roster">
-                <thead><tr><th scope="col">Name</th><th scope="col">Rank</th><th scope="col">Title</th><th scope="col">Action</th></tr></thead>
-                <tbody data-part="roster-body"></tbody>
-              </table>
-            </div>
+            <div data-part="roster"></div>
           </section>
           <section data-section="badge" hidden aria-labelledby="callboxBadgeTitle">
             <div class="section-head">

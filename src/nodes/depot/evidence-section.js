@@ -11,7 +11,7 @@ import { createStockSection, wholeNumber } from "./stock-section.js";
 const SOURCES = "depotEvidenceSources";
 
 export function createEvidenceSection(context) {
-  const { rootEl, data, rpc, text, canManage, openCase, openTarget } = context;
+  const { rootEl, data, rpc, text, can, images, canManage, openCase, openTarget } = context;
   const listEl = part(rootEl, "list");
   const detailEl = part(rootEl, "detail");
   const codes = () => data.evidence.codes;
@@ -50,7 +50,8 @@ export function createEvidenceSection(context) {
         { name: "source", label: "Taken from", maxLength: 160, list: SOURCES, value: row?.source ?? "" },
         { name: "seized", label: "Taken at (Pacific)", type: "datetime-local", required: true, value: toWorldInput(row?.seized_at ?? new Date().toISOString()) },
         { name: "case", label: "Case", type: "select", wide: true, value: row?.case_id ? String(row.case_id) : "", options: [row?.linked && !row.case_id ? { value: "", label: "Linked to a case you cannot open" } : NONE, ...toOptions(open, codedTitle)] },
-        row ? noteField("Reason for the change", { name: "note" }) : entryField("Where and how it was taken", { name: "note", required: true, maxLength: 2000 })
+        row ? noteField("Reason for the change", { name: "note" }) : entryField("Where and how it was taken", { name: "note", required: true, maxLength: 2000 }),
+        ...(row ? [] : [images.field("Photo")])
       ],
       run: async (values) => {
         const id = await rpc("depot_evidence_save", {
@@ -58,6 +59,7 @@ export function createEvidenceSection(context) {
           p_seized: fromWorldInputKeeping(values.seized, row?.seized_at), p_note: values.note, p_seen: row?.updated_at ?? null
         });
         picker.select(id);
+        if (values.image) await images.upload({ kind: "evidence", id, file: values.image, keepOriginal: true }).catch((error) => section.setStatus(`Evidence saved, but the photo was not: ${error.message}`));
         return id;
       },
       done: ({ title }, id) => `${evidenceCode({ id })} · ${title} ${row ? "saved" : canManage() ? "recorded in DEPOT" : "submitted. Hand it to DEPOT when you can"}.`
@@ -82,6 +84,12 @@ export function createEvidenceSection(context) {
     fields: [{ name: "outcome", label: "What became of it", type: "select", options: codes().list("evidence_outcome") }, entryField("Who dealt with it and how", { required: true })],
     done: () => `${evidenceCode(row)} closed.`
   });
+  const openPhoto = (row) => openChange(row, {
+    submitLabel: "Upload photo",
+    fields: [{ name: "caption", label: "Caption", maxLength: 200, wide: true }, images.field("Photo", { required: true })],
+    run: ({ caption, image }) => images.upload({ kind: "evidence", id: row.id, file: image, caption, keepOriginal: true }),
+    done: () => `Photo added to ${evidenceCode(row)}.`
+  });
   const openRemove = (row) => openChange(row, { ...removalForm("record", "Evidence", () => rpc("depot_evidence_remove", { p_id: row.id, p_seen: row.updated_at })), done: () => `${evidenceCode(row)} removed.` });
 
   const stepsFor = (row) => [
@@ -90,6 +98,7 @@ export function createEvidenceSection(context) {
     ...(row.can_release ? [["Release", openRelease]] : []),
     ...(canManage() && row.status === CUSTODY.RELEASED ? [["Close", openClose]] : []),
     ...(row.can_edit ? [["Edit", openSave]] : []),
+    ...(row.status !== CUSTODY.CLOSED && (canManage() || row.can_edit) ? [["Add photo", openPhoto]] : []),
     ...(data.control ? [["Remove", openRemove]] : [])
   ];
 
@@ -98,17 +107,19 @@ export function createEvidenceSection(context) {
     if (!row) return;
     const item = caseOf(row);
     const status = codes().of("evidence_status", row.status);
+    const photos = images.of("evidence", row.id);
     detailEl.replaceChildren(
       sheetHead(`${evidenceCode(row)} // ${codes().of("evidence_kind", row.kind).label.toUpperCase()}`, titleOf(row), tagList([status, ...(row.outcome ? [codes().of("evidence_outcome", row.outcome)] : [])].map(({ label, tone }) => ({ label, tone })))),
       ...actionBar(stepsFor(row).map(([label, act]) => [label, () => act(row)])),
       readout([
         { term: "Held by", description: custodian(row), tone: handoverLapsed(row) ? "danger" : undefined },
         { term: "Quantity", description: formatCount(row.quantity) },
-        { term: "Taken from", description: row.target_id ? linkButton(row.source, `Open target file for ${row.source}`, () => openTarget(row.target_id).catch((error) => section.setStatus(error.message))) : row.source ?? "—" },
+        { term: "Taken from", description: row.target_id && can("watchtower.file") ? linkButton(row.source, `Open target file for ${row.source}`, () => openTarget(row.target_id).catch((error) => section.setStatus(error.message))) : row.source ?? "—" },
         { term: "Taken at", description: getWorldDateTimeLabel(row.seized_at) },
         { term: "Case", description: item ? linkButton(codedTitle(item), `Open ${item.code}`, () => openCase(item.id).catch((error) => section.setStatus(error.message))) : row.linked ? "On a case you cannot open" : "—" },
         { term: "Submitted by", description: agentLabel(row.filer_name) }
       ]),
+      ...(photos.length ? [blockHeading("PHOTOS"), images.gallery(photos, { label: row.title, onRemove: (image) => images.remove(image).then(context.refresh) })] : []),
       blockHeading("CHAIN OF CUSTODY"),
       notesList(row.notes.map((note) => ({ ...note, title: codes().of("evidence_log", note.kind).label, tone: codes().of("evidence_log", note.kind).tone })).reverse(), "No transfers recorded.")
     );

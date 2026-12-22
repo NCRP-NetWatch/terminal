@@ -31,6 +31,7 @@ export function createWatchtowerDatabase({
   onUpdateTarget,
   onMergeTargets,
   onRefer,
+  images,
   casesFor,
   onOpenCase
 }) {
@@ -39,6 +40,7 @@ export function createWatchtowerDatabase({
   const sortEl = part(rootEl, "sort");
   const bodyEl = part(rootEl, "body");
   const countEl = part(rootEl, "count");
+  const fileNoteEl = part(rootEl, "file-note");
   let records = [];
   let shown = "";
   const findByName = (name, except) => records.find((record) => record !== except && foldText(record.name) === foldText(name));
@@ -53,10 +55,12 @@ export function createWatchtowerDatabase({
   };
 
   function openTarget(row) {
+    if (!can("watchtower.file")) return;
     dialog.open(buildTargetFileView(row, {
       text,
       can,
       clearance,
+      images,
       statuses: getStatuses(),
       roles: getCodes().list("role", row.role),
       grounds: getCodes().list("case_ground"),
@@ -75,14 +79,16 @@ export function createWatchtowerDatabase({
           return reopenAfter(row, () => onMergeTargets(row, duplicate));
         },
         onRefer: (values) => reopenAfter(row, () => onRefer(row, values)),
+        onAddImage: ({ purpose, caption, image }) => reopenAfter(row, async () => { await images.upload({ kind: "target", id: row.id, purpose, caption, file: image }); await images.load(); }),
+        onRemoveImage: (image) => reopenAfter(row, async () => { await images.remove(image); await images.load(); }),
         onOpenCase
       }
     }));
   }
 
-  const targetLink = (row) => linkButton(row.name, `Open target file for ${row.name}`, () => openTarget(row));
+  const targetLink = (row) => can("watchtower.file") ? linkButton(row.name, `Open target file for ${row.name}`, () => openTarget(row)) : element("span", "", row.name);
 
-  const latest = (row) => row.traceNotes.at(-1);
+  const latest = (row) => row.lastTrace;
   const since = () => Date.now() - RECENT_DAYS * 86_400_000;
   const FILTERS = {
     "": () => true,
@@ -170,6 +176,7 @@ export function createWatchtowerDatabase({
       sortEl.selectedIndex = 0;
     }
     records = data;
+    fileNoteEl.hidden = can("watchtower.file");
     updateSuggestions(extra);
     renderChips();
     renderRows();
@@ -178,6 +185,7 @@ export function createWatchtowerDatabase({
   return {
     findByName,
     findById: (id) => records.find((record) => record.id === id),
+    traces: () => records.flatMap((record) => record.traceNotes.map((note) => ({ note, record }))),
     openTarget,
     targetLink,
     groupLink,

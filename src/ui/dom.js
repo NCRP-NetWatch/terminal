@@ -200,8 +200,9 @@ export function blockHeading(label, ...actions) {
 
 export const actionBar = (actions) => actions.length ? [compose("div", "action-bar", ...actions.map(([text, onClick]) => button(text, onClick)))] : [];
 
-export function card({ label, title, description, action, onClick }) {
+export function card({ label, title, description, action, onClick, visual }) {
   const node = button("", onClick, "node-card");
+  if (visual) node.append(visual);
   if (label) node.append(element("span", "node-card-label", label));
   node.append(element("strong", "node-card-title", title));
   if (description) node.append(element("span", "node-card-description", description));

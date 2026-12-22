@@ -19,7 +19,7 @@ const SECTIONS = [
 ];
 const EMPTY = { wanted: [], arrests: [], missions: [], agents: [], charge_counts: {} };
 
-export function createBridewellNode({ viewEl, subNavEl, dialog, rpc, can, clearance, text, peer, ensure, open, lists }) {
+export function createBridewellNode({ viewEl, subNavEl, dialog, rpc, can, clearance, text, peer, ensure, open, lists, images }) {
   const sections = sectionsOf(viewEl);
   const wt = () => peer("watchtower").intel;
   let raw = EMPTY;
@@ -64,7 +64,7 @@ export function createBridewellNode({ viewEl, subNavEl, dialog, rpc, can, cleara
     subs[section].focus();
   }
 
-  const context = { dialog, can, clearance, text, lists, write, wt, data: () => data, raw: () => raw, codeOf, options, choicesOf, caseOptions, missionOptions, agentOptions, caseLink, openCase, openGroup, goTo: reveal };
+  const context = { dialog, images, can, clearance, text, lists, write, wt, data: () => data, raw: () => raw, codeOf, options, choicesOf, caseOptions, missionOptions, agentOptions, caseLink, openCase, openGroup, goTo: reveal };
   const subs = {
     wanted: createMostWanted({ ...context, rootEl: sections.wanted }),
     arrests: createArrestReports({ ...context, rootEl: sections.arrests }),
@@ -109,7 +109,7 @@ export function createBridewellNode({ viewEl, subNavEl, dialog, rpc, can, cleara
       recorder = wt().createRecorder(sections.traces, "bridewell.traces", "Submit traces", null, { initialRows: 1, followUp });
     },
     async load() {
-      await Promise.all([ensure("watchtower"), refresh()]);
+      await Promise.all([ensure("watchtower"), refresh(), images.load().catch(console.error)]);
       renderAll();
     },
     count: () => rpc("home_pending"),

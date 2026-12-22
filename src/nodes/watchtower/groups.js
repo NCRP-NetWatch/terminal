@@ -24,7 +24,7 @@ const groupEmblem = (group) => {
 };
 export const groupTag = (group, label, onClick) => tag({ label, tone: group.emblemKey, visual: groupEmblem(group), onClick, ariaLabel: `Open the intelligence file for ${group.name}` });
 
-export function createCyberintel({ rootEl, dialog, can, text, getStatuses, getCodes, openTarget, targetLink, findTarget, updateTarget, write, casesFor, openCase, extraBlocks }) {
+export function createCyberintel({ rootEl, dialog, images, can, text, getStatuses, getCodes, openTarget, targetLink, findTarget, updateTarget, write, casesFor, openCase, extraBlocks }) {
   const kicker = kickerOf(rootEl);
   const listOf = (category, keep) => getCodes().list(category, keep);
   const choice = (category, code) => getCodes().of(category, code);
@@ -142,7 +142,7 @@ export function createCyberintel({ rootEl, dialog, can, text, getStatuses, getCo
     detail: element("span", "data-label", "On file"),
     count: formatCount(group.members.length)
   });
-  const figureCard = ({ record, roleLabel }) => toned(card({ label: roleLabel, title: record.name, description: `${record.status} · ${plural(record.traces, "trace")}`, action: "Open target file", onClick: () => openTarget(record) }), getStatuses().toneOf(record.status));
+  const figureCard = ({ record, roleLabel }) => toned(card({ visual: images.frame(images.portraitOf("target", record.id), { size: "avatar", open: false, caption: false }), label: roleLabel, title: record.name, description: `${record.status} · ${plural(record.traces, "trace")}`, ...(can("watchtower.file") && { action: "Open target file", onClick: () => openTarget(record) }) }), getStatuses().toneOf(record.status));
 
   function memberRow({ record, roleLabel, unverified, lastTrace }) {
     const tone = getStatuses().toneOf(record.status);
@@ -153,7 +153,7 @@ export function createCyberintel({ rootEl, dialog, can, text, getStatuses, getCo
     ...note,
     text: traceBody(note),
     title: record.name,
-    ...fileLink(record, openTarget),
+    ...(can("watchtower.file") && fileLink(record, openTarget)),
     tone: getStatuses().toneOf(record.status),
     meta: [traceMeta(note), !member && `Filed affiliation: ${record.affiliation || "—"}`].filter(Boolean).join(" · ")
   });

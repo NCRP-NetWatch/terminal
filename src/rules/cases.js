@@ -96,4 +96,3 @@ export const caseNote = (item, onOpen, involvement) => ({
 });
 export const names = (item, { targetIds = [], groupId } = {}) => item.subjects.some((subject) => targetIds.includes(subject.target_id) || (groupId && subject.group_id === groupId));
 export const caseSearchFields = (item) => [item.code, item.title, item.summary, item.lead_name, item.statusOf.label, ...item.team.map(({ agent_name: name }) => name), ...item.subjects.map(({ name }) => name), ...item.notes.flatMap(({ text, details }) => [text, details.source])];
-export const imagesOf = (items) => items.flatMap((item) => item.notes.map((note) => note.details.image).filter(Boolean));

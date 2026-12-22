@@ -1,5 +1,5 @@
 import { classificationField, reclassifyForm } from "../../ui/classification.js";
-import { actionBar, blockHeading as heading, button, card, cell, codedPick, compose, countStrip, element, fillRows, gauge, itemVisual, kickerOf, linkButton, listOr, marking, part, readout, sheetHead, tableWrap, tag, timeTag, toned, writeTo } from "../../ui/dom.js";
+import { actionBar, blockHeading as heading, button, card, cell, codedPick, compose, countStrip, element, fillRows, gauge, kickerOf, linkButton, listOr, marking, part, readout, sheetHead, tableWrap, tag, timeTag, toned, writeTo } from "../../ui/dom.js";
 import { createPicker, focusPressed } from "../../ui/navigation.js";
 import { editTabs, historyBlock, notesList } from "../../ui/dialog.js";
 import { describe } from "../../ui/tips.js";
@@ -7,32 +7,19 @@ import { rail } from "../../ui/rails.js";
 import { removalForm, revisionForm, showField } from "../../ui/forms.js";
 import { fromWorldDateInput, getWorldDateLabel, getWorldDateTimeLabel, getWorldStampPresentation, toWorldDateInput } from "../../rules/dates.js";
 import { NONE, agentLabel, clipText, codedTitle, formatCount, formatEddies, groupByChoice, noneShown, personOptions, plural, recordCode, textMatcher, toOptions } from "../../rules/format.js";
-import { CASE_STATUS, EVIDENCE, SITREP, TIP, caseCode, caseSearchFields, entryCode, imagesOf, memoCode, names, prepareCases } from "../../rules/cases.js";
+import { CASE_STATUS, EVIDENCE, SITREP, TIP, caseCode, caseSearchFields, entryCode, memoCode, names, prepareCases } from "../../rules/cases.js";
 import { createCodeBook, entryField, noteField, provenanceFields, readProvenance, revisionOf } from "../../rules/watchtower.js";
 import { documentBlock, documentSheet, prose } from "../../ui/markdown.js";
 import { documentField, excerpt } from "../../rules/markdown.js";
 
 const LOADING = "Loading cases…";
-const BUCKET = "case-files";
-const IMAGE_EDGE = 1600;
-const IMAGE_LIMIT = 2097152;
-const SIGNED_FOR = 3600;
 const SUBJECT_KINDS = [{ value: "target", label: "Target file" }, { value: "group", label: "Gang file" }, { value: "name", label: "Name not on file" }];
 const SUBJECT_LISTS = { target: "watchtowerTargetSuggestions", group: "watchtowerGroupSuggestions", name: "" };
 const ENTRY_ONLY = ["subject", "reliability", "source", "occurred", "cites", "image"];
 const keyOf = (row) => row.code ?? memoCode(row.id);
 const ids = (members) => members.map((member) => member.user_id);
 
-async function toWebp(file) {
-  const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, IMAGE_EDGE / Math.max(bitmap.width, bitmap.height));
-  const canvas = new OffscreenCanvas(Math.round(bitmap.width * scale), Math.round(bitmap.height * scale));
-  canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  bitmap.close();
-  return canvas.convertToBlob({ type: "image/webp", quality: 0.85 });
-}
-
-export function createCases({ paperwork, rootEl, dialog, getSupabaseClient, can, clearance, text, getAccess, write, joint = false, linkedMemo, findTargetById = () => null, findGroupById = () => null, openTarget, openGroup }) {
+export function createCases({ paperwork, rootEl, dialog, images, can, clearance, text, getAccess, write, joint = false, linkedMemo, findTargetById = () => null, findGroupById = () => null, openTarget, openGroup }) {
   const searchEl = part(rootEl, "search");
   const addEl = part(rootEl, "add");
   const referEl = button("Refer report", () => openReport());
@@ -48,7 +35,6 @@ export function createCases({ paperwork, rootEl, dialog, getSupabaseClient, can,
   let codes = createCodeBook();
   let purchases = [];
   let agents = [];
-  let urls = new Map();
   let notice = LOADING;
 
   const codeOf = (category, code) => codes.of(category, code);
@@ -57,23 +43,7 @@ export function createCases({ paperwork, rootEl, dialog, getSupabaseClient, can,
   const openForm = (title, heading, block) => formIn(title, { heading, ...block });
   const shared = () => joint ? cases.filter((item) => item.joint) : cases;
 
-  async function upload(item, file) {
-    const blob = await toWebp(file).catch(() => { throw new Error("Could not read the image. Choose a PNG, JPEG, or WebP file."); });
-    if (blob.size > IMAGE_LIMIT) throw new Error("The image is over 2 MB after conversion. Crop it and try again.");
-    const path = `${item.id}/${crypto.randomUUID()}.webp`;
-    const { error } = await getSupabaseClient().storage.from(BUCKET).upload(path, blob, { contentType: "image/webp" });
-    if (error) throw new Error(`Could not upload the image. ${error.message}`);
-    return path;
-  }
-
-  function imageLink(path) {
-    const url = urls.get(path);
-    if (!url) return element("span", "data-label", "Image unavailable.");
-    const link = compose("a", "", itemVisual({ image: url }));
-    Object.assign(link, { href: url, target: "_blank", rel: "noopener" });
-    link.setAttribute("aria-label", "Open image in a new tab");
-    return link;
-  }
+  const imageLink = (id) => images.frame(images.byId(id), { label: "entry image" });
 
   const memberOptions = (ncpd) => personOptions(agents.filter((agent) => agent.ncpd === ncpd));
 
@@ -233,7 +203,7 @@ export function createCases({ paperwork, rootEl, dialog, getSupabaseClient, can,
         { name: "quantity", label: "Quantity", type: "number", min: 1, max: 9999, step: 1, value: "1" },
         entryField("Entry", { required: true }),
         ...(cited.length ? [{ name: "cites", label: "Based on entries", type: "checkboxes", options: cited.map((note) => ({ value: note.id, label: `${note.title}: ${excerpt(note.text, 60)}` })) }] : []),
-        { name: "image", label: "Image", type: "file", accept: "image/png, image/jpeg, image/webp", wide: true }
+        images.field()
       ],
       onChange: ({ kind: chosen }, form) => {
         for (const name of ["seized", "quantity"]) showField(form, name, chosen === EVIDENCE);
@@ -241,6 +211,7 @@ export function createCases({ paperwork, rootEl, dialog, getSupabaseClient, can,
       },
       run: async ({ kind: chosen, subject, seized, quantity, text: body, image, cites = [], ...values }) => {
         const entry = chosen !== SITREP;
+        const imageId = entry && image ? await images.upload({ kind: "case", id: item.id, file: image }) : null;
         return write("watchtower_case_entry", {
           p_case: item.id,
           p_kind: chosen,
@@ -248,7 +219,7 @@ export function createCases({ paperwork, rootEl, dialog, getSupabaseClient, can,
           p_subject: entry && subject ? Number(subject) : null,
           p_item: seized || null,
           p_quantity: quantity ? Number(quantity) : null,
-          p_image: entry && image ? await upload(item, image) : null,
+          p_image: imageId,
           p_details: entry ? { ...readProvenance(values), cites } : null
         });
       }
@@ -354,7 +325,7 @@ export function createCases({ paperwork, rootEl, dialog, getSupabaseClient, can,
   }
 
   const evidenceTable = (item) => ledgerTable(["Item", "Qty", "Logged"], item.evidence.map((note) => compose("tr", "",
-      cell(compose("span", "ledger-item", note.details.image && urls.has(note.details.image) && itemVisual({ image: urls.get(note.details.image) }), compose("span", "ledger-name", describe(element("strong", "", [entryCode(note.no), note.details.item].filter(Boolean).join(" ")), note.text), element("small", "", note.meta)))),
+      cell(compose("span", "ledger-item", note.details.image && images.frame(images.byId(note.details.image), { size: "icon", open: false, caption: false }), compose("span", "ledger-name", describe(element("strong", "", [entryCode(note.no), note.details.item].filter(Boolean).join(" ")), note.text), element("small", "", note.meta)))),
       cell(formatCount(note.details.quantity ?? 1), "ledger-count"),
       compose("td", "ledger-fit", getWorldDateLabel(note.addedAt), element("small", "", note.author)))), "No evidence logged.");
 
@@ -489,12 +460,6 @@ export function createCases({ paperwork, rootEl, dialog, getSupabaseClient, can,
     });
   }
 
-  async function sign(paths) {
-    if (!paths.length) return new Map();
-    const { data } = await getSupabaseClient().storage.from(BUCKET).createSignedUrls(paths, SIGNED_FOR);
-    return new Map((data ?? []).filter(({ signedUrl }) => signedUrl).map(({ path, signedUrl }) => [path, signedUrl]));
-  }
-
   function reveal(id) {
     searchEl.value = "";
     say("");
@@ -520,11 +485,8 @@ export function createCases({ paperwork, rootEl, dialog, getSupabaseClient, can,
       agents = data?.agents ?? [];
       notice = "";
       const current = cases;
-      urls = new Map();
-      const signed = await sign([...new Set(imagesOf(shared()))]).catch(() => new Map());
-      if (current !== cases) return;
-      urls = signed;
-      render();
+      await images.load().catch(console.error);
+      if (current === cases) render();
     },
     reset() {
       cases = [];
@@ -533,7 +495,6 @@ export function createCases({ paperwork, rootEl, dialog, getSupabaseClient, can,
       agents = [];
       purchases = [];
       codes = createCodeBook();
-      urls = new Map();
       notice = LOADING;
       searchEl.value = "";
       say("");

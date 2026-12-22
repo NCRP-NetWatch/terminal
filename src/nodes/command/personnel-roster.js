@@ -1,11 +1,12 @@
-import { button, cell, compose, element, flagSpec, flagTags, gauge, keyList, linkButton, part, tag, toned, writeTo } from "../../ui/dom.js";
+import { button, cell, compose, element, flagSpec, gauge, keyList, part, tag, toned, writeTo } from "../../ui/dom.js";
+import { ROSTER_COLUMNS, createRosterView } from "../../ui/roster.js";
 import { createControl } from "../../ui/fields.js";
 import { attempt } from "../../ui/forms.js";
 import { RELOAD_FAILED, reloadIfRefused, reloaded } from "../../db.js";
 import { postLabel } from "../../access.js";
 import { agentLabel, asOptions, formatList, personLabel, plural, titleCase } from "../../rules/format.js";
 import { getRelativeLabel, getWorldDateTimeLabel } from "../../rules/dates.js";
-import { nodeAssignmentLabel, nodeAssignmentOptions, subnodeAssignmentOptions } from "../../rules/roster.js";
+import { nodeAssignmentOptions, subnodeAssignmentOptions } from "../../rules/roster.js";
 import { emergencySacBlock } from "./emergency-sac.js";
 
 const EMPTY_FLAG = "—";
@@ -24,11 +25,11 @@ const reviewClock = (restriction) => {
 };
 
 export function createPersonnelRoster({ paperwork, register, openEntry, rootEl, dialog, rpc, getAccess, refreshAccess, args, ranks = () => getAccess().assignableRanks, titles, kicker = "COMMAND // ACCESS LOG" }) {
-  const bodyEl = part(rootEl, "roster-body");
   const statusEl = part(rootEl, "roster-status");
   const legendEl = part(rootEl, "flag-legend");
   let roster = [];
   let loadId = 0;
+  let controls = new WeakMap();
 
   const setStatus = writeTo(statusEl);
   const reloadNote = async () => await reloaded(load) ? "" : ` ${RELOAD_FAILED}`;
@@ -38,7 +39,6 @@ export function createPersonnelRoster({ paperwork, register, openEntry, rootEl, 
     getAccess().ncfoRanks.includes(person.rank) || person.additional_flags.includes(flag));
   const assignableFlags = (person) => person.additional_flags.filter((flag) => editableFlags(person).includes(flag));
   const placements = (person, options, current) => options.filter(({ value }) => !value || value === current || person.nodes.includes(value));
-  const renderFlags = (flags) => cell(flags.length ? flagTags(flags) : EMPTY_FLAG);
   const holdingsNote = (person, data, suffix = "") => {
     const holdings = [[data?.armory_items, "issued item"], [data?.work_orders, "open work order"], [data?.armory_requests, "pending depot request"], [data?.pending_requests, "pending budget request"], [data?.evidence, "evidence item"], [data?.cases, "open case"]].filter(([count]) => count > 0).map(([count, label]) => plural(count, label));
     return holdings.length ? ` ${displayName(person)} still has ${formatList(holdings)}${suffix}.` : "";
@@ -55,35 +55,30 @@ export function createPersonnelRoster({ paperwork, register, openEntry, rootEl, 
     return { type: "form", heading: "Status", submitLabel: person.active ? "Set inactive" : "Reactivate", note: person.active ? `Set ${displayName(person)} inactive? ${access.text("command.personnel.dismiss")}` : `Reactivate ${displayName(person)}? Their rank and flags apply again.`, fields, onSubmit: (values) => saveStatus(person, values) };
   }
 
-  function render() {
-    bodyEl.replaceChildren(...roster.map((person) => {
-      const row = element("tr");
-      const agentCell = cell(linkButton(displayName(person), `Access history for ${displayName(person)}`, () => void openHistory(person)));
-      if (!person.active) agentCell.append(" ", tag(dismissed(person) ? { label: "DISMISSED", tone: "danger" } : { label: "INACTIVE", tone: "neutral" }));
-      if (person.restriction) agentCell.append(" ", tag(restrictionTag(person.restriction)));
-      const rankCell = cell(person.acting_sac ? "Acting Special Agent in Charge" : person.can_change_rank ? undefined : person.rank || "Unassigned");
-      const titleCells = titles ? [cell(person.can_change_rank ? undefined : person.title || EMPTY_FLAG)] : [];
-      const actionCell = element("td");
-      if (person.can_change_rank) {
-        const selects = [choose(person, "rank", getAccess().ncfoRanks.includes(person.rank) ? ranks().filter((rank) => getAccess().ncfoRanks.includes(rank)) : ranks(), "Unassigned"), ...(titles ? [choose(person, "title", titles(person), "None")] : [])];
-        const save = button("Save rank", () => void saveRank(person, selects, save));
-        [rankCell, ...titleCells].forEach((target, index) => target.append(selects[index]));
-        actionCell.append(save);
-      }
-
-      const nodeCell = getAccess().ncfoRanks.includes(person.rank) ? cell(tag({ label: nodeAssignmentLabel(person.home_node), tone: person.home_node ? "case" : "neutral" })) : cell(EMPTY_FLAG);
-      const subnodeCell = person.subnode_assignment ? cell(tag({ label: nodeAssignmentLabel(person.subnode_assignment), tone: "case" })) : cell(EMPTY_FLAG);
-      row.append(agentCell, rankCell, ...titleCells);
-      if (legendEl) row.append(nodeCell, subnodeCell, renderFlags([...new Set([...person.duty_flags, ...person.additional_flags])]));
-      row.append(actionCell);
-      return row;
-    }));
+  const statusTags = (person) => [...(!person.active ? [dismissed(person) ? { label: "DISMISSED", tone: "danger" } : { label: "INACTIVE", tone: "neutral" }] : []), ...(person.restriction ? [restrictionTag(person.restriction)] : [])];
+  function controlsOf(person) {
+    if (!person.can_change_rank) return null;
+    if (controls.has(person)) return controls.get(person);
+    const selects = [choose(person, "rank", getAccess().ncfoRanks.includes(person.rank) ? ranks().filter((rank) => getAccess().ncfoRanks.includes(rank)) : ranks(), "Unassigned"), ...(titles ? [choose(person, "title", titles(person), "None")] : [])];
+    const save = button("Save rank", () => void saveRank(person, selects, save));
+    controls.set(person, { selects, save });
+    return controls.get(person);
   }
+  const selectCell = (index, fallback) => (person) => cell(controlsOf(person)?.selects[index] ?? fallback(person));
+  const columns = [
+    "agent",
+    { key: "rank", label: "Rank", sort: ROSTER_COLUMNS.rank.sort, cell: selectCell(0, (person) => person.rank || "Unassigned") },
+    ...(titles ? [{ key: "title", label: "Title", cell: selectCell(1, (person) => person.title || EMPTY_FLAG) }] : ["node", "subnode", "flags"]),
+    { key: "action", label: "Action", cell: (person) => cell(controlsOf(person)?.save ?? "") }
+  ];
+  const view = createRosterView({ label: titles ? "NCPD roster" : "Personnel roster", columns, filters: titles ? [] : ["node"], search: !titles, onOpen: (person) => void openHistory(person), badges: statusTags, postOf: (person) => person.post ? getAccess().leadershipPosts.find((post) => post.key === person.post)?.label ?? "" : "" });
+  part(rootEl, "roster").replaceWith(view.el);
+  const render = () => { controls = new WeakMap(); view.setRows(roster); };
 
   async function load() {
     setStatus("Loading personnel…");
     const id = ++loadId;
-    const rows = await rpc(legendEl ? "access_roster_with_nodes" : "access_roster", args);
+    const rows = await rpc("roster", args);
     if (id !== loadId) return;
     roster = rows;
     if (legendEl) keyList(legendEl, getAccess().flagCatalog.map((item) => ({ term: tag(flagSpec(item.flag)), description: item.description })));
@@ -232,7 +227,7 @@ export function createPersonnelRoster({ paperwork, register, openEntry, rootEl, 
     reset() {
       loadId += 1;
       roster = [];
-      bodyEl.replaceChildren();
+      view.reset();
       legendEl?.replaceChildren();
       setStatus("");
     }

@@ -27,7 +27,7 @@ const SECTIONS = [
 ];
 const BUDGET_READERS = SECTIONS.find((section) => section.id === "budget").capability;
 
-export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, dialog, activeNodeNames, getSupabaseClient, rpc, getAccess, refreshAccess, can, clearance, text, peer, ensure, open, lists, documents, paperwork }) {
+export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, dialog, activeNodeNames, getSupabaseClient, rpc, getAccess, refreshAccess, can, clearance, text, peer, ensure, open, lists, documents, paperwork, images }) {
   const sections = sectionsOf(viewEl);
   const budgetEl = sections.budget;
   const fundsEl = part(budgetEl, "funds");
@@ -48,7 +48,7 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
     back: (id) => { open("callbox", callbox.returnPage()); if (callbox.returnPage() === "agreements") affairs.reveal(id); },
     backLabel: () => callbox.returnPage() === "relationships" ? "Return to relationship" : "Return to agreement"
   });
-  const callbox = createCallbox({ affairs, letters, paperwork, rootEl: sections.callbox, navEl: subnodeNavEl, dialog, getSupabaseClient, rpc, getAccess, can, clearance, text });
+  const callbox = createCallbox({ affairs, letters, paperwork, rootEl: sections.callbox, navEl: subnodeNavEl, dialog, images, rpc, getAccess, can, clearance, text });
   const classifications = createClassifications({ rootEl: sections.classifications, rpc, lists });
   const datafort = createDatafort({ rootEl: sections.datafort, rpc, can, peer, ensure });
   const openCase = async (id) => {

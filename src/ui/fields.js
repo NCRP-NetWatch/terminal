@@ -1,4 +1,4 @@
-import { button, cell, element } from "./dom.js";
+import { button, cell, compose, element } from "./dom.js";
 import { normalizeWorldInput } from "../rules/dates.js";
 
 const INPUT_PROPS = ["min", "max", "step", "inputMode", "maxLength", "placeholder", "accept"];
@@ -50,6 +50,7 @@ export function createEntryTable({
   initialRows = 1,
   removable = false,
   reorder = false,
+  card = "",
   defaults = () => ({}),
   onRowCreate,
   onChange
@@ -57,13 +58,15 @@ export function createEntryTable({
   const fields = columns.flatMap(columnFields);
   const rows = [];
 
+  const unit = card ? card.toLowerCase() : "row";
   function updateCount() {
+    if (card) rows.forEach((row, i) => { row.numberEl.textContent = `${card} ${String(i + 1).padStart(2, "0")}`; });
     if (reorder) rows.forEach((row, i) => {
       for (const field of fields) row.inputs[field.name].setAttribute("aria-label", `Row ${i + 1} ${field.label}`);
       row.up.disabled = i === 0;
       row.down.disabled = i === rows.length - 1;
     });
-    if (countEl) countEl.textContent = Number.isFinite(maxRows) ? `${rows.length} / ${maxRows} rows` : `${rows.length} ${rows.length === 1 ? "row" : "rows"}`;
+    if (countEl) countEl.textContent = Number.isFinite(maxRows) ? `${rows.length} / ${maxRows} ${unit}s` : `${rows.length} ${rows.length === 1 ? unit : `${unit}s`}`;
     addButton.disabled = rows.length >= maxRows;
   }
 
@@ -82,17 +85,24 @@ export function createEntryTable({
   function addRow(initial = defaults()) {
     const number = rows.length + 1;
 
-    const row = { el: element("tr"), inputs: {} };
+    const row = { el: element(card ? "article" : "tr", card ? "entry-card" : ""), inputs: {} };
+    if (card) {
+      row.numberEl = element("b", "entry-card-number");
+      row.head = compose("header", "entry-card-head", row.numberEl);
+      row.el.append(row.head);
+    }
     for (const column of columns) {
-      const td = element("td");
-      for (const field of columnFields(column)) {
-        row.inputs[field.name] = createControl(field, { value: initial[field.name], label: `Row ${number} ${field.label}` });
-        td.append(row.inputs[field.name]);
+      const group = columnFields(column);
+      const box = card ? element(group.length > 1 ? "div" : "label", `field${column.wide ? " field-wide" : ""}`) : element("td");
+      if (card) box.append(element("span", "", column.label));
+      for (const field of group) {
+        row.inputs[field.name] = createControl(field, { value: initial[field.name], label: `${card || "Row"} ${number} ${field.label}` });
+        box.append(row.inputs[field.name]);
       }
-      row.el.append(td);
+      row.el.append(box);
     }
     if (removable) {
-      const tools = cell(button("Remove", () => {
+      const tools = (card ? (node) => node : cell)(button("Remove", () => {
         removeRow(row);
         bodyEl.dispatchEvent(new Event("change", { bubbles: true }));
       }));
@@ -114,7 +124,7 @@ export function createEntryTable({
         row.down = button("Down", () => move(1));
         tools.prepend(row.up, row.down);
       }
-      row.el.append(tools);
+      (row.head ?? row.el).append(tools);
     }
     for (const type of ["input", "change"]) row.el.addEventListener(type, () => onChange?.(api.rows()));
     rows.push(row);

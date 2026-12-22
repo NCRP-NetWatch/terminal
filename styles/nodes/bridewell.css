@@ -1,10 +1,17 @@
 #bridewellView { --mark-w: 10px; --mark: repeating-linear-gradient(90deg, var(--blue) 0 2px, transparent 0 4px); --rule-end: repeating-linear-gradient(90deg, var(--blue-dim) 0 2px, transparent 0 5px) right center / 22px 5px no-repeat; --head-rule: linear-gradient(var(--rule), var(--rule)) left bottom / 100% 1px no-repeat, linear-gradient(var(--rule), var(--rule)) right bottom 5px / 144px 1px no-repeat, repeating-linear-gradient(90deg, var(--line) 0 2px, transparent 0 9px) right bottom / 144px 6px no-repeat; }
 #bridewellView::after { bottom: auto; height: 200px; background: linear-gradient(var(--line), var(--line)) 0 0 / 100% 4px no-repeat, linear-gradient(var(--rule), var(--rule)) 0 88px / 100% 3px no-repeat, repeating-linear-gradient(90deg, transparent 0 26px, var(--rule) 26px 27px, var(--line) 27px 32px, transparent 32px 40px); mask: linear-gradient(90deg, transparent 48%, var(--black) 82%), linear-gradient(var(--black) 25%, transparent); mask-composite: intersect; opacity: .55; }
 
-.poster { --item-visual: 52px; display: grid; grid-template-columns: 60px minmax(0, 1fr); align-items: center; gap: var(--sp-1) var(--sp-3); padding: var(--sp-2) var(--sp-3) var(--sp-2) var(--sp-4); background: linear-gradient(90deg, var(--tone-tint, var(--tint)), transparent 80%), var(--fill-idle); }
-.poster > .item-visual { grid-row: span 2; align-self: start; }
-.poster .pick-name strong { font-size: var(--type-lead); }
-.poster-reason { color: var(--text-soft); font-size: var(--type-meta); line-height: var(--lh-snug); }
+.wanted-board { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: var(--sp-4); margin-bottom: var(--sp-4); }
+.wanted-poster { --edge: var(--tone, var(--danger)); display: grid; grid-template-rows: auto auto 1fr auto; align-content: start; gap: var(--sp-2); min-width: 0; padding: 0 0 var(--sp-3); border-top: var(--bar) solid var(--edge); background: linear-gradient(var(--tone-tint, var(--danger-tint)), transparent 45%), var(--fill-idle); text-align: left; text-transform: none; letter-spacing: normal; font-weight: 400; }
+.wanted-poster > * { margin-inline: var(--sp-3); }
+.wanted-banner { display: flex; justify-content: space-between; align-items: baseline; gap: var(--sp-2); margin: 0; padding: var(--sp-1) var(--sp-3); background: repeating-linear-gradient(90deg, var(--edge) 0 2px, transparent 0 6px) left bottom / 100% 3px no-repeat; color: var(--edge); font-size: var(--type-meta); letter-spacing: var(--track-wide); text-transform: uppercase; }
+.wanted-banner > b { font-family: var(--font-deco); }
+.wanted-banner > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.wanted-poster > .image-frame > span { border-color: var(--edge); }
+.wanted-poster:is(:hover, :focus-visible) img { filter: brightness(1.15); }
+.wanted-id { display: grid; gap: 2px; min-width: 0; }
+.wanted-id > strong { color: var(--text); font-size: var(--type-heading); font-weight: 700; letter-spacing: var(--track-tight); line-height: var(--lh-tight); text-transform: uppercase; }
+.wanted-for { color: var(--text-soft); font-size: var(--type-meta); line-height: var(--lh-snug); }
 
 .charge-book { --aside: minmax(440px, 560px); }
 .charge-methods { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: var(--sp-3); }

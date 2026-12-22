@@ -16,7 +16,7 @@ const PAGES = [
   { id: "badge", icon: "badges", label: "BADGE", capability: "callbox.view" }
 ];
 
-export function createNcpd({ rootEl, dialog, getSupabaseClient, rpc, getAccess, can, clearance, text, paperwork }) {
+export function createNcpd({ rootEl, dialog, images, rpc, getAccess, can, clearance, text, paperwork }) {
   const sections = sectionsOf(rootEl);
   const nav = rootEl.querySelector("nav");
   let codes = createCodeBook();
@@ -42,7 +42,7 @@ export function createNcpd({ rootEl, dialog, getSupabaseClient, rpc, getAccess, 
   const write = writer(rpc, refresh);
   const context = { dialog, can, clearance, text, getAccess, getCodes, write };
   const memoranda = createMemoranda({ ...context, rootEl: sections.memoranda, linkedCase: (id) => cases.all().some((row) => row.joint && row.id === id) && (() => { cases.reveal(id); show("cases"); }) });
-  const cases = createCases({ ...context, paperwork, rootEl: sections.cases, getSupabaseClient, joint: true, linkedMemo: (id) => memos.some((m) => m.id === id) && (() => { memoranda.reveal(id); show("memoranda"); }) });
+  const cases = createCases({ ...context, paperwork, rootEl: sections.cases, images, joint: true, linkedMemo: (id) => memos.some((m) => m.id === id) && (() => { memoranda.reveal(id); show("memoranda"); }) });
   const training = createTraining({ ...context, rootEl: sections.training });
   const roster = createPersonnelRoster({ rootEl: sections.roster, dialog, rpc, getAccess, args: { p_ncpd: true }, ranks: () => getAccess().assignableRanks.filter((rank) => getAccess().ncpdRanks.includes(rank)), titles, kicker: "CALLBOX // NCPD ROSTER" });
   const badge = createBadge({ rootEl: sections.badge, getAccess });

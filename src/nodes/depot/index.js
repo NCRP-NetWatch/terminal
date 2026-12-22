@@ -22,7 +22,7 @@ const SECTIONS = [
 ];
 const EMPTY = { items: [], parts: [], orders: [], requests: [], purchases: [], ranks: [], control: false, assignees: [], daemons: [], tuning: { tunes: [], specialists: [], items: [] }, evidence: { rows: [], cases: [], agents: [], targets: [], codes: createCodeBook() }, codex: createCodex(), notice: "Loading the depot…" };
 
-export function createDepotNode({ viewEl, subNavEl, dialog, rpc, getAccess, can, clearance, text, open, ensure, peer }) {
+export function createDepotNode({ viewEl, subNavEl, dialog, rpc, getAccess, can, clearance, text, open, ensure, peer, images }) {
   const sections = sectionsOf(viewEl);
   const data = { ...EMPTY };
   const suggestions = { items: part(viewEl, "item-suggestions"), parts: part(viewEl, "part-suggestions") };
@@ -51,7 +51,8 @@ export function createDepotNode({ viewEl, subNavEl, dialog, rpc, getAccess, can,
       list("armory_daemons"),
       rpc("armory_tuning"),
       loadCodex(rpc, can("codex.view")),
-      rpc("depot_evidence_records")
+      rpc("depot_evidence_records"),
+      images.load().catch(console.error)
     ]);
     if (id !== loadId) return;
     setData({ items: prepareItems(items, orders, requests), parts, orders, requests, purchases, ranks: getAccess().ncfoRanks, control: can("armory.control"), assignees, daemons, tuning, codex, evidence: { ...evidence, codes: createCodeBook(evidence.codes) }, notice: "" });
@@ -79,6 +80,8 @@ export function createDepotNode({ viewEl, subNavEl, dialog, rpc, getAccess, can,
   const contextFor = (id) => ({
     rootEl: sections[id],
     dialog,
+    images,
+    can,
     data,
     rpc,
     text,

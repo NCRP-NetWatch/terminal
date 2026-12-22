@@ -1,30 +1,31 @@
-import { actionBar, blockHeading as heading, button, compose, countStrip, element, itemVisual, kickerOf, part, readout, sheetHead, stage, tag, tagList, toned } from "../../ui/dom.js";
-import { passage } from "../../ui/markdown.js";
-import { createPicker, focusPressed } from "../../ui/navigation.js";
-import { notesList, timeline } from "../../ui/dialog.js";
+import { blockHeading as heading, button, compose, countStrip, element, kickerOf, part, tag, toned } from "../../ui/dom.js";
+import { prose } from "../../ui/markdown.js";
 import { setOptions } from "../../ui/fields.js";
 import { getRelativeLabel, getWorldDateLabel } from "../../rules/dates.js";
-import { agentLabel, formatCount, groupByChoice, noneShown, plural, textMatcher } from "../../rules/format.js";
+import { agentLabel, formatCount, noneShown, plural, textMatcher } from "../../rules/format.js";
 import { excerpt } from "../../rules/markdown.js";
-import { TARGET_FIELDS, noteField } from "../../rules/watchtower.js";
+import { NOTE_KINDS, TARGET_FIELDS, noteField } from "../../rules/watchtower.js";
 import { ACTIVE, reviewLapsed } from "../../rules/bridewell.js";
 import { arrestNote, caseLinkButton, idOrNull, lastSeen, locationsReadout } from "./field.js";
 
-export function createMostWanted({ rootEl, dialog, can, text, write, wt, data, codeOf, options, choicesOf, caseOptions, caseLink, openCase, goTo }) {
+export function createMostWanted({ rootEl, dialog, can, text, write, wt, data, codeOf, options, choicesOf, caseOptions, caseLink, openCase, goTo, images }) {
   const searchEl = part(rootEl, "search");
   const viewEl = part(rootEl, "view");
   const addEl = part(rootEl, "add");
   const listEl = part(rootEl, "list");
-  const detailEl = part(rootEl, "detail");
-  const openForm = dialog.formIn(kickerOf(rootEl));
-  const picker = createPicker({ keyOf: (entry) => entry.id, onPick: renderEntry });
+  const kicker = kickerOf(rootEl);
+  const openForm = dialog.formIn(kicker);
   const canManage = () => can("bridewell.wanted");
   const order = (entry) => entry.priorityOf.order ?? 99;
-  const visualOf = (target) => itemVisual({ image: wt().groupFor(target?.affiliation)?.emblem, icon: "personnel" });
-  const lastTraced = (target) => target?.traceNotes.at(-1)?.addedAt;
+  const portraitOf = (target) => target ? images.portraitOf("target", target.id) : null;
+  const lastTraced = (target) => target?.lastTrace?.addedAt;
+  const find = (id) => () => data().wanted.find((row) => row.id === id);
+  const reopen = (entry, run) => dialog.reopen(run, find(entry.id), openProfile);
+  const titleOf = (entry) => `${entry.code} · ${entry.target.name}`;
+  const saveArgs = (entry, values = entry) => ({ p_id: entry?.id ?? null, p_priority: values.priority, p_reason: values.reason, p_identifiers: values.identifiers, p_case: idOrNull(values.case ?? values.case_id), p_seen: entry?.updated_at ?? null });
 
   function openEntryForm(entry) {
-    openForm(entry ? `${entry.code} · ${entry.target.name}` : "Add to Most Wanted", {
+    openForm(entry ? titleOf(entry) : "Add to Most Wanted", {
       submitLabel: entry ? "Save entry" : "Add to Most Wanted",
       note: entry ? "A priority change is logged to the target file." : "Choose a target on file; targets are filed when a trace is recorded. The entry is logged to the target file.",
       fields: [
@@ -37,80 +38,92 @@ export function createMostWanted({ rootEl, dialog, can, text, write, wt, data, c
       run: (values) => {
         const target = entry?.target ?? wt().findTarget(values.name);
         if (!target) throw new Error("No target file has that name.");
-        return write("bridewell_wanted_save", { p_id: entry?.id ?? null, p_target: target.id, p_priority: values.priority, p_reason: values.reason, p_identifiers: values.identifiers, p_case: idOrNull(values.case), p_seen: entry?.updated_at ?? null }, (id) => picker.select(id));
+        let id = entry?.id;
+        return dialog.reopen(() => write("bridewell_wanted_save", { ...saveArgs(entry, values), p_target: target.id }, (saved) => { id = saved; }), () => data().wanted.find((row) => row.id === id), openProfile);
       }
     });
   }
 
-  const openReview = (entry) => openForm(`${entry.code} · ${entry.target.name}`, {
+  const openReview = (entry) => openForm(titleOf(entry), {
     submitLabel: "Mark reviewed",
     note: text("bridewell.wanted.review"),
     fields: [],
-    run: () => write("bridewell_wanted_save", { p_id: entry.id, p_target: entry.target.id, p_priority: entry.priority, p_reason: entry.reason, p_identifiers: entry.identifiers, p_case: entry.case_id, p_seen: entry.updated_at }, (id) => picker.select(id))
+    run: () => reopen(entry, () => write("bridewell_wanted_save", { ...saveArgs(entry), p_target: entry.target.id }))
   });
 
-  const openClose = (entry) => openForm(`${entry.code} · ${entry.target.name}`, {
+  const openClose = (entry) => openForm(titleOf(entry), {
     submitLabel: "Take off Most Wanted",
     note: "The entry stays on record and the change is logged to the target file. Filing an arrest report can do this for you.",
     fields: [{ name: "status", label: "Outcome", type: "select", options: options("wanted_close") }, noteField("Reason", { required: true })],
-    run: ({ status, text: reason }) => write("bridewell_wanted_close", { p_id: entry.id, p_status: status, p_text: reason, p_seen: entry.updated_at })
+    run: ({ status, text: reason }) => reopen(entry, () => write("bridewell_wanted_close", { p_id: entry.id, p_status: status, p_text: reason, p_seen: entry.updated_at }))
   });
 
-  function engagement(status, code) {
-    return toned(compose("section", "callout", element("span", "data-label", "Rules of engagement"), tag({ label: code, tone: status?.tone ?? "neutral" }), element("p", "", status?.description ?? "No rules of engagement on file for this status.")), status?.tone ?? "neutral");
+  const engagement = (status, code) => toned(compose("section", "callout", element("span", "data-label", "Rules of engagement"), tag({ label: code, tone: status?.tone ?? "neutral" }), element("p", "", status?.description ?? "No rules of engagement on file for this status."), status?.notice && element("p", "", status.notice)), status?.tone ?? "neutral");
+
+  function actionsOf(entry) {
+    const { target } = entry;
+    const active = entry.status === ACTIVE;
+    return [
+      ...(can("watchtower.file") ? [["Open target file", () => wt().openTarget(target)]] : []),
+      ...(active ? [["Plan mission", () => goTo("missions", { plan: target.name })]] : []),
+      ...(active && canManage() ? [...(reviewLapsed(entry) ? [["Mark reviewed", () => openReview(entry)]] : []), ["Edit", () => openEntryForm(entry)], ["Take off the list", () => openClose(entry)]] : [])
+    ];
   }
 
-  function renderEntry(entry) {
-    detailEl.hidden = !entry;
-    if (!entry) return;
+  function openProfile(entry) {
     const { target } = entry;
-    if (!target) return detailEl.replaceChildren(element("p", "form-note", "This target file is not loaded yet."));
+    if (!target) return;
     const status = wt().getStatuses().get(target.status);
     const group = wt().groupFor(target.affiliation);
     const item = entry.case_id && caseLink(entry.case_id);
     const active = entry.status === ACTIVE;
     const last = lastTraced(target);
-    detailEl.replaceChildren(
-      sheetHead(`${entry.code} // MOST WANTED`, target.name, tagList([{ label: entry.priorityOf.label, tone: entry.priorityOf.tone }, { label: entry.statusOf.label, tone: entry.statusOf.tone }])),
-      ...actionBar([["Open target file", () => wt().openTarget(target)], ...(active ? [["Plan mission", () => goTo("missions", { plan: target.name })]] : []), ...(active && canManage() ? [...(reviewLapsed(entry) ? [["Mark reviewed", () => openReview(entry)]] : []), ["Edit", () => openEntryForm(entry)], ["Take off the list", () => openClose(entry)]] : [])]),
-      compose("div", "case-sheet",
-        compose("aside", "stack case-rail",
-          stage({ visual: visualOf(target), code: entry.code, variant: "plan" }),
-          readout([
-            { term: "Times traced", description: formatCount(target.traces) },
-            { term: "Last traced", description: last ? compose("span", "", getWorldDateLabel(last), element("small", "", getRelativeLabel(last))) : "—" },
-            { term: "Affiliation", description: target.affiliation ? wt().groupLink(target.affiliation) : "—" },
-            ...(target.role ? [{ term: "Role", description: target.roleLabel }] : []),
-            { term: "Arrests", description: formatCount(entry.arrests.length) },
-            { term: "Listed", description: compose("span", "", getWorldDateLabel(entry.issued_at), element("small", "", `by ${agentLabel(entry.issued_by_name)}`)) },
-            ...(active ? [{ term: "Reviewed", description: getRelativeLabel(entry.updated_at), tone: reviewLapsed(entry) ? "warning" : undefined }] : []),
-            ...(item ? [{ term: "Case", description: caseLinkButton(item, openCase) }] : []),
-            ...(active ? [] : [{ term: entry.statusOf.label, description: compose("span", "", getWorldDateLabel(entry.closed_at), element("small", "", [entry.closing, agentLabel(entry.closed_by_name)].filter(Boolean).join(" · "))) }])
-          ], "readout readout-stack")
-        ),
-        compose("div", "stack",
-          engagement(status, target.status),
-          ...passage("WANTED FOR", entry.reason),
-          ...passage("IDENTIFICATION", entry.identifiers || "No identification recorded. Add appearance, vehicles, crew, and habits so agents can recognize this target."),
-          heading("LAST SEEN"),
-          timeline(lastSeen(target, 5), "No traces recorded."),
-          ...(group?.locations.length ? [heading(`KNOWN ${group.name.toUpperCase()} LOCATIONS`), locationsReadout(group.locations, codeOf)] : []),
-          heading("ARRESTS"),
-          notesList(entry.arrests.map((arrest) => arrestNote(arrest, goTo, `${arrest.code} · ${getWorldDateLabel(arrest.trace_at)}`)), "No arrests on file.")
-        )
-      )
-    );
+    const charges = wt().getCharges();
+    const offenses = target.notes.filter((note) => note.kind === NOTE_KINDS.SANCTION).map((note) => ({ ...note, title: charges.describe(note.details.sanction, note.details), tone: "warning" })).reverse();
+    const actions = actionsOf(entry);
+    const photo = active && canManage() ? [{ type: "form", area: "ops", heading: "File photo", submitLabel: "Upload photo", fields: [images.field("Photo", { required: true })], onSubmit: ({ image }) => reopen(entry, async () => { await images.upload({ kind: "target", id: target.id, purpose: "portrait", file: image }); await images.load(); }) }] : [];
+    dialog.open({
+      kicker: `${kicker} // ${entry.code}`,
+      title: target.name,
+      layout: "dossier",
+      tags: [{ label: `WANTED · ${entry.priorityOf.label}`, tone: entry.priorityOf.tone ?? "danger" }, { label: entry.statusOf.label, tone: entry.statusOf.tone }, { label: target.status, tone: status?.tone ?? "neutral" }],
+      stats: [{ label: "Times traced", value: formatCount(target.traces) }, { label: "Offenses", value: formatCount(offenses.length) }, { label: "Arrests", value: formatCount(entry.arrests.length) }],
+      blocks: [
+        { type: "content", area: "aside", content: images.frame(portraitOf(target), { size: "portrait", label: `File photo of ${target.name}`, onRemove: canManage() && ((image) => reopen(entry, async () => { await images.remove(image); await images.load(); })) }) },
+        { type: "facts", area: "aside", heading: "Identification", items: [
+          { label: "Affiliation", value: target.affiliation ? wt().groupLink(target.affiliation) : "—" },
+          ...(target.role ? [{ label: "Role", value: target.roleLabel }] : []),
+          ...(group ? [{ label: "Street threat", value: codeOf("threat", group.threat).label, tone: codeOf("threat", group.threat).tone }] : []),
+          { label: "Last seen", value: last ? `${getWorldDateLabel(last)} (${getRelativeLabel(last)})` : "No trace on file" },
+          { label: "Listed", value: `${getWorldDateLabel(entry.issued_at)} by ${agentLabel(entry.issued_by_name)}` },
+          ...(active ? [{ label: "Reviewed", value: getRelativeLabel(entry.updated_at), tone: reviewLapsed(entry) ? "warning" : undefined }] : [{ label: entry.statusOf.label, value: [getWorldDateLabel(entry.closed_at), entry.closing, agentLabel(entry.closed_by_name)].filter(Boolean).join(" · ") }]),
+          ...(item ? [{ label: "Case", value: caseLinkButton(item, openCase) }] : [])
+        ] },
+        ...(group?.locations.length ? [{ type: "content", area: "aside", heading: `Known ${group.name} locations`, content: locationsReadout(group.locations, codeOf) }] : []),
+        { type: "content", area: "main", heading: "Caution", content: engagement(status, target.status) },
+        { type: "content", area: "main", heading: "Wanted for", content: prose(entry.reason, "brief") },
+        { type: "notes", area: "main", heading: "Offenses on file", emptyText: "No sanctions recorded.", notes: offenses },
+        { type: "content", area: "main", heading: "Description", content: prose(entry.identifiers || "No identification recorded. Add appearance, vehicles, crew, and habits so agents can recognize this target.", "brief") },
+        { type: "notes", area: "main", timeline: true, heading: "Last seen", emptyText: "No traces recorded.", notes: lastSeen(target, 5) },
+        { type: "notes", area: "main", heading: "Arrests", emptyText: "No arrests on file.", notes: entry.arrests.map((arrest) => arrestNote(arrest, goTo, `${arrest.code} · ${getWorldDateLabel(arrest.trace_at)}`)) },
+        ...(actions.length ? [{ type: "actions", area: "ops", heading: "Actions", actions }] : []),
+        ...photo
+      ]
+    });
   }
 
   function poster(entry) {
     const { target } = entry;
     const last = lastTraced(target);
-    const node = toned(button("", null, "pick poster"), entry.priorityOf.tone);
-    node.setAttribute("aria-label", `${target?.name ?? "Target"}, ${entry.priorityOf.label}`);
+    const node = toned(button("", () => openProfile(entry), "wanted-poster"), entry.priorityOf.tone ?? "danger");
+    node.setAttribute("aria-label", `Open the Most Wanted profile for ${target?.name ?? entry.code}`);
+    node.disabled = !target;
     node.append(
-      visualOf(target),
-      compose("span", "pick-name", element("strong", "", target?.name ?? "Target not loaded"), element("span", "data-label", [target?.status, plural(target?.traces ?? 0, "trace"), last && `seen ${getRelativeLabel(last)}`].filter(Boolean).join(" · "))),
-      element("span", "poster-reason", excerpt(entry.reason, 150))
+      compose("span", "wanted-banner", element("b", "", "WANTED"), element("span", "", entry.priorityOf.label)),
+      images.frame(portraitOf(target), { size: "avatar", open: false, caption: false, label: target?.name }),
+      compose("span", "wanted-id", element("strong", "", target?.name ?? "Target not loaded"), element("span", "data-label", [target?.affiliation, target?.status].filter(Boolean).join(" · "))),
+      element("span", "wanted-for", excerpt(entry.reason, 120)),
+      element("small", "data-label", [entry.code, last ? `seen ${getRelativeLabel(last)}` : "no trace on file", entry.arrests.length && plural(entry.arrests.length, "arrest")].filter(Boolean).join(" · "))
     );
     return node;
   }
@@ -125,18 +138,21 @@ export function createMostWanted({ rootEl, dialog, can, text, write, wt, data, c
       .sort((a, b) => order(a) - order(b) || Date.parse(b.issued_at) - Date.parse(a.issued_at));
     const active = all.filter((entry) => entry.status === ACTIVE);
     countStrip([["On the list", active.length], ...options("wanted_priority").map(({ value, label }) => [label, active.filter((entry) => entry.priority === value).length]), ["Apprehended", all.filter((entry) => entry.status === "APPREHENDED").length]], part(rootEl, "stats"));
-    picker.drawList(listEl, { groups: groupByChoice(choicesOf("wanted_priority"), rows, (entry) => entry.priority), entry: poster, emptyText: noneShown("Most Wanted entries", all.length, "") });
+    const bands = choicesOf("wanted_priority").map((choice) => [choice, rows.filter((entry) => entry.priority === choice.value)]).filter(([, entries]) => entries.length);
+    listEl.replaceChildren(...(bands.length ? bands.flatMap(([choice, entries]) => [toned(heading(`${choice.label.toUpperCase()} (${formatCount(entries.length)})`), choice.tone), compose("div", "wanted-board", ...entries.map(poster))]) : [element("p", "form-note", noneShown("Most Wanted entries", all.length, ""))]));
   }
 
   function reveal(id) {
     const entry = data().wanted.find((row) => row.id === id);
     searchEl.value = "";
-    if (entry) viewEl.value = entry.status;
-    picker.select(id);
+    if (!entry) return;
+    viewEl.value = entry.status;
+    render();
+    openProfile(entry);
   }
 
   for (const control of [searchEl, viewEl]) control.addEventListener("input", render);
   addEl.addEventListener("click", () => openEntryForm());
 
-  return { render, reveal, focus: () => focusPressed(listEl), reset() { searchEl.value = ""; render(); } };
+  return { render, reveal, focus: () => listEl.querySelector("button")?.focus(), reset() { searchEl.value = ""; render(); } };
 }

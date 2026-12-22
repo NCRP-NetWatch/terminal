@@ -7,7 +7,7 @@ import { agentLabel, formatList, plural } from "../../rules/format.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
 import { isWeapon, tuneEffect, tunesOf, withSerial } from "../../rules/armory.js";
 
-export function createTuning({ rootEl, dialog, data, rpc, text, getAccess, canManage, getRows }, section) {
+export function createTuning({ rootEl, dialog, data, rpc, getAccess, canManage, getRows }, section) {
   const catalog = () => data.tuning.tunes;
   const labelOf = (key) => catalog().find((tune) => tune.key === key)?.label ?? key;
   const mine = () => data.tuning.specialists.find((row) => row.user_id === getAccess().userId)?.tunes ?? [];
@@ -26,7 +26,6 @@ export function createTuning({ rootEl, dialog, data, rpc, text, getAccess, canMa
     section.openChange(withSerial(item.name, item.serial), {
       code: "TUNING",
       submitLabel: "Record tune",
-      note: text("depot.tuning"),
       reasonLabel: null,
       fields: [
         { name: "tunes", label: "Categories tuned this session", type: "checkboxes", required: true, value: [], options: tunes.map((tune) => ({ value: tune.key, label: [tune.label, `now ${pipsOf(item, tune.key)} of ${tune.max_pips}`, specialistsOf(tune.key).length && `Specialists: ${formatList(specialistsOf(tune.key))}`].filter(Boolean).join(" · ") })), wide: true },
@@ -67,7 +66,6 @@ export function createTuning({ rootEl, dialog, data, rpc, text, getAccess, canMa
     section.openChange("Weapon tuning", {
       blocks,
       submitLabel: "Save your specializations",
-      note: text("depot.tuning"),
       reasonLabel: null,
       fields: [{ name: "tunes", label: "Your specializations", type: "checkboxes", options: choicesOf(catalog()), value: mine() }],
       run: ({ tunes }) => rpc("armory_specializations_set", { p_tunes: tunes }),

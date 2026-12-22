@@ -31,6 +31,7 @@ const NODE_FACTORIES = {
 };
 
 const STALE_AFTER = 60_000;
+const SHARED_FOR = 30_000;
 const READ_ONLY_RECORD = "Your personnel record is read-only. Ask an administrator to set your agent name.";
 const restrictionNotice = ({ scope, review_due: due, grounds }) => `Your ${scope.toLowerCase()} is restricted pending review by ${getWorldDateTimeLabel(due)}. ${grounds ? `Grounds: ${grounds}` : "COMMAND will give you the grounds when it is safe to do so."} You may respond, or ask for reconsideration, through COMMAND on a secure channel outside the Terminal. Your rank, flags, and post are unchanged.`;
 
@@ -55,21 +56,21 @@ let supabaseClient;
 
 const reads = new Map();
 const summaries = new Map();
-const parameterizedReads = new Set(["roster", "access_history", "armory_log", "config_rows", "datafort_log", "paper_read", "record_history"]);
+const parameterizedReads = new Set(["my_access", "roster", "access_history", "armory_log", "config_rows", "datafort_log", "paper_read", "record_history"]);
 const rpc = (name, args) => {
   if (args && !parameterizedReads.has(name)) {
     reads.clear();
     return unwrap(supabaseClient.rpc(name, args)).finally(() => reads.clear());
   }
   const key = args ? JSON.stringify([name, args]) : name;
-  if (!reads.has(key)) {
-    const request = unwrap(supabaseClient.rpc(name, args)).finally(() => {
-      if (reads.get(key) === request) reads.delete(key);
-    });
-    reads.set(key, request);
-  }
-  return reads.get(key);
+  const hit = reads.get(key);
+  if (hit && !(hit.at < Date.now() - SHARED_FOR)) return hit.request;
+  const entry = { request: unwrap(supabaseClient.rpc(name, args)) };
+  reads.set(key, entry);
+  entry.request.then(() => { if (reads.get(key) === entry) entry.at = name === "my_access" ? 0 : Date.now(); }, () => { if (reads.get(key) === entry) reads.delete(key); });
+  return entry.request;
 };
+rpc.forget = () => reads.clear();
 const dialog = createDialog($("dialog"));
 function secondaryDialog(id) {
   const el = $("dialog").cloneNode(true);
@@ -312,7 +313,7 @@ async function activateSession(session) {
 
   let sessionAccess;
   try {
-    sessionAccess = await loadAccess(rpc);
+    sessionAccess = await loadAccess(rpc, verified ? access : null);
   } catch (error) {
     if (requestId !== sessionRequestId) return;
     console.error(error);

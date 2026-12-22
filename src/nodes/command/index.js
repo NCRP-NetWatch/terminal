@@ -147,6 +147,7 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
 
     const batch = validation.entries.map((entry) => ({ ...toLedgerEntry(entry), recorded_by: getAccess().userId }));
     if (!await attempt([submitButton], say, "Posting…", "Could not post to the budget ledger.", () => unwrap(getSupabaseClient().from("command_budget_ledger").insert(batch)).catch(reloadIfRefused(loadLedger)))) return;
+    rpc.forget();
     const fresh = await reloaded(loadLedger);
     afterPost();
     submitButton.disabled = false;

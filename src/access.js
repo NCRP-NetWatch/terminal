@@ -19,7 +19,7 @@ function createAccess(record) {
   const can = (capability) => capabilities.has(capability);
   const classifications = record.classifications ?? [];
   return Object.freeze({
-    signature: JSON.stringify(record),
+    signature: record.signature ?? JSON.stringify(record),
     userId: record.user_id,
     active: record.active !== false,
     restriction: record.restriction ?? null,
@@ -52,7 +52,8 @@ function createAccess(record) {
   });
 }
 
-export async function loadAccess(rpc) {
-  const data = await rpc("my_access");
+export async function loadAccess(rpc, known) {
+  const data = await rpc("my_access", { p_known: known?.signature ?? null });
+  if (data?.unchanged) return known;
   return data ? createAccess(data) : null;
 }

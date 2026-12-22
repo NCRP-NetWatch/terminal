@@ -45,13 +45,13 @@ export function createMissions({ rootEl, dialog, can, text, write, wt, data, cod
         { name: "team", label: "Team", type: "checkboxes", value: mission?.team.map(({ user_id: id }) => id) ?? [], options: agentOptions() },
         { name: "coverage", label: "Authority", type: "select", required: true, wide: true, value: coverageOf(mission),
           options: [{ value: "", label: "Assess the operation" }, ...["ordinary", "covered", "approval"].map((value) => ({ value, label: text(`bridewell.missions.${value}`) }))] },
-        { name: "chiefs", label: "NODES concerned (the SAC is always included)", type: "checkboxes", value: mission?.chiefs ?? [],
+        { name: "chiefs", label: "NODES whose people or equipment it commits", type: "checkboxes", value: mission?.chiefs ?? [],
           options: NODES.filter((node) => !node.parent).map(({ id, title }) => ({ value: id, label: title })) },
         documentField("briefing", "Plan, outside parties and risks", { value: mission?.briefing ?? "" })
       ],
       onChange: ({ coverage }, form) => showField(form, "chiefs", ["covered", "approval"].includes(coverage)),
       run: (values) => {
-        if (values.coverage === "covered" && !values.chiefs.length) throw new Error("Choose the NODES concerned.");
+        if (values.coverage === "covered" && !values.chiefs.length) throw new Error("Choose the NODES it commits.");
         const listed = values.targets.map(({ name }) => name);
         const missing = listed.filter((name) => !wt().findTarget(name));
         if (missing.length) throw new Error(`No target file for ${missing.join(", ")}.`);
@@ -111,7 +111,7 @@ export function createMissions({ rootEl, dialog, can, text, write, wt, data, cod
     const item = mission.case_id && caseLink(mission.case_id);
     const ended = MISSION_ENDS.includes(mission.status);
     const log = (mission.notes ?? []).filter((note) => LOG_KINDS.has(note.kind)).map((note) => ({ ...note, title: codeOf("mission_log", note.kind).label, meta: note.details?.post, tone: note.kind === "UPDATE" ? undefined : "case" }));
-    const notice = Boolean(mission.approval || mission.chiefs?.length);
+    const notified = mission.chiefs ?? [];
     detailEl.replaceChildren(
       sheetHead(`${mission.code} // OPERATION ORDER`, mission.title, tagList([{ label: mission.statusOf.label, tone: mission.statusOf.tone }])),
       phases(steps(mission.status), mission.status),
@@ -132,7 +132,8 @@ export function createMissions({ rootEl, dialog, can, text, write, wt, data, cod
             { term: "Team", description: mission.team.map(({ agent_name: name }) => agentLabel(name)).join(", ") || "—" },
             ...(item ? [{ term: "Case", description: caseLinkButton(item, openCase) }] : []),
             { term: "Planned by", description: agentLabel(mission.filer_name) },
-            ...(notice ? [{ term: "Notice to", description: ["SAC", ...(mission.chiefs ?? []).map((node) => node.toUpperCase())].join(" · ") }, { term: "Reviewed by", description: reviewers(reviewsOf(mission, REVIEWS), "Not yet reviewed") }] : []),
+            ...(notified.length ? [{ term: "Notice to", description: notified.map((node) => node.toUpperCase()).join(" · ") }] : []),
+            ...(mission.approval || notified.length ? [{ term: "Reviewed by", description: reviewers(reviewsOf(mission, REVIEWS), "Not yet reviewed") }] : []),
             ...(mission.approval ? [{ term: "Approval", description: reviewers(reviewsOf(mission, [APPROVAL]), "Needed before deployment"), tone: mission.approved ? undefined : "warning" }] : [])
           ], "readout readout-stack"),
           heading(`TARGETS (${formatCount(mission.targets.length)})`),

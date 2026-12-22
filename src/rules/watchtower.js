@@ -140,6 +140,7 @@ export function createChargeBook(rows = []) {
 
 const UNKNOWN_AFFILIATIONS = new Set(["", "unknown", "unk", "unkown", "none", "n/a"]);
 export const isKnownAffiliation = (value) => !UNKNOWN_AFFILIATIONS.has(foldText(value).replace(/\?$/, ""));
+export const needsAgreement = (status, affiliation) => Boolean(status?.requires_agreement) && foldText(affiliation) !== "netwatch";
 const TRACE_PREFIX = /^Trace recorded \(\+\d+\)\.?\s*/i;
 export const traceText = (note) => note.text.replace(TRACE_PREFIX, "");
 export const traceBody = (note) => traceText(note) || "No notes recorded with this trace.";

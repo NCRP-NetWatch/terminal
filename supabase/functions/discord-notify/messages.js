@@ -115,10 +115,7 @@ function caseEmbed(row, at) {
   return embed(`WATCHTOWER // CASE ${action}`, `${caseCode(row.id)}${stamp(at)}. ${next}`);
 }
 
-function breachEmbed(row, at) {
-  const recipients = row.group ? "the WATCHTOWER Chief and the SAC" : "the WATCHTOWER Chief";
-  return embed("WELLHOUSE // HIGH-PRIORITY BREACH", `${recordCode("BR", row.id)}${stamp(at)}. Confirm direct notice to ${recipients} and link the case.`);
-}
+const breachEmbed = (row, at) => embed("WELLHOUSE // BREACH", `${bold(recordCode("BR", row.id))} recorded${stamp(at)}.`, { fields: [field("Relay", text(row.relay, 100)), field("Breached", getWorldDateTimePresentation(row.occurred_at)?.label), field("Outcome", text(row.outcome_label, 80)), field("Hostile runners", String(row.hostiles ?? ""))] });
 
 const each = (build) => (rows, at) => rows.map((row) => build(row, at));
 const BUILDERS = new Map([

@@ -26,7 +26,7 @@ function describeResults(results) {
   ];
   for (const result of results) {
     if (result.statusResult === "kept") lines.push(`Row ${result.row} (${result.name}): status stays ${result.status}; WATCHTOWER can lower it from the target file.`);
-    if (result.statusResult === "agreement") lines.push(`Row ${result.row} (${result.name}): status is ${result.status}; WATCHTOWER sets ${result.requestedStatus} from the target file with its protective agreement.`);
+    if (result.statusResult === "agreement") lines.push(`Row ${result.row} (${result.name}): status is ${result.status}. ${result.requestedStatus} is for colleagues with NetWatch as their affiliation; WATCHTOWER sets it for a runner under a protective agreement.`);
     if (result.affiliationResult === "kept") lines.push(`Row ${result.row} (${result.name}): affiliation stays ${result.affiliation}; WATCHTOWER can change it from the target file.`);
   }
   return lines;
@@ -34,7 +34,7 @@ function describeResults(results) {
 
 export function createTraceRecorder({ rootEl, intro, submitLabel, method = null, initialRows = 10, text, findRecord, getStatuses, getCodes, getCharges, getCodex, canLookup, renderStatusKey, followUp = () => [], onSubmitTraceBatch }) {
   const options = {
-    status: () => [{ value: "", label: "—" }, ...getStatuses().options().filter(({ value }) => !getStatuses().get(value).requires_agreement)],
+    status: () => [{ value: "", label: "—" }, ...getStatuses().options()],
     sanction: () => [NONE, ...getCharges().options(method ?? ACCESS_POINT)],
     ...(method && { relay: () => codexOptions(getCodex(), "relay") })
   };

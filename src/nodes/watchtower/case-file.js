@@ -2,7 +2,7 @@ import { showField } from "../../ui/forms.js";
 import { getWorldDateLabel as dateLabel, getWorldStampPresentation } from "../../rules/dates.js";
 import { titleCase } from "../../rules/format.js";
 import { excerpt } from "../../rules/markdown.js";
-import { MEMBER_ROLE, NOTE_KINDS, TARGET_FIELDS, VALUE_FIELDS, entryField, isLogNote, noteField, traceBody, traceMeta, traceText } from "../../rules/watchtower.js";
+import { MEMBER_ROLE, NOTE_KINDS, TARGET_FIELDS, VALUE_FIELDS, entryField, isLogNote, needsAgreement, noteField, traceBody, traceMeta, traceText } from "../../rules/watchtower.js";
 import { caseNote, underInvestigation } from "../../rules/cases.js";
 
 const kindLabel = (kind) => kind === NOTE_KINDS.EDIT ? "Record edit" : titleCase(kind);
@@ -38,13 +38,11 @@ function referTab(row, grounds, actions, text) {
   });
 }
 
-const needsAgreement = (statuses, code) => Boolean(statuses.get(code)?.requires_agreement);
-
 function agreementField(row, statuses, agreements) {
   if (!statuses.list.some((status) => status.requires_agreement)) return {};
   return {
     field: { name: "agreement", label: "Protective agreement", type: "select", value: row.agreement_id ? String(row.agreement_id) : "", options: [{ value: "", label: agreements.length ? "Choose an agreement in force" : "No agreement in force" }, ...agreements], wide: true },
-    onChange: (values, form) => showField(form, "agreement", needsAgreement(statuses, values.status))
+    onChange: (values, form) => showField(form, "agreement", needsAgreement(statuses.get(values.status), values.affiliation))
   };
 }
 
@@ -105,7 +103,7 @@ export function buildTargetFileView(row, { can, clearance, text, statuses, roles
   const profile = [
     { label: "Status", value: row.status, tone: statusTone },
     { label: "Rules of engagement", value: statuses.get(row.status)?.description, tone: statusTone, wide: true },
-    ...(needsAgreement(statuses, row.status) && !row.agreement_id ? [{ label: "Protective agreement", value: "None in force. Link an approved agreement or change the status.", tone: "warning", wide: true }] : []),
+    ...(needsAgreement(statuses.get(row.status), row.affiliation) && !row.agreement_id ? [{ label: "Protective agreement", value: "None in force. Link an approved agreement or change the status.", tone: "warning", wide: true }] : []),
     { label: "Affiliation", value: affiliation || "—" },
     ...(row.role ? [{ label: "Group role", value: row.roleLabel }] : []),
     { label: "First trace", value: dateLabel(traceNotes[0]?.addedAt, "—") },

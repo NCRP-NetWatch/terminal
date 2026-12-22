@@ -3,7 +3,7 @@ import { sectionsOf } from "../../ui/dom.js";
 import { writer } from "../../db.js";
 import { NONE, codedTitle, personOptions, plural, toOptions } from "../../rules/format.js";
 import { ARREST } from "../../rules/watchtower.js";
-import { ACTIVE, arrestCode, arrestKey, missionCode, wantedCode } from "../../rules/bridewell.js";
+import { ACTIVE, arrestCode, arrestKey, missionCode, reviewLapsed, wantedCode } from "../../rules/bridewell.js";
 import { createMostWanted } from "./wanted.js";
 import { createArrestReports } from "./arrests.js";
 import { createMissions } from "./missions.js";
@@ -75,7 +75,7 @@ export function createBridewellNode({ viewEl, subNavEl, dialog, rpc, can, cleara
     sections,
     items: SECTIONS,
     can, clearance,
-    getCount: (id) => id === "missions" ? data.missions.filter((mission) => mission.review).length : 0,
+    getCount: (id) => id === "missions" ? data.missions.filter((mission) => mission.review).length : id === "wanted" && can("bridewell.wanted") ? data.wanted.filter(reviewLapsed).length : 0,
     onShow: (id) => id === "traces" ? recorder?.ensureRows() : subs[id]?.render()
   });
 

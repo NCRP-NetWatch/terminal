@@ -1,3 +1,4 @@
+import { olderThan } from "./dates.js";
 import { agentLabel, compareText, foldText, personLabel, recordCode, slugOf, textMatcher, titleCase } from "./format.js";
 import { codexImageOf } from "./codex.js";
 
@@ -90,6 +91,8 @@ export const ORDER_VIEWS = [
 ];
 
 export const CUSTODY = Object.freeze(Object.fromEntries(["SUBMITTED", "HELD", "OUT", "RELEASED", "CLOSED"].map((status) => [status, status])));
+const HANDOVER_DAYS = 3;
+export const handoverLapsed = (row) => row.status === CUSTODY.SUBMITTED && olderThan(row.seized_at, HANDOVER_DAYS);
 export const evidenceCode = ({ id }) => recordCode("EV", id);
 export const EVIDENCE_VIEWS = [
   { value: "active", label: "In custody", match: (row) => row.status !== CUSTODY.CLOSED },

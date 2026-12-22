@@ -74,7 +74,7 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
     sections,
     items: [...SECTIONS, ...subnodes],
     can, clearance,
-    getCount: (id) => id === "budget" && canPostBudget() ? purchaseRequests.getPending() : 0,
+    getCount: (id) => id === "budget" && canPostBudget() ? purchaseRequests.getPending() : id === "personnel" ? roster.awaiting() : 0,
     onShow: (id, section) => {
       for (const [name, controller] of Object.entries(inners)) if (name !== id) controller.hide();
       if (inners[id]) return inners[id].show(section);
@@ -224,7 +224,7 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
         }
       });
       paperwork.connect("personnel", {
-        destination: route("Choose member", "command", "personnel", "personnel.view"),
+        destination: route("Choose agent", "command", "personnel", "personnel.view"),
         source: (row) => personnel(row.subject)
       });
       for (const flow of ["intake", "review", "decision"]) paperwork.connect(flow, {

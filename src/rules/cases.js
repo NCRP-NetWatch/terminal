@@ -1,4 +1,4 @@
-import { getTodayIso } from "./dates.js";
+import { getTodayIso, olderThan } from "./dates.js";
 import { codedTitle, recordCode, sumOf } from "./format.js";
 import { excerpt } from "./markdown.js";
 import { UNSETTLED, provenanceOf } from "./watchtower.js";
@@ -14,6 +14,8 @@ const CLOSINGS = new Set(["CLOSED", "FOLDED"]);
 export const underInvestigation = (ids) => ids.map((id) => `UNDER INVESTIGATION · ${caseCode(id)}`);
 export const entryCode = (no) => `#${no}`;
 
+const TRIAGE_DAYS = 3;
+const ENTRY_DAYS = 14;
 const isOverdue = (dueOn) => Boolean(dueOn) && dueOn < getTodayIso();
 
 function caseReviewers(row) {
@@ -24,6 +26,11 @@ function caseReviewers(row) {
     reviewers.set(id, { id, author: note.author, addedAt: note.addedAt, current: note.details.case_version === row.updated_at });
   }
   return [...reviewers.values()];
+}
+
+function lapseOf(row, entries) {
+  if (row.status === CASE_STATUS.REFERRED && olderThan(row.created_at, TRIAGE_DAYS)) return `Awaiting triage over ${TRIAGE_DAYS} days`;
+  if (row.status === CASE_STATUS.OPEN && olderThan(entries.at(-1)?.addedAt ?? row.created_at, ENTRY_DAYS)) return `No entry in ${ENTRY_DAYS} days`;
 }
 
 export function prepareCases(rows, codes) {
@@ -70,6 +77,7 @@ export function prepareCases(rows, codes) {
       joint: ncpd.length > 0,
       objectives,
       done: objectives.filter((objective) => objective.done).length,
+      lapse: lapseOf(row, entries),
       overdue: isOverdue(row.due_on) && row.status !== CASE_STATUS.CLOSED,
       purchases,
       spent: sumOf(purchases, ({ spent }) => Number(spent)),

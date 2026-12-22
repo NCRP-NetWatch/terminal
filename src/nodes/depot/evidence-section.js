@@ -5,7 +5,7 @@ import { createPicker } from "../../ui/navigation.js";
 import { fromWorldInputKeeping, getWorldDateTimeLabel, toWorldInput } from "../../rules/dates.js";
 import { NONE, agentLabel, codedTitle, formatCount, groupByChoice, personOptions, toOptions } from "../../rules/format.js";
 import { entryField, noteField } from "../../rules/watchtower.js";
-import { CUSTODY, EVIDENCE_VIEWS, evidenceCode, withCount } from "../../rules/armory.js";
+import { CUSTODY, EVIDENCE_VIEWS, evidenceCode, handoverLapsed, withCount } from "../../rules/armory.js";
 import { createStockSection, wholeNumber } from "./stock-section.js";
 
 const SOURCES = "depotEvidenceSources";
@@ -33,7 +33,7 @@ export function createEvidenceSection(context) {
     onAdd: () => openSave()
   });
 
-  const recordEntry = (row) => codedPick({ title: titleOf(row), detail: [codes().of("evidence_kind", row.kind).label, custodian(row)].join(" · "), code: evidenceCode(row), tone: codes().of("evidence_status", row.status).tone });
+  const recordEntry = (row) => codedPick({ title: titleOf(row), detail: [codes().of("evidence_kind", row.kind).label, custodian(row), handoverLapsed(row) && "Handover overdue"].filter(Boolean).join(" · "), code: evidenceCode(row), tone: handoverLapsed(row) ? "danger" : codes().of("evidence_status", row.status).tone });
   const openChange = (row, change) => section.openChange(titleOf(row), { code: evidenceCode(row), reasonLabel: null, ...change });
 
   function openSave(row) {
@@ -102,7 +102,7 @@ export function createEvidenceSection(context) {
       sheetHead(`${evidenceCode(row)} // ${codes().of("evidence_kind", row.kind).label.toUpperCase()}`, titleOf(row), tagList([status, ...(row.outcome ? [codes().of("evidence_outcome", row.outcome)] : [])].map(({ label, tone }) => ({ label, tone })))),
       ...actionBar(stepsFor(row).map(([label, act]) => [label, () => act(row)])),
       readout([
-        { term: "Held by", description: custodian(row) },
+        { term: "Held by", description: custodian(row), tone: handoverLapsed(row) ? "danger" : undefined },
         { term: "Quantity", description: formatCount(row.quantity) },
         { term: "Taken from", description: row.target_id ? linkButton(row.source, `Open target file for ${row.source}`, () => openTarget(row.target_id).catch((error) => section.setStatus(error.message))) : row.source ?? "—" },
         { term: "Taken at", description: getWorldDateTimeLabel(row.seized_at) },

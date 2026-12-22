@@ -7,7 +7,7 @@ import { getRelativeLabel, getWorldDateLabel } from "../../rules/dates.js";
 import { agentLabel, formatCount, groupByChoice, noneShown, plural, textMatcher } from "../../rules/format.js";
 import { excerpt } from "../../rules/markdown.js";
 import { TARGET_FIELDS, noteField } from "../../rules/watchtower.js";
-import { ACTIVE } from "../../rules/bridewell.js";
+import { ACTIVE, reviewLapsed } from "../../rules/bridewell.js";
 import { arrestNote, caseLinkButton, idOrNull, lastSeen, locationsReadout } from "./field.js";
 
 export function createMostWanted({ rootEl, dialog, can, text, write, wt, data, codeOf, options, choicesOf, caseOptions, caseLink, openCase, goTo }) {
@@ -42,6 +42,13 @@ export function createMostWanted({ rootEl, dialog, can, text, write, wt, data, c
     });
   }
 
+  const openReview = (entry) => openForm(`${entry.code} · ${entry.target.name}`, {
+    submitLabel: "Mark reviewed",
+    note: text("bridewell.wanted.review"),
+    fields: [],
+    run: () => write("bridewell_wanted_save", { p_id: entry.id, p_target: entry.target.id, p_priority: entry.priority, p_reason: entry.reason, p_identifiers: entry.identifiers, p_case: entry.case_id, p_seen: entry.updated_at }, (id) => picker.select(id))
+  });
+
   const openClose = (entry) => openForm(`${entry.code} · ${entry.target.name}`, {
     submitLabel: "Take off Most Wanted",
     note: "The entry stays on record and the change is logged to the target file. Filing an arrest report can do this for you.",
@@ -65,7 +72,7 @@ export function createMostWanted({ rootEl, dialog, can, text, write, wt, data, c
     const last = lastTraced(target);
     detailEl.replaceChildren(
       sheetHead(`${entry.code} // MOST WANTED`, target.name, tagList([{ label: entry.priorityOf.label, tone: entry.priorityOf.tone }, { label: entry.statusOf.label, tone: entry.statusOf.tone }])),
-      ...actionBar([["Open target file", () => wt().openTarget(target)], ...(active ? [["Plan mission", () => goTo("missions", { plan: target.name })]] : []), ...(active && canManage() ? [["Edit", () => openEntryForm(entry)], ["Take off the list", () => openClose(entry)]] : [])]),
+      ...actionBar([["Open target file", () => wt().openTarget(target)], ...(active ? [["Plan mission", () => goTo("missions", { plan: target.name })]] : []), ...(active && canManage() ? [...(reviewLapsed(entry) ? [["Mark reviewed", () => openReview(entry)]] : []), ["Edit", () => openEntryForm(entry)], ["Take off the list", () => openClose(entry)]] : [])]),
       compose("div", "case-sheet",
         compose("aside", "stack case-rail",
           stage({ visual: visualOf(target), code: entry.code, variant: "plan" }),
@@ -76,6 +83,7 @@ export function createMostWanted({ rootEl, dialog, can, text, write, wt, data, c
             ...(target.role ? [{ term: "Role", description: target.roleLabel }] : []),
             { term: "Arrests", description: formatCount(entry.arrests.length) },
             { term: "Listed", description: compose("span", "", getWorldDateLabel(entry.issued_at), element("small", "", `by ${agentLabel(entry.issued_by_name)}`)) },
+            ...(active ? [{ term: "Reviewed", description: getRelativeLabel(entry.updated_at), tone: reviewLapsed(entry) ? "warning" : undefined }] : []),
             ...(item ? [{ term: "Case", description: caseLinkButton(item, openCase) }] : []),
             ...(active ? [] : [{ term: entry.statusOf.label, description: compose("span", "", getWorldDateLabel(entry.closed_at), element("small", "", [entry.closing, agentLabel(entry.closed_by_name)].filter(Boolean).join(" · "))) }])
           ], "readout readout-stack")

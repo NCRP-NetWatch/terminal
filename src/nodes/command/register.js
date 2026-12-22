@@ -20,6 +20,7 @@ const VIEWS = [
   { value: "all", label: "All entries", match: () => true }
 ];
 const RELEASE = "RELEASE";
+const SAC_RESULTS = ["ELECTION", "VACANCY"];
 const entryCode = (entry) => recordCode("REG", entry.id);
 const when = (value) => getWorldDateTimeLabel(value, "—");
 const needsEnd = (kind) => ["ACTING", "DELEGATION", RELEASE].includes(kind);
@@ -80,7 +81,7 @@ export function createRegister({ rootEl, dialog, rpc, can, text, getAccess, open
       linked("office", "Office", selectedOffice?.key ?? historicalOffice, entry?.title, offices.map((post) => ({ value: post.key, label: postLabel(post) }))),
       entryField("Decision", { name: "body", value: entry?.body ?? "", required: true }),
       classification,
-      linked("subject", "Member concerned", entry?.subject ?? preset?.subject, entry?.subject_name, personOptions(data.agents)),
+      linked("subject", "Agent concerned", entry?.subject ?? preset?.subject, entry?.subject_name, personOptions(data.agents)),
       linked("case", "Case", entry?.case_id, entry && caseLabel(entry), toOptions(data.cases, (row) => `${row.code} · ${row.title}`)),
       { name: "ends", label: "Ends (Pacific)", type: "datetime-local", value: entry?.ends_at ? toWorldInput(entry.ends_at) : "" },
       ...(!entry && can("personnel.post") ? [{ name: "appointment", label: "Appointment action", type: "select", options: [{ value: "file", label: "File entry only" }, { value: "appoint", label: "File and appoint now" }] }] : []),
@@ -93,7 +94,7 @@ export function createRegister({ rootEl, dialog, rpc, can, text, getAccess, open
       if (previousKind !== kind) {
         const release = kind === RELEASE;
         const term = needsEnd(kind);
-        showField(form, "office", officeKind(kind) && kind !== "ELECTION");
+        showField(form, "office", officeKind(kind) && !SAC_RESULTS.includes(kind));
         showField(form, "subject", Boolean(kind));
         showField(form, "case", release);
         showField(form, "ends", term);
@@ -102,7 +103,7 @@ export function createRegister({ rootEl, dialog, rpc, can, text, getAccess, open
         form.elements.ends.required = term;
         const people = data.agents.filter((person) => person.user_id !== access.userId && Boolean(person.ncpd) === release);
         const choices = linked("subject", "", entry?.subject, entry?.subject_name, personOptions(people)).options;
-        choices[0] = { value: "", label: release ? "Choose an NCPD recipient" : "Choose a member" };
+        choices[0] = { value: "", label: release ? "Choose an NCPD recipient" : "Choose an agent" };
         setOptions(form.elements.subject, choices);
         if (!previousKind && preset?.subject) form.elements.subject.value = preset.subject;
         previousKind = kind;
@@ -140,7 +141,7 @@ export function createRegister({ rootEl, dialog, rpc, can, text, getAccess, open
     } };
   }
 
-  const save = (entry) => (values) => write("command_register_save", {
+  const save = (entry) => (values) => (SAC_RESULTS.includes(values.kind) && !entry ? appoint : write)("command_register_save", {
     p_id: entry?.id ?? null, p_kind: values.kind, p_title: values.title, p_body: values.body,
     p_subject: values.subject || null, p_case: values.kind === RELEASE ? Number(values.case) || null : null,
     p_ends: needsEnd(values.kind) ? fromWorldInputKeeping(values.ends, entry?.ends_at) : null,
@@ -193,7 +194,7 @@ export function createRegister({ rootEl, dialog, rpc, can, text, getAccess, open
           heading("RECORD"),
           readout([
             { term: "Authority", description: entry.authority },
-            ...(entry.subject_name ? [{ term: "Member concerned", description: agentLabel(entry.subject_name) }] : []),
+            ...(entry.subject_name ? [{ term: "Agent concerned", description: agentLabel(entry.subject_name) }] : []),
             ...(caseItem ? [{ term: "Case", description: caseItem }] : []),
             ...(spec ? [{ term: "Classification", description: marking(spec) }] : []),
             { term: "Filed by", description: `${agentLabel(entry.filer_name)} · ${when(entry.created_at)}` }

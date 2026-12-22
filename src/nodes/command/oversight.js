@@ -49,7 +49,7 @@ export function createOversight({ rootEl, paperwork, openCase, personnel, entrie
     }
     const register = entries(row.subject);
     if (register.length) {
-      list.append(blockHeading("MEMBER’S REGISTER ENTRIES"));
+      list.append(blockHeading("AGENT’S REGISTER ENTRIES"));
       for (const entry of register) {
         const title = getWorldDateLabel(entry.effective_at) + " · " + entry.title;
         list.append(linkButton(title, "Open register entry " + title, () => openEntry(entry)));

@@ -78,14 +78,14 @@ export function createPaperwork({ dialog, rpc, getAccess }) {
     const subject = template.workflow === "intake" && !ctx.subject;
     const fields = [
       ...(ctx.traces ? [{ name: "trace", label: "Trace", type: "select", searchable: true, required: true, wide: true, value: draft.trace, options: ctx.traces }] : []),
-      ...(subject ? [{ name: "subject", label: "Member concerned", type: "select", searchable: true, value: draft.subject, required: true, options: [{ value: "", label: "Choose a member" }, ...personOptions(data.people)] }] : []),
+      ...(subject ? [{ name: "subject", label: "Agent concerned", type: "select", searchable: true, value: draft.subject, required: true, options: [{ value: "", label: "Choose an agent" }, ...personOptions(data.people)] }] : []),
       ...(template.workflow === "intake" && !ctx.case ? [{ name: "related", label: "Supporting case (optional)", type: "select", searchable: true, value: draft.related, options: [NONE, ...toOptions(data.cases, (row) => row.code + " · " + row.title)] }] : []),
       ...template.fields.map((field) => fieldOf(field, draft.answers ?? {})),
       ...(!ia && (sample || template.can_classify) ? [classificationField(access, "papers", draft.classification ?? template.classification)] : [])
     ];
     const form = renderForm({
       fields, submitLabel: "File document",
-      note: ia ? "Only COMMAND members cleared for this record can read it." : template.audience,
+      note: ia ? "Only COMMAND agents cleared for this record can read it." : template.audience,
       onSubmit: async (values) => {
         if (sample) return;
         const args = { p_template: template.id, p_version: template.version, p_answers: answersFor(template.fields, values),

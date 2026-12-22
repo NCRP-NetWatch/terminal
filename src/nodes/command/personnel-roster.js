@@ -40,7 +40,7 @@ export function createPersonnelRoster({ paperwork, register, openEntry, rootEl, 
   const placements = (person, options, current) => options.filter(({ value }) => !value || value === current || person.nodes.includes(value));
   const renderFlags = (flags) => cell(flags.length ? flagTags(flags) : EMPTY_FLAG);
   const holdingsNote = (person, data, suffix = "") => {
-    const holdings = [[data?.armory_items, "issued item"], [data?.work_orders, "open work order"], [data?.armory_requests, "pending depot request"], [data?.pending_requests, "pending budget request"]].filter(([count]) => count > 0).map(([count, label]) => plural(count, label));
+    const holdings = [[data?.armory_items, "issued item"], [data?.work_orders, "open work order"], [data?.armory_requests, "pending depot request"], [data?.pending_requests, "pending budget request"], [data?.evidence, "evidence item"], [data?.cases, "open case"]].filter(([count]) => count > 0).map(([count, label]) => plural(count, label));
     return holdings.length ? ` ${displayName(person)} still has ${formatList(holdings)}${suffix}.` : "";
   };
 
@@ -130,12 +130,12 @@ export function createPersonnelRoster({ paperwork, register, openEntry, rootEl, 
       const kinds = [person.can_restrict && "EMERGENCY", person.can_restrict_review && "REVIEW"].filter(Boolean);
       return kinds.length ? [{ type: "form", heading: "Restrict access", submitLabel: "Restrict access", note: getAccess().text("command.personnel.restrict"), fields: [
         { name: "kind", label: "Restriction", type: "select", value: kinds[0], options: kinds.map((value) => ({ value, label: RESTRICTION_KINDS[value] })), wide: true },
-        { name: "grounds", label: "Grounds: the specific facts, shown to the member", type: "textarea", rows: 3, maxLength: 1000, required: true },
+        { name: "grounds", label: "Grounds: the specific facts, shown to the agent", type: "textarea", rows: 3, maxLength: 1000, required: true },
         { name: "scope", label: "Scope", value: "Terminal access", maxLength: 200, wide: true },
         { name: "withhold", label: "Safety reason to withhold the grounds for now (optional)", maxLength: 500, wide: true }
       ], onSubmit: (values) => saveRestriction(person, "access_restrict", { p_target: person.user_id, p_kind: values.kind, p_grounds: values.grounds, p_scope: values.scope, p_withhold: values.withhold || null }, "Access restricted") }] : [];
     }
-    const decisions = [{ value: "LIFT", label: restriction.expired ? "Record the expiry" : "Lift the restriction" }, ...(!restriction.expired && restriction.can_continue ? [{ value: "CONTINUE", label: "Continue for 24 hours" }] : [])];
+    const decisions = [{ value: "LIFT", label: restriction.expired ? "Record the expiry" : "Lift the restriction" }, ...(!restriction.expired ? [{ value: "CONTINUE", label: "Continue for 24 hours" }] : [])];
     return [
       { type: "content", heading: "Access restriction", content: reviewClock(restriction) },
       { type: "facts", items: [
@@ -143,14 +143,14 @@ export function createPersonnelRoster({ paperwork, register, openEntry, rootEl, 
         { label: "Grounds", value: restriction.grounds, wide: true },
         { label: "Scope", value: restriction.scope },
         { label: "Imposed", value: `${getWorldDateTimeLabel(restriction.imposed_at)} by ${agentLabel(restriction.imposer_name)}` },
-        ...(restriction.withheld ? [{ label: "Grounds withheld from the member", value: restriction.withheld, wide: true }] : [])
+        ...(restriction.withheld ? [{ label: "Grounds withheld from the agent", value: restriction.withheld, wide: true }] : [])
       ] },
       restriction.notes.length > 0 && { type: "notes", heading: "Reviews", notes: restriction.notes.map((note) => ({ ...note, title: note.details?.decision ?? "Review", meta: [note.details?.response && `Member's response: ${note.details.response}`, note.details?.next_review && `Next review ${getWorldDateTimeLabel(note.details.next_review)}`].filter(Boolean).join(" · ") })) },
       restriction.can_review && { type: "form", heading: "Review", submitLabel: "Record review", note: getAccess().text("command.personnel.review"), fields: [
         { name: "decision", label: "Decision", type: "select", value: decisions[0].value, options: decisions, wide: true },
         { name: "reasons", label: "Reasons", type: "textarea", rows: 3, maxLength: 1000, required: true },
-        { name: "response", label: "Member's response, if any", type: "textarea", rows: 2, maxLength: 1000 },
-        ...(restriction.withheld ? [{ name: "disclose", label: "Notice", type: "checkboxes", value: [], options: [{ value: "yes", label: "The risk has passed: show the grounds to the member" }] }] : [])
+        { name: "response", label: "Agent's response, if any", type: "textarea", rows: 2, maxLength: 1000 },
+        ...(restriction.withheld ? [{ name: "disclose", label: "Notice", type: "checkboxes", value: [], options: [{ value: "yes", label: "The risk has passed: show the grounds to the agent" }] }] : [])
       ], onSubmit: (values) => saveRestriction(person, "access_review", { p_id: restriction.id, p_decision: values.decision, p_reasons: values.reasons, p_response: values.response || null, p_disclose: Boolean(values.disclose?.length) }, "Review recorded") }
     ];
   }
@@ -214,6 +214,7 @@ export function createPersonnelRoster({ paperwork, register, openEntry, rootEl, 
 
   return {
     load,
+    awaiting: () => roster.filter(({ restriction }) => restriction?.can_review && !restriction.expired).length,
     has: (id) => roster.some((person) => person.user_id === id),
     open(id) {
       const person = roster.find((row) => row.user_id === id);

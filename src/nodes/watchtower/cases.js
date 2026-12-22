@@ -136,7 +136,8 @@ export function createCases({ paperwork, rootEl, dialog, getSupabaseClient, can,
 
   function caseActions(item) {
     const control = can("watchtower.control");
-    const accept = item.status === CASE_STATUS.REFERRED && can("watchtower.lead") ? [["Accept", () => statusChange(item, CASE_STATUS.OPEN, "Accept referral", { label: "Next step" })]] : [];
+    const opens = can("watchtower.investigate");
+    const accept = item.status === CASE_STATUS.REFERRED && opens ? [["Accept", () => statusChange(item, CASE_STATUS.OPEN, "Accept referral", { label: "Next step" })]] : [];
     if (!item.can_manage) return accept;
     return [
       ["Edit case", () => openCaseForm(item)],
@@ -146,7 +147,7 @@ export function createCases({ paperwork, rootEl, dialog, getSupabaseClient, can,
         ["Decline", () => statusChange(item, CASE_STATUS.CLOSED, "Decline referral", { label: "Reason for declining", required: true })]
       ] : []),
       ...(item.status === CASE_STATUS.OPEN ? [["Close case", () => statusChange(item, CASE_STATUS.CLOSED, "Close case", { label: "Closing summary", required: true, note: text("watchtower.cases.close") })]] : []),
-      ...(item.status === CASE_STATUS.CLOSED ? [["Reopen", () => statusChange(item, CASE_STATUS.OPEN, "Reopen case", { label: "Reason", required: true })]] : []),
+      ...(item.status === CASE_STATUS.CLOSED && opens ? [["Reopen", () => statusChange(item, CASE_STATUS.OPEN, "Reopen case", { label: "Reason", required: true })]] : []),
       ...(control ? [["Remove", () => openForm(item.code, "Remove case", removalForm("case", "the Watchtower", () => write("watchtower_case_remove", { p_id: item.id }), "Remove this case from the Watchtower? A copy stays in the database, and linked memos are unlinked."))]] : [])
     ];
   }
@@ -432,7 +433,7 @@ export function createCases({ paperwork, rootEl, dialog, getSupabaseClient, can,
   function renderTip(memo) {
     detailEl.replaceChildren(
       sheetHead(`${memoCode(memo.id)} // ${codeOf("memo_kind", memo.kind).label}`, memo.subject, compose("div", "tag-list", tag(codeOf("memo_status", memo.status)), marking(getAccess().classification(memo.classification)))),
-      ...actionBar([...(can("watchtower.lead") ? [["Open case", () => openCaseForm(null, memo)]] : []), ...(linkable().length ? [["Link to case", () => openLinkTip(memo)]] : [])]),
+      ...actionBar([...(can("watchtower.investigate") ? [["Open case", () => openCaseForm(null, memo)]] : []), ...(linkable().length ? [["Link to case", () => openLinkTip(memo)]] : [])]),
       documentSheet(
         rail("case-file", "tip details", "stack case-rail", heading("TIP"), readout([{ term: "From", description: agentLabel(memo.filer_name) }, { term: "Filed", description: getWorldDateLabel(memo.created_at) }], "readout readout-stack")),
         [documentBlock({ label: "REPORT", title: memo.subject, text: memo.body })]
@@ -457,18 +458,18 @@ export function createCases({ paperwork, rootEl, dialog, getSupabaseClient, can,
 
   const caseEntry = (item) => codedPick({
     title: item.title,
-    detail: item.status === CASE_STATUS.REFERRED ? `Referred by ${agentLabel(item.filer_name)}` : `${item.lead_name ?? "Unassigned"} · ${plural(item.subjects.length, "subject")}`,
+    detail: [item.status === CASE_STATUS.REFERRED ? `Referred by ${agentLabel(item.filer_name)}` : `${item.lead_name ?? "Unassigned"} · ${plural(item.subjects.length, "subject")}`, item.lapse].filter(Boolean).join(" · "),
     code: item.code,
-    tone: item.overdue ? "danger" : item.statusOf.tone
+    tone: item.overdue ? "danger" : item.lapse ? "warning" : item.statusOf.tone
   });
   const tipEntry = (memo) => codedPick({ title: memo.subject, detail: `${agentLabel(memo.filer_name)} · ${getWorldDateLabel(memo.created_at)}`, code: memoCode(memo.id), tone: codeOf("memo_kind", memo.kind).tone });
 
   function render() {
-    const lead = can("watchtower.lead");
-    const listTips = lead && !joint;
-    part(rootEl, "intro").textContent = text(joint ? "callbox.cases" : lead ? "watchtower.cases.manage" : "watchtower.cases");
+    const opens = can("watchtower.investigate");
+    const listTips = opens && !joint;
+    part(rootEl, "intro").textContent = text(joint ? "callbox.cases" : can("watchtower.lead") ? "watchtower.cases.manage" : "watchtower.cases");
     referEl.hidden = joint || !can("watchtower.refer");
-    addEl.hidden = !lead || joint;
+    addEl.hidden = !opens || joint;
     const matches = textMatcher(searchEl.value);
     const rows = shared();
     const shown = rows.filter((item) => matches(caseSearchFields(item)));
@@ -501,6 +502,7 @@ export function createCases({ paperwork, rootEl, dialog, getSupabaseClient, can,
     reveal,
     focus: () => focusPressed(listEl),
     all: () => cases,
+    awaiting: () => cases.filter(({ status }) => status === CASE_STATUS.REFERRED).length,
     forTarget: (id) => cases.filter((item) => names(item, { targetIds: [id] })),
     forGroup: (group) => cases.filter((item) => names(item, { targetIds: group.members.map(({ record }) => record.id), groupId: group.id })),
     async setData(data) {

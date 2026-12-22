@@ -51,6 +51,8 @@ export const getWorldDateLabel = (value, fallback = value ?? "") => getWorldDate
 export const getWorldDateTimeLabel = (value, fallback = value ?? "") => getWorldDateTimePresentation(value)?.label ?? fallback;
 export const getWorldTimeLabel = (value) => presentWorldDate(value, WORLD_TIME_FORMATTER)?.label ?? value;
 
+export const olderThan = (value, days, now = Date.now()) => now - Date.parse(value) > days * 86_400_000;
+
 const RELATIVE_FORMATTER = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
 const SPANS = [["day", 86_400_000], ["hour", 3_600_000], ["minute", 60_000]];
 export function getRelativeLabel(value, now = Date.now()) {

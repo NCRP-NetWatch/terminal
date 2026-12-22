@@ -168,6 +168,7 @@ export function createWatchtowerNode({ paperwork, viewEl, subNavEl, subnodeNavEl
     sections,
     items: [...SECTIONS, ...subnodes],
     can, clearance,
+    getCount: (id) => id === "cases" && can("watchtower.investigate") ? cases.awaiting() : 0,
     onShow: (id) => {
       if (id === "wellhouse") return wellhouse.show(inner);
       wellhouse.hide();
@@ -181,6 +182,7 @@ export function createWatchtowerNode({ paperwork, viewEl, subNavEl, subnodeNavEl
 
   return {
     load,
+    count: () => rpc("home_pending"),
     reset() {
       loadId += 1;
       statuses = createStatusRegistry();

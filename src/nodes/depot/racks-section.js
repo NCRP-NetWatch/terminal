@@ -7,6 +7,7 @@ import { createDaemonDetails } from "./daemons-section.js";
 import { createItemActions } from "./item-actions.js";
 import { pip, thumbnail } from "./item-fields.js";
 import { createStockSection } from "./stock-section.js";
+import { createTuning } from "./tuning.js";
 
 export function createRacksSection(context) {
   const { rootEl, getRows, data } = context;
@@ -38,9 +39,9 @@ export function createRacksSection(context) {
   const section = createStockSection({
     ...context,
     noun: "armory items",
-    stats: (items) => context.stats(items).map(([label, count]) => [
+    stats: (items) => [...context.stats(items).map(([label, count]) => [
       label, label === issued.label ? linkButton(String(count), `View issued roster, ${plural(count, "item")}`, () => openIssued(items)) : count
-    ]),
+    ]), tuning.stat()],
     all: { icon: "armory", label: "ALL" },
     search: "Search item, nickname, serial, or agent…",
     searchFields: (item) => [...context.searchFields(item), data.daemonById.get(item.id)?.nickname],
@@ -59,6 +60,7 @@ export function createRacksSection(context) {
   const actions = createItemActions({ ...context, groups: context.groups.filter((group) => group !== DAEMON_CATEGORY), section, onSaved: select });
   const daemonActions = createItemActions({ ...context, groups: [DAEMON_CATEGORY], section, onSaved: select });
   const daemon = createDaemonDetails(context, section, units.select);
+  const tuning = createTuning(context, section);
 
   const modelSlot = (model) => slot({
     title: model.name,
@@ -90,9 +92,10 @@ export function createRacksSection(context) {
     const row = data.daemonById.get(item.id);
     const controls = row ? daemonActions : actions;
     unitEl.replaceChildren(
-      ...actionBar([...(row ? daemon.daemonActions(row) : []), ...controls.actionsFor(item)]),
+      ...actionBar([...(row ? daemon.daemonActions(row) : []), ...controls.actionsFor(item), ...tuning.actionsFor(item)]),
       ...(row ? daemon.details(row) : []),
       controls.readoutFor(item),
+      ...tuning.details(item),
       ...(item.notes && !sharedNotes ? [element("p", "note-text", item.notes)] : [])
     );
   }

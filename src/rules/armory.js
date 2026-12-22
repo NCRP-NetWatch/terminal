@@ -167,7 +167,7 @@ export const LOG_VIEWS = [
 
 export const ACTION_TONES = { ADDED: "case", EDITED: "neutral", ISSUED: "case", RETURNED: "neutral", REASSIGNED: "warning", REMOVED: "danger", RECEIVED: "case", USED: "neutral", OPENED: "warning", COMPLETED: "case", CANCELLED: "neutral", REOPENED: "warning" };
 
-const SHIFT = /^(Assigned|Category|Designation|Keep at least|Name|Purchase ID|Quantity|Rank limit|Serial|Stock) (.*) → (.*)$/;
+const SHIFT = /^(Assigned|Category|Designation|Keep at least|Name|Purchase ID|Quantity|Rank limit|Serial|Stock|.+ tuning) (.*) → (.*)$/;
 
 function toChange(text) {
   const [, label, from, to] = text.match(SHIFT) ?? [];
@@ -250,7 +250,11 @@ function weaponOrder(model, types) {
   return index < 0 ? types.length : index;
 }
 
-export const isDutyWeapon = (item) => item.category === "WEAPON" && !item.minimum_rank;
+export const isWeapon = (item) => item.category === "WEAPON";
+export const isDutyWeapon = (item) => isWeapon(item) && !item.minimum_rank;
+const signed = new Intl.NumberFormat("en-US", { signDisplay: "always", maximumFractionDigits: 1 });
+export const tuneEffect = ({ percent, rounds, effect }, pips) => effect.replace("{percent}", `${signed.format(percent * pips)}%`).replace("{rounds}", signed.format(rounds * pips));
+export const tunesOf = ({ tunes, items }, itemId) => tunes.flatMap((tune) => items.filter((row) => row.item_id === itemId && row.tune === tune.key).map((row) => ({ ...row, tune })));
 
 export function armoryGroups(models, ranks, order) {
   const types = order.split("\n").filter(Boolean).map((line) => line.split("|").map((alias) => `-${slugOf(alias)}-`));

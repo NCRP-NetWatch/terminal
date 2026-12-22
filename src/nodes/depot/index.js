@@ -20,7 +20,7 @@ const SECTIONS = [
   { id: "workshop", icon: "workshop", label: "WORKSHOP", capability: "armory.view" },
   { id: "parts", icon: "parts", label: "PARTS", capability: "armory.view" }
 ];
-const EMPTY = { items: [], parts: [], orders: [], requests: [], purchases: [], ranks: [], control: false, assignees: [], daemons: [], evidence: { rows: [], cases: [], agents: [], targets: [], codes: createCodeBook() }, codex: createCodex(), notice: "Loading the depot…" };
+const EMPTY = { items: [], parts: [], orders: [], requests: [], purchases: [], ranks: [], control: false, assignees: [], daemons: [], tuning: { tunes: [], specialists: [], items: [] }, evidence: { rows: [], cases: [], agents: [], targets: [], codes: createCodeBook() }, codex: createCodex(), notice: "Loading the depot…" };
 
 export function createDepotNode({ viewEl, subNavEl, dialog, rpc, getAccess, can, clearance, text, open, ensure, peer }) {
   const sections = sectionsOf(viewEl);
@@ -41,7 +41,7 @@ export function createDepotNode({ viewEl, subNavEl, dialog, rpc, getAccess, can,
   async function load() {
     const id = ++loadId;
     const list = (name, allowed = true) => rowsIf(allowed, () => rpc(name));
-    const [items, parts, orders, requests, purchases, assignees, daemons, codex, evidence] = await Promise.all([
+    const [items, parts, orders, requests, purchases, assignees, daemons, tuning, codex, evidence] = await Promise.all([
       list("armory_items"),
       list("armory_parts"),
       list("armory_orders"),
@@ -49,11 +49,12 @@ export function createDepotNode({ viewEl, subNavEl, dialog, rpc, getAccess, can,
       list("armory_purchases", canManage() || can("budget.view")),
       list("armory_assignees", canManage()),
       list("armory_daemons"),
+      rpc("armory_tuning"),
       loadCodex(rpc, can("codex.view")),
       rpc("depot_evidence_records")
     ]);
     if (id !== loadId) return;
-    setData({ items: prepareItems(items, orders, requests), parts, orders, requests, purchases, ranks: getAccess().ncfoRanks, control: can("armory.control"), assignees, daemons, codex, evidence: { ...evidence, codes: createCodeBook(evidence.codes) }, notice: "" });
+    setData({ items: prepareItems(items, orders, requests), parts, orders, requests, purchases, ranks: getAccess().ncfoRanks, control: can("armory.control"), assignees, daemons, tuning, codex, evidence: { ...evidence, codes: createCodeBook(evidence.codes) }, notice: "" });
   }
 
   async function refresh() {

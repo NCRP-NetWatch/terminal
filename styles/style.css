@@ -403,6 +403,7 @@ fieldset.field > legend { margin-bottom: var(--sp-1); padding: 0; }
 .entry-card[data-method="DEEP_DIVE"] .entry-card-number { color: var(--danger); }
 .entry-card-head > button { flex: none; margin-left: auto; }
 .trace-recorder-bar { position: sticky; bottom: 0; z-index: 1; margin: 0; padding: var(--sp-3) var(--sp-4); border: 1px solid var(--line); background: var(--panel-fill); }
+.trace-layout:has(> aside + aside:not([hidden])) { grid-template-columns: minmax(0, 1fr) var(--aside, clamp(220px, 16vw, 280px)) clamp(240px, 20vw, 340px); }
 .trace-recent { max-height: 60vh; overflow: auto; }
 .panel > .field-search { width: 100%; }
 .split-layout { display: grid; grid-template-columns: minmax(0, 1fr) var(--aside, clamp(220px, 18vw, 280px)); align-items: start; gap: var(--sp-4); }

@@ -1,10 +1,10 @@
 import { cell, compose, countStrip, fillDays, kickerOf, linkButton, logTimeCell, part, tag } from "../../ui/dom.js";
 import { setOptions } from "../../ui/fields.js";
-import { removalForm } from "../../ui/forms.js";
+import { removalForm, showField } from "../../ui/forms.js";
 import { editTabs } from "../../ui/dialog.js";
 import { prose } from "../../ui/markdown.js";
 import { NONE, agentLabel, codedTitle, formatCount, formatList, noneShown, recordCode, sumOf, textMatcher, toOptions } from "../../rules/format.js";
-import { assessment, breachNotes } from "../../rules/breach.js";
+import { ROUTINE, assessment, breachNotes } from "../../rules/breach.js";
 import { noteField } from "../../rules/watchtower.js";
 import { codexOptions } from "../../rules/codex.js";
 import { fromWorldInputKeeping, toWorldInput } from "../../rules/dates.js";
@@ -25,7 +25,7 @@ export function createBreachLog({ rootEl, dialog, can, text, getCodes, getCodex,
   let agents = [];
   let notice = LOADING;
 
-  const canEdit = (breach) => breach.recorded_by === getUserId() || can("watchtower.control");
+  const canEdit = (breach) => breach.recorded_by === getUserId() || can("watchtower.investigate");
   const caseOptions = (breach) => {
     const open = toOptions(getCases().filter((item) => item.status !== "CLOSED" || item.id === breach?.case_id), codedTitle);
     const kept = breach?.case_id && !open.some(({ value }) => value === String(breach.case_id)) ? [{ value: String(breach.case_id), label: breach.case_code }] : [];
@@ -47,20 +47,20 @@ export function createBreachLog({ rootEl, dialog, can, text, getCodes, getCodex,
       { name: "hostiles", label: "Hostile runners (0–99)", type: "number", inputMode: "numeric", min: 0, max: 99, step: 1, required: true, value: breach?.hostiles ?? "" },
       { name: "agents", label: "Responding agents", required: true, type: "checkboxes", value: breach?.agents.map(({ user_id: id }) => id) ?? [getUserId()], options: roster.map(({ user_id: value, agent_name: name }) => ({ value, label: agentLabel(name) })) },
       ...linkFields(breach),
-      { name: "priority", label: "Priority", type: "select", required: true, value: current?.value,
-        options: [{ value: "", label: priority ? `Reassess: ${priority}` : "Assess priority" }, ...getCodes().list("breach_priority", current?.value)] },
-      { name: "notices", label: "High priority • recipients, times and failed attempts", maxLength: 400, wide: true, value: notices },
+      { name: "priority", label: "Priority", type: "select", required: true, value: current?.value ?? (breach ? "" : ROUTINE), options: [...(breach && !current ? [{ value: "", label: priority ? `Reassess: ${priority}` : "Assess priority" }] : []), ...getCodes().list("breach_priority", current?.value)] },
+      { name: "notices", label: "Who was told, and when", maxLength: 400, wide: true, value: notices },
       noteField("Incident notes", { value: details, required: true })
     ];
   }
 
   const save = (breach) => ({ relay, outcome: code, hostiles, agents: chosen, text: notes, priority, notices, occurred, case: caseId }) => write("watchtower_breach_save", {
-    p_id: breach?.id ?? null, p_relay: relay, p_outcome: code, p_agents: chosen, p_notes: breachNotes(getCodes().get("breach_priority", priority), notices, notes), p_seen: breach?.updated_at ?? null, p_hostiles: Number(hostiles),
+    p_id: breach?.id ?? null, p_relay: relay, p_outcome: code, p_agents: chosen, p_notes: breachNotes(getCodes().get("breach_priority", priority), priority === ROUTINE && !assessment(breach?.notes).notices ? "" : notices, notes), p_seen: breach?.updated_at ?? null, p_hostiles: Number(hostiles),
     p_occurred: fromWorldInputKeeping(occurred, breach && openedAt(breach)), p_case: caseId ? Number(caseId) : null
   });
 
   function openBreach(breach) {
-    const form = dialog.form({ submitLabel: breach ? "Save breach" : "Record breach", note: [text("wellhouse.blackwall.record"), text("wellhouse.blackwall.incident"), text("wellhouse.blackwall.details")].filter(Boolean).join(" "), fields: fields(breach), run: save(breach) });
+    const kept = Boolean(assessment(breach?.notes).notices);
+    const form = dialog.form({ submitLabel: breach ? "Save breach" : "Record breach", note: [text("wellhouse.blackwall.record"), text("wellhouse.blackwall.incident"), text("wellhouse.blackwall.details")].filter(Boolean).join(" "), fields: fields(breach), onChange: ({ priority }, el) => showField(el, "notices", kept || ![ROUTINE, ""].includes(priority)), run: save(breach) });
     if (!breach || !can("watchtower.control")) return dialog.open({ kicker, title: breach ? breachCode(breach) : "Record breach", blocks: [form] });
     dialog.open({
       kicker,

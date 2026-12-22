@@ -25,9 +25,9 @@ function describeResults(results) {
     `${plural(results.length, "trace")}${sanctions ? ` and ${plural(sanctions, "sanction")}` : ""} recorded${created ? ` · ${plural(created, "new target")} filed` : ""}.`
   ];
   for (const result of results) {
-    if (result.statusResult === "kept") lines.push(`Row ${result.row} (${result.name}): status stays ${result.status}; ${result.requestedStatus} needs the rank that set it or higher.`);
-    if (result.statusResult === "agreement") lines.push(`Row ${result.row} (${result.name}): status is ${result.status}; set ${result.requestedStatus} from the target file with its protective agreement (SOP F.2).`);
-    if (result.affiliationResult === "kept") lines.push(`Row ${result.row} (${result.name}): affiliation stays ${result.affiliation}; a WATCHTOWER flag holder can change it from the target file.`);
+    if (result.statusResult === "kept") lines.push(`Row ${result.row} (${result.name}): status stays ${result.status}; WATCHTOWER can lower it from the target file.`);
+    if (result.statusResult === "agreement") lines.push(`Row ${result.row} (${result.name}): status is ${result.status}; WATCHTOWER sets ${result.requestedStatus} from the target file with its protective agreement.`);
+    if (result.affiliationResult === "kept") lines.push(`Row ${result.row} (${result.name}): affiliation stays ${result.affiliation}; WATCHTOWER can change it from the target file.`);
   }
   return lines;
 }

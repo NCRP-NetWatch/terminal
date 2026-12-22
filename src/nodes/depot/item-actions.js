@@ -5,19 +5,13 @@ import { assignItem, openIssueForm } from "./issue-form.js";
 import { createKnownFill, itemArgs, itemFields, orderLink, placeOf } from "./item-fields.js";
 import { openOrderForm } from "./order-form.js";
 
-const REQUEST_NOTES = {
-  ISSUE: "DEPOT flag holders review requests and choose which unit to issue.",
-  REPAIR: "Describe what is wrong. DEPOT flag holders review requests and open the work order."
-};
-
 export function createItemActions({ groups, data, rpc, text, canManage, canRequest, getAccess, section, openOrder, openRequest, onSaved }) {
-  const isEvidence = (item) => item.category === "DAEMON" && data.codex.entry("daemon", item.name)?.origin === "FORGED";
   const openChange = (item, change) => section.openChange(withSerial(item.name, item.serial), change);
 
   function openAdd(noun, last) {
     section.openChange(`Add ${noun}`, {
       submitLabel: `Add ${noun}`,
-      note: noun === "daemon" ? text("depot.armory.evidence") : last && `${withSerial(last.name, last.serial)} added. Enter another serial to add one more, or close.`,
+      note: last && `${withSerial(last.name, last.serial)} added. Enter another serial to add one more, or close.`,
       reasonLabel: null,
       focus: last && "serial",
       fields: itemFields(data, { ...(last ?? { category: section.getGroup() }), serial: "" }, groups),
@@ -65,12 +59,10 @@ export function createItemActions({ groups, data, rpc, text, canManage, canReque
 
   function openRemove(item) {
     openChange(item, {
-      submitLabel: isEvidence(item) ? "Record disposal" : "Remove item",
+      submitLabel: "Remove item",
       note: [
         item.assigned_to ? `Currently issued to ${holderLabel(item)}.` : "",
-        isEvidence(item)
-          ? text("depot.armory.dispose")
-          : "Remove this item from the record? Its history stays in the depot log.",
+        "Remove this item from the record? Its history stays in the depot log.",
         ...item.orders.map((order) => order.units.length > 1 ? `${describeOrder(order)} continues without it.` : `This cancels ${describeOrder(order)} and returns its parts to stock.`)
       ].filter(Boolean).join(" "),
       run: ({ reason }) => rpc("armory_remove", { p_item_id: item.id, p_reason: reason }),
@@ -82,7 +74,7 @@ export function createItemActions({ groups, data, rpc, text, canManage, canReque
     openChange(item, {
       code: "REQUEST",
       submitLabel: `Request ${kind.toLowerCase()}`,
-      note: REQUEST_NOTES[kind],
+      note: text(`depot.requests.${kind.toLowerCase()}`),
       run: ({ reason }) => rpc("armory_request", { p_kind: kind, p_item_id: item.id, p_reason: reason }),
       done: () => `${kind === "ISSUE" ? "Issue" : "Repair"} requested for ${item.name}.`
     });
@@ -111,9 +103,7 @@ export function createItemActions({ groups, data, rpc, text, canManage, canReque
       ...(item.service ? [{ term: "Last service", description: orderLink(item.service, openOrder) }] : []),
       ...(canManage() ? [{ term: "History", description: linkButton("View", `History of ${withSerial(item.name, item.serial)}`, () => void section.openHistory(withSerial(item.name, item.serial), item.id)) }] : [])
     ]),
-    actionsFor: (item) => isEvidence(item)
-      ? (data.control ? [["Record disposal", () => openRemove(item)]] : [])
-      : canManage() ? [
+    actionsFor: (item) => canManage() ? [
       ...(item.assigned_to ? [["Return", () => openReturn(item)], ["Reassign", () => openIssue(item)]] : [["Issue", () => openIssue(item)]]),
       ["Work order", () => openOrderForm({ section, data, rpc, item })],
       ["Edit", () => openEdit(item)],

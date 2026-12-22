@@ -244,7 +244,7 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
       });
       paperwork.connect("trace", {
         destination: route("Choose trace", "watchtower", "database", "watchtower.view"),
-        source: (row) => can("watchtower.investigate") && {
+        source: (row) => can("watchtower.note") && {
           label: "Open target file",
           async open() {
             await ensure("watchtower");

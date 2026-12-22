@@ -13,7 +13,7 @@ export function wholeNumber(value, minimum = 1) {
   return number;
 }
 
-export function createStockSection({ rootEl, dialog, data, rpc, canManage, getAccess, text, refresh, noun, all, groups, groupOf, views, search, searchFields, getRows, stats, draw, onAdd, intro = () => `depot.${rootEl.dataset.section}${canManage() ? ".manage" : ""}` }) {
+export function createStockSection({ rootEl, dialog, data, rpc, canManage, canAdd = canManage, getAccess, text, refresh, noun, all, groups, groupOf, views, search, searchFields, getRows, stats, draw, onAdd, intro = () => `depot.${rootEl.dataset.section}${canManage() ? ".manage" : ""}` }) {
   const navEl = part(rootEl, "groups");
   const searchEl = part(rootEl, "search");
   const viewEl = part(rootEl, "view");
@@ -118,7 +118,7 @@ export function createStockSection({ rootEl, dialog, data, rpc, canManage, getAc
   function render() {
     const source = getRows();
     part(rootEl, "intro").textContent = text(intro());
-    if (addEl) addEl.hidden = !canManage();
+    if (addEl) addEl.hidden = !canAdd();
     countStrip(stats(source), part(rootEl, "stats"));
     renderResults(source);
   }

@@ -209,7 +209,6 @@ export function createPaperwork({ dialog, rpc, getAccess }) {
       if (reviews.length) actions.push([`Internal Affairs (${reviews.length})`, () => dialog.open({ kicker: label, title: "Internal Affairs", blocks: [content(index(reviews, recordPick, ""))] })]);
       el.replaceChildren(...actionBar(actions));
     };
-    // Sibling action bars may still be waiting for their parent to be mounted.
     if (!pruning) {
       pruning = true;
       queueMicrotask(pruneContexts);

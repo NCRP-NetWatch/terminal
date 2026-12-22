@@ -211,6 +211,7 @@ button[data-icon] { justify-content: center; }
 [data-icon="vehicle"] { --icon: url("../assets/icons/vehicle.svg"); }
 [data-icon="weapon"] { --icon: url("../assets/icons/weapon.svg"); }
 [data-icon="parts"] { --icon: url("../assets/icons/parts.svg"); }
+[data-icon="evidence"] { --icon: url("../assets/icons/evidence.svg"); }
 [data-icon="segments"] { --icon: url("../assets/icons/segments.svg"); }
 [data-icon="scrap"] { --icon: url("../assets/icons/scrap.svg"); }
 [data-icon="requests"] { --icon: url("../assets/icons/requests.svg"); }

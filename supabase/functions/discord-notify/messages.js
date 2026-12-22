@@ -116,8 +116,8 @@ function caseEmbed(row, at) {
 }
 
 function breachEmbed(row, at) {
-  const recipients = row.group ? "the responsible NODE Chief, assigned supervising Special Agent and SAC" : "the responsible NODE Chief and assigned supervising Special Agent";
-  return embed("WELLHOUSE // HIGH-PRIORITY BREACH", `${recordCode("BR", row.id)}${stamp(at)}. Confirm direct notice to ${recipients} and the WATCHTOWER referral (SOP E.4.2).`);
+  const recipients = row.group ? "the WATCHTOWER Chief and the SAC" : "the WATCHTOWER Chief";
+  return embed("WELLHOUSE // HIGH-PRIORITY BREACH", `${recordCode("BR", row.id)}${stamp(at)}. Confirm direct notice to ${recipients} and link the case.`);
 }
 
 const each = (build) => (rows, at) => rows.map((row) => build(row, at));

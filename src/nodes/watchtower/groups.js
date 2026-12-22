@@ -1,4 +1,4 @@
-import { actionBar, blockHeading, card, cell, compose, countStrip, element, fillDatalist, fillRows, itemVisual, kickerOf, linkButton, listOr, orEmpty, part, portion, readout, sheetHead, slot, stage, statList, statusCell, tableWrap, tag, tagList, toned, writeTo } from "../../ui/dom.js";
+import { actionBar, blockHeading, card, cell, compose, countStrip, element, fillDatalist, fillRows, itemVisual, kickerOf, linkButton, listOr, orEmpty, part, readout, sheetHead, slot, stage, statList, statusCell, tableWrap, tag, tagList, toned, writeTo } from "../../ui/dom.js";
 import { createPicker, focusPressed } from "../../ui/navigation.js";
 import { setOptions } from "../../ui/fields.js";
 import { historyBlock, notesList, timeline } from "../../ui/dialog.js";
@@ -24,7 +24,7 @@ const groupEmblem = (group) => {
 };
 export const groupTag = (group, label, onClick) => tag({ label, tone: group.emblemKey, visual: groupEmblem(group), onClick, ariaLabel: `Open the intelligence file for ${group.name}` });
 
-export function createCyberintel({ rootEl, dialog, can, clearance, text, getStatuses, getCodes, openTarget, targetLink, findTarget, updateTarget, write, casesFor, openCase, extraBlocks }) {
+export function createCyberintel({ rootEl, dialog, can, text, getStatuses, getCodes, openTarget, targetLink, findTarget, updateTarget, write, casesFor, openCase, extraBlocks }) {
   const kicker = kickerOf(rootEl);
   const listOf = (category, keep) => getCodes().list(category, keep);
   const choice = (category, code) => getCodes().of(category, code);
@@ -37,7 +37,7 @@ export function createCyberintel({ rootEl, dialog, can, clearance, text, getStat
   const detailEl = part(rootEl, "detail");
   const say = writeTo(part(rootEl, "status"));
   const picker = createPicker({ keyOf: (group) => group.id, onPick: renderGroup });
-  const canInvestigate = () => can("watchtower.investigate");
+  const canEdit = () => can("watchtower.investigate");
   let groups = [];
   let notice = LOADING;
 
@@ -133,8 +133,7 @@ export function createCyberintel({ rootEl, dialog, can, clearance, text, getStat
   }
 
   const openRemove = (group) => openForm(group.name, removalForm("group", "Cyberintelligence", () => write("watchtower_group_remove", { p_id: group.id })));
-  const heading = (text, action) => blockHeading(text, canInvestigate() && action);
-  const investigated = () => portion("Under investigation", clearance("watchtower.investigate"));
+  const heading = (text, action, allowed = canEdit()) => blockHeading(text, allowed && action);
   const railEntry = (group) => slot({
     title: group.name,
     label: `${group.name}, ${plural(group.members.length, "member")} on file`,
@@ -173,14 +172,14 @@ export function createCyberintel({ rootEl, dialog, can, clearance, text, getStat
   }
 
   function locationRow(group, location) {
-    const place = canInvestigate() ? linkButton(location.place, `Update or clear ${location.place}`, () => openLocation(group, location)) : location.place;
+    const place = canEdit() ? linkButton(location.place, `Update or clear ${location.place}`, () => openLocation(group, location)) : location.place;
     return { term: choice("location", location.type).label, description: compose("span", "", place, location.district && element("small", "", location.district)) };
   }
 
   function renderGroup(group) {
     detailEl.hidden = !group;
     if (!group) return;
-    const investigate = canInvestigate();
+    const editable = canEdit();
     const threats = [["Street threat", group.threat], ["Net threat", group.net_threat]].map(([term, code]) => [term, threatOf(code)]).map(([term, { label, tone }]) => ({ label: `${term}: ${label}`, tone }));
     detailEl.replaceChildren(
       compose("header", "panel faction-hero",
@@ -192,9 +191,9 @@ export function createCyberintel({ rootEl, dialog, can, clearance, text, getStat
             { label: "Members on file", value: formatCount(group.members.length) },
             { label: "Times traced", value: formatCount(group.traced.length) },
             { label: "Last traced", value: getWorldDateLabel(group.traced[0]?.note.addedAt, "—") },
-            ...(investigate ? [{ label: investigated(), value: formatCount(group.investigated) }] : [])
+            { label: "Under investigation", value: formatCount(group.investigated) }
           ]),
-          ...actionBar(investigate ? [["Edit", () => openGroupForm(group)], ...(can("watchtower.control") ? [["Remove", () => openRemove(group)]] : [])] : [])
+          ...actionBar(editable ? [["Edit", () => openGroupForm(group)], ...(can("watchtower.control") ? [["Remove", () => openRemove(group)]] : [])] : [])
         )
       ),
       compose("section", "panel",
@@ -210,8 +209,8 @@ export function createCyberintel({ rootEl, dialog, can, clearance, text, getStat
             historyBlock("FILE HISTORY", group.notes.filter((note) => note.tone === "log"))
           ),
           [
-            documentBlock({ label: "OVERVIEW", title: `${group.name} overview`, text: group.overview, empty: "No overview recorded.", stamp: revisionOf(group.notes), actions: [investigate && ["Edit overview", () => openOverview(group)]] }),
-            heading("INTEL LOG", ["Log intel", () => openIntel(group)]),
+            documentBlock({ label: "OVERVIEW", title: `${group.name} overview`, text: group.overview, empty: "No overview recorded.", stamp: revisionOf(group.notes), actions: [editable && ["Edit overview", () => openOverview(group)]] }),
+            heading("INTEL LOG", ["Log intel", () => openIntel(group)], can("watchtower.note")),
             timeline(group.notes.filter((note) => note.tone !== "log"), "No intel recorded.")
           ]
         )
@@ -231,13 +230,13 @@ export function createCyberintel({ rootEl, dialog, can, clearance, text, getStat
   }
 
   function render() {
-    const investigate = canInvestigate();
+    const editable = canEdit();
     const matches = textMatcher(searchEl.value);
     const shown = groups.filter((group) => (!viewEl.value || group.kind === viewEl.value) && matches(groupSearchFields(group, getCodes())));
     const totals = groupTotals(groups);
-    part(rootEl, "intro").textContent = text(investigate ? "watchtower.groups.manage" : "watchtower.groups");
-    addEl.hidden = !investigate;
-    countStrip([["Groups", groups.length], ["Members on file", totals.members], ["Locations", totals.locations], ...(investigate ? [[investigated(), totals.investigated]] : [])], part(rootEl, "stats"));
+    part(rootEl, "intro").textContent = text(editable ? "watchtower.groups.manage" : "watchtower.groups");
+    addEl.hidden = !editable;
+    countStrip([["Groups", groups.length], ["Members on file", totals.members], ["Locations", totals.locations], ["Under investigation", totals.investigated]], part(rootEl, "stats"));
     listEl.replaceChildren(...orEmpty(picker.draw(shown, railEntry), noneShown("groups", groups.length, notice)));
   }
 

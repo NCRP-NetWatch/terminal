@@ -1,7 +1,7 @@
 import { agreementCode, relationships, reviewDue } from "../../rules/agreements.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
 import { compareText, plural, textMatcher } from "../../rules/format.js";
-import { blockHeading, codedPick, compose, countStrip, element, marking, part, readout, recordHead } from "../../ui/dom.js";
+import { blockHeading, codedPick, compose, countStrip, marking, part, readout, recordHead } from "../../ui/dom.js";
 import { createPicker } from "../../ui/navigation.js";
 
 export function createRelationships({ rootEl, getData, getAccess, paperwork, agreements, openAgreement }) {

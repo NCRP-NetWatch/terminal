@@ -2,8 +2,10 @@ import { createSectionSwitcher } from "../../ui/navigation.js";
 import { fillDatalist, part, sectionsOf } from "../../ui/dom.js";
 import { isPending } from "../../ui/requests.js";
 import { rowsIf } from "../../db.js";
-import { DAEMON_CATEGORY, ITEM_VIEWS, categoriesOf, daemonRows, itemSearchFields, prepareItems, sectionOf, viewStats } from "../../rules/armory.js";
+import { CUSTODY, DAEMON_CATEGORY, ITEM_VIEWS, categoriesOf, daemonRows, itemSearchFields, prepareItems, sectionOf, viewStats } from "../../rules/armory.js";
 import { createCodex, loadCodex } from "../../rules/codex.js";
+import { createCodeBook } from "../../rules/watchtower.js";
+import { createEvidenceSection } from "./evidence-section.js";
 import { createGarageSection } from "./garage-section.js";
 import { createOrdersSection } from "./orders-section.js";
 import { createPartsSection } from "./parts-section.js";
@@ -14,20 +16,23 @@ const SECTIONS = [
   { id: "armory", icon: "armory", label: "ARMORY", capability: "armory.view" },
   { id: "garage", icon: "vehicle", label: "GARAGE", capability: "armory.view" },
   { id: "requests", icon: "requests", label: "REQUESTS", capability: ["armory.request", "armory.manage"] },
+  { id: "evidence", icon: "evidence", label: "EVIDENCE", capability: "armory.view" },
   { id: "workshop", icon: "workshop", label: "WORKSHOP", capability: "armory.view" },
   { id: "parts", icon: "parts", label: "PARTS", capability: "armory.view" }
 ];
-const EMPTY = { items: [], parts: [], orders: [], requests: [], purchases: [], ranks: [], control: false, assignees: [], daemons: [], codex: createCodex(), notice: "Loading the depot…" };
+const EMPTY = { items: [], parts: [], orders: [], requests: [], purchases: [], ranks: [], control: false, assignees: [], daemons: [], evidence: { rows: [], cases: [], agents: [], targets: [], codes: createCodeBook() }, codex: createCodex(), notice: "Loading the depot…" };
 
-export function createDepotNode({ viewEl, subNavEl, dialog, rpc, getAccess, can, clearance, text, open }) {
+export function createDepotNode({ viewEl, subNavEl, dialog, rpc, getAccess, can, clearance, text, open, ensure, peer }) {
   const sections = sectionsOf(viewEl);
   const data = { ...EMPTY };
   const suggestions = { items: part(viewEl, "item-suggestions"), parts: part(viewEl, "part-suggestions") };
+  const sourcesEl = part(viewEl, "evidence-sources");
   const canManage = () => can("armory.manage");
   let loadId = 0;
 
   function setData(next) {
     Object.assign(data, next);
+    fillDatalist(sourcesEl, data.evidence.targets);
     data.daemonById = new Map(daemonRows(data.items, data.daemons).filter((row) => row.item).map((row) => [row.key, row]));
     const codexNames = data.codex.entries(DAEMON_CATEGORY.codex).filter((entry) => entry.origin !== "FORGED");
     for (const [key, listEl] of Object.entries(suggestions)) fillDatalist(listEl, [...new Set([...data[key], ...(key === "items" ? codexNames : [])].map((row) => row.name))]);
@@ -36,7 +41,7 @@ export function createDepotNode({ viewEl, subNavEl, dialog, rpc, getAccess, can,
   async function load() {
     const id = ++loadId;
     const list = (name, allowed = true) => rowsIf(allowed, () => rpc(name));
-    const [items, parts, orders, requests, purchases, assignees, daemons, codex] = await Promise.all([
+    const [items, parts, orders, requests, purchases, assignees, daemons, codex, evidence] = await Promise.all([
       list("armory_items"),
       list("armory_parts"),
       list("armory_orders"),
@@ -44,10 +49,11 @@ export function createDepotNode({ viewEl, subNavEl, dialog, rpc, getAccess, can,
       list("armory_purchases", canManage() || can("budget.view")),
       list("armory_assignees", canManage()),
       list("armory_daemons"),
-      loadCodex(rpc, can("codex.view"))
+      loadCodex(rpc, can("codex.view")),
+      rpc("depot_evidence_records")
     ]);
     if (id !== loadId) return;
-    setData({ items: prepareItems(items, orders, requests), parts, orders, requests, purchases, ranks: getAccess().ncfoRanks, control: can("armory.control"), assignees, daemons, codex, notice: "" });
+    setData({ items: prepareItems(items, orders, requests), parts, orders, requests, purchases, ranks: getAccess().ncfoRanks, control: can("armory.control"), assignees, daemons, codex, evidence: { ...evidence, codes: createCodeBook(evidence.codes) }, notice: "" });
   }
 
   async function refresh() {
@@ -64,6 +70,11 @@ export function createDepotNode({ viewEl, subNavEl, dialog, rpc, getAccess, can,
     controllers[id].focusSelected();
   }
 
+  async function intel() {
+    await ensure("watchtower");
+    return peer("watchtower").intel;
+  }
+
   const contextFor = (id) => ({
     rootEl: sections[id],
     dialog,
@@ -77,7 +88,14 @@ export function createDepotNode({ viewEl, subNavEl, dialog, rpc, getAccess, can,
     getAccess,
     openItem: (item) => reveal(sectionOf(item.category), item),
     openOrder: (order) => reveal("workshop", order),
-    openRequest: (request) => reveal("requests", request)
+    openRequest: (request) => reveal("requests", request),
+    openCase: async (caseId) => (await intel()).openCase(caseId),
+    async openTarget(targetId) {
+      const files = await intel();
+      const target = files.findTargetById(targetId);
+      if (!target) throw new Error("This target is no longer available.");
+      files.openTarget(target);
+    }
   });
   const itemContext = (id, groups) => ({
     ...contextFor(id),
@@ -92,13 +110,14 @@ export function createDepotNode({ viewEl, subNavEl, dialog, rpc, getAccess, can,
     garage: createGarageSection(itemContext("garage", categoriesOf("garage"))),
     parts: createPartsSection(contextFor("parts")),
     requests: createRequestsSection(contextFor("requests")),
+    evidence: createEvidenceSection(contextFor("evidence")),
     workshop: createOrdersSection(contextFor("workshop"))
   };
   const switcher = createSectionSwitcher({
     sections,
     items: SECTIONS,
     can, clearance,
-    getCount: (id) => id === "requests" && canManage() ? data.requests.filter(isPending).length : 0,
+    getCount: (id) => !canManage() ? 0 : id === "requests" ? data.requests.filter(isPending).length : id === "evidence" ? data.evidence.rows.filter(({ status }) => status === CUSTODY.SUBMITTED).length : 0,
     onShow: (id) => controllers[id]?.render()
   });
 

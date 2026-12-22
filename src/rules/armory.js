@@ -89,6 +89,15 @@ export const ORDER_VIEWS = [
   ANY
 ];
 
+export const CUSTODY = Object.freeze(Object.fromEntries(["SUBMITTED", "HELD", "OUT", "RELEASED", "CLOSED"].map((status) => [status, status])));
+export const evidenceCode = ({ id }) => recordCode("EV", id);
+export const EVIDENCE_VIEWS = [
+  { value: "active", label: "In custody", match: (row) => row.status !== CUSTODY.CLOSED },
+  { value: "mine", label: "Held by you", match: (row, userId) => row.holder === userId },
+  { value: "closed", label: "Closed", match: (row) => row.status === CUSTODY.CLOSED },
+  ANY
+];
+
 export const REQUEST_VIEWS = [
   ANY,
   ...["PENDING", "APPROVED", "REJECTED", "WITHDRAWN"].map((status) => ({ value: status.toLowerCase(), label: titleCase(status), match: (request) => request.status === status }))

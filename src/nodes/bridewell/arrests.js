@@ -9,11 +9,11 @@ import { removalForm } from "../../ui/forms.js";
 import { fromWorldInputKeeping, getWorldDateLabel, getWorldDateTimeLabel, getWorldTimeLabel, toWorldInput } from "../../rules/dates.js";
 import { agentLabel, choices, codedTitle, noneShown, plural, textMatcher } from "../../rules/format.js";
 import { noteField, traceBody, traceText } from "../../rules/watchtower.js";
-import { ACTIVE, reportDue, sanctionReason } from "../../rules/bridewell.js";
+import { ACTIVE, sanctionReason } from "../../rules/bridewell.js";
 import { caseLinkButton, idOrNull, missionNote, placeOf } from "./field.js";
 
-const VIEWS = choices([["", "All arrests"], ["due", "Report due"], ["unreported", "No report"], ["reported", "Reported"]]);
-const VIEW_TEST = { "": () => true, due: (arrest) => reportDue(arrest), unreported: (arrest) => !arrest.report, reported: (arrest) => Boolean(arrest.report) };
+const VIEWS = choices([["", "All arrests"], ["unreported", "No report"], ["reported", "Reported"]]);
+const VIEW_TEST = { "": () => true, unreported: (arrest) => !arrest.report, reported: (arrest) => Boolean(arrest.report) };
 
 export function createArrestReports({ rootEl, dialog, can, text, write, wt, data, raw, codeOf, options, caseOptions, missionOptions, agentOptions, caseLink, openCase, goTo }) {
   const searchEl = part(rootEl, "search");
@@ -25,7 +25,7 @@ export function createArrestReports({ rootEl, dialog, can, text, write, wt, data
   const traceOf = (arrest) => arrest.target?.traceNotes.find((note) => note.addedAt === arrest.trace_at);
   const nameOf = (arrest) => arrest.target?.name ?? "Target not loaded";
   const prisonTime = (arrest) => arrest.minutes ? plural(arrest.minutes, "minute") : "—";
-  const markOf = (arrest) => arrest.report ? { label: "Report filed", tone: "case" } : { label: reportDue(arrest) ? "Report due" : "No report", tone: "warning" };
+  const markOf = (arrest) => arrest.report ? { label: "Report filed", tone: "case" } : { label: "Trace only", tone: "neutral" };
 
   function openReport(arrest) {
     const { report } = arrest;
@@ -84,7 +84,7 @@ export function createArrestReports({ rootEl, dialog, can, text, write, wt, data
           ], "readout readout-stack"),
           ...(report ? passage("SEIZED", report.seized || "Nothing recorded.") : [])
         ),
-        [report ? documentBlock({ label: "NARRATIVE", title: `${arrest.code} narrative`, text: report.narrative }) : compose("div", "callout", element("p", "", reportDue(arrest) ? "This arrest has no report yet. File one while the agents who made it can still remember it." : "This arrest was recorded without a report."), can("bridewell.view") && button("File report", () => openReport(arrest), "button-primary"))],
+        [report ? documentBlock({ label: "NARRATIVE", title: `${arrest.code} narrative`, text: report.narrative }) : compose("div", "callout", element("p", "", "The trace is the record of this arrest."), can("bridewell.view") && button("File report", () => openReport(arrest), "button-primary"))],
         [
           ...passage("TRACE", trace ? traceBody(trace) : "—"),
           ...(reason && reason !== traceText(trace ?? { text: "" }) ? passage("SANCTION", reason) : []),
@@ -95,14 +95,14 @@ export function createArrestReports({ rootEl, dialog, can, text, write, wt, data
     );
   }
 
-  const arrestEntry = (arrest) => codedPick({ title: nameOf(arrest), detail: `${getWorldTimeLabel(arrest.trace_at)} · ${prisonTime(arrest)}`, code: arrest.report ? arrest.code : reportDue(arrest) ? "DUE" : "—", tone: arrest.report ? "case" : reportDue(arrest) ? "warning" : "neutral" });
+  const arrestEntry = (arrest) => codedPick({ title: nameOf(arrest), detail: `${getWorldTimeLabel(arrest.trace_at)} · ${prisonTime(arrest)}`, code: arrest.report ? arrest.code : "—", tone: arrest.report ? "case" : "neutral" });
 
   function render() {
     part(rootEl, "intro").textContent = text("bridewell.arrests");
     const all = data().arrests;
     const matches = textMatcher(searchEl.value);
     const shown = all.filter((arrest) => VIEW_TEST[viewEl.value](arrest) && matches([arrest.code, nameOf(arrest), arrest.text, arrest.author, arrest.report?.narrative, arrest.report?.seized, arrest.report?.location, arrest.report?.district, ...(arrest.report?.officers ?? []).map(({ agent_name: name }) => name)]));
-    countStrip([["Arrests", all.length], ["Reported", all.filter((arrest) => arrest.report).length], ["Report due", all.filter((arrest) => reportDue(arrest)).length], ["Charged arrests", raw().charge_counts.ARREST ?? 0]], part(rootEl, "stats"));
+    countStrip([["Arrests", all.length], ["Reported", all.filter((arrest) => arrest.report).length], ["Charged arrests", raw().charge_counts.ARREST ?? 0]], part(rootEl, "stats"));
     picker.drawList(listEl, {
       groups: [...Map.groupBy(shown, (arrest) => getWorldDateLabel(arrest.trace_at))].map(([label, rows]) => ({ label, rows })),
       entry: arrestEntry,

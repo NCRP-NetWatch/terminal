@@ -288,7 +288,7 @@ const PLAIN = {
   table: (block) => [block.head, ...block.rows].map((row) => row.map(textOf).join(" | "))
 };
 
-export const DOCUMENT_LIMIT = 100000;
+const DOCUMENT_LIMIT = 100000;
 export const ENTRY_LIMIT = 10000;
 export const documentField = (name, label, options) => ({ name, label, type: "textarea", rich: true, document: true, maxLength: DOCUMENT_LIMIT, ...options });
 

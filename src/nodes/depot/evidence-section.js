@@ -1,0 +1,124 @@
+import { actionBar, blockHeading, codedPick, linkButton, part, readout, sheetHead, tagList } from "../../ui/dom.js";
+import { notesList } from "../../ui/dialog.js";
+import { removalForm } from "../../ui/forms.js";
+import { createPicker } from "../../ui/navigation.js";
+import { fromWorldInputKeeping, getWorldDateTimeLabel, toWorldInput } from "../../rules/dates.js";
+import { NONE, agentLabel, codedTitle, formatCount, groupByChoice, personOptions, toOptions } from "../../rules/format.js";
+import { entryField, noteField } from "../../rules/watchtower.js";
+import { CUSTODY, EVIDENCE_VIEWS, evidenceCode, withCount } from "../../rules/armory.js";
+import { createStockSection, wholeNumber } from "./stock-section.js";
+
+const SOURCES = "depotEvidenceSources";
+
+export function createEvidenceSection(context) {
+  const { rootEl, data, rpc, text, canManage, openCase, openTarget } = context;
+  const listEl = part(rootEl, "list");
+  const detailEl = part(rootEl, "detail");
+  const codes = () => data.evidence.codes;
+  const picker = createPicker({ keyOf: (row) => row.id, onPick: renderRecord });
+  const caseOf = (row) => data.evidence.cases.find((entry) => entry.id === row.case_id);
+  const custodian = (row) => row.status === CUSTODY.CLOSED ? "—" : row.holder ? agentLabel(row.holder_name) : "DEPOT";
+  const titleOf = (row) => withCount(row.title, row.quantity);
+
+  const section = createStockSection({
+    ...context,
+    noun: "evidence",
+    views: EVIDENCE_VIEWS,
+    search: "Search item, runner, agent, or case…",
+    searchFields: (row) => [evidenceCode(row), row.title, row.source, row.holder_name, row.filer_name, caseOf(row)?.code, codes().label("evidence_kind", row.kind), ...row.notes.map((note) => note.text)],
+    getRows: () => data.evidence.rows,
+    stats: (rows) => codes().all("evidence_status").map(({ value, label }) => [label, rows.filter((row) => row.status === value).length]),
+    draw: (shown, emptyText) => picker.drawList(listEl, { groups: groupByChoice(codes().all("evidence_status"), shown), entry: recordEntry, emptyText }),
+    canAdd: () => data.evidence.agents.some(({ user_id: id }) => id === context.getAccess().userId),
+    onAdd: () => openSave()
+  });
+
+  const recordEntry = (row) => codedPick({ title: titleOf(row), detail: [codes().of("evidence_kind", row.kind).label, custodian(row)].join(" · "), code: evidenceCode(row), tone: codes().of("evidence_status", row.status).tone });
+  const openChange = (row, change) => section.openChange(titleOf(row), { code: evidenceCode(row), reasonLabel: null, ...change });
+
+  function openSave(row) {
+    const open = data.evidence.cases.filter((entry) => entry.status !== "CLOSED" || entry.id === row?.case_id);
+    section.openChange(row ? titleOf(row) : "Submit evidence", {
+      code: row && evidenceCode(row),
+      submitLabel: row ? "Save evidence" : "Submit evidence",
+      note: row ? "" : text("depot.evidence.submit"),
+      reasonLabel: null,
+      fields: [
+        { name: "kind", label: "Type", type: "select", required: true, value: row?.kind ?? "", options: [{ value: "", label: "Choose type" }, ...codes().list("evidence_kind", row?.kind)] },
+        { name: "quantity", label: "Quantity", type: "number", min: 1, max: 9999, step: 1, required: true, value: String(row?.quantity ?? 1) },
+        { name: "title", label: "Item", maxLength: 160, required: true, wide: true, value: row?.title ?? "" },
+        { name: "source", label: "Taken from", maxLength: 160, list: SOURCES, value: row?.source ?? "" },
+        { name: "seized", label: "Taken at (Pacific)", type: "datetime-local", required: true, value: toWorldInput(row?.seized_at ?? new Date().toISOString()) },
+        { name: "case", label: "Case", type: "select", wide: true, value: row?.case_id ? String(row.case_id) : "", options: [row?.linked && !row.case_id ? { value: "", label: "Linked to a case you cannot open" } : NONE, ...toOptions(open, codedTitle)] },
+        row ? noteField("Reason for the change", { name: "note" }) : entryField("Where and how it was taken", { name: "note", required: true, maxLength: 2000 })
+      ],
+      run: async (values) => {
+        const id = await rpc("depot_evidence_save", {
+          p_id: row?.id ?? null, p_kind: values.kind, p_title: values.title, p_quantity: wholeNumber(values.quantity), p_source: values.source, p_case: values.case ? Number(values.case) : null,
+          p_seized: fromWorldInputKeeping(values.seized, row?.seized_at), p_note: values.note, p_seen: row?.updated_at ?? null
+        });
+        picker.select(id);
+        return id;
+      },
+      done: ({ title }, id) => `${evidenceCode({ id })} · ${title} ${row ? "saved" : canManage() ? "recorded in DEPOT" : "submitted. Hand it to DEPOT when you can"}.`
+    });
+  }
+
+  const openMove = (row, status, { fields = [], ...change }) => openChange(row, {
+    ...change,
+    fields,
+    run: ({ text: entry, holder, outcome }) => rpc("depot_evidence_move", { p_id: row.id, p_status: status, p_text: entry, p_holder: holder ?? null, p_outcome: outcome ?? null, p_seen: row.updated_at })
+  });
+  const openReceive = (row) => openMove(row, CUSTODY.HELD, { submitLabel: "Receive item", note: `From ${custodian(row)} to DEPOT.`, fields: [entryField("Condition or remarks")], done: () => `${evidenceCode(row)} received.` });
+  const openCheckout = (row) => openMove(row, CUSTODY.OUT, {
+    submitLabel: "Check out item",
+    fields: [{ name: "holder", label: "Give to", type: "select", required: true, options: [{ value: "", label: "Choose agent" }, ...personOptions(data.evidence.agents)] }, entryField("Purpose", { required: true })],
+    done: ({ holder }) => `${evidenceCode(row)} checked out to ${data.evidence.agents.find((person) => person.user_id === holder)?.agent_name}.`
+  });
+  const openRelease = (row) => openMove(row, CUSTODY.RELEASED, { submitLabel: "Release from evidence", note: text("depot.evidence.release"), fields: [entryField("Reason", { required: true })], done: () => `${evidenceCode(row)} released from evidence.` });
+  const openClose = (row) => openMove(row, CUSTODY.CLOSED, {
+    submitLabel: "Close record",
+    note: text("depot.evidence.close"),
+    fields: [{ name: "outcome", label: "What became of it", type: "select", options: codes().list("evidence_outcome") }, entryField("Who dealt with it and how", { required: true })],
+    done: () => `${evidenceCode(row)} closed.`
+  });
+  const openRemove = (row) => openChange(row, { ...removalForm("record", "Evidence", () => rpc("depot_evidence_remove", { p_id: row.id, p_seen: row.updated_at })), done: () => `${evidenceCode(row)} removed.` });
+
+  const stepsFor = (row) => [
+    ...(canManage() && [CUSTODY.SUBMITTED, CUSTODY.OUT].includes(row.status) ? [["Receive", openReceive]] : []),
+    ...(canManage() && row.status === CUSTODY.HELD ? [["Check out", openCheckout]] : []),
+    ...(row.can_release ? [["Release", openRelease]] : []),
+    ...(canManage() && row.status === CUSTODY.RELEASED ? [["Close", openClose]] : []),
+    ...(row.can_edit ? [["Edit", openSave]] : []),
+    ...(data.control ? [["Remove", openRemove]] : [])
+  ];
+
+  function renderRecord(row) {
+    detailEl.hidden = !row;
+    if (!row) return;
+    const item = caseOf(row);
+    const status = codes().of("evidence_status", row.status);
+    detailEl.replaceChildren(
+      sheetHead(`${evidenceCode(row)} // ${codes().of("evidence_kind", row.kind).label.toUpperCase()}`, titleOf(row), tagList([status, ...(row.outcome ? [codes().of("evidence_outcome", row.outcome)] : [])].map(({ label, tone }) => ({ label, tone })))),
+      ...actionBar(stepsFor(row).map(([label, act]) => [label, () => act(row)])),
+      readout([
+        { term: "Held by", description: custodian(row) },
+        { term: "Quantity", description: formatCount(row.quantity) },
+        { term: "Taken from", description: row.target_id ? linkButton(row.source, `Open target file for ${row.source}`, () => openTarget(row.target_id).catch((error) => section.setStatus(error.message))) : row.source ?? "—" },
+        { term: "Taken at", description: getWorldDateTimeLabel(row.seized_at) },
+        { term: "Case", description: item ? linkButton(codedTitle(item), `Open ${item.code}`, () => openCase(item.id).catch((error) => section.setStatus(error.message))) : row.linked ? "On a case you cannot open" : "—" },
+        { term: "Submitted by", description: agentLabel(row.filer_name) }
+      ]),
+      blockHeading("CHAIN OF CUSTODY"),
+      notesList(row.notes.map((note) => ({ ...note, title: codes().of("evidence_log", note.kind).label, tone: codes().of("evidence_log", note.kind).tone })).reverse(), "No transfers recorded.")
+    );
+  }
+
+  return {
+    ...section,
+    reveal(row) {
+      section.showAll();
+      picker.select(row.id);
+    }
+  };
+}

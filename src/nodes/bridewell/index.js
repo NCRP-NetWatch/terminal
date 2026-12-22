@@ -3,7 +3,7 @@ import { sectionsOf } from "../../ui/dom.js";
 import { writer } from "../../db.js";
 import { NONE, codedTitle, personOptions, plural, toOptions } from "../../rules/format.js";
 import { ARREST } from "../../rules/watchtower.js";
-import { ACTIVE, arrestCode, arrestKey, missionCode, reportDue, wantedCode } from "../../rules/bridewell.js";
+import { ACTIVE, arrestCode, arrestKey, missionCode, wantedCode } from "../../rules/bridewell.js";
 import { createMostWanted } from "./wanted.js";
 import { createArrestReports } from "./arrests.js";
 import { createMissions } from "./missions.js";
@@ -34,7 +34,7 @@ export function createBridewellNode({ viewEl, subNavEl, dialog, rpc, can, cleara
   function prepare() {
     const target = (id) => wt().findTargetById(id);
     const missions = raw.missions.map((row) => ({ ...row, code: missionCode(row.id), statusOf: codeOf("mission_status", row.status), targets: row.target_ids.map(target).filter(Boolean), groups: row.group_ids.map((id) => wt().groupById(id)).filter(Boolean) }));
-    const arrests = raw.arrests.map((row) => ({ ...row, reports_since: raw.reports_since, key: arrestKey(row), code: row.report ? arrestCode(row.report.id) : "UNREPORTED", target: target(row.target_id), mission: row.report?.mission_id ? missions.find((mission) => mission.id === row.report.mission_id) : null }));
+    const arrests = raw.arrests.map((row) => ({ ...row, key: arrestKey(row), code: row.report ? arrestCode(row.report.id) : "No report", target: target(row.target_id), mission: row.report?.mission_id ? missions.find((mission) => mission.id === row.report.mission_id) : null }));
     const wanted = raw.wanted.map((row) => ({ ...row, code: wantedCode(row.id), target: target(row.target_id), priorityOf: codeOf("wanted_priority", row.priority), statusOf: row.status === ACTIVE ? { label: "Active", tone: "danger" } : codeOf("wanted_close", row.status), arrests: arrests.filter((arrest) => arrest.target_id === row.target_id) }));
     for (const mission of missions) mission.arrests = arrests.filter((arrest) => arrest.mission === mission);
     data = { wanted, arrests, missions };
@@ -71,12 +71,11 @@ export function createBridewellNode({ viewEl, subNavEl, dialog, rpc, can, cleara
     missions: createMissions({ ...context, rootEl: sections.missions }),
     charges: createCharges({ ...context, rootEl: sections.charges })
   };
-  const dueReports = () => data.arrests.filter((arrest) => reportDue(arrest));
   const switcher = createSectionSwitcher({
     sections,
     items: SECTIONS,
     can, clearance,
-    getCount: (id) => id === "arrests" ? dueReports().length : 0,
+    getCount: (id) => id === "missions" ? data.missions.filter((mission) => mission.review).length : 0,
     onShow: (id) => id === "traces" ? recorder?.ensureRows() : subs[id]?.render()
   });
 
@@ -100,7 +99,7 @@ export function createBridewellNode({ viewEl, subNavEl, dialog, rpc, can, cleara
 
   const followUp = (results) => {
     const arrests = results.filter((result) => result.sanction === ARREST).length;
-    return arrests && can("bridewell.view") ? [`${plural(arrests, "arrest")} recorded. File the report under ARREST REPORTS so agents who were not there can follow it.`] : [];
+    return arrests && can("bridewell.view") ? [`${plural(arrests, "arrest")} recorded. File an arrest report as well if lethal force was used, someone was hurt or a case depends on it.`] : [];
   };
 
   return {

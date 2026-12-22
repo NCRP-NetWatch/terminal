@@ -236,6 +236,7 @@
       <h1 class="node-title"></h1>
       <datalist id="depotItemSuggestions" data-part="item-suggestions"></datalist>
       <datalist id="depotPartSuggestions" data-part="part-suggestions"></datalist>
+      <datalist id="depotEvidenceSources" data-part="evidence-sources"></datalist>
       <section data-section="armory" hidden aria-labelledby="armoryTitle">
         <div class="section-head">
           <div class="section-head-title">
@@ -323,6 +324,27 @@
             <thead><tr><th scope="col">Item</th><th scope="col">Request</th><th scope="col">Requester</th><th scope="col">Reason / Review</th><th scope="col">Submitted</th><th scope="col">Status / Action</th></tr></thead>
             <tbody data-part="list"></tbody>
           </table>
+        </div>
+      </section>
+      <section data-section="evidence" hidden aria-labelledby="evidenceTitle">
+        <div class="section-head">
+          <div class="section-head-title">
+            <h2 id="evidenceTitle" class="node-title">EVIDENCE</h2>
+          </div>
+          <p class="intro" data-part="intro"></p>
+          <dl class="stat-strip" data-part="stats" aria-live="polite"></dl>
+        </div>
+        <div class="filter-bar">
+          <input id="evidenceSearch" class="field-search" data-part="search" type="search" autocomplete="off" />
+          <label>Show <select id="evidenceViewFilter" class="field-compact" data-part="view" autocomplete="off"></select></label>
+          <button class="button-primary" type="button" data-part="add" hidden>Submit evidence</button>
+        </div>
+        <div class="stat-row">
+          <p class="status-line" data-part="status" role="status"></p>
+        </div>
+        <div class="journal">
+          <div class="rail" data-rail="evidence-list" data-label="evidence list"><div class="journal-list" data-part="list"></div></div>
+          <div class="dock"><article class="panel" data-part="detail"></article></div>
         </div>
       </section>
       <section data-section="workshop" hidden aria-labelledby="workshopTitle">

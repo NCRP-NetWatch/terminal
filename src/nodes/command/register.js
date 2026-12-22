@@ -12,7 +12,7 @@ import { createCodeBook, entryField } from "../../rules/watchtower.js";
 import { fromWorldInputKeeping, getRelativeLabel, getWorldDateLabel, getWorldDateTimeLabel, toWorldInput } from "../../rules/dates.js";
 import { NONE, agentLabel, noneShown, personOptions, recordCode, textMatcher, toOptions } from "../../rules/format.js";
 
-const EMPTY = { codes: [], entries: [], agents: [], cases: [], filing_kinds: [] };
+const EMPTY = { codes: [], entries: [], agents: [], cases: [], filing_kinds: [], fixed_classifications: {} };
 const UNCLASSIFIED = "unclassified:";
 const VIEWS = [
   { value: "", label: "In effect", match: (entry) => entry.in_effect },
@@ -22,7 +22,7 @@ const VIEWS = [
 const RELEASE = "RELEASE";
 const entryCode = (entry) => recordCode("REG", entry.id);
 const when = (value) => getWorldDateTimeLabel(value, "—");
-const needsEnd = (kind) => kind === "ACTING" || kind === RELEASE;
+const needsEnd = (kind) => ["ACTING", "DELEGATION", RELEASE].includes(kind);
 
 function standing(entry) {
   if (entry.ended_at) return { label: "Ended", tone: "neutral", note: `Ended ${when(entry.ended_at)}${entry.ended_name ? ` by ${entry.ended_name}` : ""}` };
@@ -116,7 +116,7 @@ export function createRegister({ rootEl, dialog, rpc, can, text, getAccess, open
       for (const option of office.options) option.disabled = Boolean(option.value && option.value !== historicalOffice && !eligible.some((post) => post.key === option.value));
       if (office.selectedOptions[0]?.disabled) office.value = "";
       if (eligible.length === 1 && office.value !== historicalOffice) office.value = eligible[0].key;
-      const fixed = data.fixed_classifications?.[kind];
+      const fixed = Object.hasOwn(data.fixed_classifications, kind) ? data.fixed_classifications[kind] ?? UNCLASSIFIED : undefined;
       if (!classification.disabled) previousClass = classification.value;
       classification.value = fixed ?? previousClass;
       classification.disabled = Boolean(fixed);

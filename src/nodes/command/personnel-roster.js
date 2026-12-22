@@ -37,6 +37,7 @@ export function createPersonnelRoster({ paperwork, register, openEntry, rootEl, 
   const editableFlags = (person) => getAccess().assignableFlags.filter((flag) =>
     getAccess().ncfoRanks.includes(person.rank) || person.additional_flags.includes(flag));
   const assignableFlags = (person) => person.additional_flags.filter((flag) => editableFlags(person).includes(flag));
+  const placements = (person, options, current) => options.filter(({ value }) => !value || value === current || person.nodes.includes(value));
   const renderFlags = (flags) => cell(flags.length ? flagTags(flags) : EMPTY_FLAG);
   const holdingsNote = (person, data, suffix = "") => {
     const holdings = [[data?.armory_items, "issued item"], [data?.work_orders, "open work order"], [data?.armory_requests, "pending depot request"], [data?.pending_requests, "pending budget request"]].filter(([count]) => count > 0).map(([count, label]) => plural(count, label));
@@ -89,8 +90,8 @@ export function createPersonnelRoster({ paperwork, register, openEntry, rootEl, 
     if (!data || access !== getAccess() || !rootEl.checkVisibility()) return;
     const fields = [
       ...(person.can_rename ? [{ name: "agent_name", label: "Agent name", maxLength: 40, value: person.agent_name ?? "", required: true }] : []),
-      ...(person.can_set_node ? [{ name: "home_node", label: "Home NODE", type: "select", value: person.home_node ?? "", options: nodeAssignmentOptions }] : []),
-      ...(person.can_set_subnode ? [{ name: "subnode_assignment", label: "SUBNODE assignment", type: "select", value: person.subnode_assignment ?? "", options: subnodeAssignmentOptions }] : []),
+      ...(person.can_set_node ? [{ name: "home_node", label: "Home NODE", type: "select", value: person.home_node ?? "", options: placements(person, nodeAssignmentOptions, person.home_node) }] : []),
+      ...(person.can_set_subnode ? [{ name: "subnode_assignment", label: "SUBNODE assignment", type: "select", value: person.subnode_assignment ?? "", options: placements(person, subnodeAssignmentOptions, person.subnode_assignment) }] : []),
       ...(person.can_set_flags && editableFlags(person).length ? [{ name: "flags", label: "Additional permissions retained across assignments", type: "checkboxes", value: assignableFlags(person), options: asOptions(editableFlags(person)) }] : []),
       ...(person.can_set_post ? [{ name: "post", label: "Leadership post", type: "select", value: person.post ?? "", options: [{ value: "", label: "None" }, ...access.leadershipPosts.filter((post) => post.assignable || post.key === person.post).map((post) => ({ value: post.key, label: postLabel(post) }))] }] : [])
     ];
@@ -196,10 +197,19 @@ export function createPersonnelRoster({ paperwork, register, openEntry, rootEl, 
     const sameRank = newRank === (person.rank ?? "");
     if (sameRank && newTitle === (person.title ?? "")) return setStatus("No rank change to save.");
 
-    const saved = await attempt([saveButton, ...selects], setStatus, `Saving rank for ${displayName(person)}…`, "Could not update the rank.", () => write("set_rank", { p_target_user_id: person.user_id, p_rank: newRank || null, ...(titles && { p_title: newTitle || null }) }));
-    if (!saved) return;
-    const reminder = holdingsNote(person, saved.result, newRank && person.active ? " the new rank does not allow" : "");
-    setStatus(`${sameRank ? "Title updated" : `Rank ${newRank ? "updated" : "cleared"}`}.${reminder}${await reloadNote()}`);
+    const send = (values) => write("set_rank", { p_target_user_id: person.user_id, p_rank: newRank || null, ...values });
+    const report = async (result) => setStatus(`${sameRank ? "Title updated" : `Rank ${newRank ? "updated" : "cleared"}`}.${holdingsNote(person, result, newRank && person.active ? " the new rank does not allow" : "")}${await reloadNote()}`);
+    if (!titles) return dialog.open({ kicker, title: displayName(person), blocks: [{
+      type: "form", heading: `${person.rank || "Unassigned"} → ${newRank || "Unassigned"}`, note: getAccess().text("command.personnel.rank"), submitLabel: "Save rank",
+      fields: [{ name: "reason", label: "Reason", maxLength: 1000, required: true, wide: true }],
+      async onSubmit({ reason }) {
+        const result = await send({ p_reason: reason });
+        dialog.close();
+        await report(result);
+      }
+    }] });
+    const saved = await attempt([saveButton, ...selects], setStatus, `Saving rank for ${displayName(person)}…`, "Could not update the rank.", () => send({ p_title: newTitle || null }));
+    if (saved) await report(saved.result);
   }
 
   return {

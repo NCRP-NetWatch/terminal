@@ -92,6 +92,7 @@ export function createWatchtowerNode({ paperwork, viewEl, subNavEl, subnodeNavEl
     p_affiliation: values.affiliation,
     p_status: values.status,
     p_role: values.role,
+    ...(values.reason && { p_reason: values.reason }),
     ...(statuses.get(values.status)?.requires_agreement && { p_agreement: values.agreement ? Number(values.agreement) : null }),
     ...(values.traces === undefined || Number(values.traces) === row.traces ? {} : { p_traces: Number(values.traces) })
   });
@@ -114,7 +115,7 @@ export function createWatchtowerNode({ paperwork, viewEl, subNavEl, subnodeNavEl
     clearance,
     extraBlocks: (row) => [
       ...extraBlocks("target")(row),
-      ...(row.traceNotes.length && can("watchtower.investigate") ? [{ type: "content", content: paperwork.contextBar("trace", row.id, row.name, { traces: traceOptions(row) }) }] : [])
+      ...(row.traceNotes.length && can("watchtower.note") ? [{ type: "content", content: paperwork.contextBar("trace", row.id, row.name, { traces: traceOptions(row) }) }] : [])
     ],
     agreements,
     findGroup: (affiliation) => intel.groupFor(affiliation),
@@ -130,7 +131,6 @@ export function createWatchtowerNode({ paperwork, viewEl, subNavEl, subnodeNavEl
     rootEl: sections.groups,
     dialog,
     can,
-    clearance,
     text,
     getStatuses,
     getCodes,

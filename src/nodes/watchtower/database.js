@@ -1,5 +1,5 @@
 import { underInvestigation } from "../../rules/cases.js";
-import { tag, cell, compose, element, fillDatalist, fillRows, linkButton, part, portion, statusCell, toned } from "../../ui/dom.js";
+import { tag, cell, compose, element, fillDatalist, fillRows, linkButton, part, statusCell, toned } from "../../ui/dom.js";
 import { compareText, foldText, formatCount, sortByControl, textMatcher } from "../../rules/format.js";
 import { excerpt } from "../../rules/markdown.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
@@ -103,11 +103,9 @@ export function createWatchtowerDatabase({
   const countOf = (filter) => records.filter(FILTERS[filter]).length;
 
   function renderChips() {
-    const investigate = can("watchtower.investigate");
     const statuses = getStatuses().list
       .map((status) => [status, records.filter((row) => row.status === status.code).length])
       .filter(([status, count]) => count || !status.retired);
-    if (shown === CASE_FILTER && !investigate) shown = "";
     if (!Object.hasOwn(FILTERS, shown) && !statuses.some(([status]) => status.code === shown)) shown = "";
     const focused = totalsEl.contains(document.activeElement) ? document.activeElement.dataset.value : null;
     totalsEl.replaceChildren(
@@ -115,7 +113,7 @@ export function createWatchtowerDatabase({
       chip(RECENT_FILTER, `Traced in ${RECENT_DAYS} days`, countOf(RECENT_FILTER), "case", "Targets with a trace in the last week."),
       chip(WANTED_FILTER, "Most Wanted", countOf(WANTED_FILTER), "danger", "Targets on NODE-04-BRIDEWELL's Most Wanted list."),
       ...statuses.map(([status, count]) => chip(status.code, status.code, count, status.tone, status.description)),
-      ...(investigate ? [chip(CASE_FILTER, portion("Under investigation", clearance("watchtower.investigate")), countOf(CASE_FILTER), "case")] : [])
+      chip(CASE_FILTER, "Under investigation", countOf(CASE_FILTER), "case", "Targets named in an open case you can read.")
     );
     if (focused !== null) [...totalsEl.children].find((node) => node.dataset.value === focused)?.focus();
   }

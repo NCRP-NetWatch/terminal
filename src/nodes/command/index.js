@@ -27,7 +27,7 @@ const SECTIONS = [
 ];
 const BUDGET_READERS = SECTIONS.find((section) => section.id === "budget").capability;
 
-export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, dialog, activeNodeNames, table, readRows, rpc, getAccess, can, sees, clearance, text, peer, ensure, open, lists, documents, paperwork, images, pendingIn, personnel: files }) {
+export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, dialog, activeNodeNames, table, readRows, rpc, getAccess, can, sees, clearance, text, peer, ensure, open, openCase, openTarget, openGroup, lists, documents, paperwork, images, pendingIn, personnel: files }) {
   const sections = sectionsOf(viewEl);
   const budgetEl = sections.budget;
   const fundsEl = part(budgetEl, "funds");
@@ -43,20 +43,14 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
   const canPostBudget = () => can("budget.manage");
   const getFunds = () => can("budget.view") ? budgetSummary.rows.filter((row) => row.status !== "NO INITIAL DEPOSIT") : fundDirectory;
   const getAgentName = (userId) => agentNames.get(userId) || (userId === getAccess().userId ? getAccess().agentName : undefined);
-  const affairs = createAffairs({ documents, paperwork, getAccess, sections: sectionsOf(sections.callbox), openAgreement: (id) => callbox.revealAgreement(id), dialog, rpc, can, text, peer, ensure, open, openLetter: (id) => callbox.openLetter(id), composeLetter: (id) => callbox.composeLetter(id) });
+  const affairs = createAffairs({ documents, paperwork, getAccess, sections: sectionsOf(sections.callbox), openAgreement: (id) => callbox.revealAgreement(id), dialog, rpc, can, text, peer, openGroup, openTarget, open, openLetter: (id) => callbox.openLetter(id), composeLetter: (id) => callbox.composeLetter(id) });
   const letters = createCorrespondence({ rootEl: sectionsOf(sections.collator).correspondence, dialog, feed: documents, rpc, getAccess, can, affairs,
     back: (id) => { open("callbox", callbox.returnPage()); if (callbox.returnPage() === "agreements") affairs.reveal(id); },
     backLabel: () => callbox.returnPage() === "relationships" ? "Return to relationship" : "Return to agreement"
   });
-  const callbox = createCallbox({ affairs, letters, pendingIn, paperwork, rootEl: sections.callbox, navEl: subnodeNavEl, dialog, images, rpc, getAccess, can, sees, clearance, text });
+  const callbox = createCallbox({ affairs, letters, pendingIn, paperwork, rootEl: sections.callbox, navEl: subnodeNavEl, dialog, images, rpc, getAccess, can, sees, clearance, text, personnel: files });
   const classifications = createClassifications({ rootEl: sections.classifications, rpc, can, lists });
-  const datafort = createDatafort({ rootEl: sections.datafort, rpc, can, sees, peer, ensure, dialog, text, personnel: files });
-  const openCase = async (id) => {
-    await ensure("watchtower");
-    const intel = peer("watchtower").intel;
-    if (!intel.cases().some((row) => row.id === id)) throw new Error("This case is no longer available.");
-    intel.openCase(id);
-  };
+  const datafort = createDatafort({ rootEl: sections.datafort, rpc, can, sees, peer, ensure, openCase, openTarget, dialog, text, personnel: files });
   const personnel = (id) => files.canOpen(id) && {
     label: "Open personnel file",
     open: () => files.open(id)
@@ -170,7 +164,7 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
     say(fresh ? successText : RELOAD_FAILED);
   }
 
-  const roster = createPersonnelRoster({ submissions, files, register, rootEl: sections.personnel, dialog, rpc, getAccess });
+  const roster = createPersonnelRoster({ submissions, personnel: files, entriesOf: (person) => register.forMember(person.user_id), rootEl: sections.personnel, rpc, getAccess });
   paperwork.listen(roster.refresh);
   const budgetView = createBudgetView({
     rootEl: budgetEl,
@@ -182,7 +176,7 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
   });
   const purchaseRequests = createPurchaseRequests({
     bodyEl: part(budgetEl, "purchase-requests"),
-    messageEl: part(budgetEl, "purchase-message"),
+    messageEl: part(budgetEl, "request-message"),
     table,
     rpc,
     getAgentName,
@@ -258,13 +252,7 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
         destination: route("Choose trace", "watchtower", "database", "watchtower.view"),
         source: (row) => sees("watchtower.note") && {
           label: "Open target file",
-          async open() {
-            await ensure("watchtower");
-            const intel = peer("watchtower").intel;
-            const target = intel.findTargetById(row.target_id);
-            if (!target) throw new Error("This target is no longer available.");
-            intel.openTarget(target);
-          }
+          open: () => openTarget(row.target_id)
         }
       });
     },
@@ -272,11 +260,9 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
       await ensure("command", "register");
       openEntry(register.find(id));
     },
-    async manage(id) {
-      await ensure("command", "personnel");
-      open("command", "personnel");
-      return roster.manage(id);
-    },
+    loadRegister: () => ensure("command", "register"),
+    registerEntries: register.forMember,
+    appointment: register.appointment,
     pending: switcher.pending,
     subnodes: { callbox: { pending: callbox.pending }, collator: { pending: collator.pending } },
     show: (id, section) => switcher.show(subNavEl, id, section),

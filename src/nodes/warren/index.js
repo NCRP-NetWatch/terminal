@@ -1,6 +1,8 @@
 import { createSectionSwitcher } from "../../ui/navigation.js";
 import { classify, compose, element } from "../../ui/dom.js";
+import { createChecklist } from "../../ui/checklist.js";
 import { writer } from "../../db.js";
+import { personOptions } from "../../rules/format.js";
 import { CHARTER, MESSAGE, NOTICE, createVisitLog, prepareProgram } from "../../rules/warren.js";
 import { createCharter } from "./charter.js";
 import { createDiscussion } from "./messages.js";
@@ -43,7 +45,7 @@ function recordSectionEl(id) {
     compose("div", "journal", list, named("article", "detail", "panel stack record", { hidden: true })));
 }
 
-export function createWarren({ rootEl, navEl, dialog, rpc, getAccess, can, text, images, history, open, openTarget, openGroup, openCase }) {
+export function createWarren({ rootEl, navEl, dialog, files, personnel, recordOf, rpc, getAccess, can, text, images, history, open, openTarget, openGroup, openCase }) {
   const sections = {
     overview: sectionEl("overview", null, statusRow(), named("div", "body", "stack program-page")),
     ...Object.fromEntries(RECORD_SECTIONS.map(([id]) => [id, recordSectionEl(id)])),
@@ -58,13 +60,14 @@ export function createWarren({ rootEl, navEl, dialog, rpc, getAccess, can, text,
   const program = () => data;
   const write = writer(rpc, load);
 
-  const saveTask = (task, done, say) => write("warren_task", { p_id: task.id, p_done: done }).then((notice) => notice && say(notice), (error) => {
-    say(`Could not save the assignment. ${error.message || "Try again."}`);
-    throw error;
+  const assignments = createChecklist({
+    dialog, kicker, noun: "assignment", label: "Assignment", maxLength: 300, people: () => personOptions(data.people),
+    save: ({ id = null, text: body, assignee, due, done, remove }, record) => write("warren_task", { p_id: id, ...(remove ? { p_remove: true } : done !== undefined ? { p_done: done } : { p_record: record?.id ?? null, p_text: body, p_assignee: assignee, p_due: due }) })
   });
 
-  function reveal(id, { kind = data.byId.get(id)?.kind, from } = {}) {
+  function reveal(id, { kind = data.byId.get(id)?.kind, from = files.bookmark() } = {}) {
     if (!records[kind]) return;
+    files.close();
     dialog.close();
     records[kind].reveal(id, from);
     open("warren", kind);
@@ -98,12 +101,12 @@ export function createWarren({ rootEl, navEl, dialog, rpc, getAccess, can, text,
 
   const discussion = createDiscussion({ can, write, noteOf });
   const forms = createForms({ dialog, kicker, rpc, can, text, images, program, write, reveal });
-  const shared = { dialog, kicker, rpc, can, text, history, getAccess, program, write, forms, discussion, noteOf, saveTask, reveal, visits };
+  const shared = { dialog, kicker, rpc, can, text, history, getAccess, program, write, forms, discussion, noteOf, assignments, reveal, visits };
   const charter = createCharter({ rootEl: sections[CHARTER], rpc, getAccess, program, forms, open, markOf });
-  const records = { [CHARTER]: charter, ...Object.fromEntries(RECORD_SECTIONS.map(([kind]) => [kind, createRecordSection({ ...shared, rootEl: sections[kind], kind, openLink: (link, from) => OPENERS[link.kind](link, from) })])) };
+  const records = { [CHARTER]: charter, ...Object.fromEntries(RECORD_SECTIONS.map(([kind]) => [kind, createRecordSection({ ...shared, rootEl: sections[kind], kind, openLink: async (link, from) => OPENERS[link.kind](link, from) })])) };
   const overview = createOverview({ ...shared, rootEl: sections.overview });
-  const personnel = createPersonnelSection({ ...shared, rootEl: sections.personnel });
-  const pages = { overview, ...records, personnel };
+  const roster = createPersonnelSection({ ...shared, rootEl: sections.personnel, files, images, personnel, recordOf, markOf });
+  const pages = { overview, ...records, personnel: roster };
 
   const waiting = () => data.tasks.filter((task) => task.assignee === getAccess().userId).length + (can("warren.manage") ? data.records.filter((record) => record.attention).length : 0);
   const switcher = createSectionSwitcher({
@@ -137,6 +140,7 @@ export function createWarren({ rootEl, navEl, dialog, rpc, getAccess, can, text,
       data = prepareProgram();
       visits.reset();
       discussion.reset();
+      assignments.reset();
       for (const page of Object.values(pages)) page.reset();
       switcher.reset();
     },

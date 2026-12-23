@@ -88,7 +88,7 @@ export function createAgreements({ paperwork, getAccess, rootEl, dialog, can, te
           { term: "Review by", description: row.review_on ? compose("span", "", dateLabel(row.review_on), element("small", "", due ? "Review due" : getRelativeLabel(row.review_on))) : "—", tone: due ? "warning" : undefined },
           { term: "NetWatch lead", description: row.lead_name ?? "Unassigned" },
           { term: "Their point of contact", description: row.contact || "—" },
-          { term: "Group on file", description: group ? linkButton(group.name, `Open intelligence file for ${group.name}`, () => void openGroup(group).catch((error) => say(error.message))) : "—" },
+          { term: "Group on file", description: group ? linkButton(group.name, `Open intelligence file for ${group.name}`, () => void openGroup(group.id).catch((error) => say(error.message))) : "—" },
           { term: "Filed by", description: agentLabel(row.filer_name) }
         ],
         more: [
@@ -97,7 +97,7 @@ export function createAgreements({ paperwork, getAccess, rootEl, dialog, can, te
         main: [documentBlock({ label: "TERMS", title: `${agreementCode(row.id)} terms`, text: row.terms, empty: "No terms recorded." })],
         side: [
           heading(`ACTIVITY (${formatCount(events.length)})`), history(events),
-          ...(row.protects ? [heading(`PROTECTS (${formatCount(row.protects.length)})`), notesList(row.protects.map((target) => ({ title: target.name, meta: target.status, onOpen: () => void openTarget(target.id).catch(console.error), openLabel: `Open target file for ${target.name}` })), "No target file names this agreement as its protection.")] : []),
+          ...(row.protects ? [heading(`PROTECTS (${formatCount(row.protects.length)})`), notesList(row.protects.map((target) => ({ title: target.name, meta: target.status, onOpen: () => void openTarget(target.id).catch((error) => say(error.message)), openLabel: `Open target file for ${target.name}` })), "No target file names this agreement as its protection.")] : []),
           historyBlock("RECORD HISTORY", edits)
         ]
       })

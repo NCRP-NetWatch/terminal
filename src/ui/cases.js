@@ -1,7 +1,10 @@
 import { classificationField, reclassifyForm } from "./classification.js";
-import { actionBar, blockHeading as heading, button, card, cell, checkItem, codedPick, compose, countStrip, element, fillRows, gauge, kickerOf, linkButton, listOr, marking, part, readout, sheetHead, tableWrap, tag, timeTag, toned, writeTo } from "./dom.js";
+import { actionBar, blockHeading as heading, button, card, cell, codedPick, compose, countStrip, dataTable, element, gauge, kickerOf, linkButton, listOr, marking, part, readout, sheetHead, tag, timeTag, toned, writeTo } from "./dom.js";
 import { createPicker, focusPressed } from "./navigation.js";
 import { editTabs, historyBlock, notesList } from "./dialog.js";
+import { createChecklist } from "./checklist.js";
+import { trailOf } from "./dossier.js";
+import { openLinks } from "./links.js";
 import { describe } from "./tips.js";
 import { removalForm, revisionForm, showField } from "./forms.js";
 import { fromWorldDateInput, getWorldDateLabel, getWorldDateTimeLabel, getWorldStampPresentation, toWorldDateInput } from "../rules/dates.js";
@@ -42,6 +45,11 @@ export function createCases({ paperwork, rootEl, dialog, images, can, sees, clea
   const formIn = dialog.formIn(kicker);
   const openForm = (title, heading, block) => formIn(title, { heading, ...block });
   const shared = () => joint ? cases.filter((item) => item.joint) : cases;
+
+  const objectives = createChecklist({
+    dialog, kicker, noun: "objective", label: "Objective", maxLength: 200,
+    save: ({ id = null, text: body = null, due = null, done = null, remove = false }, item) => write("watchtower_case_objective", { p_case: item.id, p_id: id, p_text: body, p_due: due, p_done: done, p_remove: remove })
+  });
 
   const imageLink = (id) => images.frame(images.byId(id), { label: "entry image" });
 
@@ -128,19 +136,23 @@ export function createCases({ paperwork, rootEl, dialog, images, can, sees, clea
     ];
   }
 
-  const subjectCall = (item, args) => write("watchtower_case_subject", { p_case: item.id, p_subject: null, p_kind: null, p_name: null, p_involvement: null, p_remove: false, ...args });
+  const subjectArgs = (item, args) => ({ p_case: item.id, p_subject: null, p_kind: null, p_name: null, p_involvement: null, p_remove: false, ...args });
+  const subjectCall = (item, args) => write("watchtower_case_subject", subjectArgs(item, args));
 
-  function openAddSubject(item) {
+  function openAddSubjects(item) {
     const kinds = can("watchtower.view") ? SUBJECT_KINDS : SUBJECT_KINDS.filter(({ value }) => value === "name");
-    openForm(item.code, "Add subject", {
-      submitLabel: "Add subject",
-      fields: [
-        { name: "kind", label: "Subject", type: "select", options: kinds },
-        { name: "name", label: "Name", maxLength: 100, list: SUBJECT_LISTS[kinds[0].value], required: true },
-        { name: "involvement", label: "Involvement", type: "select", options: options("involvement") }
-      ],
-      onChange: ({ kind }, form) => form.elements.name.setAttribute("list", SUBJECT_LISTS[kind]),
-      run: ({ kind, name, involvement }) => subjectCall(item, { p_kind: kind, p_name: name, p_involvement: involvement })
+    openForm(item.code, "Add subjects", {
+      submitLabel: "Add subjects",
+      fields: [{
+        name: "subjects", label: "Subjects", type: "rows", addLabel: "Add another", required: true,
+        columns: [
+          { name: "kind", label: "Subject", type: "select", options: kinds },
+          { name: "name", label: "Name", maxLength: 100, list: SUBJECT_LISTS[kinds[0].value], required: true },
+          { name: "involvement", label: "Involvement", type: "select", options: options("involvement") }
+        ],
+        onRowCreate: ({ inputs: { kind, name } }) => kind.addEventListener("change", () => name.setAttribute("list", SUBJECT_LISTS[kind.value]))
+      }],
+      run: ({ subjects }) => write("watchtower_case_subject", subjects.map(({ kind, name, involvement }) => subjectArgs(item, { p_kind: kind, p_name: name, p_involvement: involvement })))
     });
   }
 
@@ -168,12 +180,23 @@ export function createCases({ paperwork, rootEl, dialog, images, can, sees, clea
 
   const linkedCases = (item) => shared().flatMap((other) => item.links.filter(({ id }) => id === other.id).map(({ reason }) => ({ ...other, reason })));
 
-  function openLinks(item) {
+  const openLinker = (item, spec) => openLinks(dialog, { kicker, title: item.code, ...spec });
+
+  function openCaseLinks(item) {
     const linked = linkedCases(item);
-    const open = shared().filter((other) => other !== item && !linked.some(({ id }) => id === other.id));
-    linkDialog(item, "Linked cases", "case-links",
-      { submitLabel: "Link case", note: "The link is shown on both cases, to agents who may read both.", fields: [{ name: "id", label: "Case", type: "select", options: caseOptions(open), wide: true }, { name: "reason", label: "Connection", maxLength: 240, wide: true }], run: ({ id, reason }) => write("watchtower_case_link", { p_case: item.id, p_linked: Number(id), p_reason: reason || null }) },
-      linked.length && { submitLabel: "Unlink case", fields: [{ name: "id", label: "Case", type: "select", options: caseOptions(linked), wide: true }], run: ({ id }) => write("watchtower_case_link", { p_case: item.id, p_linked: Number(id), p_remove: true }) });
+    openLinker(item, {
+      id: "case-links",
+      heading: "Linked cases",
+      emptyText: "There is no other case you can link.",
+      sources: [{
+        id: "link", label: "Case", submitLabel: "Link cases", note: "The link is shown on both cases, to agents who may read both.",
+        options: caseOptions(shared().filter((other) => other !== item && !linked.some(({ id }) => id === other.id))),
+        columns: [{ name: "reason", label: "Connection", maxLength: 240 }],
+        run: (rows) => write("watchtower_case_link", rows.map(({ ref, reason }) => ({ p_case: item.id, p_linked: Number(ref), p_reason: reason || null })))
+      }],
+      linked: caseOptions(linked),
+      unlink: (ids) => write("watchtower_case_link", ids.map((id) => ({ p_case: item.id, p_linked: Number(id), p_remove: true })))
+    });
   }
 
   function linkedCard(item, other) {
@@ -181,40 +204,11 @@ export function createCases({ paperwork, rootEl, dialog, images, can, sees, clea
     return toned(card({ label: `${other.code} · ${other.statusOf.label}`, title: other.title, description: other.reason, action: "Open case", onClick: () => follow(other.id, { label: item.code, open: () => follow(item.id, back) }) }), other.statusOf.tone);
   }
 
-  const objectiveCall = (item, args) => write("watchtower_case_objective", { p_case: item.id, p_id: null, p_text: null, p_due: null, p_done: null, p_remove: false, ...args });
-  const objectiveFields = (objective) => [
-    { name: "text", label: "Objective", maxLength: 200, required: true, wide: true, value: objective?.text ?? "" },
-    { name: "due", label: "Due", type: "date", value: toWorldDateInput(objective?.dueOn) }
-  ];
-
-  function openObjective(item, objective) {
-    const edit = { submitLabel: objective ? "Save objective" : "Add objective", fields: objectiveFields(objective), run: ({ text: body, due }) => objectiveCall(item, { p_id: objective?.id ?? null, p_text: body, p_due: fromWorldDateInput(due) }) };
-    if (!objective) return openForm(item.code, "Add objective", edit);
-    const remove = dialog.form(removalForm("objective", item.code, () => objectiveCall(item, { p_id: objective.id, p_remove: true }), "Take this objective off the case? The case log keeps the record."));
-    dialog.open({ kicker, title: item.code, blocks: [editTabs("case-objective", "Objective", dialog.form(edit), remove)] });
-  }
-
-  function objectiveRow(item, objective) {
-    const due = [objective.dueOn && `Due ${getWorldDateLabel(objective.dueOn)}`, objective.done && objective.doneBy && `Done by ${objective.doneBy}`].filter(Boolean).join(" · ");
-    return checkItem({
-      id: `objective-${objective.id}`,
-      text: objective.text,
-      done: objective.done,
-      disabled: !item.can_log,
-      note: objective.overdue ? `Overdue · ${due}` : due,
-      tone: objective.overdue ? "danger" : undefined,
-      onToggle: (done) => objectiveCall(item, { p_id: objective.id, p_done: done }).then((result) => result && say(result), (error) => {
-        say(`Could not save the objective. ${error.message || "Try again."}`);
-        throw error;
-      }),
-      action: item.can_manage && ["Edit", () => openObjective(item, objective)]
-    });
-  }
-
   function openEntry(item, kind) {
     const cited = item.entries.filter((note) => note.kind !== SITREP).toReversed();
     openForm(item.code, kind === SITREP ? "Update situation" : "Log entry", {
       submitLabel: "Add entry",
+      again: kind !== SITREP && ["text", "seized", "cites", "image"],
       note: text(`${joint ? "callbox" : "watchtower"}.cases.${kind === SITREP ? "sitrep" : "entry"}`),
       fields: [
         { name: "kind", label: "Entry type", type: "select", value: kind, options: options("case_entry") },
@@ -279,33 +273,31 @@ export function createCases({ paperwork, rootEl, dialog, images, can, sees, clea
     ...(item.can_log && note.no && note.kind !== SITREP ? { onOpen: () => openAssess(item, note), openLabel: `Reassess ${entryCode(note.no)}` } : {})
   });
 
-  function linkDialog(item, title, id, link, unlink) {
-    const tabs = [{ id: "link", label: "Link", block: dialog.form(link) }, ...(unlink ? [{ id: "unlink", label: "Unlink", block: dialog.form(unlink) }] : [])];
-    dialog.open({ kicker, title: item.code, blocks: [{ type: "tabs", id, heading: title, tabs }] });
-  }
-
   function openPurchase(item) {
-    const linked = item.purchases.map(({ purchase_id: id, memo }) => ({ value: id, label: `${id} · ${clipText(memo ?? "", 60)}` }));
-    const open = purchases.filter(({ purchase_id: id }) => !item.purchases.some((row) => row.purchase_id === id)).map(({ purchase_id: id, division, memo }) => ({ value: id, label: `${id} · ${division} · ${clipText(memo ?? "", 60)}` }));
-    linkDialog(item, "Budget", "case-budget",
-      { submitLabel: "Link purchase", note: "A purchase linked from the budget ledger counts its held and spent funds toward this case.", fields: [{ name: "id", label: "Purchase ID", type: "select", options: open, wide: true }], run: ({ id }) => write("watchtower_case_purchase", { p_case: item.id, p_purchase_id: id, p_remove: false }) },
-      linked.length && { submitLabel: "Unlink purchase", fields: [{ name: "id", label: "Purchase ID", type: "select", options: linked, wide: true }], run: ({ id }) => write("watchtower_case_purchase", { p_case: item.id, p_purchase_id: id, p_remove: true }) });
+    const option = ({ purchase_id: id, division, memo }) => ({ value: id, label: [id, division, clipText(memo ?? "", 60)].filter(Boolean).join(" · ") });
+    const call = (ids, remove) => write("watchtower_case_purchase", ids.map((id) => ({ p_case: item.id, p_purchase_id: id, p_remove: remove })));
+    openLinker(item, {
+      id: "case-budget",
+      heading: "Purchases",
+      emptyText: "There is no purchase on the ledger to link.",
+      sources: [{ id: "link", label: "Purchase ID", submitLabel: "Link purchases", note: "A purchase linked from the budget ledger counts its held and spent funds toward this case.", options: purchases.filter(({ purchase_id: id }) => !item.purchases.some((row) => row.purchase_id === id)).map(option), run: (rows) => call(rows.map(({ ref }) => ref), false) }],
+      linked: item.purchases.map(option),
+      unlink: (ids) => call(ids, true)
+    });
   }
 
   const memoOptions = (rows) => toOptions(rows, (memo) => `${memoCode(memo.id)} · ${codeOf("memo_kind", memo.kind).label} · ${clipText(memo.subject, 60)}`);
 
   function openMemo(item) {
-    linkDialog(item, "Callbox", "case-memo",
-      { submitLabel: "Link memo", note: "Linking an NCPD tip that is awaiting review marks it acknowledged.", fields: [{ name: "id", label: "Memo or tip", type: "select", options: memoOptions(memos.filter((memo) => !memo.case_id)), wide: true }], run: ({ id }) => write("watchtower_case_memo", { p_case: item.id, p_memo: Number(id), p_remove: false }) },
-      item.memos.length && { submitLabel: "Unlink memo", fields: [{ name: "id", label: "Memo or tip", type: "select", options: memoOptions(item.memos), wide: true }], run: ({ id }) => write("watchtower_case_memo", { p_case: item.id, p_memo: Number(id), p_remove: true }) });
-  }
-
-  function ledgerTable(labels, rows, emptyText) {
-    const body = element("tbody");
-    const wrap = tableWrap(labels, body);
-    wrap.querySelector("table").classList.add("ledger");
-    fillRows(body, rows, emptyText);
-    return wrap;
+    const call = (ids, remove) => write("watchtower_case_memo", ids.map((id) => ({ p_case: item.id, p_memo: Number(id), p_remove: remove })));
+    openLinker(item, {
+      id: "case-memo",
+      heading: "Memos and tips",
+      emptyText: "There is no memo or tip to link.",
+      sources: [{ id: "link", label: "Memo or tip", submitLabel: "Link memos", note: "Linking an NCPD tip that is awaiting review marks it acknowledged.", options: memoOptions(memos.filter((memo) => !memo.case_id)), run: (rows) => call(rows.map(({ ref }) => ref), false) }],
+      linked: memoOptions(item.memos),
+      unlink: (ids) => call(ids, true)
+    });
   }
 
   function caseLogTable(item) {
@@ -319,9 +311,7 @@ export function createCases({ paperwork, rootEl, dialog, images, can, sees, clea
         compose("td", "case-log-entry", prose(note.text, "note-text"), note.visual, note.meta && element("span", "note-meta", note.meta))
       ), note.tone);
     });
-    const wrap = ledgerTable(["Entry", "Logged at / by", "Details"], rows, "No entries recorded.");
-    wrap.classList.add("case-log");
-    return wrap;
+    return dataTable(["Entry", "Logged at / by", "Details"], rows, { className: "ledger case-log", emptyText: "No entries recorded." });
   }
 
   function reviewerBlock(item) {
@@ -342,15 +332,15 @@ export function createCases({ paperwork, rootEl, dialog, images, can, sees, clea
       const date = getWorldStampPresentation(reviewer.addedAt);
       return compose("tr", "", cell(reviewer.author || "Unknown agent"), compose("td", "", timeTag(date?.label ?? reviewer.addedAt, date?.iso ?? reviewer.addedAt), !reviewer.current && element("small", "", "Earlier version")));
     });
-    return [heading(`CASE REVIEWERS (${formatCount(item.reviewers.length)})`), ...(can("oversight") ? [] : [markRead]), ledgerTable(["Reviewer", "Reviewed at"], rows, "No reviews acknowledged.")];
+    return [heading(`CASE REVIEWERS (${formatCount(item.reviewers.length)})`), ...(can("oversight") ? [] : [compose("div", "button-row", markRead)]), dataTable(["Reviewer", "Reviewed at"], rows, { className: "ledger", emptyText: "No reviews acknowledged." })];
   }
 
-  const evidenceTable = (item) => ledgerTable(["Item", "Qty", "Logged"], item.evidence.map((note) => compose("tr", "",
+  const evidenceTable = (item) => dataTable(["Item", "Qty", "Logged"], item.evidence.map((note) => compose("tr", "",
       cell(compose("span", "ledger-item", note.details.image && images.frame(images.byId(note.details.image), { size: "icon", open: false, caption: false }), compose("span", "ledger-name", describe(element("strong", "", [entryCode(note.no), note.details.item].filter(Boolean).join(" ")), note.text), element("small", "", note.meta)))),
       cell(formatCount(note.details.quantity ?? 1), "ledger-count"),
-      compose("td", "ledger-fit", getWorldDateLabel(note.addedAt), element("small", "", note.author)))), "No evidence logged.");
+      compose("td", "ledger-fit", getWorldDateLabel(note.addedAt), element("small", "", note.author)))), { className: "ledger", emptyText: "No evidence logged." });
 
-  const purchaseTable = (item) => ledgerTable(["Purchase ID", "Reason", "Held", "Spent"], item.purchases.map((row) => compose("tr", "", cell(row.purchase_id, "ledger-fit"), cell(compose("span", "", row.memo ?? "—", element("small", "", [row.division, row.object_code].filter(Boolean).join(" · ")))), cell(formatEddies(row.held), "ledger-end"), cell(formatEddies(row.spent), "ledger-end"))), "No purchases linked.");
+  const purchaseTable = (item) => dataTable(["Purchase ID", "Reason", "Held", "Spent"], item.purchases.map((row) => compose("tr", "", cell(row.purchase_id, "ledger-fit"), cell(compose("span", "", row.memo ?? "—", element("small", "", [row.division, row.object_code].filter(Boolean).join(" · ")))), cell(formatEddies(row.held), "ledger-end"), cell(formatEddies(row.spent), "ledger-end"))), { className: "ledger", emptyText: "No purchases linked." });
 
   function budgetBlock(item) {
     if (!sees("watchtower.note")) return [];
@@ -404,12 +394,12 @@ export function createCases({ paperwork, rootEl, dialog, images, can, sees, clea
           { term: "Last activity", description: getWorldDateLabel(item.updated_at) }
         ],
         more: [
-          heading(`SUBJECTS (${formatCount(item.subjects.length)})`, item.can_log && ["Add", () => openAddSubject(item)]),
+          heading(`SUBJECTS (${formatCount(item.subjects.length)})`, item.can_log && ["Add", () => openAddSubjects(item)]),
           listOr(item.subjects, (rows) => compose("div", "card-grid", ...rows.map((subject) => subjectCard(item, subject))), "No subjects named."),
-          heading(`LINKED CASES (${formatCount(linked.length)})`, (item.can_log || item.can_manage) && ["Link", () => openLinks(item)]),
+          heading(`LINKED CASES (${formatCount(linked.length)})`, (item.can_log || item.can_manage) && ["Link", () => openCaseLinks(item)]),
           listOr(linked, (rows) => compose("div", "card-grid", ...rows.map((other) => linkedCard(item, other))), "No cases linked."),
-          heading(`OBJECTIVES (${item.done}/${item.objectives.length})`, item.can_manage && ["Add", () => openObjective(item)]),
-          listOr(item.objectives, (rows) => compose("div", "field-checks objective-list", ...rows.map((objective) => objectiveRow(item, objective))), "No objectives recorded."),
+          heading(`OBJECTIVES (${item.done}/${item.objectives.length})`),
+          ...objectives.draw(item.objectives, { owner: item, title: item.code, say, canTick: item.can_log, canEdit: item.can_manage, canAdd: item.can_manage, emptyText: "No objectives recorded." }),
           ...budgetBlock(item),
           heading("CALLBOX", item.can_manage && ["Link", () => openMemo(item)]),
           notesList(item.memos.map(memoEntry), "No memos or tips linked."),
@@ -458,7 +448,7 @@ export function createCases({ paperwork, rootEl, dialog, images, can, sees, clea
     detailEl.hidden = !row;
     if (!row) return detailEl.replaceChildren();
     (row.code ? renderCase : renderTip)(row);
-    if (origin && origin.key === row.code) detailEl.prepend(compose("div", "trail", linkButton(`‹ Back to ${origin.label}`, `Back to ${origin.label}`, origin.open)));
+    if (origin && origin.key === row.code) detailEl.prepend(trailOf([origin, { label: row.code }]));
   }
 
   const caseEntry = (item) => codedPick({
@@ -527,6 +517,7 @@ export function createCases({ paperwork, rootEl, dialog, images, can, sees, clea
       tips = [];
       memos = [];
       agents = [];
+      objectives.reset();
       purchases = [];
       codes = createCodeBook();
       notice = LOADING;

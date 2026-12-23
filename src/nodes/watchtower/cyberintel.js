@@ -1,9 +1,8 @@
-import { button, blockHeading, cell, compose, element, fillDatalist, fillRows, kickerOf, linkButton, part, readout, statusCell, tableWrap, tag, tagList, timeTag, toned, writeTo } from "../../ui/dom.js";
-import { renderNavButtons } from "../../ui/navigation.js";
+import { button, blockHeading, cell, compose, dataTable, element, fillDatalist, kickerOf, linkButton, part, readout, statusCell, tag, tagList, timeTag, toned, writeTo } from "../../ui/dom.js";
 import { setOptions } from "../../ui/fields.js";
 import { renderBlock, timeline } from "../../ui/dialog.js";
 import { documentBlock, documentPage, prose } from "../../ui/markdown.js";
-import { dossier, drawTrail, fact, filePhoto } from "../../ui/dossier.js";
+import { dossier, drawTrail, fact, filePhoto, fileTabs } from "../../ui/dossier.js";
 import { rail } from "../../ui/rails.js";
 import { describe } from "../../ui/tips.js";
 import { excerpt } from "../../rules/markdown.js";
@@ -25,7 +24,7 @@ const MEMBER_COLUMNS = ["Name", "Role", "Status", "Cases", "Traces", "Last trace
 const viewKey = ({ type, id }) => `${type}:${id ?? ""}`;
 const recent = (value) => olderThan(value, RECENT_DAYS) ? getWorldDateLabel(value) : getRelativeLabel(value);
 
-export function createCyberintel({ rootEl, dialog, files, images, can, clearance, text, getAccess, getStatuses, getCodes, findTarget, findTargetById, fileContext, wantedOf, updateTarget, addTargetNote, write, getCases, openCase, personnel, groupBlocks }) {
+export function createCyberintel({ rootEl, dialog, files, images, can, clearance, text, getAccess, getStatuses, getCodes, findTarget, findTargetById, fileContext, wantedOf, updateTargets, addTargetNote, write, getCases, openCase, personnel, groupBlocks }) {
   const searchEl = part(rootEl, "search");
   const kindEl = part(rootEl, "view");
   const sortEl = part(rootEl, "sort");
@@ -45,7 +44,7 @@ export function createCyberintel({ rootEl, dialog, files, images, can, clearance
   const current = () => trail.at(-1);
 
   const forms = createGroupForms({
-    kicker: kickerOf(rootEl), dialog, text, getCodes, write, say: (message) => (files.active ? files.say : say)(message), findTarget, updateTarget, addTargetNote,
+    kicker: kickerOf(rootEl), dialog, text, getCodes, write, say: (message) => (files.active ? files.say : say)(message), findTarget, updateTargets, addTargetNote,
     getGroups: () => groups,
     onSaved: (id) => { if (!files.active && current().type !== "group") openView({ type: "group", id }); }
   });
@@ -190,14 +189,7 @@ export function createCyberintel({ rootEl, dialog, files, images, can, clearance
     ), record.wanted && "danger");
   }
 
-  function table(columns, rows, name, emptyText) {
-    const body = element("tbody");
-    const wrap = tableWrap(columns, body);
-    wrap.classList.add("intel-table");
-    body.parentElement.setAttribute("aria-label", name);
-    fillRows(body, rows, emptyText);
-    return wrap;
-  }
+  const table = (columns, rows, name, emptyText) => dataTable(columns, rows, { name, className: "intel-table", emptyText });
 
   function peopleList(view, rows, title, emptyText) {
     const node = element("section", "stack");
@@ -264,18 +256,6 @@ export function createCyberintel({ rootEl, dialog, files, images, can, clearance
 
   const personLine = (record, detail) => toned(compose("div", "entity person-line", face(record), compose("div", "", personLink(record), detail && element("small", "", detail)), tag({ label: record.status, tone: getStatuses().toneOf(record.status) })), record.wanted && "danger");
 
-  function tabs(view, items) {
-    const nav = element("nav", "sub-nav");
-    const panel = element("div", "stack");
-    nav.setAttribute("aria-label", "File sections");
-    const select = (id) => { view.tab = id; panel.replaceChildren(...items.find((item) => item.id === id).draw().filter(Boolean)); };
-    if (!items.some(({ id }) => id === view.tab)) view.tab = undefined;
-    const active = view.tab ?? (items.find(({ count }) => count) ?? items[0]).id;
-    renderNavButtons(nav, items.map(({ id, label: name, count }) => ({ id, label: `${name} (${formatCount(count)})` })), { activeId: active, onSelect: select });
-    select(active);
-    return compose("section", "stack dossier-record", nav, panel);
-  }
-
   function memberRow({ record, roleLabel, unverified, lastTrace }) {
     const tone = getStatuses().toneOf(record.status);
     return toned(compose("tr", "", cell(personLink(record)), compose("td", "", roleLabel, unverified && element("small", "", "Unverified")), statusCell(record.status, tone), cell(caseLinks(readable(record).filter(isOpen))), cell(formatCount(record.traces)), cell(getWorldDateLabel(lastTrace ?? record.lastTrace?.addedAt, "—"))), tone);
@@ -286,7 +266,7 @@ export function createCyberintel({ rootEl, dialog, files, images, can, clearance
     const events = lately(activity.get(group.id));
     const history = group.notes;
     const threats = threatsOf(group, getCodes()).map(({ scope, label: level, tone }) => ({ label: `${scope} threat: ${level}`, tone }));
-    const recordMember = ["Record member", () => forms.member(group)];
+    const recordMember = ["Record members", () => forms.members(group)];
     return dossier({
       visual: groupEmblem(group),
       code: `${groupCode(group.id)} // ${label("kind", group.kind)}`,
@@ -297,7 +277,7 @@ export function createCyberintel({ rootEl, dialog, files, images, can, clearance
       actions: canEdit() ? [["Edit file", () => forms.edit(group)], ...(can("watchtower.control") ? [["Remove", () => forms.remove(group)]] : [])] : [],
       main: [
         documentBlock({ label: "ASSESSMENT", title: `${group.name} assessment`, text: group.overview, empty: "No assessment recorded. The file history below states what is on record.", stamp: revisionOf(group.notes), actions: [canEdit() && ["Edit assessment", () => forms.assess(group)]] }),
-        tabs(view, [
+        fileTabs(view, [
           { id: "developments", label: "Developments", count: events.length, draw: () => [feed(view, events, { since: view.since, action: can("watchtower.note") && ["Log intel", () => forms.intel(group)], emptyText: `No intel, traces or case activity in the last ${RECENT_DAYS} days.` })] },
           { id: "members", label: "Individuals", count: group.members.length, draw: () => [canEdit() && compose("div", "button-row", button(...recordMember)), table(MEMBER_COLUMNS, group.members.map(memberRow), `${group.name} individuals on file`, "No target files name this organization.")] },
           { id: "history", label: "File history", count: history.length, draw: () => [timeline(history.toReversed(), "No changes recorded.")] }
@@ -305,11 +285,11 @@ export function createCyberintel({ rootEl, dialog, files, images, can, clearance
       ],
       side: [
         ...investigations(view, involved.get(group.id), () => null),
-        heading(`KEY FIGURES (${formatCount(group.figures.length)})`, ["Add", () => forms.member(group, LEAD)]),
+        heading(`KEY FIGURES (${formatCount(group.figures.length)})`, ["Add", () => forms.members(group, LEAD)]),
         ...(group.figures.length ? group.figures.map(({ record, roleLabel }) => personLine(record, [roleLabel, plural(record.traces, "trace")].join(" · "))) : [none("No leader, lieutenant or netrunner identified.")]),
-        heading("RELATIONS", ["Record", () => forms.relation(group)]),
+        heading("RELATIONS", ["Record", () => forms.relations(group)]),
         group.relations.length ? readout(group.relations.map(({ group: other, stance }) => { const { label: term, tone } = getCodes().of("stance", stance); return { term, tone, description: orgTag(other) }; })) : none("No relations recorded."),
-        heading("LOCATIONS", ["Add", () => forms.location(group)]),
+        heading("LOCATIONS", ["Add", () => forms.locations(group)]),
         group.locations.length ? readout(group.locations.map((place) => ({ term: label("location", place.type), description: compose("span", "", canEdit() ? linkButton(place.place, `Update or clear ${place.place}`, () => forms.location(group, place)) : place.place, place.district && element("small", "", place.district)) }))) : none("No locations recorded."),
         ...groupBlocks(group)
       ]
@@ -349,7 +329,7 @@ export function createCyberintel({ rootEl, dialog, files, images, can, clearance
       actions: [operation("record"), operation("sanction", "Record sanction"), operation("merge", "Merge duplicate"), personnel.canOpen(record.personnel) && ["Open personnel file", () => void personnel.open(record.personnel)]].filter(Boolean),
       main: [
         fieldNotes(record, operation("note")),
-        tabs(view, [
+        fileTabs(view, [
           { id: "developments", label: "Developments", count: changes.length, draw: () => [feed(view, changes, { emptyText: `No status, affiliation or case changes in the last ${RECENT_DAYS} days.` })] },
           { id: "traces", label: "Traces and sanctions", count: traces.length, draw: () => [timeline(traceLog(traces, context.charges).reverse(), "No traces recorded.")] },
           { id: "history", label: "File history", count: history.length, draw: () => [timeline(traceLog(history, context.charges).reverse(), "No changes recorded.")] }

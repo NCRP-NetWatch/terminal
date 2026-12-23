@@ -36,9 +36,21 @@ export const reloadIfRefused = (load) => async (error) => {
 export const RELOAD_FAILED = "Saved, but the Terminal could not reload. Refresh the page to see the change.";
 export const reloaded = async (...loads) => (await Promise.all(loads.filter(Boolean).map((load) => load().then(() => true, console.error)))).every(Boolean);
 
+export async function sendEach(rpc, name, calls, onResult) {
+  let saved = 0;
+  try {
+    for (const args of calls) {
+      const result = await rpc(name, args);
+      saved += 1;
+      onResult?.(result, args);
+    }
+  } catch (error) {
+    throw saved ? Object.assign(new Error(`${saved} of ${calls.length} saved. ${error.message}`), { code: error.code ?? "PARTIAL", saved }) : error;
+  }
+}
+
 export const writer = (rpc, load) => async (name, args, onResult) => {
-  const result = await rpc(name, args).catch(reloadIfRefused(load));
-  onResult?.(result);
+  await sendEach(rpc, name, [args].flat(), onResult).catch(reloadIfRefused(load));
   if (!await reloaded(load)) return RELOAD_FAILED;
 };
 

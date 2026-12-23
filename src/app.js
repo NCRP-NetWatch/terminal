@@ -134,6 +134,16 @@ const nodeContext = {
   },
   open: (nodeId, sectionId) => void renderNode(nodeId, sectionId)
 };
+const fromIntel = (find, show, missing) => async (id) => {
+  await nodeContext.ensure("watchtower", "main");
+  const { intel } = nodes.watchtower.controller;
+  const record = find(intel, Number(id));
+  if (!record) throw new Error(missing);
+  show(intel, record);
+};
+nodeContext.openTarget = fromIntel((intel, id) => intel.findTargetById(id), (intel, target) => intel.openTarget(target), "This target file is no longer on record.");
+nodeContext.openGroup = fromIntel((intel, id) => intel.groupById(id), (intel, group) => intel.openGroup(group), "This organization is no longer on file.");
+nodeContext.openCase = fromIntel((intel, id) => intel.cases().find((row) => row.id === id), (intel, { id }) => intel.openCase(id), "This case is not open to you.");
 nodeContext.personnel = createPersonnel({ ...nodeContext, prepare: () => Promise.all([loadShared("paperwork", paperwork), images.load()]) });
 function applyAccess() {
   document.querySelectorAll("[data-text]").forEach((el) => { el.textContent = access.text(el.dataset.text); });

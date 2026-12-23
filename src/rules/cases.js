@@ -1,4 +1,4 @@
-import { getTodayIso, olderThan } from "./dates.js";
+import { isOverdue, olderThan } from "./dates.js";
 import { recordCode, sumOf } from "./format.js";
 import { UNSETTLED, provenanceOf } from "./watchtower.js";
 
@@ -15,7 +15,6 @@ export const entryCode = (no) => `#${no}`;
 
 const TRIAGE_DAYS = 3;
 const ENTRY_DAYS = 14;
-const isOverdue = (dueOn) => Boolean(dueOn) && dueOn < getTodayIso();
 
 function caseReviewers(row) {
   const reviewers = new Map();
@@ -55,7 +54,7 @@ export function prepareCases(rows, codes) {
       };
     });
     const entries = notes.filter((note) => !note.logged);
-    const objectives = row.objectives.map((objective) => ({ ...objective, overdue: !objective.done && isOverdue(objective.dueOn) }));
+    const objectives = row.objectives.map(({ dueOn: due, doneBy: by, ...objective }) => ({ ...objective, due, done_by: by }));
     const purchases = row.purchases ?? [];
     const ncpd = row.team.filter((member) => member.ncpd);
     return {

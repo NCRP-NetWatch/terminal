@@ -1,6 +1,6 @@
 import { button, cell, compose, element, fillRows, part } from "../../ui/dom.js";
-import { decisionCell, isPending, reviewCell, submittedCell } from "../../ui/requests.js";
-import { REQUEST_VIEWS, describeRequest, mayHold, modelUnits, requesterName, viewCounts } from "../../rules/armory.js";
+import { decisionCell, isPending, reviewCell, reviewNote, submittedCell } from "../../ui/requests.js";
+import { REQUEST_VIEWS, mayHold, modelUnits, requesterName, viewCounts } from "../../rules/armory.js";
 import { openIssueForm } from "./issue-form.js";
 import { itemLink, ledgerItem, orderLink } from "./item-fields.js";
 import { openOrderForm } from "./order-form.js";
@@ -24,17 +24,21 @@ export function createRequestsSection(context) {
   function requestRow(request) {
     const item = data.items.find((entry) => entry.id === request.item_id);
     const order = data.orders.find((entry) => entry.id === request.order_id);
-    const actions = !isPending(request) ? [] : canManage() && request.requested_by !== getAccess().userId ? [["Approve", approve], ["Reject", openReject]] : request.requested_by === getAccess().userId ? [["Withdraw", openWithdraw]] : [];
+    const own = request.requested_by === getAccess().userId;
+    const note = isPending(request) && canManage() && !own && reviewNote("Reason for a rejection", `Reason for rejecting the request from ${requesterName(request)}`);
+    const rejectEl = button("Reject", () => void reject(request, note, rejectEl));
+    const withdrawEl = button("Withdraw", () => void close(request, withdrawEl, ["Withdrawing", "withdraw"], null, `Request for ${request.item_name} withdrawn.`));
+    const actions = note ? [button("Approve", () => approve(request, item)), rejectEl] : own && isPending(request) ? [withdrawEl] : [];
     const requester = cell(requesterName(request));
     requester.append(element("small", "", request.requester_rank ?? "No rank assigned"));
-    const decision = decisionCell(request.status, ...actions.map(([text, act]) => button(text, () => act(request, item))));
+    const decision = decisionCell(request.status, ...actions);
     if (order) decision.append(compose("small", "", orderLink(order, openOrder)));
     const row = element("tr");
     row.append(
       ledgerItem(request.item_name, request.item_category, itemLink(item, request.item_name, openItem), request.item_serial && `SN ${request.item_serial}`),
       cell(request.kind),
       requester,
-      reviewCell(request.reason, request.reviewer_name, request.review_note),
+      reviewCell(request.reason, request.reviewer_name, request.review_note, note),
       submittedCell(request),
       decision
     );
@@ -51,13 +55,14 @@ export function createRequestsSection(context) {
     openIssueForm({ section, rpc, units, people, holder: request.requested_by, reason: request.reason });
   }
 
-  const openClose = (request, change) => section.openChange(request.item_name, {
-    code: describeRequest(request).toUpperCase(),
-    run: ({ reason }) => rpc("armory_request_close", { p_request_id: request.id, p_note: reason ?? null }),
-    ...change
-  });
-  const openReject = (request) => openClose(request, { submitLabel: "Reject request", note: `The reason is given to ${requesterName(request)} (SOP G.1.1).`, done: () => `Request from ${requesterName(request)} rejected.` });
-  const openWithdraw = (request) => openClose(request, { submitLabel: "Withdraw request", note: "Withdraw this request? It stays on record, marked as withdrawn.", reasonLabel: null, done: () => `Request for ${request.item_name} withdrawn.` });
+  const close = (request, control, verb, note, done) => section.decide(control, verb, () => rpc("armory_request_close", { p_request_id: request.id, p_note: note }), done);
+
+  function reject(request, noteInput, control) {
+    const reason = noteInput.value.trim();
+    if (reason) return close(request, control, ["Rejecting", "reject"], reason, `Request from ${requesterName(request)} rejected.`);
+    section.setStatus(`Enter the reason for the rejection. It is given to ${requesterName(request)} (SOP G.1.1).`);
+    noteInput.focus();
+  }
 
   return {
     ...section,

@@ -1,6 +1,7 @@
 import { removalForm, revisionForm, showField } from "../../ui/forms.js";
+import { openLinks } from "../../ui/links.js";
 import { fromWorldDateInput, toWorldDateInput } from "../../rules/dates.js";
-import { NONE, formatCount, personOptions, toOptions } from "../../rules/format.js";
+import { NONE, personOptions, toOptions } from "../../rules/format.js";
 import { documentField } from "../../rules/markdown.js";
 import { disciplineField, entryField, noteField, provenanceFields, readProvenance } from "../../rules/watchtower.js";
 import { COMPARTMENT, MESSAGE } from "../../rules/warren.js";
@@ -81,6 +82,7 @@ export function createForms({ dialog, kicker, rpc, can, text, images, program, w
     const contacts = program().records.filter((row) => row.kind === "contact");
     open(record.code, "Log entry", {
       submitLabel: "Add entry",
+      again: ["text", "image"],
       note: text("warren.entry"),
       fields: [
         { name: "kind", label: "Entry type", type: "select", options: options("entry").filter(({ value }) => entries.has(value)) },
@@ -147,44 +149,29 @@ export function createForms({ dialog, kicker, rpc, can, text, images, program, w
     ];
   }
 
-  function openTask(task, record = null) {
-    const save = (args) => write("warren_task", { p_id: task?.id ?? null, ...args });
-    const edit = {
-      submitLabel: task ? "Save assignment" : "Add assignment",
-      fields: [
-        { name: "text", label: "Assignment", maxLength: 300, required: true, wide: true, value: task?.text ?? "" },
-        { name: "assignee", label: "Assigned to", type: "select", options: [{ value: "", label: "Nobody yet" }, ...people()], value: task?.assignee ?? "" },
-        { name: "due", label: "Due", type: "date", value: toWorldDateInput(task?.due) }
-      ],
-      run: ({ text: body, assignee, due }) => save({ p_record: record?.id ?? null, p_text: body, p_assignee: assignee || null, p_due: fromWorldDateInput(due) })
-    };
-    const title = record?.code ?? "Program assignment";
-    if (!task) return open(title, "Add assignment", edit);
-    dialog.open({ kicker, title, blocks: [{ type: "tabs", id: "warren-task", heading: "Assignment", tabs: [{ id: "edit", label: "Edit", block: dialog.form(edit) }, { id: "remove", label: "Remove", block: dialog.form(removalForm("assignment", "WARREN", () => save({ p_remove: true }), "Remove this assignment? The history keeps it on record.")) }] }] });
-  }
-
-  async function openLinks(record) {
-    const kinds = specOf(record.kind).links;
+  async function openRecordLinks(record) {
+    const { links: kinds } = specOf(record.kind);
     const taken = new Set(record.links.map((link) => `${link.kind}:${link.ref}`));
     const lists = await Promise.all(kinds.map((kind) => rpc("warren_linkable", { p_kind: kind }).catch(() => [])));
-    const linkTab = (kind, rows) => ({ id: kind, label: LINK_TABS[kind], block: dialog.form({
-      submitLabel: "Link",
-      note: text("warren.link"),
-      fields: [
-        { name: "ref", label: LINK_TABS[kind], type: "select", options: rows, searchable: true, required: true, wide: true },
-        { name: "note", label: "Connection", maxLength: 240, wide: true },
-        ...(record.full ? [{ name: "protected", label: "Who may see the link", type: "select", options: READERS, wide: true }] : [])
-      ],
-      run: ({ ref, note, protected: hidden }) => write("warren_link", { p_record: record.id, p_kind: kind, p_ref: Number(ref), p_note: note || null, p_protected: Boolean(hidden) })
-    }) });
-    const tabs = kinds.map((kind, index) => [kind, lists[index].filter(({ value }) => !taken.has(`${kind}:${value}`) && !(kind === "record" && Number(value) === record.id))]).filter(([, rows]) => rows.length).map(([kind, rows]) => linkTab(kind, rows));
-    if (record.links.length) tabs.push({ id: "unlink", label: `Unlink (${formatCount(record.links.length)})`, block: dialog.form({
-      submitLabel: "Unlink",
-      fields: [{ name: "link", label: "Link", type: "select", options: toOptions(record.links, (link) => link.label ?? `${LINK_TABS[link.kind]} you cannot open`), wide: true }],
-      run: ({ link }) => write("warren_link", { p_record: record.id, p_kind: null, p_ref: null, p_remove: Number(link) })
-    }) });
-    dialog.open({ kicker, title: record.code, blocks: [tabs.length ? { type: "tabs", id: "warren-links", heading: "Links", tabs } : { type: "facts", items: [{ label: "Links", value: "There is nothing you can link yet.", wide: true }] }] });
+    openLinks(dialog, {
+      kicker,
+      title: record.code,
+      id: "warren-links",
+      heading: "Links",
+      emptyText: "There is nothing you can link yet.",
+      sources: kinds.map((kind, index) => ({
+        id: kind,
+        label: LINK_TABS[kind],
+        submitLabel: "Link",
+        note: text("warren.link"),
+        options: lists[index].filter(({ value }) => !taken.has(`${kind}:${value}`) && !(kind === "record" && Number(value) === record.id)),
+        columns: [{ name: "note", label: "Connection", maxLength: 240 }, ...(record.full ? [{ name: "protected", label: "Who may see the link", type: "select", options: READERS }] : [])],
+        run: (rows) => write("warren_link", rows.map(({ ref, note, protected: hidden }) => ({ p_record: record.id, p_kind: kind, p_ref: Number(ref), p_note: note || null, p_protected: Boolean(hidden) })))
+      })),
+      linked: toOptions(record.links, (link) => link.label ?? `${LINK_TABS[link.kind]} you cannot open`),
+      unlink: (ids) => write("warren_link", ids.map((id) => ({ p_record: record.id, p_kind: null, p_ref: null, p_remove: Number(id) })))
+    });
   }
 
-  return { actions, openRecord, openDocument, openEntry, openChange, openTask, openLinks };
+  return { actions, openRecord, openDocument, openEntry, openChange, openLinks: openRecordLinks };
 }

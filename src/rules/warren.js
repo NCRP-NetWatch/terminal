@@ -1,4 +1,4 @@
-import { getTodayIso, olderThan } from "./dates.js";
+import { olderThan } from "./dates.js";
 import { textMatcher } from "./format.js";
 import { createCodeBook, disciplineLabels, provenanceOf } from "./watchtower.js";
 
@@ -15,7 +15,6 @@ const QUIET_DAYS = 14;
 const EMPTY = Object.freeze({ kinds: [], codes: [], records: [], board: [], recent: [], tasks: [], people: [] });
 
 export const isNamed = (record, userId) => record.lead === userId || record.team.some((member) => member.user_id === userId);
-export const isLate = (task) => !task.done && Boolean(task.due) && task.due < getTodayIso();
 
 const tableCell = (value) => String(value).replaceAll("|", "\\|");
 export const charterSource = ({ title, body }, facts) => [`# ${title}`, ["| Document control | |", "| --- | --- |", ...facts.map(([term, value]) => `| ${term} | ${tableCell(value)} |`)].join("\n"), body].filter(Boolean).join("\n\n");

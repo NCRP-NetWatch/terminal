@@ -1,19 +1,18 @@
-import { actionBar, blockHeading, card, checkItem, codedPick, compose, countStrip, element, linkButton, listOr, part, sheetHead, tag, tagList, toned, writeTo } from "../../ui/dom.js";
+import { actionBar, blockHeading, card, codedPick, compose, countStrip, element, listOr, part, sheetHead, tag, tagList, toned, writeTo } from "../../ui/dom.js";
 import { createPicker, focusPressed } from "../../ui/navigation.js";
 import { historyBlock, notesList, timeline } from "../../ui/dialog.js";
+import { trailOf } from "../../ui/dossier.js";
 import { documentBlock, documentSheet, prose } from "../../ui/markdown.js";
 import { setOptions } from "../../ui/fields.js";
 import { getWorldDateLabel, getWorldDateTimeLabel } from "../../rules/dates.js";
 import { formatCount, groupByChoice, noneShown } from "../../rules/format.js";
 import { disciplineLabels } from "../../rules/watchtower.js";
-import { MESSAGE, SYNTHESIS, VIEWS, isLate, prepareEntry, recordFilter } from "../../rules/warren.js";
+import { MESSAGE, SYNTHESIS, VIEWS, prepareEntry, recordFilter } from "../../rules/warren.js";
 
 const LOADING = "Loading…";
 const LINK_LABELS = { target: "Target file", group: "Organization", case: "Case", evidence: "Evidence", breach: "Blackwall breach" };
 
-export const taskNote = (task) => [task.assignee_name, task.due && `${isLate(task) ? "Overdue · due" : "Due"} ${getWorldDateLabel(task.due)}`, task.done && task.done_by && `Done by ${task.done_by}`].filter(Boolean).join(" · ");
-
-export function createRecordSection({ rootEl, kind, rpc, can, text, history, getAccess, program, forms, discussion, noteOf, saveTask, openLink, visits }) {
+export function createRecordSection({ rootEl, kind, rpc, can, text, history, getAccess, program, forms, discussion, noteOf, assignments, openLink, visits }) {
   const searchEl = part(rootEl, "search");
   const viewEl = part(rootEl, "view");
   const addEl = part(rootEl, "add");
@@ -23,6 +22,7 @@ export function createRecordSection({ rootEl, kind, rpc, can, text, history, get
   const picker = createPicker({ keyOf: (row) => row.id, onPick: open });
   let shown;
   let origin;
+  const follow = (link, from) => void openLink(link, from).catch((error) => say(error.message));
   const kindOf = () => program().kinds.get(kind);
   const label = (category, code) => program().codes.of(category, code).label;
 
@@ -46,12 +46,12 @@ export function createRecordSection({ rootEl, kind, rpc, can, text, history, get
     ].filter(({ description }) => description.textContent !== "");
   }
 
-  const back = (record) => ({ label: record.code, open: () => openLink({ kind: "record", ref: record.id }) });
+  const back = (record) => ({ label: record.code, open: () => follow({ kind: "record", ref: record.id }) });
 
   function linkCard(record, link) {
     const name = link.kind === "record" ? program().kinds.get(link.of)?.noun ?? "Record" : LINK_LABELS[link.kind];
     if (!link.label) return element("p", "form-note", `${LINK_LABELS[link.kind] ?? "Record"} linked. You do not have access to open it.`);
-    return card({ label: name, title: link.label, description: [link.protected && "Restricted", link.detail, link.note].filter(Boolean).join(" · "), action: "Open", onClick: () => openLink(link, back(record)) });
+    return card({ label: name, title: link.label, description: [link.protected && "Restricted", link.detail, link.note].filter(Boolean).join(" · "), action: "Open", onClick: () => follow(link, back(record)) });
   }
 
   function findings(entries) {
@@ -75,7 +75,7 @@ export function createRecordSection({ rootEl, kind, rpc, can, text, history, get
     const kinds = spec.entries.length > 1;
     const writes = can("warren.write");
     detailEl.replaceChildren(
-      ...(origin?.key === record.id ? [compose("div", "trail", linkButton(`‹ Back to ${origin.label}`, `Back to ${origin.label}`, origin.open))] : []),
+      ...(origin?.key === record.id ? [trailOf([origin, { label: record.code }])] : []),
       sheetHead(`${record.code} // ${label(`${kind}_type`, record.type)}`, record.title, compose("div", "tag-list", tag(statusOf), markOf(record))),
       ...actionBar(forms.actions(record)),
       ...(record.attention ? [toned(compose("div", "callout", element("span", "data-label", "Waiting for program leadership"), element("p", "", record.attention)), "warning")] : []),
@@ -85,8 +85,8 @@ export function createRecordSection({ rootEl, kind, rpc, can, text, history, get
         label: `${noun} FILE`.toUpperCase(),
         facts: facts(record),
         more: [
-          blockHeading("ASSIGNMENTS", writes && ["Add", () => forms.openTask(null, record)]),
-          listOr(record.tasks, (rows) => compose("div", "field-checks objective-list", ...rows.map((task) => checkItem({ id: `warren-task-${task.id}`, text: task.text, done: task.done, note: taskNote(task), tone: isLate(task) ? "danger" : undefined, disabled: !writes, onToggle: (done) => saveTask(task, done, say), action: writes && ["Edit", () => forms.openTask(task, record)] }))), "No assignments recorded."),
+          blockHeading("ASSIGNMENTS"),
+...assignments.draw(record.tasks, { owner: record, title: record.code, say, canTick: writes, canEdit: writes, canAdd: writes, emptyText: "No assignments recorded." }),
           blockHeading(`LINKS (${formatCount(record.links.length)})`, writes && ["Link", () => void forms.openLinks(record)]),
           listOr(record.links, (rows) => compose("div", "card-grid", ...rows.map((link) => linkCard(record, link))), "Nothing linked."),
           ...(record.disciplines.includes(SYNTHESIS) && !record.links.some((link) => link.kind === "record") ? [element("p", "form-note", text("warren.synthesis"))] : [])
@@ -96,7 +96,7 @@ export function createRecordSection({ rootEl, kind, rpc, can, text, history, get
           ...passages(record),
           ...(record.withheld ? [element("p", "form-note", text("warren.withheld"))] : []),
           ...findings(entries),
-          ...(record.supplied.length ? [blockHeading(`INTELLIGENCE SUPPLIED (${formatCount(record.supplied.length)})`), timeline(record.supplied.toReversed().map((entry) => ({ ...noteOf(prepareEntry(entry, program().codes)), title: entry.on, onOpen: () => openLink({ kind: "record", ref: entry.record }, back(record)), openLabel: `Open ${entry.on}` })))] : []),
+          ...(record.supplied.length ? [blockHeading(`INTELLIGENCE SUPPLIED (${formatCount(record.supplied.length)})`), timeline(record.supplied.toReversed().map((entry) => ({ ...noteOf(prepareEntry(entry, program().codes)), title: entry.on, onOpen: () => follow({ kind: "record", ref: entry.record }, back(record)), openLabel: `Open ${entry.on}` })))] : []),
           ...(kinds ? [blockHeading(`LOG (${formatCount(logged.length)})`, writes && ["Log entry", () => forms.openEntry(record)]), timeline(logged.toReversed().map(noteOf), "Nothing logged yet.")] : [])
         ],
         side: [

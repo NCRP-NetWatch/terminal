@@ -1,7 +1,7 @@
 import { button, cell, compose, element } from "./dom.js";
 import { normalizeWorldInput } from "../rules/dates.js";
 
-const INPUT_PROPS = ["min", "max", "step", "inputMode", "maxLength", "placeholder", "accept"];
+const INPUT_PROPS = ["min", "max", "step", "inputMode", "maxLength", "placeholder", "accept", "multiple"];
 const resolveOptions = (field) => typeof field.options === "function" ? field.options() : field.options ?? [];
 
 export function setOptions(select, options) {
@@ -37,6 +37,16 @@ export function createControl(field, { value = field.value, label } = {}) {
   if (field.hidden) input.hidden = true;
   if (label) input.setAttribute("aria-label", label);
   return input;
+}
+
+export function optionFilter(field, select) {
+  if (!field.searchable || select.options.length <= 10) return null;
+  const filter = createControl({ name: "", type: "search", placeholder: "Filter choices…" }, { label: `Filter ${field.label}` });
+  filter.addEventListener("input", () => {
+    const query = filter.value.trim().toLowerCase();
+    for (const option of select.options) option.hidden = Boolean(option.value && !option.selected && !option.text.toLowerCase().includes(query));
+  });
+  return filter;
 }
 
 const columnFields = (column) => column.fields ?? [column];
@@ -97,7 +107,7 @@ export function createEntryTable({
       if (card) box.append(element("span", "", column.label));
       for (const field of group) {
         row.inputs[field.name] = createControl(field, { value: initial[field.name], label: `${card || "Row"} ${number} ${field.label}` });
-        box.append(row.inputs[field.name]);
+        box.append(...[optionFilter(field, row.inputs[field.name]), row.inputs[field.name]].filter(Boolean));
       }
       row.el.append(box);
     }
@@ -150,6 +160,14 @@ export function createEntryTable({
       if (!rows.length) api.reset();
     },
     rows: () => rows.map((row) => ({ ...row, values: readValues(row) })),
+    filled() {
+      const blank = Object.fromEntries(fields.map((field) => [field.name, createControl(field).value]));
+      return api.rows().filter(({ values }) => fields.some(({ name }) => values[name] !== blank[name]));
+    },
+    drop(count) {
+      const saved = api.filled().slice(0, count).map(({ el }) => el);
+      for (const row of rows.filter(({ el }) => saved.includes(el))) removeRow(row);
+    },
     setDisabled(disabled) {
       addButton.disabled = disabled || rows.length >= maxRows;
     }

@@ -1,10 +1,11 @@
 import { actionBar, blockHeading, codedPick, compose, element, listOr, part, sheetHead, stage, tagList } from "../../ui/dom.js";
+import { sendEach } from "../../db.js";
 import { createPicker } from "../../ui/navigation.js";
 import { documentSheet, passage } from "../../ui/markdown.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
 import { agentLabel, formatCount } from "../../rules/format.js";
 import { ORDER_KINDS, ORDER_VIEWS, holderLabel, isBuild, isOpen, modelKey, modelUnits, orderCode, orderTitle, serialLabel, viewCounts, withCount, withSerial } from "../../rules/armory.js";
-import { itemArgs, itemFields, itemLink, pip, placeOf, thumbnail } from "./item-fields.js";
+import { itemArgs, itemFields, itemLink, pip, serialsField, serialsOf, placeOf, thumbnail } from "./item-fields.js";
 import { openOrderForm, orderArgs, orderFields } from "./order-form.js";
 import { createStockSection, wholeNumber } from "../../ui/stock-section.js";
 
@@ -81,29 +82,30 @@ export function createOrdersSection(context) {
     );
   }
 
-  function openParts(order, selected) {
-    const onOrder = (id) => order.parts.find((line) => line.part_id === id)?.quantity ?? 0;
-    const parts = data.parts.filter((entry) => entry.quantity || onOrder(entry.id));
+  function openParts(order) {
+    const lines = order.parts.filter((line) => data.parts.some((entry) => entry.id === line.part_id));
+    const onOrder = new Map(lines.map((line) => [line.part_id, line.quantity]));
+    const parts = data.parts.filter((entry) => entry.quantity || onOrder.has(entry.id));
     if (!parts.length) return section.setStatus("No parts in stock.");
-    let chosen = parts.some((entry) => entry.id === selected) ? selected : parts[0].id;
     openChange(order, {
       submitLabel: "Save parts",
-      blocks: [{ type: "facts", heading: "Parts on this order", items: order.parts.length ? order.parts.map((line) => ({ label: line.name, value: `×${formatCount(line.quantity)}` })) : [{ label: "None", value: "No parts added.", wide: true }] }],
-      note: "Enter the total on this order. An increase draws parts from stock, and a reduction returns them.",
+      note: "Enter the total of each part on this order. An increase draws parts from stock, and a reduction or a removed row returns them.",
       reasonLabel: null,
-      focus: selected && "part",
-      fields: [
-        { name: "part", label: "Part", type: "select", value: chosen, options: parts.map((entry) => ({ value: entry.id, label: `${entry.name} · ${formatCount(entry.quantity)} in stock` })) },
-        { name: "quantity", label: "Quantity on this order", type: "number", min: 0, step: 1, value: String(onOrder(chosen)), required: true }
-      ],
-      onChange: (values, form) => {
-        if (values.part === chosen) return;
-        chosen = values.part;
-        form.elements.quantity.value = onOrder(chosen);
+      fields: [{
+        name: "parts", label: "Parts on this order", type: "rows", whole: true, addLabel: "Add part", value: lines.map((line) => ({ part: line.part_id, quantity: line.quantity })),
+        columns: [
+          { name: "part", label: "Part", type: "select", required: true, options: [{ value: "", label: "Choose part" }, ...parts.map((entry) => ({ value: entry.id, label: `${entry.name} · ${formatCount(entry.quantity)} in stock` }))] },
+          { name: "quantity", label: "Quantity", type: "number", min: 0, step: 1, required: true }
+        ]
+      }],
+      async run({ parts: rows }) {
+        const wanted = new Map([...onOrder.keys()].map((id) => [id, 0]));
+        for (const { part: id, quantity } of rows) wanted.set(id, (wanted.get(id) ?? 0) + wholeNumber(quantity, 0));
+        const changes = [...wanted].filter(([id, quantity]) => quantity !== (onOrder.get(id) ?? 0)).sort(([a, x], [b, y]) => (x - (onOrder.get(a) ?? 0)) - (y - (onOrder.get(b) ?? 0)));
+        if (!changes.length) throw new Error("No changes to save.");
+        await sendEach(rpc, "armory_order_set_part", changes.map(([id, quantity]) => ({ p_order_id: order.id, p_part_id: id, p_quantity: quantity })), (_, { p_part_id: id, p_quantity: quantity }) => onOrder.set(id, quantity));
       },
-      run: async ({ part, quantity }) => rpc("armory_order_set_part", { p_order_id: order.id, p_part_id: part, p_quantity: wholeNumber(quantity, 0) }),
-      done: () => `${orderCode(order)} parts updated.`,
-      after: () => openParts(data.orders.find((entry) => entry.id === order.id) ?? order, chosen)
+      done: () => `${orderCode(order)} parts updated.`
     });
   }
 
@@ -111,7 +113,7 @@ export function createOrdersSection(context) {
     const build = isBuild(order);
     const count = order.units.length;
     const known = modelUnits(data.items, order.item_name)[0];
-    const toField = (field) => field.name === "serial" && count > 1 ? { ...field, label: `Serials, one per line (up to ${count})`, type: "textarea", rows: Math.min(count, 6), maxLength: undefined } : field;
+    const toField = (field) => field.name === "serial" && count > 1 ? serialsField(field, `up to ${count}`) : field;
     openChange(order, {
       submitLabel: "Complete order",
       note: [build ? `Adds the finished ${count > 1 ? "items" : "item"} to Armory or Garage.` : "", order.parts.length ? "The parts on this order are used up." : ""].filter(Boolean).join(" "),
@@ -120,7 +122,7 @@ export function createOrdersSection(context) {
       run: (values) => rpc("armory_order_complete", {
         p_order_id: order.id,
         p_reason: values.reason,
-        p_serials: build ? values.serial.split("\n").map((serial) => serial.trim()).filter(Boolean) : [],
+        p_serials: build ? serialsOf(values.serial) : [],
         ...(build ? itemArgs(data, values) : {})
       }),
       done: ({ name, category }) => `${orderCode(order)} completed.${build ? ` ${withCount(name, count)} added to ${placeOf(category)}.` : ""}`

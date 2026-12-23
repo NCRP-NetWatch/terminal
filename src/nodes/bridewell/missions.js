@@ -2,6 +2,7 @@ import { actionBar, blockHeading as heading, codedPick, compose, countStrip, ele
 import { documentBlock, documentSheet, passage } from "../../ui/markdown.js";
 import { documentField, excerpt } from "../../rules/markdown.js";
 import { createPicker, focusPressed } from "../../ui/navigation.js";
+import { createComposer } from "../../ui/composer.js";
 import { historyBlock, notesList, timeline } from "../../ui/dialog.js";
 import { NODES } from "../../access.js";
 import { removalForm, showField } from "../../ui/forms.js";
@@ -23,6 +24,7 @@ export function createMissions({ rootEl, dialog, can, text, write, wt, data, cod
   const listEl = part(rootEl, "list");
   const detailEl = part(rootEl, "detail");
   const openForm = dialog.formIn(kickerOf(rootEl));
+  const composer = createComposer();
   const picker = createPicker({ keyOf: (mission) => mission.id, onPick: renderMission });
   const startLabel = (mission) => getWorldDateTimeLabel(mission.starts_at, "Not set");
 
@@ -62,12 +64,6 @@ export function createMissions({ rootEl, dialog, can, text, write, wt, data, cod
       }
     });
   }
-
-  const openLog = (mission) => openForm(codedTitle(mission), {
-    submitLabel: "Log update",
-    fields: [entryField("Update", { required: true })],
-    run: ({ text: entry }) => write("bridewell_mission_log", { p_id: mission.id, p_text: entry })
-  });
 
   const openStatus = (mission) => openForm(codedTitle(mission), {
     submitLabel: "Change status",
@@ -147,7 +143,8 @@ export function createMissions({ rootEl, dialog, can, text, write, wt, data, cod
           mission.debrief && documentBlock({ label: "DEBRIEF", title: `${mission.code} debrief`, text: mission.debrief })
         ],
         side: [
-          heading("MISSION LOG", mission.can_log && !ended && ["Log update", () => openLog(mission)]),
+          heading("MISSION LOG"),
+          mission.can_log && !ended && composer.draw({ key: mission.id, placeholder: `Log an update on ${mission.code}`, actions: [["Log update", (entry, clear) => write("bridewell_mission_log", { p_id: mission.id, p_text: entry }, clear)]] }),
           timeline(log, "Nothing logged yet."),
           heading("ARRESTS"),
           notesList(mission.arrests.map((arrest) => ({ title: `${arrest.code} · ${arrest.target?.name ?? "Target"}`, text: excerpt(arrest.report?.narrative ?? "", 280), addedAt: arrest.trace_at, tone: "case", onOpen: () => goTo("arrests", arrest.key), openLabel: `Open ${arrest.code}` })), "No arrests linked. Link one from its arrest report."),
@@ -183,5 +180,5 @@ export function createMissions({ rootEl, dialog, can, text, write, wt, data, cod
   searchEl.addEventListener("input", render);
   addEl.addEventListener("click", () => openPlan());
 
-  return { render, reveal, focus: () => focusPressed(listEl), reset() { searchEl.value = ""; render(); } };
+  return { render, reveal, focus: () => focusPressed(listEl), reset() { searchEl.value = ""; composer.reset(); render(); } };
 }

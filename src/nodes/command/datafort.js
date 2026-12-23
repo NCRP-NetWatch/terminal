@@ -21,7 +21,7 @@ const parseChanges = (text) => (text ? text.split("; ") : []).map((line) => {
 const counts = (pairs) => (shown) => pairs.map(([label, action]) => [label, shown.filter((row) => row.action === action).length]);
 const valuesOf = (rows, keyOf, labelOf = (value) => value) => [ALL, ...[...new Set(rows.map(keyOf))].sort(compareText).map((value) => ({ value, label: labelOf(value), match: (row) => keyOf(row) === value }))];
 
-export function createDatafort({ rootEl, rpc, can, sees, peer, ensure, dialog, text, personnel }) {
+export function createDatafort({ rootEl, rpc, can, sees, peer, ensure, openCase, openTarget, dialog, text, personnel }) {
   const sourcesEl = part(rootEl, "sources");
   const searchEl = part(rootEl, "search");
   const viewEl = part(rootEl, "view");
@@ -38,23 +38,11 @@ export function createDatafort({ rootEl, rpc, can, sees, peer, ensure, dialog, t
   let generation = 0;
 
   const opener = (label, open) => linkButton(label, `Open ${label}`, () => void open().catch((error) => say(error.message)));
-  async function openTarget(id) {
-    await ensure("watchtower");
-    const record = peer("watchtower").intel.findTargetById(Number(id));
-    if (!record) return say("That target file is no longer on record.");
-    peer("watchtower").intel.openTarget(record);
-  }
   async function openDepot(id) {
     await ensure("depot", "workshop");
     if (!peer("depot").openEntry(id)) say("That depot record is no longer on file.");
   }
-  async function openCase(id) {
-    await ensure("watchtower");
-    const intel = peer("watchtower").intel;
-    if (!intel.cases().some((row) => row.id === id)) return say("That case is not open to you.");
-    intel.openCase(id);
-  }
-  const OPENERS = { agent: (entry) => personnel.open(entry.record), case: (entry) => openCase(Number(entry.record)), target: (entry) => openTarget(entry.record), trace: (entry) => openTarget(entry.record), item: (entry) => openDepot(entry.record) };
+  const OPENERS = { agent: (entry) => personnel.open(entry.record), case: (entry) => openCase(entry.record), target: (entry) => openTarget(entry.record), trace: (entry) => openTarget(entry.record), item: (entry) => openDepot(entry.record) };
   const subjectOf = (entry) => OPENERS[entry.entity] && entry.action !== "REMOVED" ? opener(entry.subject, () => OPENERS[entry.entity](entry)) : entry.subject;
 
   async function act(run, done) {

@@ -1,12 +1,9 @@
 import { button, cell, element, fillRows, writeTo } from "../../ui/dom.js";
-import { createControl } from "../../ui/fields.js";
-import { attempt } from "../../ui/forms.js";
-import { decisionCell, isPending, reviewCell, submittedCell } from "../../ui/requests.js";
-import { RELOAD_FAILED, readHistory, reloadIfRefused, reloaded } from "../../db.js";
+import { decide, decisionCell, isPending, reviewCell, reviewNote, submittedCell } from "../../ui/requests.js";
+import { readHistory } from "../../db.js";
 import { formatCents, personLabel } from "../../rules/format.js";
 
 const ACTION_NAMES = { ENCUMBRANCE: "Hold funds", PURCHASE: "Record paid purchase" };
-const NOTE_FIELD = { name: "review_note", maxLength: 500, placeholder: "Optional review note" };
 
 export function createPurchaseRequests({ bodyEl, messageEl, table, rpc, getAgentName, getUserId, canPostBudget, reloadBudget, onLoad }) {
   let pending;
@@ -21,7 +18,7 @@ export function createPurchaseRequests({ bodyEl, messageEl, table, rpc, getAgent
       const withdraw = button("Withdraw", () => void withdrawRequest(request, withdraw));
       actions.push(withdraw);
     } else if (isPending(request) && canPostBudget()) {
-      const note = createControl(NOTE_FIELD, { label: `Review note for ${request.purchase_id}` });
+      const note = reviewNote("Optional review note", `Review note for ${request.purchase_id}`);
       for (const [decision, label] of [["APPROVED", "Approve"], ["REJECTED", "Reject"]]) {
         const decide = button(label, () => void review(request, decision, note, decide));
         actions.push(decide);
@@ -52,17 +49,20 @@ export function createPurchaseRequests({ bodyEl, messageEl, table, rpc, getAgent
     onLoad();
   }
 
-  async function review(request, decision, noteInput, decisionButton) {
+  const review = (request, decision, noteInput, control) => {
     const approved = decision === "APPROVED";
-    if (!await attempt([decisionButton], say, approved ? "Approving budget request…" : "Rejecting budget request…", `Could not ${approved ? "approve" : "reject"} the budget request.`, () => rpc("review_command_purchase_request", { p_request_id: request.id, p_decision: decision, p_note: noteInput.value.trim() || null }).catch(reloadIfRefused(load)))) return;
-    if (!await reloaded(load, approved && reloadBudget)) return say(RELOAD_FAILED);
-    say(approved ? `Budget request ${request.purchase_id} approved and posted.` : `Budget request ${request.purchase_id} rejected.`);
-  }
+    return decide(control, {
+      say, reload: () => Promise.all([load(), approved && reloadBudget()]), verb: approved ? ["Approving", "approve"] : ["Rejecting", "reject"],
+      call: () => rpc("review_command_purchase_request", { p_request_id: request.id, p_decision: decision, p_note: noteInput.value.trim() || null }),
+      done: approved ? `Budget request ${request.purchase_id} approved and posted.` : `Budget request ${request.purchase_id} rejected.`
+    });
+  };
 
-  async function withdrawRequest(request, withdrawButton) {
-    if (!await attempt([withdrawButton], say, "Withdrawing budget request…", "Could not withdraw the budget request.", () => rpc("withdraw_command_purchase_request", { p_request_id: request.id }).catch(reloadIfRefused(load)))) return;
-    say(await reloaded(load) ? `Budget request ${request.purchase_id} withdrawn.` : RELOAD_FAILED);
-  }
+  const withdrawRequest = (request, control) => decide(control, {
+    say, reload: load, verb: ["Withdrawing", "withdraw"],
+    call: () => rpc("withdraw_command_purchase_request", { p_request_id: request.id }),
+    done: `Budget request ${request.purchase_id} withdrawn.`
+  });
 
   return {
     load,

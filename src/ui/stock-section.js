@@ -2,6 +2,7 @@ import { focusPressed, renderNavButtons } from "./navigation.js";
 import { button, countStrip, element, kickerOf, linkButton, part, writeTo } from "./dom.js";
 import { setOptions } from "./fields.js";
 import { RELOAD_FAILED, reloadIfRefused, reloaded } from "../db.js";
+import { decide as settleRequest } from "./requests.js";
 import { noneShown } from "../rules/format.js";
 import { filterStock, toHistoryNote } from "../rules/armory.js";
 
@@ -41,19 +42,19 @@ export function createStockSection({ rootEl, dialog, data, rpc, canManage, canAd
     return fresh;
   }
 
-  function openChange(title, { code, submitLabel, note, blocks = [], fields = [], reasonLabel = REASON_FIELD.label, reason, focus, onChange, run, done, after }) {
+  function openChange(title, { code, submitLabel, note, fields = [], reasonLabel = REASON_FIELD.label, reason, focus, onChange, run, done, after }) {
     dialog.open({
       kicker: [kicker, code].filter(Boolean).join(" // "),
       title,
       focus,
-      blocks: [...blocks, {
+      blocks: [{
         type: "form",
         note,
         fields: reasonLabel ? [...fields, { ...REASON_FIELD, label: reasonLabel, value: reason }] : fields,
         submitLabel,
         onChange,
-        onSubmit: async (values) => {
-          const result = await run(values).catch(reloadIfRefused(refresh));
+        onSubmit: async (values, form) => {
+          const result = await run(values, form).catch(reloadIfRefused(refresh));
           const fresh = await settle(done(values, result));
           if (fresh && after) return after(values);
           dialog.close();
@@ -62,6 +63,8 @@ export function createStockSection({ rootEl, dialog, data, rpc, canManage, canAd
       }]
     });
   }
+
+  const decide = (control, verb, call, done) => settleRequest(control, { say: setStatus, reload: refresh, verb, call, done });
 
   async function openHistory(title, id) {
     try {
@@ -142,6 +145,7 @@ export function createStockSection({ rootEl, dialog, data, rpc, canManage, canAd
   return {
     focusSelected,
     openChange,
+    decide,
     openHistory,
     purchaseRows,
     render,

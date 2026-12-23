@@ -143,9 +143,10 @@ export function createDialog(dialogEl) {
   dialogEl.addEventListener("click", (event) => { if (event.target === dialogEl && pressedOutside && !edited) close(); });
   window.addEventListener("beforeunload", (event) => { if (edited) event.preventDefault(); });
 
-  const form = ({ run, ...block }) => ({ type: "form", ...block, onSubmit: async (values, formEl) => {
+  const form = ({ run, ...block }) => ({ type: "form", ...block, onSubmit: async (values, formEl, again) => {
     const notice = await run(values, formEl);
-    if (!notice && formEl.isConnected && dialogEl.open) close();
+    if (!notice && again) edited = false;
+    else if (!notice && formEl.isConnected && dialogEl.open) close();
     return notice;
   } });
 
@@ -160,5 +161,5 @@ export function createDialog(dialogEl) {
     else close();
   }
 
-  return { open, close, rename(title) { titleEl.textContent = title; }, form, formIn, reopen, get active() { return dialogEl.open; } };
+  return { open, close, settle(title) { titleEl.textContent = title; edited = false; }, form, formIn, reopen, get active() { return dialogEl.open; } };
 }

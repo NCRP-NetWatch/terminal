@@ -94,7 +94,7 @@ function fileTabs(row, { can, statuses, roles, charges, agreements, actions }) {
 
 export const targetForms = (row, context) => {
   const { can, text, images, codes, grounds, actions } = context;
-  return can("watchtower.note") ? [noteTab(codes, actions, text), ...(row.openCases.length || row.serving ? [] : [referTab(row, grounds, actions, text)]), imageTab(images, actions.onAddImage), ...fileTabs(row, context)] : [];
+  return can("watchtower.note") ? [noteTab(codes, actions, text), ...(row.openCases.length || row.serving ? [] : [referTab(row, grounds, actions, text)]), imageTab(images, actions.onAddImage, { after: actions.onImagesChanged }), ...fileTabs(row, context)] : [];
 };
 
 export const statusTags = (row, { statuses, wanted }) => [...(wanted ? [{ label: `MOST WANTED · ${wanted.label}`, tone: "danger" }] : []), { label: row.status, tone: statuses.toneOf(row.status) ?? "neutral" }];

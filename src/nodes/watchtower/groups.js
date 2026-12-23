@@ -1,7 +1,8 @@
 import { itemVisual, tag } from "../../ui/dom.js";
 import { revisionForm, removalForm } from "../../ui/forms.js";
-import { documentField } from "../../rules/markdown.js";
-import { toOptions } from "../../rules/format.js";
+import { editTabs } from "../../ui/dialog.js";
+import { ENTRY_LIMIT, documentField } from "../../rules/markdown.js";
+import { formatList, toOptions } from "../../rules/format.js";
 import { MEMBER_ROLE, TARGET_FIELDS, entryField, noteField, provenanceFields, readProvenance } from "../../rules/watchtower.js";
 
 const NOT_ASSESSED = { label: "Not assessed", tone: "neutral" };
@@ -14,7 +15,7 @@ export const groupEmblem = (group) => {
 };
 export const groupTag = (group, label, onClick) => tag({ label, tone: group.emblemKey, visual: groupEmblem(group), onClick, ariaLabel: onClick && `Open the intelligence file for ${group.name}` });
 
-export function createGroupForms({ kicker, dialog, text, getCodes, write, say, findTarget, updateTarget, addTargetNote, getGroups, onSaved }) {
+export function createGroupForms({ kicker, dialog, text, getCodes, write, say, findTarget, updateTargets, addTargetNote, getGroups, onSaved }) {
   const listOf = (category, keep) => getCodes().list(category, keep);
   const threatOptions = (keep) => [{ value: "", label: NOT_ASSESSED.label }, ...listOf("threat", keep)];
 
@@ -25,7 +26,8 @@ export function createGroupForms({ kicker, dialog, text, getCodes, write, say, f
     return notice;
   } });
   const openForm = (title, block) => dialog.formIn(kicker)(title, confirmed(block));
-  const addEntry = (group, kind, text, details) => write("watchtower_group_add_note", { p_group_id: group.id, p_kind: kind, p_text: text, p_details: details });
+  const entryArgs = (group, kind, text, details) => ({ p_group_id: group.id, p_kind: kind, p_text: text, p_details: details });
+  const addEntry = (...entry) => write("watchtower_group_add_note", entryArgs(...entry));
 
   function edit(group, preset = {}) {
     const values = { ...preset, ...group, aliases: group?.aliases.join(", ") };
@@ -65,6 +67,7 @@ export function createGroupForms({ kicker, dialog, text, getCodes, write, say, f
 
   const intel = (group) => openForm(group.name, {
     submitLabel: "Log intel",
+    again: ["about", "text"],
     note: `Intel on ${group.name} as a whole names no individual. An entry that names one is filed on their record, and is shown here while they are affiliated with ${group.name}.`,
     fields: [
       { ...TARGET_FIELDS.name, name: "about", label: "Individual (optional)", wide: true },
@@ -81,59 +84,67 @@ export function createGroupForms({ kicker, dialog, text, getCodes, write, say, f
     }
   });
 
-  const member = (group, role = MEMBER_ROLE) => openForm(group.name, {
-    submitLabel: "Record member",
-    note: `Select an individual on file. A file is opened when a trace is recorded. Their affiliation is set to ${group.name}, and the change is logged to their file.`,
-    fields: [{ ...TARGET_FIELDS.name, required: true }, { ...TARGET_FIELDS.role, value: role, options: listOf("role") }],
-    done: ({ name }) => `${findTarget(name)?.name ?? name} recorded with ${group.name}.`,
-    run: ({ name, role: chosen }) => {
-      const record = findTarget(name);
-      if (!record) throw new Error("No target file has that name.");
-      const filed = group.members.some((entry) => entry.record === record && !entry.unverified);
-      return updateTarget(record, { name: record.name, affiliation: filed ? record.affiliation : group.name, status: record.status, role: chosen });
+  const members = (group, role = MEMBER_ROLE) => openForm(group.name, {
+    submitLabel: "Record members",
+    note: `Select individuals on file. A file is opened when a trace is recorded. Their affiliation is set to ${group.name}, and the change is logged to their file.`,
+    fields: [{ name: "members", label: "Members", type: "rows", addLabel: "Add another", required: true, columns: [{ ...TARGET_FIELDS.name, required: true }, { ...TARGET_FIELDS.role, value: role, options: listOf("role") }] }],
+    done: ({ members: rows }) => `${formatList(rows.map(({ name }) => findTarget(name)?.name ?? name))} recorded with ${group.name}.`,
+    run({ members: rows }) {
+      const missing = rows.filter(({ name }) => !findTarget(name));
+      if (missing.length) throw new Error(`No target file for ${formatList(missing.map(({ name }) => name))}.`);
+      return updateTargets(rows.map(({ name, role: chosen }) => {
+        const record = findTarget(name);
+        const filed = group.members.some((entry) => entry.record === record && !entry.unverified);
+        return [record, { name: record.name, affiliation: filed ? record.affiliation : group.name, status: record.status, role: chosen }];
+      }));
     }
   });
 
+  const locationColumns = (current) => [
+    { name: "place", label: "Location", maxLength: 80, required: true, wide: true, value: current?.place },
+    { name: "district", label: "District", maxLength: 60, list: "watchtowerDistrictSuggestions", value: current?.district },
+    { name: "type", label: "Type", type: "select", value: current?.type, options: listOf("location", current?.type) }
+  ];
+  const locationArgs = (group, { place, district, type, text }) => entryArgs(group, "LOCATION", text, { place, district, type });
+
+  const locations = (group) => openForm(group.name, {
+    submitLabel: "Add locations",
+    fields: [{ name: "places", label: "Locations", type: "rows", addLabel: "Add another", required: true, columns: [...locationColumns(), { name: "text", label: "Notes", maxLength: ENTRY_LIMIT }] }],
+    done: ({ places }) => `${formatList(places.map(({ place }) => place))} saved.`,
+    run: ({ places }) => write("watchtower_group_add_note", places.map((row) => locationArgs(group, row)))
+  });
+
   function location(group, current) {
-    const save = {
-      submitLabel: current ? "Save location" : "Add location",
-      fields: [
-        { name: "place", label: "Location", maxLength: 80, required: true, wide: true, value: current?.place ?? "" },
-        { name: "district", label: "District", maxLength: 60, list: "watchtowerDistrictSuggestions", value: current?.district ?? "" },
-        { name: "type", label: "Type", type: "select", value: current?.type, options: listOf("location", current?.type) },
-        noteField("Notes")
-      ],
-      done: ({ place }) => `${place} saved.`,
-      run: ({ place, district, type, text }) => addEntry(group, "LOCATION", text, { place, district, type })
-    };
-    if (!current) return openForm(group.name, save);
     dialog.open({
       kicker,
       title: current.place,
       blocks: [
         { type: "notes", notes: [current.note] },
-        { type: "tabs", id: "group-location", heading: "Location", tabs: [
-          { id: "update", label: "Update", block: dialog.form(confirmed(save)) },
-          { id: "clear", label: "Clear", block: dialog.form(confirmed({ submitLabel: "Clear location", note: `Take ${current.place} off ${group.name}'s file? It stays in the file history.`, fields: [noteField("Reason", { required: true })], done: `${current.place} cleared.`, run: ({ text }) => addEntry(group, "LOCATION_CLEARED", text, { place: current.place }) })) }
-        ] }
+        editTabs("group-location", "Location",
+          dialog.form(confirmed({ submitLabel: "Save location", fields: [...locationColumns(current), noteField("Notes")], done: ({ place }) => `${place} saved.`, run: (values) => write("watchtower_group_add_note", locationArgs(group, values)) })),
+          dialog.form(confirmed({ submitLabel: "Clear location", note: `Take ${current.place} off ${group.name}'s file? It stays in the file history.`, fields: [noteField("Reason", { required: true })], done: `${current.place} cleared.`, run: ({ text }) => addEntry(group, "LOCATION_CLEARED", text, { place: current.place }) })), "Clear")
       ]
     });
   }
 
-  function relation(group) {
+  function relations(group) {
     const others = getGroups().filter((other) => other.id !== group.id);
     if (!others.length) return say("Add another organization before recording a relation.");
     openForm(group.name, {
-      submitLabel: "Record relation",
+      submitLabel: "Record relations",
       note: "Recorded on both files.",
-      fields: [{ name: "group", label: "Organization", type: "select", options: toOptions(others, (other) => other.name) }, { name: "stance", label: "Relation", type: "select", options: listOf("stance") }, noteField("Context")],
-      done: "Relation recorded on both files.",
-      run: ({ group: other, stance, text }) => addEntry(group, "RELATION", text, { group: Number(other), stance })
+      fields: [{ name: "relations", label: "Relations", type: "rows", addLabel: "Add another", required: true, columns: [
+        { name: "group", label: "Organization", type: "select", required: true, options: [{ value: "", label: "Choose organization" }, ...toOptions(others, (other) => other.name)] },
+        { name: "stance", label: "Relation", type: "select", options: listOf("stance") },
+        { name: "text", label: "Context", maxLength: ENTRY_LIMIT }
+      ] }],
+      done: "Relations recorded on both files.",
+      run: ({ relations: rows }) => write("watchtower_group_add_note", rows.map(({ group: other, stance, text }) => entryArgs(group, "RELATION", text, { group: Number(other), stance })))
     });
   }
 
   const remove = (group) => openForm(group.name, { done: `${group.name} removed.`, ...removalForm("organization", "Cyberintelligence", () => write("watchtower_group_remove", { p_id: group.id })) });
   const run = (record, { label, block: { type, onSubmit, ...block } }) => openForm(record.name, { ...block, heading: label, done: "Changes saved.", run: onSubmit });
 
-  return { edit, assess, intel, member, location, relation, remove, run };
+  return { edit, assess, intel, members, locations, location, relations, remove, run };
 }

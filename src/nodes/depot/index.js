@@ -32,7 +32,7 @@ const NEEDS = {
   parts: ["parts", "purchases"]
 };
 
-export function createDepotNode({ viewEl, subNavEl, dialog, rpc, getAccess, can, sees, clearance, text, open, ensure, peer, images, pendingIn }) {
+export function createDepotNode({ viewEl, subNavEl, dialog, rpc, getAccess, can, sees, clearance, text, open, openCase, openTarget, images, pendingIn }) {
   const sections = sectionsOf(viewEl);
   const data = { ...EMPTY };
   const stocked = new Set();
@@ -93,11 +93,6 @@ export function createDepotNode({ viewEl, subNavEl, dialog, rpc, getAccess, can,
     controllers[id].focusSelected();
   }
 
-  async function intel() {
-    await ensure("watchtower");
-    return peer("watchtower").intel;
-  }
-
   const contextFor = (id) => ({
     rootEl: sections[id],
     dialog,
@@ -115,13 +110,8 @@ export function createDepotNode({ viewEl, subNavEl, dialog, rpc, getAccess, can,
     openItem: (item) => reveal(sectionOf(item.category), item),
     openOrder: (order) => reveal("workshop", order),
     openRequest: (request) => reveal("requests", request),
-    openCase: async (caseId) => (await intel()).openCase(caseId),
-    async openTarget(targetId) {
-      const files = await intel();
-      const target = files.findTargetById(targetId);
-      if (!target) throw new Error("This target is no longer available.");
-      files.openTarget(target);
-    }
+    openCase,
+    openTarget
   });
   const itemContext = (id, groups) => ({
     ...contextFor(id),

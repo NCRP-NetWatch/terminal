@@ -1,7 +1,8 @@
 import { button, cell, columnsOf, compose, element, gauge, linkButton, noteRow, orEmpty, part, rowGroup, toned } from "../../ui/dom.js";
 import { renderForm, showField } from "../../ui/forms.js";
+import { reloadIfRefused, sendEach } from "../../db.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
-import { foldText, formatCount, plural, toOptions } from "../../rules/format.js";
+import { foldText, formatCount, formatList, plural, toOptions } from "../../rules/format.js";
 import { PART_CATEGORIES, PART_VIEWS, shortfall, viewStats } from "../../rules/armory.js";
 import { setOptions } from "../../ui/fields.js";
 import { NOTES_FIELD, ledgerItem, purchaseField } from "./item-fields.js";
@@ -19,15 +20,10 @@ const moved = (name, quantity, action) => `${name} ×${formatCount(quantity)} ${
 export function createPartsSection(context) {
   const { rootEl, data, rpc, canManage, canTrace } = context;
   const findPart = (name) => data.parts.find((entry) => foldText(entry.name) === foldText(name));
-  const receive = (values) => rpc("armory_part_receive", { p_category: values.category, p_name: values.name, p_quantity: wholeNumber(values.quantity), p_reason: values.reason, p_notes: values.notes, p_purchase_id: values.purchase_id });
+  const receiveArgs = (values) => ({ p_category: values.category, p_name: values.name, p_quantity: wholeNumber(values.quantity), p_reason: values.reason, p_notes: values.notes, p_purchase_id: values.purchase_id });
 
   const listEl = part(rootEl, "list");
   const intakeEl = part(rootEl, "intake");
-  const matchCategory = ({ name }, form) => {
-    const known = findPart(name);
-    if (known) form.elements.category.value = known.category;
-  };
-
   const section = createStockSection({
     ...context,
     noun: "parts",
@@ -50,13 +46,16 @@ export function createPartsSection(context) {
 
   const intakeForm = renderForm({
     submitLabel: "Receive parts",
-    fields: [CATEGORY_FIELD, { ...NAME_FIELD, list: "depotPartSuggestions" }, QUANTITY_FIELD, SOURCE_FIELD, purchaseField([]), { ...NOTES_FIELD, type: "text" }],
-    onChange: matchCategory,
-    async onSubmit(values) {
-      await receive(values);
+    fields: [{
+      name: "parts", label: "Parts in this delivery", type: "rows", addLabel: "Add part", required: true,
+      columns: [{ ...NAME_FIELD, list: "depotPartSuggestions" }, CATEGORY_FIELD, QUANTITY_FIELD, { ...NOTES_FIELD, type: "text" }],
+      onRowCreate: ({ inputs: { name, category } }) => name.addEventListener("change", () => { category.value = findPart(name.value)?.category ?? category.value; })
+    }, SOURCE_FIELD, purchaseField([])],
+    async onSubmit({ parts, reason, purchase_id }) {
+      await sendEach(rpc, "armory_part_receive", parts.map((row) => receiveArgs({ ...row, reason, purchase_id }))).catch(reloadIfRefused(context.refresh));
+      intakeForm.querySelector("[data-rows]").entries.reset();
       intakeForm.reset();
-      intakeForm.elements.category.value = values.category;
-      await section.settle(moved(findPart(values.name)?.name ?? values.name, values.quantity, "received"));
+      await section.settle(`${formatList(parts.map(({ name, quantity }) => `${findPart(name)?.name ?? name} ×${formatCount(quantity)}`))} received.`);
     }
   });
   intakeForm.setAttribute("aria-label", "Receive parts");
@@ -87,7 +86,7 @@ export function createPartsSection(context) {
       note: `${inStock(entry)}.${shortfall(entry) ? ` ${formatCount(shortfall(entry))} more brings it to the minimum of ${formatCount(entry.minimum)}.` : ""}`,
       fields: [{ ...QUANTITY_FIELD, value: shortfall(entry) || "" }, purchaseField(data.purchases)],
       reasonLabel: SOURCE_FIELD.label,
-      run: async (values) => receive({ ...entry, ...values, notes: "" }),
+      run: async (values) => rpc("armory_part_receive", receiveArgs({ ...entry, ...values, notes: "" })),
       done: ({ quantity }) => moved(entry.name, quantity, "received")
     });
   }

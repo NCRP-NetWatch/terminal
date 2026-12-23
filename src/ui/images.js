@@ -82,6 +82,7 @@ export function imageDrop(input, profile = "attachment") {
   const status = element("small", "data-label");
   const zone = compose("div", "image-drop", input, element("span", "data-label", `or drop or paste ${input.multiple ? "images" : "an image"} here`), strip, status);
   zone.input = input;
+  input.addEventListener("reload", () => set([...input.files]));
 
   function set(files) {
     for (const [file, url] of previews) if (!files.includes(file)) { URL.revokeObjectURL(url); previews.delete(file); }
@@ -217,6 +218,14 @@ export function createImages({ getSupabaseClient, rpc }) {
     }
   }
 
+  async function each(files, send, after) {
+    const failed = [];
+    for (const file of files) await send(file).catch((error) => failed.push(error));
+    if (failed.length && failed.length === files.length) throw failed[0];
+    await after?.();
+    if (failed.length) return `${files.length - failed.length} of ${files.length} images uploaded. ${failed[0].message}`;
+  }
+
   async function remove(image) {
     await discard(image.bucket, await rpc("image_remove", { p_id: image.id }));
   }
@@ -241,6 +250,7 @@ export function createImages({ getSupabaseClient, rpc }) {
     frame,
     gallery,
     upload,
+    each,
     remove,
     field: (label = "Image", options = {}) => ({ name: "image", label, type: "file", wide: true, ...options })
   };

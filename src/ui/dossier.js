@@ -1,16 +1,18 @@
 import { button, compose, element, linkButton, readout, sheetHead, tagList, writeTo } from "./dom.js";
+import { renderNavButtons } from "./navigation.js";
 import { rail } from "./rails.js";
+import { formatCount } from "../rules/format.js";
 
 export const formTab = (id, label, submitLabel, block) => ({ id, label, block: { type: "form", submitLabel, ...block } });
 
-export const imageTab = (images, onSubmit, note) => formTab("image", "Add image", "Upload image", {
+export const imageTab = (images, upload, { note, after } = {}) => formTab("image", "Add images", "Upload images", {
   note,
   fields: [
-    { name: "purpose", label: "Use as", type: "select", options: [{ value: "attachment", label: "Attachment" }, { value: "portrait", label: "File photo (replaces the current one)" }] },
+    { name: "purpose", label: "Use as", type: "select", options: [{ value: "attachment", label: "Attachments" }, { value: "portrait", label: "File photo (replaces the current one)" }] },
     { name: "caption", label: "Caption", maxLength: 200, wide: true },
-    images.field("Image", { required: true })
+    images.field("Images", { required: true, multiple: true })
   ],
-  onSubmit
+  onSubmit: ({ purpose, caption, image: files }) => images.each(purpose === "portrait" ? files.slice(-1) : files, (file) => upload({ purpose, caption, file }), after)
 });
 
 export const fact = (term, description, tone) => ({ term, description, tone });
@@ -20,8 +22,20 @@ export function dossier({ visual, code, name, tags, note, facts, actions, main, 
   return [
     compose("header", "panel dossier-head", visual,
       compose("div", "stack", sheetHead(code, name, tagList(tags)), note, compose("div", "stat-row", readout(facts, "readout fact-line"), actions.length > 0 && compose("div", "button-row", ...actions.map(([title, run]) => button(title, run)))))),
-    compose("div", "dossier-body", rail({ key: "file-details", label: "file details" }, "stack dossier-side", ...side), compose("div", "stack dossier-main", ...main))
+    compose("div", "dossier-body", side?.length > 0 && rail({ key: "file-details", label: "file details" }, "stack dossier-side", ...side), compose("div", "stack dossier-main", ...main))
   ];
+}
+
+export function fileTabs(view, items) {
+  const nav = element("nav", "sub-nav");
+  const panel = element("div", "stack");
+  nav.setAttribute("aria-label", "File sections");
+  const select = (id) => { view.tab = id; panel.replaceChildren(...items.find((item) => item.id === id).draw().filter(Boolean)); };
+  if (!items.some(({ id }) => id === view.tab)) view.tab = undefined;
+  const active = view.tab ?? (items.find(({ count }) => count !== 0) ?? items[0]).id;
+  renderNavButtons(nav, items.map(({ id, label, count }) => ({ id, label: count === undefined ? label : `${label} (${formatCount(count)})` })), { activeId: active, onSelect: select });
+  select(active);
+  return compose("section", "stack dossier-record", nav, panel);
 }
 
 export function drawTrail(trailEl, steps) {
@@ -31,6 +45,13 @@ export function drawTrail(trailEl, steps) {
     if (last) node.setAttribute("aria-current", "page");
     return index ? [element("span", "", "›"), node] : [node];
   }));
+}
+
+export function trailOf(steps) {
+  const trailEl = element("nav", "trail");
+  trailEl.setAttribute("aria-label", "Path to this record");
+  drawTrail(trailEl, steps);
+  return trailEl;
 }
 
 export function createFileViewer(dialog) {
@@ -48,7 +69,7 @@ export function createFileViewer(dialog) {
     if (!dialog.active) return;
     const content = steps.at(-1).draw();
     if (content) {
-      dialog.rename(steps.at(-1).title());
+      dialog.settle(steps.at(-1).title());
       trailEl.hidden = steps.length < 2;
       drawTrail(trailEl, steps.map((step) => ({ label: step.title(), open: () => open(step) })));
       return bodyEl.replaceChildren(...content);

@@ -54,7 +54,7 @@ export function createWatchtowerDatabase({
   };
 
   function fileContext(row) {
-    const pictured = async (run) => { await run(); await images.load(); onChanged(); };
+    const reload = async () => { await images.load(); onChanged(); };
     return {
       text,
       can,
@@ -76,8 +76,9 @@ export function createWatchtowerDatabase({
           return onMergeTargets(row, duplicate);
         },
         onRefer: (values) => onRefer(row, values),
-        onAddImage: ({ purpose, caption, image }) => pictured(() => images.upload({ kind: "target", id: row.id, purpose, caption, file: image })),
-        onRemoveImage: (image) => pictured(() => images.remove(image))
+        onAddImage: (image) => images.upload({ kind: "target", id: row.id, ...image }),
+        onImagesChanged: reload,
+        onRemoveImage: (image) => images.remove(image).then(reload)
       }
     };
   }
@@ -182,6 +183,7 @@ export function createWatchtowerDatabase({
 
   return {
     findByName,
+    findByAgent: (id) => records.find((record) => record.personnel === id),
     findById: (id) => records.find((record) => record.id === id),
     traces: () => records.flatMap((record) => record.traceNotes.map((note) => ({ note, record }))),
     fileContext,

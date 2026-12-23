@@ -44,6 +44,15 @@ export const fillGroups = (tableEl, groups, emptyText) => tableEl.replaceChildre
 export const headRow = (labels) => compose("tr", "", ...labels.map((label) => Object.assign(element("th", "", label), { scope: "col" })));
 export const tableWrap = (labels, bodyEl) => compose("div", "table-wrap", compose("table", "", compose("thead", "", headRow(labels)), bodyEl));
 
+export function dataTable(labels, rows, { name, className, emptyText }) {
+  const body = element("tbody");
+  const wrap = tableWrap(labels, body);
+  if (className) wrap.classList.add(...className.split(" "));
+  if (name) body.parentElement.setAttribute("aria-label", name);
+  fillRows(body, rows, emptyText);
+  return wrap;
+}
+
 export function groupHead({ label, count, icon, marks = [] }, tagName = "div") {
   const head = element(tagName, "group-head", label);
   if (icon) head.dataset.icon = icon;

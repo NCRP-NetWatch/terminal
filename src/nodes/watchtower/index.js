@@ -23,7 +23,7 @@ const SECTIONS = [
 const STATUS_COLUMNS = "code, tone, description, notice, is_default, requires_agreement, sort_order, retired_at";
 const CHARGE_COLUMNS = "code, label, tone, description, method, value_key, value_min, value_max, reason_required, sort_order, retired_at";
 
-export function createWatchtowerNode({ paperwork, viewEl, subNavEl, subnodeNavEl, subnodes, dialog, files, readRows, rpc, getAccess, can, sees, clearance, text, open, ensure, lists, images, history, personnel }) {
+export function createWatchtowerNode({ paperwork, viewEl, subNavEl, subnodeNavEl, subnodes, dialog, files, readRows, rpc, getAccess, can, sees, clearance, text, open, ensure, lists, images, history, personnel, openCase: revealCase, openTarget, openGroup }) {
   const sections = sectionsOf(viewEl);
   const suggestionLists = {
     name: part(viewEl, "name-suggestions"),
@@ -89,7 +89,7 @@ export function createWatchtowerNode({ paperwork, viewEl, subNavEl, subnodeNavEl
     cases.focus();
   }
 
-  const updateTarget = (row, values) => write("watchtower_update_runner", {
+  const updateTargets = (changes) => write("watchtower_update_runner", changes.map(([row, values]) => ({
     p_trace_id: row.id,
     p_name: values.name,
     p_affiliation: values.affiliation,
@@ -98,7 +98,8 @@ export function createWatchtowerNode({ paperwork, viewEl, subNavEl, subnodeNavEl
     ...(values.reason && { p_reason: values.reason }),
     ...(statuses.get(values.status)?.requires_agreement && { p_agreement: values.agreement ? Number(values.agreement) : null }),
     ...(values.traces === undefined || Number(values.traces) === row.traces ? {} : { p_traces: Number(values.traces) })
-  });
+  })));
+  const updateTarget = (row, values) => updateTargets([[row, values]]);
 
   const addTargetNote = (row, text, kind, details) => write("watchtower_add_note", { p_trace_id: row.id, p_text: text, p_kind: kind, p_details: details });
 
@@ -147,7 +148,7 @@ export function createWatchtowerNode({ paperwork, viewEl, subNavEl, subnodeNavEl
     findTargetById: database.findById,
     fileContext: database.fileContext,
     wantedOf: database.wantedOf,
-    updateTarget,
+    updateTargets,
     addTargetNote: (row, text, details) => addTargetNote(row, text, NOTE_KINDS.NOTE, details),
     write,
     getCases: () => cases.all(),
@@ -177,11 +178,9 @@ export function createWatchtowerNode({ paperwork, viewEl, subNavEl, subnodeNavEl
   };
   const recorder = createTraceRecorder({ rootEl: sections.recorder, intro: "watchtower.recorder", submitLabel: "Submit traces", followUp, text, images, getCodes, getCharges, renderStatusKey, findRecord: database.findByName, recentTraces: database.traces, linkOf: (record) => can("watchtower.file") ? { onOpen: () => intel.openPerson(record), openLabel: `Open target file for ${record.name}` } : {}, getStatuses, getCodex, canLookup: () => can("watchtower.view"), canReview: () => can("watchtower.file"), onSubmitTraceBatch: submitTraceBatch });
   const wellhouse = createWellhouse({ rootEl: sections.wellhouse, navEl: subnodeNavEl, dialog, rpc, getAccess, can, sees, clearance, text, getCodes, getCodex, getCases: () => cases.all(), openCase, write });
-  const fromFiles = (run) => (id) => void ensure("watchtower", "main").then(() => run(id)).catch(console.error);
   const warren = createWarren({
-    rootEl: sections.warren, navEl: subnodeNavEl, dialog, rpc, getAccess, can, text, images, history, open, openCase: fromFiles(openCase),
-    openTarget: fromFiles((id) => intel.openPerson(database.findById(id))),
-    openGroup: fromFiles((id) => intel.openGroup(intel.byId(id)))
+    rootEl: sections.warren, navEl: subnodeNavEl, dialog, files, personnel, rpc, getAccess, can, text, images, history, open, openCase: revealCase, openTarget, openGroup,
+    recordOf: (agent) => ensure("watchtower", "main").then(() => database.findByAgent(agent))
   });
   const hosted = { wellhouse, warren };
   const switcher = createSectionSwitcher({

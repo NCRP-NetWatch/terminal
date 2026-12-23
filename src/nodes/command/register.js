@@ -235,8 +235,14 @@ export function createRegister({ rootEl, dialog, rpc, can, text, getAccess, open
       if (entry) picker.select(entry.id);
       render();
     },
-    appointment: (person) => data.filing_kinds.includes("APPOINTMENT") && data.agents.some((p) => p.user_id === person.user_id && !p.ncpd && p.user_id !== getAccess().userId)
-      && ["File appointment", () => openForm("Appoint " + person.agent_name, { note: "Name the office and record the decision (SOP B.5.2). Filing alone leaves the present officeholder in place.", submitLabel: "File entry", ...entryForm(null, { kind: "APPOINTMENT", subject: person.user_id }) })],
+    appointment(person, saved) {
+      if (!data.filing_kinds.includes("APPOINTMENT") || !data.agents.some((agent) => agent.user_id === person.user_id && !agent.ncpd && agent.user_id !== getAccess().userId)) return null;
+      const form = entryForm(null, { kind: "APPOINTMENT", subject: person.user_id });
+      return ["File appointment", () => openForm(`Appoint ${person.agent_name}`, {
+        note: "Name the office and record the decision (SOP B.5.2). Filing alone leaves the present officeholder in place.", submitLabel: "File entry", ...form,
+        run: async (values) => await form.run(values) ?? saved()
+      })];
+    },
     load,
     render,
     focus: () => focusPressed(listEl),

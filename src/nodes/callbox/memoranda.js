@@ -1,6 +1,7 @@
 import { actionBar, blockHeading, codedPick, compose, kickerOf, marking, part, linkButton, sheetHead, tag, writeTo } from "../../ui/dom.js";
 import { createPicker } from "../../ui/navigation.js";
-import { editTabs, timeline } from "../../ui/dialog.js";
+import { createComposer } from "../../ui/composer.js";
+import { timeline } from "../../ui/dialog.js";
 import { removalForm } from "../../ui/forms.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
 import { agentLabel, codedTitle, formatCount, groupByChoice, noneShown, textMatcher } from "../../rules/format.js";
@@ -8,7 +9,7 @@ import { TIP, caseCode, memoCode as codeOf } from "../../rules/cases.js";
 import { documentBlock, documentSheet } from "../../ui/markdown.js";
 import { documentField } from "../../rules/markdown.js";
 import { entryField } from "../../rules/watchtower.js";
-import { classificationField, reclassifyTab } from "../../ui/classification.js";
+import { classificationField, reclassifyForm } from "../../ui/classification.js";
 
 const LOADING = "Loading memoranda…";
 const MEMO = "MEMO";
@@ -20,8 +21,8 @@ export function createMemoranda({ linkedCase, rootEl, dialog, can, getAccess, ge
   const tipEl = part(rootEl, "tip");
   const listEl = part(rootEl, "list");
   const detailEl = part(rootEl, "detail");
-  const kicker = kickerOf(rootEl);
-  const openForm = dialog.formIn(kicker);
+  const composer = createComposer();
+  const openForm = dialog.formIn(kickerOf(rootEl));
   const say = writeTo(part(rootEl, "status"));
   const picker = createPicker({ keyOf: (memo) => memo.id, onPick: renderMemo });
   const statusOf = (code) => getCodes().of("memo_status", code);
@@ -47,30 +48,18 @@ export function createMemoranda({ linkedCase, rootEl, dialog, can, getAccess, ge
     }) ?? say(`${memoCode({ id: saved })} ${memo ? "saved" : "filed"}.`);
   };
 
-  const memoForm = (memo, kind = memo?.kind ?? MEMO) => {
+  const openMemo = (memo, kind = memo?.kind ?? MEMO) => {
     const noun = kind === TIP ? "tip" : "memo";
-    return dialog.form({ submitLabel: memo ? `Save ${noun}` : `File ${noun}`, fields: fields(memo, kind), run: save(memo, kind) });
+    openForm(memo ? memoCode(memo) : `File ${noun}`, { submitLabel: memo ? `Save ${noun}` : `File ${noun}`, fields: fields(memo, kind), run: save(memo, kind) });
   };
-
-  function openEdit(memo) {
-    dialog.open({
-      kicker,
-      title: memoCode(memo),
-      blocks: [editTabs("memo", "Memo", memoForm(memo), dialog.form(removalForm("memo", "the Callbox", () => write("callbox_memo_remove", { p_id: memo.id, p_seen: memo.updated_at }))), "Remove", [reclassifyTab(dialog, getAccess(), "memos", memo, write)])]
-    });
-  }
-
-  function openReply(memo) {
-    const manage = can("callbox.manage");
-    openForm(memoCode(memo), {
-      submitLabel: manage ? "Save" : "Send reply",
-      fields: [
-        ...(manage ? [{ name: "status", label: "Status", type: "select", value: memo.status, options: getCodes().list("memo_status") }] : []),
-        entryField("Reply", { required: !manage })
-      ],
-      run: ({ text, status }) => write("callbox_memo_reply", { p_id: memo.id, p_text: text, p_status: status ?? null })
-    });
-  }
+  const openReclassify = (memo) => openForm(memoCode(memo), reclassifyForm(getAccess(), "memos", memo, (args) => write("reclassify", args)));
+  const openRemove = (memo) => openForm(memoCode(memo), removalForm("memo", "the Callbox", () => write("callbox_memo_remove", { p_id: memo.id, p_seen: memo.updated_at })));
+  const reply = (memo, text, status, onSaved) => write("callbox_memo_reply", { p_id: memo.id, p_text: text, p_status: status }, onSaved);
+  const openStatus = (memo) => openForm(memoCode(memo), {
+    submitLabel: "Change status",
+    fields: [{ name: "status", label: "Status", type: "select", options: getCodes().list("memo_status").filter(({ value }) => value !== memo.status) }, entryField("Reply")],
+    run: ({ text, status }) => reply(memo, text, status)
+  });
 
   const replyNote = (note) => note.kind === "STATUS"
     ? { ...note, title: `${statusOf(note.details.from).label} → ${statusOf(note.details.to).label}`, tone: statusOf(note.details.to).tone }
@@ -83,7 +72,10 @@ export function createMemoranda({ linkedCase, rootEl, dialog, can, getAccess, ge
     const label = memo.case && codedTitle(memo.case, caseCode(memo.case.id));
     detailEl.replaceChildren(
       sheetHead(`${memoCode(memo)} // ${kindOf(memo.kind).label}`, memo.subject, compose("div", "tag-list", statusTag(memo.status), marking(getAccess().classification(memo.classification)))),
-      ...actionBar(canEdit(memo) ? [["Edit", () => openEdit(memo)]] : []),
+      ...actionBar([
+        ...(can("callbox.manage") ? [["Change status", () => openStatus(memo)]] : []),
+        ...(canEdit(memo) ? [["Edit", () => openMemo(memo)], ["Reclassify", () => openReclassify(memo)], ["Remove", () => openRemove(memo)]] : [])
+      ]),
       documentSheet({
         key: "memo-record",
         label: "MEMO",
@@ -93,7 +85,7 @@ export function createMemoranda({ linkedCase, rootEl, dialog, can, getAccess, ge
           { term: "Filed", description: getWorldDateLabel(memo.created_at) }
         ],
         main: [documentBlock({ label: "MEMORANDUM", title: memo.subject, text: memo.body })],
-        side: [blockHeading(`REPLIES (${formatCount(memo.notes.length)})`, canReply() && ["Reply", () => openReply(memo)]), timeline(memo.notes.map(replyNote), "No replies recorded.")]
+        side: [blockHeading(`REPLIES (${formatCount(memo.notes.length)})`), canReply() && composer.draw({ key: memo.id, placeholder: `Reply to ${memoCode(memo)}`, actions: [["Send reply", (text, clear) => reply(memo, text, null, clear)]] }), timeline(memo.notes.map(replyNote), "No replies recorded.")]
       })
     );
   }
@@ -112,8 +104,8 @@ export function createMemoranda({ linkedCase, rootEl, dialog, can, getAccess, ge
     });
   }
 
-  addEl.addEventListener("click", () => dialog.open({ kicker, title: "File memo", blocks: [memoForm()] }));
-  tipEl.addEventListener("click", () => dialog.open({ kicker, title: "File tip", blocks: [memoForm(null, TIP)] }));
+  addEl.addEventListener("click", () => openMemo());
+  tipEl.addEventListener("click", () => openMemo(null, TIP));
   searchEl.addEventListener("input", render);
 
   return {
@@ -129,6 +121,7 @@ export function createMemoranda({ linkedCase, rootEl, dialog, can, getAccess, ge
       notice = LOADING;
       searchEl.value = "";
       say("");
+      composer.reset();
       render();
     }
   };

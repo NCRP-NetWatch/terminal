@@ -1,26 +1,38 @@
 import { linkButton, readout } from "../../ui/dom.js";
+import { sendEach } from "../../db.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
-import { describeOrder, describeRequest, holderLabel, mayHold, modelUnits, rankLimitLabel, withSerial } from "../../rules/armory.js";
+import { describeOrder, describeRequest, holderLabel, mayHold, modelUnits, rankLimitLabel, withCount, withSerial } from "../../rules/armory.js";
 import { assignItem, openIssueForm } from "./issue-form.js";
-import { createKnownFill, itemArgs, itemFields, orderLink, placeOf } from "./item-fields.js";
+import { createKnownFill, itemArgs, itemFields, orderLink, placeOf, serialsField, serialsOf } from "./item-fields.js";
 import { openOrderForm } from "./order-form.js";
 
 export function createItemActions({ groups, data, rpc, text, canManage, canTrace, canRequest, getAccess, section, openOrder, openRequest, onSaved }) {
   const openChange = (item, change) => section.openChange(withSerial(item.name, item.serial), change);
 
   function openAdd(noun, last) {
-    section.openChange(`Add ${noun}`, {
-      submitLabel: `Add ${noun}`,
-      note: last && `${withSerial(last.name, last.serial)} added. Enter another serial to add one more, or close.`,
+    section.openChange(`Add ${noun}s`, {
+      submitLabel: `Add ${noun}s`,
+      note: [last && `${last.message} Add more, or close.`, "One unit is added for each serial. With no serial, one unit is added without one."].filter(Boolean).join(" "),
       reasonLabel: null,
-      focus: last && "serial",
-      fields: itemFields(data, { ...(last ?? { category: section.getGroup() }), serial: "" }, groups),
-      onChange: createKnownFill(data, last?.name),
-      run: async (values) => onSaved(await rpc("armory_add", { p_serial: values.serial, ...itemArgs(data, { category: groups[0].id, ...values }) }), values.name),
-      done: ({ name }) => `${name} added to ${placeOf(groups[0].id)}.`,
-      after: (values) => openAdd(noun, values)
+      focus: last && "name",
+      fields: itemFields(data, { ...(last?.values ?? { category: section.getGroup() }), serial: "" }, groups).map((field) => field.name === "serial" ? serialsField(field, "one unit each") : field),
+      onChange: createKnownFill(data, last?.values.name),
+      async run(values, form) {
+        const serials = serialsOf(values.serial);
+        const args = itemArgs(data, { category: groups[0].id, ...values });
+        let id;
+        await sendEach(rpc, "armory_add", (serials.length ? serials : [""]).map((serial) => ({ p_serial: serial, ...args })), (added, { p_serial: serial }) => {
+          id = added;
+          form.elements.serial.value = serialsOf(form.elements.serial.value).filter((entry) => entry !== serial).join("\n");
+        });
+        onSaved(id, values.name);
+        return serials.length || 1;
+      },
+      done: ({ name }, count) => addedTo(name, count),
+      after: (values) => openAdd(noun, { values, message: addedTo(values.name, Math.max(1, serialsOf(values.serial).length)) })
     });
   }
+  const addedTo = (name, count) => `${withCount(name, count)} added to ${placeOf(groups[0].id)}.`;
 
   function openIssue(item) {
     const people = data.assignees.filter((person) => person.user_id !== item.assigned_to && mayHold(data.ranks, person.rank, item));

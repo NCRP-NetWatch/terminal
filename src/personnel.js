@@ -4,15 +4,27 @@ import { groupByChoice, personLabel, recordCode } from "./rules/format.js";
 import { nodeAssignmentLabel } from "./rules/roster.js";
 import { renderBlock, timeline } from "./ui/dialog.js";
 import { actionBar, blockHeading, compose, element } from "./ui/dom.js";
-import { dossier, fact, filePhoto, imageTab } from "./ui/dossier.js";
+import { RELOAD_FAILED, reloadIfRefused, reloaded } from "./db.js";
+import { dossier, fact, filePhoto, fileTabs, imageTab } from "./ui/dossier.js";
 import { authorOf } from "./ui/history.js";
+import { createPersonnelRecord, reviewClock, standingTags } from "./ui/personnel-record.js";
 
 const KICKER = "NETWATCH // PERSONNEL FILE";
+const CHANGE_LABELS = { RANK: "Rank", TITLE: "Title", FLAGS: "Permissions", NAME: "Agent name", STATUS: "Status", POST: "Leadership post", SUBNODE_POST: "SUBNODE post", NODE: "Home NODE", SUBNODE: "SUBNODE" };
+const KIND_LABELS = { external: "NCPD", staff: "NCRP STAFF" };
 const PAPER_GROUPS = [["service", "Submissions"], ["training", "Training"], ["personnel", "Personnel records"], ["decision", "Decisions"], ["intake", "Allegations"], ["review", "Findings"]].map(([value, label]) => ({ value, label }));
 
-export function createPersonnel({ dialog, files, rpc, images, paperwork, getAccess, refreshAccess, can, clearance, text, peer, ensure, prepare }) {
+export function createPersonnel({ dialog, files, rpc, images, paperwork, getAccess, refreshAccess, can, clearance, text, peer, openTarget, prepare }) {
   const canOpen = (id) => Boolean(id) && (id === getAccess().userId || can("personnel.view"));
-  const read = (id) => rpc("personnel_file", { p_agent: id });
+  const record = createPersonnelRecord({ rpc, getAccess });
+
+  async function read(id, ncpd) {
+    const people = ncpd || can("personnel.view") ? await rpc("roster", ncpd ? { p_ncpd: true } : undefined) : [];
+    const person = people.find((entry) => entry.user_id === id);
+    if (!person || record.ranked(person)) return { ...await rpc("personnel_file", { p_agent: id }), person };
+    const events = (await rpc("access_history", { p_target: id })).map(({ change, created_at: at, actor_id: actorId, actor_name: actor, old_value: from, new_value: to, reason }) => ({ label: CHANGE_LABELS[change] ?? change, at, actor, manual: !actorId, from, to, reason }));
+    return { ...person, person, events };
+  }
 
   function eventNote(event) {
     return {
@@ -38,88 +50,108 @@ export function createPersonnel({ dialog, files, rpc, images, paperwork, getAcce
     });
   }
 
-  async function openTrace(file) {
-    await ensure("watchtower");
-    const { intel } = peer("watchtower");
-    intel.openTarget(intel.findTargetById(file.record_id));
-  }
-
-  async function open(id = getAccess().userId) {
+  async function open(id = getAccess().userId, { ncpd = false, onChange, ...choices } = {}) {
     const access = getAccess();
+    const view = {};
     let file;
+    const load = async () => { [file] = await Promise.all([read(id, ncpd), images.load()]); };
     try {
-      [file] = await Promise.all([read(id), prepare()]);
+      await Promise.all([load(), prepare(), id !== access.userId && can("register.view") && peer("command").loadRegister().catch(console.error)]);
       if (access !== getAccess()) return;
     } catch (error) {
       if (access === getAccess()) dialog.open({ kicker: KICKER, title: "Personnel file", blocks: [{ type: "facts", items: [{ label: "Could not open the file", value: error.message, wide: true }] }] });
       return;
     }
     const name = () => personLabel(file.agent_name);
-    const update = async (run, done) => {
-      await run();
-      await images.load();
-      file = await read(id);
+    const update = (run) => async (values) => {
+      const done = await run(values).catch(reloadIfRefused(load));
+      const fresh = await reloaded(load, onChange);
       files.refresh();
-      files.say(done);
+      files.say(fresh ? done : RELOAD_FAILED);
     };
+    const saving = (write, done) => update(async (values) => { await write(values); return done; });
     const openForm = dialog.formIn(KICKER);
-    const edit = (label, done, { onSubmit, ...block }) => [label, () => openForm(name(), { ...block, heading: label, run: (values) => update(() => onSubmit(values), done) })];
-    const onRemove = (image) => update(() => images.remove(image), "Image removed.");
+    const edit = (heading, block) => () => openForm(name(), { ...block, heading });
+    const entries = () => can("register.view") ? peer("command").registerEntries(id) : [];
 
-    function draw() {
-      const history = element("div");
-      const drawHistory = () => history.replaceChildren(timeline(file.events.map(eventNote), "No service events recorded."));
-      drawHistory();
-      const documents = documentsOf(file, () => void read(id).then((next) => { file = next; drawHistory(); }, console.error));
-      const ranked = file.events.find((event) => event.entity === "agent" && event.action === "RANK");
+    function sideOf() {
       const details = file.details.filter(({ value }) => value);
       const portrait = images.portraitOf("target", file.record_id);
       const photos = [...(portrait ? [portrait] : []), ...images.of("personnel", file.record_id, "attachment")];
+      const picture = imageTab(images, ({ purpose, ...image }) => images.upload({ kind: purpose === "portrait" ? "target" : "personnel", id: file.record_id, purpose, ...image }), { note: text("personnel.attachments") }).block;
+      return [
+        blockHeading("PERSONAL DETAILS", file.can_edit && ["Edit", edit("Personal details", {
+          submitLabel: "Save details",
+          note: text("personnel.details"),
+          fields: file.details.map(({ key, label, value }) => ({ name: key, label, type: "textarea", rows: 2, maxLength: 2000, value })),
+          run: saving((values) => rpc("personnel_details_save", { p_agent: id, p_details: values }), "Personal details saved.")
+        })]),
+        details.length ? renderBlock({ type: "facts", items: details.map(({ label, value }) => ({ label, value, wide: true })) }) : element("p", "form-note", "No personal details recorded."),
+        blockHeading("IMAGES", file.can_edit && ["Add", edit("Add images", { ...picture, run: update(async (values) => await picture.onSubmit(values) ?? "Images added.") })]),
+        images.gallery(photos, { label: name(), onRemove: saving((image) => images.remove(image), "Image removed.") })
+      ];
+    }
+
+    function recordOf() {
+      const history = element("div");
+      const drawHistory = () => history.replaceChildren(timeline(file.events.map(eventNote), "No service events recorded."));
+      drawHistory();
+      return [
+        ...(file.record_id ? [compose("section", "stack", blockHeading("DOCUMENTS"), documentsOf(file, () => void read(id, ncpd).then((next) => { file = next; drawHistory(); }, console.error)))] : []),
+        compose("section", "stack", blockHeading("SERVICE HISTORY"), history)
+      ];
+    }
+
+    function dateBlock() {
+      return renderBlock({
+        type: "form", heading: "Appointment date", submitLabel: "Correct date",
+        fields: [{ name: "date", label: "Appointed", type: "date", value: toWorldDateInput(file.appointed_on), required: true }, { name: "reason", label: "Reason for the correction", maxLength: 1000, required: true, wide: true }],
+        onSubmit: saving(({ date, reason }) => rpc("personnel_appointed_save", { p_agent: id, p_date: fromWorldDateInput(date), p_reason: reason }), "Appointment date corrected.")
+      });
+    }
+
+    function draw() {
+      const { person } = file;
+      const ranked = file.events.find((event) => event.entity === "agent" && event.action === "RANK");
       const emergency = file.own && emergencySacBlock(getAccess(), { rpc, refreshAccess, dialog: files });
-      const picture = imageTab(images, ({ purpose, caption, image }) => images.upload({ kind: purpose === "portrait" ? "target" : "personnel", id: file.record_id, purpose, caption, file: image }), text("personnel.attachments")).block;
+      const forms = person ? record.draw(person, { entries: entries(), update, ...choices }) : { record: [], access: [] };
+      const managed = [...forms.record, ...(file.can_manage ? [dateBlock()] : [])];
+      const tabs = [
+        { id: "file", label: "File", draw: recordOf },
+        ...(managed.length ? [{ id: "manage", label: "Manage record", draw: () => [compose("div", "record-forms", ...managed)] }] : []),
+        ...(forms.access.length ? [{ id: "access", label: person.restriction ? "Access restriction" : "Restrict access", draw: () => [compose("div", "record-forms", ...forms.access)] }] : [])
+      ];
+      const appointment = person && can("register.view") && peer("command").appointment(person, update(async () => "Appointment filed."));
+      const standing = person ? standingTags(person, entries()) : [];
       return dossier({
         visual: filePhoto(images, file.record_id, name()),
-        code: `${recordCode("TGT", file.record_id)} // PERSONNEL`,
+        code: `${file.record_id ? recordCode("TGT", file.record_id) : KIND_LABELS[file.kind] ?? "UNASSIGNED"} // PERSONNEL`,
         name: name(),
-        tags: [{ label: file.state.label, tone: file.state.tone }, ...(file.flags ?? []).map((label) => ({ label, tone: "case" }))],
+        tags: [...(file.state ? [{ label: file.state.label, tone: file.state.tone }, ...(person?.restriction ? standing.slice(-1) : [])] : standing), ...(file.flags ?? []).map((label) => ({ label, tone: "case" }))],
         note: file.own && element("p", "form-note", text("personnel.own")),
         facts: [
-          fact("Rank", file.rank),
+          fact("Rank", file.rank ?? "Unassigned"),
+          ...(file.title ? [fact("Title", file.title)] : []),
           ...(ranked ? [fact("In rank since", getWorldDateLabel(ranked.at))] : []),
           ...(file.post_label ? [fact("Post", file.post_label)] : []),
-          fact("Home NODE", file.home_node ? nodeAssignmentLabel(file.home_node) : "Unsorted"),
+          ...(file.record_id ? [fact("Home NODE", file.home_node ? nodeAssignmentLabel(file.home_node) : "Unsorted")] : []),
           ...(file.subnode_assignment ? [fact("SUBNODE", nodeAssignmentLabel(file.subnode_assignment))] : []),
-          fact("Appointed", `${getWorldDateLabel(file.appointed_on)} · ${getRelativeLabel(file.appointed_on)}`),
+          ...(file.appointed_on ? [fact("Appointed", `${getWorldDateLabel(file.appointed_on)} · ${getRelativeLabel(file.appointed_on)}`)] : []),
           ...(file.separation ? [fact(file.separation.label, getWorldDateLabel(file.separation.at))] : [])
         ],
         actions: [
-          ...(!file.own && can("personnel.view") ? [["Manage record", () => void peer("command").manage(file.user_id)]] : []),
-          ...(can("watchtower.file") ? [["Open trace record", () => void openTrace(file).catch(console.error)]] : []),
-          ...(file.can_manage ? [edit("Correct appointment date", "Appointment date corrected.", {
-            submitLabel: "Correct date",
-            fields: [{ name: "date", label: "Appointed", type: "date", value: toWorldDateInput(file.appointed_on), required: true }, { name: "reason", label: "Reason for the correction", maxLength: 1000, required: true, wide: true }],
-            onSubmit: ({ date, reason }) => rpc("personnel_appointed_save", { p_agent: id, p_date: fromWorldDateInput(date), p_reason: reason })
-          })] : [])
+          ...(appointment ? [appointment] : []),
+          ...(file.record_id && can("watchtower.file") ? [["Open trace record", () => void openTarget(file.record_id).catch((error) => files.say(error.message))]] : [])
         ],
-        side: [
-          blockHeading("PERSONAL DETAILS", file.can_edit && ["Edit", edit("Personal details", "Personal details saved.", {
-            submitLabel: "Save details",
-            note: text("personnel.details"),
-            fields: file.details.map(({ key, label, value }) => ({ name: key, label, type: "textarea", rows: 2, maxLength: 2000, value })),
-            onSubmit: (values) => rpc("personnel_details_save", { p_agent: id, p_details: values })
-          })[1]]),
-          details.length ? renderBlock({ type: "facts", items: details.map(({ label, value }) => ({ label, value, wide: true })) }) : element("p", "form-note", "No personal details recorded."),
-          blockHeading("IMAGES", file.can_edit && ["Add", edit("Add image", "Image added.", picture)[1]]),
-          images.gallery(photos, { label: name(), onRemove })
-        ],
+        side: file.record_id ? sideOf() : [],
         main: [
           ...(emergency ? [renderBlock(emergency)] : []),
-          compose("section", "stack", blockHeading("DOCUMENTS"), documents),
-          compose("section", "stack", blockHeading("SERVICE HISTORY"), history)
+          ...(person?.restriction ? [reviewClock(person.restriction)] : []),
+          ...(tabs.length > 1 ? [fileTabs(view, tabs)] : recordOf())
         ]
       });
     }
-    files.open({ key: `agent:${id}`, title: name, kicker: KICKER, clearance: file.own ? null : clearance("personnel.view"), draw });
+    files.open({ key: `agent:${id}`, title: name, kicker: KICKER, clearance: id === access.userId ? null : clearance("personnel.view"), draw });
   }
 
   const source = (row) => canOpen(row.subject) && { label: "Open personnel file", open: () => open(row.subject) };

@@ -1,18 +1,17 @@
-import { blockHeading, card, checkItem, compose, element, listOr, part, readout, sheetHead, tag, toned, writeTo } from "../../ui/dom.js";
+import { blockHeading, card, compose, element, listOr, part, readout, sheetHead, tag, toned, writeTo } from "../../ui/dom.js";
 import { timeline } from "../../ui/dialog.js";
 import { formatCount } from "../../rules/format.js";
-import { MESSAGE, isLate } from "../../rules/warren.js";
-import { taskNote } from "./records.js";
+import { MESSAGE } from "../../rules/warren.js";
 
 const RECENT = 15;
 
-export function insignia(source) {
+function insignia(source) {
   const image = Object.assign(element("img", "program-mark"), { alt: "", decoding: "async" });
   if (source) image.src = `data:image/svg+xml,${encodeURIComponent(source)}`;
   return image;
 }
 
-export function createOverview({ rootEl, can, text, getAccess, program, discussion, noteOf, saveTask, forms, reveal, visits }) {
+export function createOverview({ rootEl, can, text, getAccess, program, discussion, noteOf, assignments, forms, reveal, visits }) {
   const bodyEl = part(rootEl, "body");
   const say = writeTo(part(rootEl, "status"));
 
@@ -47,11 +46,7 @@ export function createOverview({ rootEl, can, text, getAccess, program, discussi
     const operations = records.filter((record) => record.kind === "operation" && !record.closed && !record.attention);
     const mine = tasks.filter((task) => task.assignee === userId);
     const open = tasks.filter((task) => task.assignee !== userId);
-    const row = (task) => {
-      const record = byId.get(task.record);
-      return checkItem({ id: `warren-open-${task.id}`, text: task.text, done: task.done, note: [record?.code, taskNote(task)].filter(Boolean).join(" · "), tone: isLate(task) ? "danger" : undefined, disabled: !writes, onToggle: (done) => saveTask(task, done, say), action: record ? ["Open", () => reveal(record.id)] : writes && ["Edit", () => forms.openTask(task)] });
-    };
-    const checklist = (rows) => compose("div", "field-checks objective-list", ...rows.map(row));
+    const checklist = (rows, options) => assignments.draw(rows, { title: "Program assignment", say, canTick: writes, canEdit: writes, lead: (task) => byId.get(task.record)?.code, action: (task) => byId.has(task.record) && ["Open", () => reveal(task.record)], ...options });
     bodyEl.replaceChildren(
       masthead(),
       ...(waiting.length ? [compose("section", "stack", blockHeading(`WAITING FOR LEADERSHIP (${formatCount(waiting.length)})`), compose("div", "card-grid", ...waiting.map(recordCard)))] : []),
@@ -62,8 +57,8 @@ export function createOverview({ rootEl, can, text, getAccess, program, discussi
           blockHeading("RECENT DEVELOPMENTS"),
           timeline(recent.filter((entry) => entry.kind !== MESSAGE).slice(0, RECENT).map(development), "No developments recorded.")),
         compose("div", "stack",
-          ...(writes ? [blockHeading(`YOUR ASSIGNMENTS (${formatCount(mine.length)})`, ["Add", () => forms.openTask(null)]), listOr(mine, checklist, "No assignments recorded for you.")] : []),
-          ...(open.length || !writes ? [blockHeading(`${writes ? "OTHER OPEN" : "OPEN"} ASSIGNMENTS (${formatCount(open.length)})`), listOr(open, checklist, "No assignment is open.")] : []),
+          ...(writes ? [blockHeading(`YOUR ASSIGNMENTS (${formatCount(mine.length)})`), ...checklist(mine, { canAdd: true, emptyText: "No assignments recorded for you." })] : []),
+          ...(open.length || !writes ? [blockHeading(`${writes ? "OTHER OPEN" : "OPEN"} ASSIGNMENTS (${formatCount(open.length)})`), ...checklist(open, { emptyText: "No assignment is open." })] : []),
           blockHeading("BOARD"),
           ...discussion.draw({ entries: board, placeholder: "Write to everyone in the program", emptyText: "No posts recorded.", canNotify: can("warren.manage") })))
     );

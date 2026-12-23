@@ -29,6 +29,7 @@ function presentWorldDate(value, formatter) {
 }
 
 export const getTodayIso = (now = Date.now()) => ISO_DATE_FORMATTER.format(now);
+export const isOverdue = (date) => Boolean(date) && date < getTodayIso();
 export const daysUntil = (date, now) => (Date.parse(date) - Date.parse(getTodayIso(now))) / 86_400_000;
 export const toWorldDateInput = (value) => isDateOnly(value) ? `${worldYear(String(value).trim().slice(0, 4))}${String(value).trim().slice(4)}` : "";
 export const fromWorldDateInput = (value) => isDateOnly(value) ? normalizeWorldInput(value).replace(/^\d{4}/, (year) => Number(year) - WORLD_YEAR_OFFSET) : null;

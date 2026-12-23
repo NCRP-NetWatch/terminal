@@ -8,7 +8,7 @@ import { createAgreements } from "./agreements.js";
 
 const EMPTY = { codes: createCodeBook(), agreements: [], groups: [], agents: [], notice: "Loading agreements…" };
 
-export function createAffairs({ documents, paperwork, getAccess, sections, openAgreement, dialog, rpc, can, text, peer, ensure, open, openLetter, composeLetter }) {
+export function createAffairs({ documents, paperwork, getAccess, sections, openAgreement, dialog, rpc, can, text, peer, openGroup, openTarget, open, openLetter, composeLetter }) {
   let data = EMPTY;
   let loadId = 0;
 
@@ -25,18 +25,6 @@ export function createAffairs({ documents, paperwork, getAccess, sections, openA
   const write = (name, ...args) => writer(rpc, () => name === "reclassify" || name === "callbox_agreement_remove"
     ? Promise.all([refresh(), documents.load(), paperwork.load()]) : refresh())(name, ...args);
 
-  async function openGroup(group) {
-    await ensure("watchtower");
-    const intel = peer("watchtower").intel;
-    const current = intel.groupById(group.id);
-    if (current) intel.openGroup(current);
-  }
-  async function openTarget(id) {
-    await ensure("watchtower");
-    const intel = peer("watchtower").intel;
-    const record = intel.findTargetById(id);
-    if (record) intel.openTarget(record);
-  }
   const agreements = createAgreements({ paperwork, getAccess, rootEl: sections.agreements, dialog, can, text, write, getData: () => data, openLetter, composeLetter, openGroup, openTarget });
   const relationships = createRelationships({ rootEl: sections.relationships, getData: () => data, getAccess, paperwork, agreements, openAgreement });
   const agreementNote = (row) => ({ title: agreementTitle(row), text: row.purpose ?? "", meta: data.codes.label("agreement_status", row.status), onOpen: () => { dialog.close(); open("callbox", "agreements"); agreements.reveal(row.id); }, openLabel: `Open ${agreementCode(row.id)}` });

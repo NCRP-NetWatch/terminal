@@ -1,10 +1,11 @@
 import { actionBar, blockHeading, codedPick, linkButton, part, sheetHead, tagList } from "../../ui/dom.js";
 import { timeline } from "../../ui/dialog.js";
 import { documentSheet } from "../../ui/markdown.js";
-import { removalForm } from "../../ui/forms.js";
+import { sendEach } from "../../db.js";
+import { removalForm, showField } from "../../ui/forms.js";
 import { createPicker } from "../../ui/navigation.js";
 import { fromWorldInputKeeping, getWorldDateTimeLabel, toWorldInput } from "../../rules/dates.js";
-import { NONE, agentLabel, codedTitle, formatCount, groupByChoice, personOptions, toOptions } from "../../rules/format.js";
+import { NONE, agentLabel, codedTitle, formatCount, formatList, groupByChoice, personOptions, plural, toOptions } from "../../rules/format.js";
 import { entryField, noteField } from "../../rules/watchtower.js";
 import { CUSTODY, EVIDENCE_VIEWS, evidenceCode, handoverLapsed, withCount } from "../../rules/armory.js";
 import { createStockSection, wholeNumber } from "../../ui/stock-section.js";
@@ -31,41 +32,62 @@ export function createEvidenceSection(context) {
     stats: (rows) => codes().all("evidence_status").map(({ value, label }) => [label, rows.filter((row) => row.status === value).length]),
     draw: (shown, emptyText) => picker.drawList(listEl, { groups: groupByChoice(codes().all("evidence_status"), shown), entry: recordEntry, emptyText }),
     canAdd: () => data.evidence.agents.some(({ user_id: id }) => id === context.getAccess().userId),
-    onAdd: () => openSave()
+    onAdd: () => openSubmit()
   });
 
   const recordEntry = (row) => codedPick({ title: titleOf(row), detail: [codes().of("evidence_kind", row.kind).label, custodian(row), handoverLapsed(row) && "Handover overdue"].filter(Boolean).join(" · "), code: evidenceCode(row), tone: handoverLapsed(row) ? "danger" : codes().of("evidence_status", row.status).tone });
   const openChange = (row, change) => section.openChange(titleOf(row), { code: evidenceCode(row), reasonLabel: null, ...change });
 
-  function openSave(row) {
+  const caseField = (row) => {
     const open = data.evidence.cases.filter((entry) => entry.status !== "CLOSED" || entry.id === row?.case_id);
-    section.openChange(row ? titleOf(row) : "Submit evidence", {
-      code: row && evidenceCode(row),
-      submitLabel: row ? "Save evidence" : "Submit evidence",
-      note: row ? "" : text("depot.evidence.submit"),
-      reasonLabel: null,
-      fields: [
-        { name: "kind", label: "Type", type: "select", required: true, value: row?.kind ?? "", options: [{ value: "", label: "Choose type" }, ...codes().list("evidence_kind", row?.kind)] },
-        { name: "quantity", label: "Quantity", type: "number", min: 1, max: 9999, step: 1, required: true, value: String(row?.quantity ?? 1) },
-        { name: "title", label: "Item", maxLength: 160, required: true, wide: true, value: row?.title ?? "" },
-        { name: "source", label: "Taken from", maxLength: 160, list: SOURCES, value: row?.source ?? "" },
-        { name: "seized", label: "Taken at (Pacific)", type: "datetime-local", required: true, value: toWorldInput(row?.seized_at ?? new Date().toISOString()) },
-        { name: "case", label: "Case", type: "select", wide: true, value: row?.case_id ? String(row.case_id) : "", options: [row?.linked && !row.case_id ? { value: "", label: "Linked to a case you cannot open" } : NONE, ...toOptions(open, codedTitle)] },
-        row ? noteField("Reason for the change", { name: "note" }) : entryField("Where and how it was taken", { name: "note", required: true, maxLength: 2000 }),
-        ...(row ? [] : [images.field("Photo", { profile: "evidence" })])
-      ],
-      run: async (values) => {
-        const id = await rpc("depot_evidence_save", {
-          p_id: row?.id ?? null, p_kind: values.kind, p_title: values.title, p_quantity: wholeNumber(values.quantity), p_source: values.source, p_case: values.case ? Number(values.case) : null,
-          p_seized: fromWorldInputKeeping(values.seized, row?.seized_at), p_note: values.note, p_seen: row?.updated_at ?? null
-        });
-        picker.select(id);
-        if (values.image) await images.upload({ kind: "evidence", id, file: values.image }).catch((error) => section.setStatus(`Evidence saved, but the photo was not: ${error.message}`));
-        return id;
-      },
-      done: ({ title }, id) => `${evidenceCode({ id })} · ${title} ${row ? "saved" : canManage() ? "recorded in DEPOT" : "submitted. Hand it to DEPOT when you can"}.`
-    });
-  }
+    return { name: "case", label: "Case", type: "select", wide: true, value: row?.case_id ? String(row.case_id) : "", options: [row?.linked && !row.case_id ? { value: "", label: "Linked to a case you cannot open" } : NONE, ...toOptions(open, codedTitle)] };
+  };
+  const itemColumns = (row) => [
+    { name: "kind", label: "Type", type: "select", required: true, value: row?.kind ?? "", options: [{ value: "", label: "Choose type" }, ...codes().list("evidence_kind", row?.kind)] },
+    { name: "title", label: "Item", maxLength: 160, required: true, value: row?.title ?? "" },
+    { name: "quantity", label: "Quantity", type: "number", min: 1, max: 9999, step: 1, required: true, value: String(row?.quantity ?? 1) }
+  ];
+  const seizureFields = (row) => [
+    { name: "source", label: "Taken from", maxLength: 160, list: SOURCES, value: row?.source ?? "" },
+    { name: "seized", label: "Taken at (Pacific)", type: "datetime-local", required: true, value: toWorldInput(row?.seized_at ?? new Date().toISOString()) },
+    caseField(row)
+  ];
+  const saveArgs = (values, row) => ({
+    p_id: row?.id ?? null, p_kind: values.kind, p_title: values.title, p_quantity: wholeNumber(values.quantity), p_source: values.source, p_case: values.case ? Number(values.case) : null,
+    p_seized: fromWorldInputKeeping(values.seized, row?.seized_at), p_note: values.note, p_seen: row?.updated_at ?? null
+  });
+  const uploadTo = (id, caption) => (file) => images.upload({ kind: "evidence", id, file, caption });
+
+  const openSubmit = () => section.openChange("Submit evidence", {
+    submitLabel: "Submit evidence",
+    note: `${text("depot.evidence.submit")} Photos of several items are added on the record of each item.`,
+    reasonLabel: null,
+    fields: [
+      { name: "items", label: "Items taken together", type: "rows", addLabel: "Add item", required: true, columns: itemColumns() },
+      ...seizureFields(),
+      entryField("Where and how it was taken", { name: "note", required: true, maxLength: 2000 }),
+      images.field("Photos", { profile: "evidence", multiple: true })
+    ],
+    onChange: ({ items }, form) => showField(form, "image", items.length < 2),
+    async run({ items, image: files, ...seizure }) {
+      const ids = [];
+      await sendEach(rpc, "depot_evidence_save", items.map((item) => saveArgs({ ...item, ...seizure })), (id) => ids.push(id));
+      picker.select(ids[0]);
+      const missed = ids.length === 1 && files.length > 0 && await images.each(files, uploadTo(ids[0])).catch((error) => error.message);
+      return { ids, missed };
+    },
+    done: ({ items }, { ids, missed }) => [
+      `${formatList(items.map(({ title }, index) => `${evidenceCode({ id: ids[index] })} · ${title}`))} ${canManage() ? "recorded in DEPOT" : "submitted. Hand the evidence to DEPOT when you can"}.`,
+      missed && `Photos: ${missed}`
+    ].filter(Boolean).join(" ")
+  });
+
+  const openEdit = (row) => openChange(row, {
+    submitLabel: "Save evidence",
+    fields: [...itemColumns(row), ...seizureFields(row), noteField("Reason for the change", { name: "note" })],
+    run: (values) => rpc("depot_evidence_save", saveArgs(values, row)),
+    done: ({ title }) => `${evidenceCode(row)} · ${title} saved.`
+  });
 
   const openMove = (row, status, { fields = [], ...change }) => openChange(row, {
     ...change,
@@ -85,11 +107,11 @@ export function createEvidenceSection(context) {
     fields: [{ name: "outcome", label: "What became of it", type: "select", options: codes().list("evidence_outcome") }, entryField("Who dealt with it and how", { required: true })],
     done: () => `${evidenceCode(row)} closed.`
   });
-  const openPhoto = (row) => openChange(row, {
-    submitLabel: "Upload photo",
-    fields: [{ name: "caption", label: "Caption", maxLength: 200, wide: true }, images.field("Photo", { required: true, profile: "evidence" })],
-    run: ({ caption, image }) => images.upload({ kind: "evidence", id: row.id, file: image, caption }),
-    done: () => `Photo added to ${evidenceCode(row)}.`
+  const openPhotos = (row) => openChange(row, {
+    submitLabel: "Upload photos",
+    fields: [{ name: "caption", label: "Caption", maxLength: 200, wide: true }, images.field("Photos", { required: true, multiple: true, profile: "evidence" })],
+    run: ({ caption, image: files }) => images.each(files, uploadTo(row.id, caption)),
+    done: ({ image: files }, missed) => missed ?? `${plural(files.length, "photo")} added to ${evidenceCode(row)}.`
   });
   const openRemove = (row) => openChange(row, { ...removalForm("record", "Evidence", () => rpc("depot_evidence_remove", { p_id: row.id, p_seen: row.updated_at })), done: () => `${evidenceCode(row)} removed.` });
 
@@ -98,8 +120,8 @@ export function createEvidenceSection(context) {
     ...(canManage() && row.status === CUSTODY.HELD ? [["Check out", openCheckout]] : []),
     ...(row.can_release ? [["Release", openRelease]] : []),
     ...(canManage() && row.status === CUSTODY.RELEASED ? [["Close", openClose]] : []),
-    ...(row.can_edit ? [["Edit", openSave]] : []),
-    ...(row.status !== CUSTODY.CLOSED && (canManage() || row.can_edit) ? [["Add photo", openPhoto]] : []),
+    ...(row.can_edit ? [["Edit", openEdit]] : []),
+    ...(row.status !== CUSTODY.CLOSED && (canManage() || row.can_edit) ? [["Add photos", openPhotos]] : []),
     ...(data.control ? [["Remove", openRemove]] : [])
   ];
 

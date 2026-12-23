@@ -21,6 +21,9 @@ export const itemFields = ({ ranks, purchases, control, codex }, item, categorie
   NOTES_FIELD
 ].map((field) => ({ ...field, value: item[field.name] ?? "" }));
 
+export const serialsField = (field, limit) => ({ ...field, label: `Serials, one per line (${limit})`, type: "textarea", rows: 3, maxLength: undefined, wide: true });
+export const serialsOf = (text) => text.split("\n").map((serial) => serial.trim()).filter(Boolean);
+
 export function itemArgs(data, values, editing) {
   const key = modelKey(values.name);
   const siblings = data.items.filter((item) => modelKey(item.name) === key && item !== editing);

@@ -1,5 +1,6 @@
 import { button, classify, compose, element, part } from "../../ui/dom.js";
 import { markdownDownload, renderMarkdown } from "../../ui/markdown.js";
+import { rail } from "../../ui/rails.js";
 import { linkRefs, sopButton, sopCode } from "../../ui/refs.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
 import { formatCount, plural } from "../../rules/format.js";
@@ -218,7 +219,7 @@ export function createSop({ documents, rootEl, getAccess, canManage, onEdit, ope
     });
     const finder = compose("div", "sop-find", searchEl, compose("div", "sop-find-row", countEl, button("Previous", () => moveMatch(-1)), button("Next", () => moveMatch(1))));
     const tools = compose("div", "sop-tools", markdownDownload(() => documents.source(doc, getAccess()), "standard-operating-procedures"), canManage() && button("Edit", () => onEdit(doc)), element("span", "data-label", `Revised ${getWorldDateLabel(doc.updated_at)}`));
-    manualEl.replaceChildren(compose("div", "sop", compose("aside", "sop-rail", finder, toc, tools), article));
+    manualEl.replaceChildren(compose("div", "sop", rail("sop-contents", "contents", "sop-rail", finder, toc, tools), article));
     classify(rootEl, getAccess().classification(doc.classification));
     if (!rootEl.hidden) watch();
     if (pending && !rootEl.hidden) reveal(pending);

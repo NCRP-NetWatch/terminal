@@ -11,11 +11,11 @@ function stored(key) {
 const toggleFor = () => button("", null, "rail-toggle");
 
 function setRail(railEl, collapsed) {
-  const { label } = railEl.dataset;
+  const { label, side } = railEl.dataset;
   const text = `${collapsed ? "Show" : "Hide"} ${label}`;
   railEl.toggleAttribute("data-collapsed", collapsed);
   const toggle = railEl.querySelector(":scope > .rail-toggle");
-  toggle.textContent = collapsed ? `${label} ›` : "‹ Hide";
+  toggle.textContent = collapsed === (side === "right") ? `‹ ${collapsed ? label : "Hide"}` : `${collapsed ? label : "Hide"} ›`;
   toggle.setAttribute("aria-expanded", String(!collapsed));
   toggle.setAttribute("aria-label", text);
   toggle.dataset.hint = text;

@@ -4,7 +4,7 @@
 #watchtowerView:has(> [data-section="groups"]:not([hidden]))::after { --reach: 430px; }
 #watchtowerView:has(> [data-section="cases"]:not([hidden]))::after { --reach: 300px; }
 
-.intel-board { display: grid; grid-template-columns: clamp(320px, 27%, 440px) minmax(0, 1fr); align-items: start; gap: var(--sp-5); }
+.intel-board { display: grid; grid-template-columns: var(--rail-w, clamp(320px, 27%, 440px)) minmax(0, 1fr); align-items: start; gap: var(--sp-5); }
 .intel-board > *, .dossier-body > * { min-width: 0; }
 .intel-board > .stack { gap: var(--sp-5); }
 .intel-board > aside.stack { gap: var(--sp-3); }
@@ -50,7 +50,7 @@ td.latest-trace > * { display: block; }
 .case-brief > summary > small { grid-column: 1 / -1; }
 .case-brief .note-text { font-size: var(--type-meta); line-height: var(--lh-body); }
 @media (max-width: 1360px) {
-  .intel-board { grid-template-columns: minmax(0, 1fr); }
+  .intel-board { --rail-flow: horizontal-tb; grid-template-columns: minmax(0, 1fr); }
   .intel-board > aside { order: 1; }
 }
 

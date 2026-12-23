@@ -9,8 +9,9 @@
 
 .sop-letter { --notch: var(--notch-lg); z-index: 1; display: grid; place-items: center; width: 56px; aspect-ratio: 1; border: 1px solid var(--line); border-top: var(--bar-thin) solid var(--blue); background: var(--black); color: var(--blue-hi); font: 800 var(--type-lead)/1 var(--font-deco); clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--notch)), calc(100% - var(--notch)) 100%, 0 100%); }
 
-.sop { display: grid; grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); align-items: start; gap: var(--sp-6); }
+.sop { display: grid; grid-template-columns: var(--rail-w, minmax(260px, 340px)) minmax(0, 1fr); align-items: start; gap: var(--sp-6); }
 .sop-rail { position: sticky; top: calc(var(--header-h) + var(--sp-3)); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: var(--sp-3); max-height: calc(100vh - var(--header-h) - var(--sp-6)); padding-right: var(--sp-4); border-right: 1px solid var(--rule); }
+.sop-rail:not([data-collapsed]) > .rail-toggle { align-self: start; min-height: var(--control-h); }
 .sop-find { display: grid; gap: var(--sp-1); }
 .sop-find-row { display: flex; align-items: center; gap: var(--sp-1); min-height: var(--control-h-sm); }
 .sop-find-row > .data-label { margin-right: auto; }

@@ -4,6 +4,7 @@ import { setOptions } from "../../ui/fields.js";
 import { notesList, renderBlock, timeline } from "../../ui/dialog.js";
 import { documentBlock, documentPage, prose } from "../../ui/markdown.js";
 import { dossier, drawTrail, fact, filePhoto } from "../../ui/dossier.js";
+import { rail } from "../../ui/rails.js";
 import { describe } from "../../ui/tips.js";
 import { excerpt } from "../../rules/markdown.js";
 import { getRelativeLabel, getWorldDateLabel, getWorldDateTimeLabel, getWorldStampPresentation, olderThan } from "../../rules/dates.js";
@@ -229,7 +230,7 @@ export function createCyberintel({ rootEl, dialog, files, images, can, clearance
     const intel = feed(view, scope, { emptyText: query ? `No developments match in the last ${RECENT_DAYS} days.` : `No developments in the last ${RECENT_DAYS} days.` });
     const markAll = button("Mark reviewed", () => { review.mark(); render(); });
     return [compose("div", "intel-board",
-      compose("aside", "panel stack",
+      rail("developments", "developments", "panel stack",
         heading("DEVELOPMENTS"),
         !query && compose("div", "stat-row", element("span", "form-note", `${fresh ? `${formatCount(fresh)} new` : "Nothing new"} ${since ? `since ${getWorldDateTimeLabel(new Date(since).toISOString())}` : `in the last ${RECENT_DAYS} days`}`), fresh > 0 && markAll),
         intel),

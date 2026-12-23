@@ -18,6 +18,7 @@ const ARMORY_IMAGES = new Set([
   "mahir-supron-kurtz",
   "militech-hercules-3ax",
   "militech-m-76e-omaha",
+  "militech-m-179-nash",
   "militech-m221-saratoga",
   "ndi-osprey-prototype",
   "psalm-11-6",

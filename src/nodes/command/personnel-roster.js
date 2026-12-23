@@ -10,7 +10,7 @@ import { nodeAssignmentOptions, subnodeAssignmentOptions } from "../../rules/ros
 import { AUTOMATED } from "../../ui/history.js";
 
 const EMPTY_FLAG = "—";
-const CHANGES = { RANK: { title: "RANK CHANGE", empty: "Unassigned" }, FLAGS: { title: "FLAG CHANGE", empty: EMPTY_FLAG }, NAME: { title: "NAME CHANGE", empty: EMPTY_FLAG }, TITLE: { title: "TITLE CHANGE", empty: EMPTY_FLAG }, STATUS: { title: "STATUS CHANGE", empty: EMPTY_FLAG }, POST: { title: "POST CHANGE", empty: "None" }, NODE: { title: "NODE ASSIGNMENT", empty: "Unsorted" }, SUBNODE: { title: "SUBNODE ASSIGNMENT", empty: "None" } };
+const CHANGES = { RANK: { title: "RANK CHANGE", empty: "Unassigned" }, FLAGS: { title: "FLAG CHANGE", empty: EMPTY_FLAG }, NAME: { title: "NAME CHANGE", empty: EMPTY_FLAG }, TITLE: { title: "TITLE CHANGE", empty: EMPTY_FLAG }, STATUS: { title: "STATUS CHANGE", empty: EMPTY_FLAG }, POST: { title: "POST CHANGE", empty: "None" }, SUBNODE_POST: { title: "SUBNODE POST CHANGE", empty: "None" }, NODE: { title: "NODE ASSIGNMENT", empty: "Unsorted" }, SUBNODE: { title: "SUBNODE ASSIGNMENT", empty: "None" } };
 const sameFlags = (a, b) => [...a].sort().join() === [...b].sort().join();
 const RESTRICTION_KINDS = { EMERGENCY: "Emergency suspension", REVIEW: "Terminal access restricted pending review" };
 const restrictionTag = (restriction) => restriction.expired ? { label: "RESTRICTION EXPIRED", tone: "warning" } : { label: restriction.kind === "EMERGENCY" ? "SUSPENDED" : "RESTRICTED", tone: "danger" };
@@ -101,12 +101,13 @@ export function createPersonnelRoster({ submissions = () => [], files, register,
       if (access === getAccess()) setStatus(`Could not load access history. ${error.message}`);
     });
     if (!data || access !== getAccess() || !rootEl.checkVisibility()) return;
+    const postField = (name, label, held, subnode) => ({ name, label, type: "select", value: held ?? "", options: [{ value: "", label: "None" }, ...access.leadershipPosts.filter((post) => Boolean(post.subnode) === subnode && (post.assignable || post.key === held)).map((post) => ({ value: post.key, label: postLabel(post) }))] });
     const fields = [
       ...(person.can_rename ? [{ name: "agent_name", label: "Agent name", maxLength: 40, value: person.agent_name ?? "", required: true }] : []),
       ...(person.can_set_node ? [{ name: "home_node", label: "Home NODE", type: "select", value: person.home_node ?? "", options: placements(person, nodeAssignmentOptions, person.home_node) }] : []),
       ...(person.can_set_subnode ? [{ name: "subnode_assignment", label: "SUBNODE assignment", type: "select", value: person.subnode_assignment ?? "", options: placements(person, subnodeAssignmentOptions, person.subnode_assignment) }] : []),
       ...(person.can_set_flags && editableFlags(person).length ? [{ name: "flags", label: "Additional permissions retained across assignments", type: "checkboxes", value: assignableFlags(person), options: asOptions(editableFlags(person)) }] : []),
-      ...(person.can_set_post ? [{ name: "post", label: "Leadership post", type: "select", value: person.post ?? "", options: [{ value: "", label: "None" }, ...access.leadershipPosts.filter((post) => post.assignable || post.key === person.post).map((post) => ({ value: post.key, label: postLabel(post) }))] }] : [])
+      ...(person.can_set_post ? [postField("post", "Leadership post", person.post, false), postField("subnode_post", "SUBNODE post", person.subnode_post, true)] : [])
     ];
     const history = {
       type: "notes",
@@ -174,14 +175,15 @@ export function createPersonnelRoster({ submissions = () => [], files, register,
     setStatus(`${displayName(person)} ${person.active ? "set inactive" : "reactivated"}.${holdingsNote(person, data)}${await reloadNote()}`);
   }
 
-  async function saveRecord(person, { agent_name: name, flags, post, home_node: node, subnode_assignment: subnode }) {
+  async function saveRecord(person, { agent_name: name, flags, post, subnode_post: subnodePost, home_node: node, subnode_assignment: subnode }) {
     const nextNode = person.can_set_node ? node || null : person.home_node ?? null;
     const nextSubnode = person.can_set_subnode ? subnode || null : person.subnode_assignment ?? null;
     const changes = [
       person.can_rename && name !== (person.agent_name ?? "") && ["set_agent_name", { p_target_user_id: person.user_id, p_name: name }, "name changed"],
       (nextNode !== (person.home_node ?? null) || nextSubnode !== (person.subnode_assignment ?? null)) && ["set_node_assignments", { p_target_user_id: person.user_id, p_node: nextNode, p_subnode: nextSubnode }, "NODE assignments updated"],
       flags && !sameFlags(flags, assignableFlags(person)) && ["set_flags", { p_target_user_id: person.user_id, p_flags: flags }, "flags updated"],
-      person.can_set_post && post !== (person.post ?? "") && ["set_post", { p_target_user_id: person.user_id, p_post: post || null }, "post updated"]
+      person.can_set_post && post !== (person.post ?? "") && ["set_post", { p_target_user_id: person.user_id, p_post: post || null }, "post updated"],
+      person.can_set_post && subnodePost !== (person.subnode_post ?? "") && ["set_post", { p_target_user_id: person.user_id, p_post: subnodePost || null, p_subnode: true }, "SUBNODE post updated"]
     ].filter(Boolean);
     if (!changes.length) throw new Error("No changes to save.");
     const saved = [];

@@ -28,7 +28,7 @@ export const prepareTargets = (rows, codes) => rows.map((row) => {
   const notes = normalizeNotes(row.notes).map((note) => ({ ...note, route: traceRoute(codes, note.details) }));
   const traceNotes = notes.filter((note) => note.kind === NOTE_KINDS.TRACE);
   const lastTrace = traceNotes.at(-1) ?? (row.last_trace && { kind: NOTE_KINDS.TRACE, text: "", addedAt: row.last_trace.addedAt, details: row.last_trace, route: traceRoute(codes, row.last_trace) });
-  return { ...row, notes, serving: Boolean(row.personnel) && foldText(row.affiliation) === "netwatch", roleLabel: codes.label("role", row.role) ?? "", traceNotes, lastTrace, openCases: row.cases ?? [], written: notes.filter((note) => note.kind !== NOTE_KINDS.SANCTION && !isLogNote(note)) };
+  return { ...row, notes, serving: Boolean(row.personnel) && isNetWatch(row.affiliation), roleLabel: codes.label("role", row.role) ?? "", traceNotes, lastTrace, openCases: row.cases ?? [], written: notes.filter((note) => note.kind !== NOTE_KINDS.SANCTION && !isLogNote(note)) };
 });
 
 const bySortOrder = (a, b) => a.sort_order - b.sort_order;
@@ -141,8 +141,9 @@ export function createChargeBook(rows = []) {
 }
 
 const UNKNOWN_AFFILIATIONS = new Set(["", "unknown", "unk", "unkown", "none", "n/a"]);
+export const isNetWatch = (affiliation) => foldText(affiliation) === "netwatch";
 export const isKnownAffiliation = (value) => !UNKNOWN_AFFILIATIONS.has(foldText(value).replace(/\?$/, ""));
-export const needsAgreement = (status, affiliation) => Boolean(status?.requires_agreement) && foldText(affiliation) !== "netwatch";
+export const needsAgreement = (status, affiliation) => Boolean(status?.requires_agreement) && !isNetWatch(affiliation);
 const TRACE_PREFIX = /^Trace recorded \(\+\d+\)\.?\s*/i;
 export const traceText = (note) => note.text.replace(TRACE_PREFIX, "");
 export const traceBody = (note) => traceText(note) || "No notes recorded with this trace.";

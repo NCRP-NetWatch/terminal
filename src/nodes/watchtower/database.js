@@ -3,7 +3,8 @@ import { tag, cell, compose, element, fillDatalist, fillRows, linkButton, part, 
 import { compareText, foldText, formatCount, sortByControl, textMatcher } from "../../rules/format.js";
 import { excerpt } from "../../rules/markdown.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
-import { isKnownAffiliation, traceText } from "../../rules/watchtower.js";
+import { NETWATCH } from "../../rules/groups.js";
+import { isKnownAffiliation, isNetWatch, traceText } from "../../rules/watchtower.js";
 import { describe } from "../../ui/tips.js";
 import { buildTargetFileView } from "./case-file.js";
 import { groupTag } from "./groups.js";
@@ -53,6 +54,7 @@ export function createWatchtowerDatabase({
   const groupLink = (affiliation) => {
     const group = findGroup(affiliation);
     if (group) return groupTag(group, affiliation, () => onOpenGroup(group));
+    if (isNetWatch(affiliation)) return groupTag(NETWATCH, affiliation);
     return isKnownAffiliation(affiliation) ? affiliation : element("span", "data-label", affiliation || "—");
   };
 

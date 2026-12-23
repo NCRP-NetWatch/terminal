@@ -435,7 +435,7 @@ fieldset.field > legend { margin-bottom: var(--sp-1); padding: 0; }
 .sheet-head > * { grid-column: 1; }
 .sheet-head h3 { font-size: var(--type-heading); line-height: var(--lh-tight); }
 .sheet-head > .tag-list { grid-area: 1 / 2 / span 2; }
-:is(.sheet-head, .ledger-name, .key-item) .link-button { font-weight: inherit; letter-spacing: inherit; text-align: inherit; text-transform: inherit; }
+:is(.credential, .sheet-head, .ledger-name, .key-item) .link-button { font-weight: inherit; letter-spacing: inherit; text-align: inherit; text-transform: inherit; }
 .sheet-columns { display: grid; grid-template-columns: minmax(220px, 280px) minmax(0, 1fr); gap: var(--sp-5); }
 .sheet-columns .block-heading:not(:first-child) { margin-top: var(--sp-4); }
 .count-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-2); margin: 0; font-weight: 600; }
@@ -544,6 +544,7 @@ fieldset.field > legend { margin-bottom: var(--sp-1); padding: 0; }
 .credential > .stack { min-width: 0; }
 .credential h1 { color: var(--tone-ink); font-size: clamp(var(--type-lead), 2vw, 40px); }
 .credential h1 small { display: block; font: 700 var(--type-lead)/var(--lh-snug) var(--font-ui); }
+.credential .link-button { text-decoration-thickness: 1px; }
 .badge-card { flex: 0 0 auto; width: clamp(112px, 11vw, 200px); }
 .badge-card svg, .document-letter svg { display: block; width: 100%; }
 
@@ -919,6 +920,7 @@ span.sop-ref:not(:has(:nth-child(3))) { white-space: nowrap; }
 [data-tone="aldecaldos"] { --tone: #994d32; --tone-ink: #cf8c32; --tone-tint: #4d1012; --tone-face: Rockwell, "Roboto Slab", serif; }
 [data-tone="animals"] { --tone: #c48b0b; --tone-ink: #faf9f9; --tone-tint: #030202; --tone-face: "Agency FB", Bahnschrift, sans-serif; }
 [data-tone="maelstrom"] { --tone: #9b0909; --tone-ink: #e3dcd9; --tone-tint: #101e30; --tone-face: Consolas, "Courier New", monospace; }
+[data-tone="netwatch"] { --tone: var(--blue); --tone-ink: var(--blue-hi); --tone-tint: color-mix(in srgb, var(--tone) 18%, var(--black)); --tone-face: var(--font-deco); }
 [data-tone="the-mox"] { --tone: #e1497c; --tone-ink: #5bb3ba; --tone-tint: color-mix(in srgb, var(--tone-ink) 12%, var(--black)); --tone-face: "Old English Text MT", "UnifrakturMaguntia", serif; --tone-case: none; }
 [data-tone="tyger-claws"] { --tone: #a5519a; --tone-ink: #4db5eb; --tone-tint: color-mix(in srgb, var(--tone) 18%, var(--black)); --tone-face: "Yu Mincho", "MS Mincho", serif; }
 [data-tone="valentinos"] { --tone: #ac6f30; --tone-ink: #f8cf9c; --tone-tint: #32090e; --tone-face: "Palatino Linotype", "Book Antiqua", Georgia, serif; }

@@ -22,7 +22,7 @@ const groupEmblem = (group) => {
   if (group.emblem) visual.addEventListener("error", () => visual.replaceWith(itemVisual({ icon: "groups" })), { once: true });
   return visual;
 };
-export const groupTag = (group, label, onClick) => tag({ label, tone: group.emblemKey, visual: groupEmblem(group), onClick, ariaLabel: `Open the intelligence file for ${group.name}` });
+export const groupTag = (group, label, onClick) => tag({ label, tone: group.emblemKey, visual: groupEmblem(group), onClick, ariaLabel: onClick && `Open the intelligence file for ${group.name}` });
 
 export function createCyberintel({ rootEl, dialog, images, can, text, getStatuses, getCodes, openTarget, targetLink, findTarget, updateTarget, write, casesFor, openCase, extraBlocks }) {
   const kicker = kickerOf(rootEl);

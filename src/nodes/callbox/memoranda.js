@@ -8,7 +8,6 @@ import { agentLabel, codedTitle, formatCount, groupByChoice, noneShown, textMatc
 import { TIP, caseCode, memoCode as codeOf } from "../../rules/cases.js";
 import { documentBlock, documentSheet } from "../../ui/markdown.js";
 import { documentField } from "../../rules/markdown.js";
-import { entryField } from "../../rules/watchtower.js";
 import { classificationField, reclassifyForm } from "../../ui/classification.js";
 
 const LOADING = "Loading memoranda…";
@@ -55,11 +54,10 @@ export function createMemoranda({ linkedCase, rootEl, dialog, can, getAccess, ge
   const openReclassify = (memo) => openForm(memoCode(memo), reclassifyForm(getAccess(), "memos", memo, (args) => write("reclassify", args)));
   const openRemove = (memo) => openForm(memoCode(memo), removalForm("memo", "the Callbox", () => write("callbox_memo_remove", { p_id: memo.id, p_seen: memo.updated_at })));
   const reply = (memo, text, status, onSaved) => write("callbox_memo_reply", { p_id: memo.id, p_text: text, p_status: status }, onSaved);
-  const openStatus = (memo) => openForm(memoCode(memo), {
-    submitLabel: "Change status",
-    fields: [{ name: "status", label: "Status", type: "select", options: getCodes().list("memo_status").filter(({ value }) => value !== memo.status) }, entryField("Reply")],
-    run: ({ text, status }) => reply(memo, text, status)
-  });
+  const replyActions = (memo) => [
+    ...(canReply() ? [["Send reply", (text, clear) => reply(memo, text, null, clear)]] : []),
+    ...(can("callbox.manage") ? getCodes().list("memo_status").filter(({ value }) => value !== memo.status).map(({ value, label }) => [`Mark ${label.toLowerCase()}`, (text, clear) => reply(memo, text, value, clear), true]) : [])
+  ];
 
   const replyNote = (note) => note.kind === "STATUS"
     ? { ...note, title: `${statusOf(note.details.from).label} → ${statusOf(note.details.to).label}`, tone: statusOf(note.details.to).tone }
@@ -72,10 +70,7 @@ export function createMemoranda({ linkedCase, rootEl, dialog, can, getAccess, ge
     const label = memo.case && codedTitle(memo.case, caseCode(memo.case.id));
     detailEl.replaceChildren(
       sheetHead(`${memoCode(memo)} // ${kindOf(memo.kind).label}`, memo.subject, compose("div", "tag-list", statusTag(memo.status), marking(getAccess().classification(memo.classification)))),
-      ...actionBar([
-        ...(can("callbox.manage") ? [["Change status", () => openStatus(memo)]] : []),
-        ...(canEdit(memo) ? [["Edit", () => openMemo(memo)], ["Reclassify", () => openReclassify(memo)], ["Remove", () => openRemove(memo)]] : [])
-      ]),
+      ...actionBar(canEdit(memo) ? [["Edit", () => openMemo(memo)], ["Reclassify", () => openReclassify(memo)], ["Remove", () => openRemove(memo)]] : []),
       documentSheet({
         key: "memo-record",
         label: "MEMO",
@@ -85,7 +80,7 @@ export function createMemoranda({ linkedCase, rootEl, dialog, can, getAccess, ge
           { term: "Filed", description: getWorldDateLabel(memo.created_at) }
         ],
         main: [documentBlock({ label: "MEMORANDUM", title: memo.subject, text: memo.body })],
-        side: [blockHeading(`REPLIES (${formatCount(memo.notes.length)})`), canReply() && composer.draw({ key: memo.id, placeholder: `Reply to ${memoCode(memo)}`, actions: [["Send reply", (text, clear) => reply(memo, text, null, clear)]] }), timeline(memo.notes.map(replyNote), "No replies recorded.")]
+        side: [blockHeading(`REPLIES (${formatCount(memo.notes.length)})`), replyActions(memo).length > 0 && composer.draw({ key: memo.id, placeholder: `Reply to ${memoCode(memo)}`, actions: replyActions(memo) }), timeline(memo.notes.map(replyNote), "No replies recorded.")]
       })
     );
   }

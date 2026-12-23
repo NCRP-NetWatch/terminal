@@ -1,4 +1,5 @@
-import { blockHeading, button, classify, compose, element, kickerOf, marking, part } from "../../ui/dom.js";
+import { blockHeading, button, classify, compose, element, kickerOf, marking, named, part } from "../../ui/dom.js";
+import { createSection } from "../../ui/sections.js";
 import { removalForm, renderForm } from "../../ui/forms.js";
 import { unwrap, writer } from "../../db.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
@@ -271,9 +272,9 @@ export function createDocumentsSection({ afterSave, back, backLabel, rootEl, dia
   };
 }
 
-export function createPlacedDocuments({ rootEl, template, ...context }) {
+export function createPlacedDocuments({ rootEl, ...context }) {
   const place = rootEl.id.replace(/View$/, "");
-  const sectionEl = template.content.firstElementChild.cloneNode(true);
+  const sectionEl = createSection({ section: "documents", heading: "DOCUMENTS" }, named("div", "documents"));
   rootEl.append(sectionEl);
   const section = createDocumentsSection({ ...context, rootEl: sectionEl, canManage: () => false, listed: (doc) => doc.places?.includes(place) });
   return { ...section, el: sectionEl, item: { id: "documents", icon: "documents", label: "DOCUMENTS", capability: "documents.view" }, placed: () => section.count() > 0 };

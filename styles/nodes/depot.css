@@ -14,7 +14,6 @@
 .bay { --item-visual: 44px; display: grid; grid-template-columns: 84px minmax(0, 1fr); align-content: center; gap: 0 var(--sp-3); padding: var(--sp-2) var(--sp-3) var(--sp-2) var(--sp-4); }
 .bay .item-visual { grid-row: 1 / 3; align-self: center; }
 
-.intake { margin-bottom: var(--sp-3); }
 
 :is(.slot-grid, .bay-strip) > .pick-list { grid-column: 1 / -1; grid-template-columns: subgrid; gap: var(--sp-3); }
 :is(.slot-grid, .bay-strip) .group-head { grid-column: 1 / -1; }
@@ -22,6 +21,5 @@
 .pick > .pip { grid-row: span 2; }
 
 @media (max-width: 800px) {
-  .slot-grid, .bay-strip { max-height: 42vh; overflow: auto; }
   .slot-grid { grid-template-columns: repeat(auto-fill, minmax(min(145px, 100%), 1fr)); --item-visual: 54px; }
 }

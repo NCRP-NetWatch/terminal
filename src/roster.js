@@ -1,3 +1,4 @@
+import { noticeBlock } from "./ui/dialog.js";
 import { createRosterView } from "./ui/roster.js";
 
 export function createRoster({ dialog, rpc, getAccess, personnel }) {
@@ -17,7 +18,7 @@ export function createRoster({ dialog, rpc, getAccess, personnel }) {
       const rows = await read();
       if (access === getAccess() && buttonEl.checkVisibility()) render(rows);
     } catch (error) {
-      if (access === getAccess() && buttonEl.checkVisibility()) show({ type: "facts", items: [{ label: "Could not load the roster", value: error.message, wide: true }] });
+      if (access === getAccess() && buttonEl.checkVisibility()) show(noticeBlock("Could not load the roster", error.message));
     } finally {
       buttonEl.disabled = false;
     }

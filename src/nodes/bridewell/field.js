@@ -7,6 +7,9 @@ import { traceBody, traceMeta, traceText } from "../../rules/watchtower.js";
 
 export const lastSeen = (target, count = 3) => target.traceNotes.slice(-count).reverse().map((note) => ({ ...note, title: "Trace", text: traceBody(note), meta: traceMeta(note) }));
 export const caseLinkButton = (item, openCase) => linkButton(codedTitle(item), `Open ${item.code}`, () => openCase(item.id));
+export function fillBlank(form, values) {
+  for (const [name, value] of Object.entries(values)) if (!form.elements[name].value) form.elements[name].value = value ?? "";
+}
 export const idOrNull = (value) => value ? Number(value) : null;
 export const placeOf = (row) => [row?.location, row?.district].filter(Boolean).join(" · ") || "—";
 export const locationsReadout = (locations, codeOf) => readout(locations.map((location) => ({ term: codeOf("location", location.type).label, description: [location.place, location.district].filter(Boolean).join(" · ") })));

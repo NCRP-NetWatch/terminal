@@ -27,6 +27,12 @@ export function compose(tag, className, ...children) {
   return node;
 }
 
+export function named(tag, name, className, props) {
+  const node = Object.assign(element(tag, className), props);
+  node.dataset.part = name;
+  return node;
+}
+
 export function cell(content, className) {
   return element("td", className, content);
 }
@@ -70,6 +76,7 @@ export function toned(node, tone) {
   return node;
 }
 
+export const actionCell = (record, actions) => cell(compose("div", "button-row", ...actions.map(([label, open]) => button(label, () => open(record)))));
 export const statusCell = (label, tone) => cell(tag({ label, tone }));
 export const logTimeCell = (stamp, tone) => toned(cell(timeTag(getWorldTimeLabel(stamp), stamp), "log-time"), tone);
 

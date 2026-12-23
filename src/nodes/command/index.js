@@ -113,7 +113,7 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
   function renderBudget() {
     part(budgetEl, "budget-form").closest("aside").hidden = !can("budget.request") && !canPostBudget();
     fundsEl.hidden = !can("budget.view");
-    if (fundsEl.hidden) part(budgetEl, "budget-totals").replaceChildren();
+    if (fundsEl.hidden) part(budgetEl, "stats").replaceChildren();
     else budgetView.render();
   }
 

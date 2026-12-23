@@ -7,7 +7,7 @@ import { NODES } from "../../access.js";
 
 export function createBadgeSection({ rootEl, canExport, text, getAccess }) {
   const badgeNavEl = part(rootEl, "groups");
-  const badgePromptEl = part(rootEl, "badge-prompt");
+  const badgePromptEl = part(rootEl, "intro");
   const badgeWorkspaceEl = part(rootEl, "badge-workspace");
   const previewEl = part(rootEl, "preview");
   const placeholderFieldsEl = part(rootEl, "badge-fields");

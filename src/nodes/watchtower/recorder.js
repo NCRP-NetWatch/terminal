@@ -147,7 +147,7 @@ export function createTraceRecorder({ rootEl, intro, submitLabel, text, images, 
     countEl,
     maxRows: MAX_TRACE_BATCH,
     card: "TRACE",
-    defaults: () => ({ method: table.rows().at(-1)?.values.method ?? ACCESS_POINT }),
+    defaults: ({ method = ACCESS_POINT }) => ({ method }),
     onRowCreate(row) {
       row.contextEl = element("small", "data-label entry-card-context");
       row.contextEl.setAttribute("aria-live", "polite");

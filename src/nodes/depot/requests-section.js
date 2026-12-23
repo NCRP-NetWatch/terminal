@@ -14,7 +14,6 @@ export function createRequestsSection(context) {
     ...context,
     noun: "requests",
     views: REQUEST_VIEWS,
-    search: "Search item, agent, or reason…",
     searchFields: (request) => [request.item_name, request.item_serial, request.kind, request.requester_name, request.requester_rank, request.reason, request.review_note],
     getRows: () => data.requests,
     stats: (rows) => viewCounts(REQUEST_VIEWS.slice(1, 4), rows),
@@ -52,7 +51,7 @@ export function createRequestsSection(context) {
     const people = data.assignees.filter((person) => person.user_id === request.requested_by);
     const units = free.filter((unit) => people.some((person) => mayHold(data.ranks, person.rank, unit)));
     if (!units.length) return section.setStatus(`${requesterName(request)} no longer has the rank for this item.`);
-    openIssueForm({ section, rpc, units, people, holder: request.requested_by, reason: request.reason });
+    openIssueForm({ section, data, rpc, units, people, holder: request.requested_by, reason: request.reason });
   }
 
   const close = (request, control, verb, note, done) => section.decide(control, verb, () => rpc("armory_request_close", { p_request_id: request.id, p_note: note }), done);

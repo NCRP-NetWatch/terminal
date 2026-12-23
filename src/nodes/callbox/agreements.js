@@ -12,7 +12,7 @@ import { entryField, noteField } from "../../rules/watchtower.js";
 import { paperCode } from "../../rules/paperwork.js";
 import { agreementActivity, CLOSED_STANDINGS, IN_FORCE, agreementCode, reviewDue } from "../../rules/agreements.js";
 
-export function createAgreements({ paperwork, getAccess, rootEl, dialog, can, text, write, getData, openLetter, composeLetter, openGroup, openTarget }) {
+export function createAgreements({ paperwork, getAccess, rootEl, dialog, can, write, getData, openLetter, composeLetter, openGroup, openTarget }) {
   const searchEl = part(rootEl, "search");
   const viewEl = part(rootEl, "view");
   const inScope = (row) => [true, row.lead === getAccess().userId, reviewDue(row), row.status === IN_FORCE, !row.lead][Number(viewEl.value)];
@@ -107,7 +107,6 @@ export function createAgreements({ paperwork, getAccess, rootEl, dialog, can, te
   const entry = (row) => codedPick({ title: row.title, detail: [row.party, reviewDue(row) && "Review due"].filter(Boolean).join(" · "), code: agreementCode(row.id), tone: reviewDue(row) ? "warning" : codeOf("agreement_status", row.status).tone });
 
   function render() {
-    part(rootEl, "intro").textContent = text("callbox.agreements");
     addEl.hidden = !canManage();
     const { agreements, codes, notice } = getData();
     const matches = textMatcher(searchEl.value);

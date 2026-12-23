@@ -25,7 +25,6 @@ export function createOrdersSection(context) {
     ...context,
     noun: "work orders",
     views: ORDER_VIEWS,
-    search: "Search order, item, work, or agent…",
     searchFields: (order) => [orderCode(order), order.item_name, order.item_serial, order.purchase_id, order.details, order.outcome, order.assignee_name, order.opened_name, order.closed_name, ...order.parts.map((line) => line.name)],
     getRows: () => data.orders,
     stats: (rows) => viewCounts(ORDER_VIEWS.slice(0, 3), rows, getAccess().userId),

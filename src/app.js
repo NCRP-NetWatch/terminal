@@ -6,7 +6,7 @@ import { createMaintenance } from "./maintenance.js";
 import { createPersonnel } from "./personnel.js";
 import { createRoster } from "./roster.js";
 import { createPaperwork } from "./ui/paperwork.js";
-import { createDialog } from "./ui/dialog.js";
+import { createDialog, noticeBlock } from "./ui/dialog.js";
 import { createFileViewer } from "./ui/dossier.js";
 import { createImages } from "./ui/images.js";
 import { createHistory } from "./ui/history.js";
@@ -17,6 +17,7 @@ import { editTemplate } from "./nodes/collator/form-editor.js";
 import { installIntros, installTips } from "./ui/tips.js";
 import { installSopRefs } from "./ui/refs.js";
 import { installRails } from "./ui/rails.js";
+import { drawSection } from "./ui/sections.js";
 import { createLists } from "./ui/lists.js";
 import { affects } from "./rules/changes.js";
 import { getWorldDateTimeLabel } from "./rules/dates.js";
@@ -88,6 +89,7 @@ rpc.changed = (write) => {
   for (const [key, { name }] of reads) if (affects(write, name)) reads.delete(key);
   for (const [page, names] of pageReads) if (loadedAt.has(page) && [...names].some((name) => affects(write, name))) loadedAt.set(page, 0);
 };
+terminalAppEl.querySelectorAll("[data-heading]").forEach(drawSection);
 const dialog = createDialog($("dialog"));
 function secondaryDialog(id) {
   const el = $("dialog").cloneNode(true);
@@ -104,7 +106,7 @@ const paperwork = createPaperwork({ dialog: paperDialog, rpc, getAccess: () => a
 const lists = createLists({ dialog, rpc, getAccess: () => access, reload: (list) => reloaded(() => reloadAfterChange(list)) });
 const documents = createDocumentFeed(() => supabaseClient);
 const images = createImages({ getSupabaseClient: () => supabaseClient, rpc });
-installPlacement((rootEl) => [paperwork.placement(rootEl), createPlacedDocuments({ rootEl, template: $("placedDocuments"), dialog, feed: documents, rpc, getAccess: () => access })]);
+installPlacement((rootEl) => [paperwork.placement(rootEl), createPlacedDocuments({ rootEl, dialog, feed: documents, rpc, getAccess: () => access })]);
 const nodeContext = {
   lists,
   documents,
@@ -461,7 +463,7 @@ async function signOut() {
     await unwrap(supabaseClient.auth.signOut());
   } catch (error) {
     if (terminalAppEl.hidden) return say(`Could not disconnect. ${error.message}`);
-    dialog.open({ kicker: "NCRP // SECURE ACCESS", title: "Disconnect", blocks: [{ type: "facts", items: [{ label: "Could not disconnect", value: error.message, wide: true }] }] });
+    dialog.open({ kicker: "NCRP // SECURE ACCESS", title: "Disconnect", blocks: [noticeBlock("Could not disconnect", error.message)] });
   }
 }
 
@@ -484,10 +486,10 @@ async function openSop(code) {
     if (access !== current || !canReadSop()) return;
     const section = nodes.academy.controller.popup(code);
     if (section) show([{ type: "content", content: section.content }], section.clearance);
-    else show([{ type: "facts", items: [{ label: "Section unavailable", value: "This citation has no matching heading in the current SOP." }] }]);
+    else show([noticeBlock("Section unavailable", "This citation has no matching heading in the current SOP.")]);
     section?.target.scrollIntoView({ block: "start" });
   } catch (error) {
-    if (access === current) show([{ type: "facts", items: [{ label: "Could not load SOP", value: error.message }] }]);
+    if (access === current) show([noticeBlock("Could not load SOP", error.message)]);
   }
 }
 

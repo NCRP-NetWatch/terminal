@@ -75,6 +75,7 @@ export function createPurchaseForm({ rootEl, activeNodeNames, rpc, canPostBudget
     fillDatalist(objectSuggestions, [...new Set([...listed, ...used])]);
     fundSuggestions.replaceChildren(...getFunds().map((fund) => new Option(`${fund.fund_code} · ${fund.node || "NODE unassigned"}`, fund.fund_code)));
     setOptions(nodeInput, nodeOptions(activeNodeNames));
+    if (!fundInput.value && getFunds().length === 1) chooseFund(getFunds()[0].fund_code);
     setOptions(openPurchaseInput, [{ value: "", label: "Choose open hold" }, ...getOpenCommitments().map((purchase) => ({
       value: purchase.id,
       label: `${purchase.ref_id} · ${purchase.fund_code} · ${purchase.division || "NODE"} / ${purchase.object_code || "OBJCODE"} · Open ${formatCents(purchase.open_amount)}`
@@ -84,8 +85,16 @@ export function createPurchaseForm({ rootEl, activeNodeNames, rpc, canPostBudget
 
   const createPurchaseId = (prefix) => `${prefix}-${getWorldFiscalYear()}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
 
+  function chooseFund(code) {
+    fundInput.value = code;
+    const node = getFund(code)?.node;
+    if (activeNodeNames.includes(node)) nodeInput.value = node;
+  }
+
   function resetForm() {
-    form.reset();
+    amountInput.value = "";
+    reasonInput.value = "";
+    if (actionInput.value === "openFund") fundInput.value = "";
     updateFields();
   }
 
@@ -179,8 +188,7 @@ export function createPurchaseForm({ rootEl, activeNodeNames, rpc, canPostBudget
     updateFields();
   });
   fundInput.addEventListener("change", () => {
-    const node = getFund(fundInput.value)?.node;
-    if (activeNodeNames.includes(node)) nodeInput.value = node;
+    chooseFund(fundInput.value);
     updateSummary();
   });
   amountInput.addEventListener("input", updateSummary);

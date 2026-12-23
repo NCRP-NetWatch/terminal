@@ -19,10 +19,10 @@ function renderRows(field) {
   const bodyEl = element("tbody");
   const addButton = button(field.addLabel ?? "Add row");
   const countEl = element("span", "data-label");
-  const group = compose("fieldset", "field field-wide", element("legend", "", field.label), tableWrap([...field.columns.map(({ label }) => label), ""], bodyEl), compose("div", "form-actions", countEl, addButton));
+  const group = compose("fieldset", "field field-wide", describe(element("legend", "", field.label), "A list pasted into a row fills one row for each line."), tableWrap([...field.columns.map(({ label }) => label), ""], bodyEl), compose("div", "form-actions", countEl, addButton));
   group.dataset.rows = field.name;
   group.dataset.whole = String(Boolean(field.whole));
-  group.entries = createEntryTable({ bodyEl, columns: field.columns.map((column) => ({ ...column, required: false })), addButton, countEl, maxRows: field.maxRows ?? 20, initialRows: field.initialRows, reorder: field.reorder, onRowCreate: field.onRowCreate, onChange: field.onRowsChange });
+  group.entries = createEntryTable({ bodyEl, columns: field.columns.map((column) => ({ ...column, required: false })), addButton, countEl, maxRows: field.maxRows ?? 20, initialRows: field.initialRows, reorder: field.reorder, defaults: field.defaults, onRowCreate: field.onRowCreate, onChange: field.onRowsChange });
   group.entries.reset(field.value);
   return group;
 }

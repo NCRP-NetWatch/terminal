@@ -21,7 +21,6 @@ export function createDaemonsSection(context) {
     groups: () => data.codex.entries(kind).map(({ name }) => ({ id: name, label: name })),
     groupOf: (row) => row.type,
     views: RIG_VIEWS,
-    search: "Search daemon, nickname, serial, or agent…",
     searchFields: (row) => [row.type, row.nickname, row.holderName, row.item?.serial, row.item?.notes],
     getRows: () => daemonRows(data.items, data.daemons).filter((row) => row.holder),
     stats: (rows) => viewStats(RIG_VIEWS, rows, getAccess().userId),

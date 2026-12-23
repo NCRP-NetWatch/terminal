@@ -14,6 +14,7 @@ import { caseLinkButton, idOrNull, locationsReadout, placeOf, targetCard } from 
 
 const HELD = "HELD";
 const APPROVAL = "APPROVAL";
+const UNVERIFIED = "UNVERIFIED";
 const REVIEWS = ["ACK", APPROVAL];
 const LOG_KINDS = new Set(["UPDATE", "STATUS", ...REVIEWS]);
 const coverageOf = (mission) => mission?.chiefs ? mission.approval ? "approval" : mission.chiefs.length ? "covered" : "ordinary" : "";
@@ -30,6 +31,7 @@ export function createMissions({ rootEl, dialog, can, text, write, wt, data, cod
 
   function openPlan(mission, preset = {}) {
     const names = mission?.targets.map((target) => target.name) ?? preset.targets ?? [];
+    let followed = String(mission?.case_id ?? "");
     openForm(mission ? codedTitle(mission) : "Plan mission", {
       submitLabel: mission ? "Save mission" : "Plan mission",
       note: text("bridewell.missions.plan"),
@@ -50,7 +52,16 @@ export function createMissions({ rootEl, dialog, can, text, write, wt, data, cod
           options: NODES.filter((node) => !node.parent).map(({ id, title }) => ({ value: id, label: title })) },
         documentField("briefing", "Plan, outside parties and risks", { value: mission?.briefing ?? "" })
       ],
-      onChange: ({ coverage }, form) => showField(form, "chiefs", ["covered", "approval"].includes(coverage)),
+      onChange({ coverage, case: id, targets, groups }, form) {
+        showField(form, "chiefs", ["covered", "approval"].includes(coverage));
+        if (id === followed) return;
+        followed = id;
+        const subjects = caseLink(Number(id))?.subjects.filter(({ involvement }) => involvement !== UNVERIFIED);
+        if (!subjects) return;
+        const named = subjects.map((subject) => subject.target_id && wt().findTargetById(subject.target_id)?.name).filter(Boolean);
+        if (!targets.length && named.length) form.querySelector('[data-rows="targets"]').entries.reset(named.map((name) => ({ name })));
+        if (!groups.length) for (const box of form.querySelectorAll('[name="groups"]')) box.checked = subjects.some((subject) => String(subject.group_id) === box.value);
+      },
       run: (values) => {
         if (values.coverage === "covered" && !values.chiefs.length) throw new Error("Choose the NODES it commits.");
         const listed = values.targets.map(({ name }) => name);
@@ -157,7 +168,6 @@ export function createMissions({ rootEl, dialog, can, text, write, wt, data, cod
   const missionEntry = (mission) => codedPick({ title: mission.title, detail: `${startLabel(mission)} · ${mission.lead_name ?? "Unassigned"}`, code: mission.code, tone: mission.statusOf.tone });
 
   function render() {
-    part(rootEl, "intro").textContent = text("bridewell.missions");
     addEl.hidden = !can("bridewell.view") || can("oversight");
     const all = data().missions;
     const matches = textMatcher(searchEl.value);

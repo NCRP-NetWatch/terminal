@@ -3,10 +3,9 @@ import { tag, cell, compose, element, fillDatalist, fillRows, linkButton, part, 
 import { compareText, foldText, formatCount, sortByControl, textMatcher } from "../../rules/format.js";
 import { excerpt } from "../../rules/markdown.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
-import { NETWATCH } from "../../rules/groups.js";
-import { isKnownAffiliation, isNetWatch, traceText } from "../../rules/watchtower.js";
+import { traceText } from "../../rules/watchtower.js";
 import { describe } from "../../ui/tips.js";
-import { groupTag } from "./groups.js";
+import { affiliationTag } from "./groups.js";
 
 const CASE_FILTER = "under-investigation";
 const WANTED_FILTER = "most-wanted";
@@ -46,12 +45,7 @@ export function createWatchtowerDatabase({
   const findByName = (name, except) => records.find((record) => record !== except && foldText(record.name) === foldText(name));
   const wantedOf = (row) => row.wanted && getCodes().of("wanted_priority", row.wanted);
 
-  const groupLink = (affiliation) => {
-    const group = findGroup(affiliation);
-    if (group) return groupTag(group, affiliation, () => onOpenGroup(group));
-    if (isNetWatch(affiliation)) return groupTag(NETWATCH, affiliation);
-    return isKnownAffiliation(affiliation) ? affiliation : element("span", "data-label", affiliation || "—");
-  };
+  const groupLink = (affiliation) => affiliationTag(affiliation, findGroup(affiliation), onOpenGroup);
 
   function fileContext(row) {
     const reload = async () => { await images.load(); onChanged(); };

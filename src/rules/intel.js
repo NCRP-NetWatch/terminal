@@ -7,6 +7,7 @@ import { NOTE_KINDS, isKnownAffiliation, isNetWatch, reportedAffiliation, traceM
 const CHANGE = /(Name|Affiliation|Role|Status|Street threat|Net threat): (.+?) → (.+?)(?=; |\.(?: |$))/g;
 const MERGED = /^Merged target file (.+) \(\d+ traces, status /;
 const WANTED = /^(?:(?:Placed on|Taken off) Most Wanted|Most Wanted priority)/;
+const changeLines = (changes) => changes.map(({ field, from, to }) => `${field}: ${from} → ${to}`).join("\n");
 const HEADLINES = { Affiliation: "Affiliation changed", Role: "Role changed", Status: "Status changed" };
 const TURNS = new Set(["REFERRED", "OPENED", "REOPENED", "CLOSED", "FOLDED"]);
 const DAY = 86_400_000;
@@ -69,7 +70,7 @@ function groupEvents(groups) {
     if (note.kind !== "EDIT") return { ...event, text: note.text.replace(/^Location (?:recorded|updated|cleared): /, "") };
     const { changes } = changesIn(note.text);
     const threats = changes.filter(({ field }) => /threat/.test(field));
-    return threats.length ? { ...event, title: "Threat reassessed", text: threats.map(({ field, from, to }) => `${field}: ${from} → ${to}`).join("\n"), tone: "warning" } : [];
+    return threats.length ? { ...event, title: "Threat reassessed", text: changeLines(threats), tone: "warning" } : [];
   }));
 }
 
@@ -89,7 +90,7 @@ function recordEvents(record, groups) {
     const kept = changes.filter(({ field, from, to }) => field === "Affiliation" ? settled(from) || settled(to) : HEADLINES[field]);
     if (!kept.length) return [];
     const touched = kept.filter(({ field }) => field === "Affiliation").flatMap(({ from, to }) => [groupFor(groups, from), groupFor(groups, to)]);
-    return { ...base(note), groups: [...new Set([group, ...touched])].filter(Boolean), kind: "person", title: kept.length > 1 ? "Record updated" : HEADLINES[kept[0].field], text: [kept.map(({ field, from, to }) => `${field}: ${from} → ${to}`).join("\n"), reason].filter(Boolean).join("\n") };
+    return { ...base(note), groups: [...new Set([group, ...touched])].filter(Boolean), kind: "person", title: kept.length > 1 ? "Record updated" : HEADLINES[kept[0].field], text: [changeLines(kept), reason].filter(Boolean).join("\n") };
   });
 }
 

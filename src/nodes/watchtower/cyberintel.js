@@ -8,11 +8,11 @@ import { describe } from "../../ui/tips.js";
 import { excerpt } from "../../rules/markdown.js";
 import { getRelativeLabel, getWorldDateLabel, getWorldDateTimeLabel, getWorldStampPresentation, olderThan } from "../../rules/dates.js";
 import { compareText, formatCount, formatList, noneShown, plural, recordCode, sortByControl, textMatcher } from "../../rules/format.js";
-import { NOTE_KINDS, isNetWatch, needsAgreement, revisionOf } from "../../rules/watchtower.js";
-import { NETWATCH, groupCode, groupFor, groupSearchFields, prepareGroups } from "../../rules/groups.js";
+import { NOTE_KINDS, needsAgreement, revisionOf } from "../../rules/watchtower.js";
+import { groupCode, groupFor, groupSearchFields, prepareGroups } from "../../rules/groups.js";
 import { EVENT_KINDS, RECENT_DAYS, aliasesOf, associatesOf, createReviewLog, developmentsOf, eventFields, isOpen, lately, ofInterest, pastAffiliations, stampOf, unfiledAffiliations } from "../../rules/intel.js";
 import { statusTags, targetForms, traceLog } from "./case-file.js";
-import { createGroupForms, groupEmblem, groupTag, threatsOf } from "./groups.js";
+import { affiliationTag, createGroupForms, groupEmblem, groupTag, threatsOf } from "./groups.js";
 
 const LOADING = "Loading cyberintelligence…";
 const FEED_STEP = 12;
@@ -48,7 +48,6 @@ export function createCyberintel({ rootEl, dialog, files, images, can, clearance
     getGroups: () => groups,
     onSaved: (id) => { if (!files.active && current().type !== "group") openView({ type: "group", id }); }
   });
-  const groupOf = (record) => groupFor(groups, record.affiliation);
   const byId = (id) => groups.find((group) => group.id === id);
   const label = (category, code) => getCodes().of(category, code).label;
 
@@ -93,10 +92,7 @@ export function createCyberintel({ rootEl, dialog, files, images, can, clearance
 
   const personLink = (record) => canOpen() ? linkButton(record.name, `Open target file for ${record.name}`, () => openPerson(record)) : element("span", "", record.name);
   const orgTag = (group) => groupTag(group, group.name, () => openGroup(group));
-  const affiliationTag = (record) => {
-    const group = groupOf(record);
-    return group ? groupTag(group, record.affiliation, () => openGroup(group)) : isNetWatch(record.affiliation) ? groupTag(NETWATCH, record.affiliation) : element("span", "data-label", record.affiliation || "—");
-  };
+  const affiliationOf = (name) => affiliationTag(name, groupFor(groups, name), openGroup);
   const caseLink = (item) => describe(linkButton(item.code, `Open ${item.code}: ${item.title}`, () => showCase(item)), item.title);
   const caseLinks = (items) => items.length ? compose("span", "link-row", ...items.map(caseLink)) : element("span", "data-label", "—");
   const readable = (record) => overview().casesOf((subject) => subject.target_id === record.id);
@@ -182,7 +178,7 @@ export function createCyberintel({ rootEl, dialog, files, images, can, clearance
   function personRow(record) {
     return toned(compose("tr", "",
       cell(compose("div", "entity", face(record), compose("div", "", personLink(record), element("small", "", [record.wanted && `Most Wanted · ${wantedOf(record).label}`, record.role && record.roleLabel].filter(Boolean).join(" · "))))),
-      cell(affiliationTag(record)),
+      cell(affiliationOf(record.affiliation)),
       statusCell(record.status, getStatuses().toneOf(record.status)),
       cell(caseLinks(readable(record).filter(isOpen))),
       cell(getWorldDateLabel(record.lastTrace?.addedAt, "—"))
@@ -312,7 +308,7 @@ export function createCyberintel({ rootEl, dialog, files, images, can, clearance
     const changes = lately(events).filter((event) => event.kind !== "trace" && event.title.split(" · ")[0] !== "Field note" && event.records.includes(record));
     const traces = record.notes.filter(({ kind }) => kind === NOTE_KINDS.TRACE || kind === NOTE_KINDS.SANCTION);
     const history = record.notes.filter(({ kind }) => kind === NOTE_KINDS.EDIT);
-    const group = groupOf(record);
+    const group = groupFor(groups, record.affiliation);
     const aliases = aliasesOf(record);
     const past = pastAffiliations(record);
     const associates = associatesOf(record, cases);
@@ -325,7 +321,7 @@ export function createCyberintel({ rootEl, dialog, files, images, can, clearance
       name: record.name,
       tags: statusTags(record, context),
       note: compose("div", "", toned(element("p", "engagement", getStatuses().get(record.status)?.description), getStatuses().toneOf(record.status)), needsAgreement(getStatuses().get(record.status), record.affiliation) && !record.agreement_id && toned(element("p", "engagement", "No protective agreement in force. SUCCUBUS status requires one. Link the agreement or change the status (SOP D.4.4)."), "warning"), aliases.length > 0 && none(`Previously filed as ${formatList(aliases)}.`)),
-      facts: [fact("Affiliation", affiliationTag(record)), ...(group ? [fact("Position", record.roleLabel || label("role", "MEMBER"))] : []), fact("Times traced", formatCount(record.traces)), fact("First trace", getWorldDateLabel(record.traceNotes[0]?.addedAt, "—")), fact("Last trace", getWorldDateLabel(record.lastTrace?.addedAt, "—"))],
+      facts: [fact("Affiliation", affiliationOf(record.affiliation)), ...(group ? [fact("Position", record.roleLabel || label("role", "MEMBER"))] : []), fact("Times traced", formatCount(record.traces)), fact("First trace", getWorldDateLabel(record.traceNotes[0]?.addedAt, "—")), fact("Last trace", getWorldDateLabel(record.lastTrace?.addedAt, "—"))],
       actions: [operation("record"), operation("sanction", "Record sanction"), operation("merge", "Merge duplicate"), personnel.canOpen(record.personnel) && ["Open personnel file", () => void personnel.open(record.personnel)]].filter(Boolean),
       main: [
         fieldNotes(record, operation("note")),
@@ -341,7 +337,7 @@ export function createCyberintel({ rootEl, dialog, files, images, can, clearance
         ...associates.flatMap(({ id, cases: shared }) => { const other = findTargetById(id); return other ? [personLine(other, `Named together in ${formatList(shared.map(({ code }) => code))}`)] : []; }),
         ...peers.filter(({ record: other }) => !associates.some(({ id }) => id === other.id)).map(({ record: other, roleLabel }) => personLine(other, `${roleLabel}, ${group.name}`)),
         !associates.length && !peers.length && none("No associates on record."),
-        past.length > 0 && readout([fact("Earlier or reported", compose("span", "link-row", ...past.map((name) => affiliationTag({ affiliation: name }))))]),
+        past.length > 0 && readout([fact("Earlier or reported", compose("span", "link-row", ...past.map((name) => affiliationOf(name))))]),
         ...(totals.length ? [heading("SANCTION TOTALS"), readout(totals.map(({ label: term, value, meta }) => fact(term, compose("span", "", value, element("small", "", meta)))))] : []),
         ...(photos.length || operation("image") ? [heading("IMAGES", operation("image", "Add"), Boolean(operation("image"))), images.gallery(photos, { label: record.name, onRemove: context.actions.onRemoveImage })] : []),
         ...context.extraBlocks.map((block) => renderBlock(block))

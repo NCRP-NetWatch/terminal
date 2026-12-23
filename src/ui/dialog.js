@@ -97,6 +97,8 @@ export function renderBlock(block, state = { tabs: new Map() }) {
   return section;
 }
 
+export const noticeBlock = (label, value) => ({ type: "facts", items: [{ label, value, wide: true }] });
+
 let layers = [];
 
 export function createDialog(dialogEl) {

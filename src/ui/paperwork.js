@@ -3,8 +3,9 @@ import { getWorldDateTimeLabel } from "../rules/dates.js";
 import { asOptions, NONE, personOptions, toOptions } from "../rules/format.js";
 import { answersFor, choicesFor, initialAnswer, paperCode, paperDecisions, paperStanding, paperText, workflowOf } from "../rules/paperwork.js";
 import { classificationField, combinedMark, reclassifyForm } from "./classification.js";
-import { actionBar, blockHeading, button, codedPick, compose, element, marking, orEmpty, part, statusLine, tag } from "./dom.js";
+import { actionBar, blockHeading, button, codedPick, compose, element, marking, named, orEmpty, part, statusLine, tag } from "./dom.js";
 import { setOptions } from "./fields.js";
+import { createSection } from "./sections.js";
 import { renderForm, showField } from "./forms.js";
 import { documentPage, markdownDownload } from "./markdown.js";
 
@@ -213,15 +214,16 @@ export function createPaperwork({ dialog, rpc, getAccess, editTemplate }) {
   function contextBar(flow, id, label, options) {
     const el = element("div", "paper-actions");
     const ctx = { id, label, ...options, [flow]: id };
+    const listing = (text, title, rows) => [`${text} (${rows.length})`, () => dialog.open({ kicker: label, title, blocks: [content(index(rows, recordPick, ""))] })];
     const draw = () => {
       const actions = options.readOnly ? [] : formActions(flow, ctx);
       if (flow === "case") actions.push(...formActions("intake", ctx));
       const records = data.records.filter((r) => r.workflow === flow && r[workflowOf(flow).link] === id);
       if (records.length && !options.actionsOnly) {
-        actions.push([`Documents (${records.length})`, () => dialog.open({ kicker: label, title: "Filed documents", blocks: [content(index(records, recordPick, ""))] })]);
+        actions.push(listing("Documents", "Filed documents", records));
       }
       const reviews = data.records.filter((r) => r.workflow === "intake" && flow === "case" && r.case_id === id);
-      if (reviews.length) actions.push([`Internal Affairs (${reviews.length})`, () => dialog.open({ kicker: label, title: "Internal Affairs", blocks: [content(index(reviews, recordPick, ""))] })]);
+      if (reviews.length) actions.push(listing("Internal Affairs", "Internal Affairs", reviews));
       el.replaceChildren(...actionBar(actions));
     };
     return live(el, draw);
@@ -274,10 +276,7 @@ export function createPaperwork({ dialog, rpc, getAccess, editTemplate }) {
 
   function placement(root) {
     const node = root.id.replace(/View$/, "");
-    const el = compose("section", "stack", compose("div", "section-head", compose("div", "section-head-title", element("h2", "node-title", "FORMS"))), element("div", "stack"));
-    el.lastChild.dataset.part = "catalog";
-    el.dataset.section = "forms";
-    el.hidden = true;
+    const el = createSection({ section: "forms", heading: "FORMS" }, named("div", "catalog", "stack"));
     root.append(el);
     return { ...mount(el, node), el, item: { id: "forms", icon: "requests", label: "FORMS", capability: "forms.use" },
       placed: () => data.templates.some((t) => t.can_use && workspaceFlow(t.workflow) && t.node === node) || data.records.some((r) => workspaceFlow(r.workflow) && r.node === node) };

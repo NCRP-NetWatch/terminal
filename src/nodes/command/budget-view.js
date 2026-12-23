@@ -15,7 +15,7 @@ export function createBudgetView({ rootEl, dialog, getLedgerRows, getBudgetSumma
   const fundFilter = part(rootEl, "budget-fund");
   const search = part(rootEl, "budget-search");
   const sort = part(rootEl, "budget-sort");
-  const totals = part(rootEl, "budget-totals");
+  const totals = part(rootEl, "stats");
 
   function toAuditNote(row) {
     const location = [row.division, row.object_code].filter(Boolean).join(" / ");

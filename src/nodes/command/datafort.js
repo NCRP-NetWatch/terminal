@@ -73,18 +73,19 @@ export function createDatafort({ rootEl, rpc, can, sees, peer, ensure, openCase,
     button("Settings", () => openRoutes(state))
   ];
 
+  const changeRow = (entry) => ({ at: entry.at, action: entry.action, area: entry.area, node: entry.node, record: recordCell(subjectOf(entry), entry.area), changes: parseChanges(entry.changes), reason: entry.reason, actor: authorOf(entry), search: [entry.subject, entry.area, entry.changes, entry.reason] });
   const SOURCES = [
     {
       id: "changes", label: "Changes", capability: DATAFORT_READERS, at: "at",
       stats: counts([["Added", "ADDED"], ["Edited", "EDITED"], ["Reclassified", "RECLASSIFIED"], ["Retired", "RETIRED"], ["Removed", "REMOVED"]]),
       views: (rows) => valuesOf(rows, (row) => row.area),
-      row: (entry) => ({ at: entry.at, action: entry.action, area: entry.area, node: entry.node, record: recordCell(subjectOf(entry), entry.area), changes: parseChanges(entry.changes), reason: entry.reason, actor: authorOf(entry), search: [entry.subject, entry.area, entry.changes, entry.reason] })
+      row: changeRow
     },
     {
       id: "access", label: "Personnel", capability: "personnel.view", at: "at",
       stats: counts([["Rank", "RANK"], ["Post", "POST"], ["NODE", "NODE"], ["Status", "STATUS"]]),
       views: (rows) => valuesOf(rows, (row) => row.action, titleCase),
-      row: (entry) => ({ at: entry.at, action: entry.action, node: entry.node, record: recordCell(subjectOf(entry)), changes: parseChanges(entry.changes), reason: entry.reason, actor: authorOf(entry), search: [entry.subject, entry.changes, entry.reason] })
+      row: changeRow
     },
     {
       id: "traces", label: "Traces", capability: "watchtower.control", at: "at",

@@ -157,7 +157,6 @@ export function createMostWanted({ rootEl, dialog, files, can, text, write, wt, 
   }
 
   function render() {
-    part(rootEl, "intro").textContent = text("bridewell.wanted");
     addEl.hidden = !canManage();
     setOptions(viewEl, [{ value: ACTIVE, label: "On the list" }, ...options("wanted_close")]);
     const all = data().wanted;

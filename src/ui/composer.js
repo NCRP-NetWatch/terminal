@@ -13,8 +13,8 @@ export function createComposer() {
     const say = writeTo(message);
     input.setAttribute("aria-label", placeholder);
     input.addEventListener("input", () => drafts.set(key, input.value));
-    const send = (run) => async () => {
-      if (!input.value.trim()) return say("Write an entry first.");
+    const send = (run, bare) => async () => {
+      if (!bare && !input.value.trim()) return say("Write an entry first.");
       const sent = await attempt(controls, say, "Posting…", "Not posted.", () => run(input.value.trim(), () => {
         drafts.delete(key);
         input.value = "";
@@ -23,7 +23,7 @@ export function createComposer() {
       say(sent.result ?? "");
       for (const control of controls) control.disabled = false;
     };
-    const controls = actions.map(([label, run], index) => button(label, send(run), index ? "" : "button-primary"));
+    const controls = actions.map(([label, run, bare], index) => button(label, send(run, bare), index ? "" : "button-primary"));
     return compose("div", "message-box", input, compose("div", "form-actions", ...controls, message));
   }
 

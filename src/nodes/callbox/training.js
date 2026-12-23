@@ -3,12 +3,13 @@ import { editTabs } from "../../ui/dialog.js";
 import { setOptions } from "../../ui/fields.js";
 import { attempt, removalForm } from "../../ui/forms.js";
 import { prose } from "../../ui/markdown.js";
-import { fromWorldInputKeeping, toWorldInput } from "../../rules/dates.js";
+import { fromWorldInputKeeping, toWorldInput, weekLater } from "../../rules/dates.js";
 import { agentLabel, choices, formatList, noneShown, plural, sumOf } from "../../rules/format.js";
 import { classificationField, reclassifyTab } from "../../ui/classification.js";
 
 const LOADING = "Loading the training schedule…";
 const VIEWS = choices([["upcoming", "Upcoming shifts"], ["past", "Past shifts"]]);
+const START_FIELD = { name: "starts", label: "Starts (Pacific)", type: "datetime-local", required: true };
 const endOf = (shift) => Date.parse(shift.starts_at) + shift.minutes * 60_000;
 const lengthOf = (minutes) => minutes % 60 ? `${minutes} min` : plural(minutes / 60, "hour");
 
@@ -25,13 +26,13 @@ export function createTraining({ rootEl, dialog, can, getAccess, write }) {
 
   const fields = (shift) => [
     { name: "topic", label: "Training", maxLength: 120, value: shift?.topic ?? "", required: true, wide: true },
-    { name: "starts", label: "Starts (Pacific)", type: "datetime-local", value: shift ? toWorldInput(shift.starts_at) : "", required: true },
+    shift ? { ...START_FIELD, value: toWorldInput(shift.starts_at) } : { name: "dates", label: "Shifts", type: "rows", addLabel: "Add a week later", required: true, columns: [START_FIELD], defaults: ({ starts }) => ({ starts: weekLater(starts) }) },
     { name: "minutes", label: "Length in minutes (15–480)", type: "number", inputMode: "numeric", min: 15, max: 480, step: 15, value: shift?.minutes ?? 60, required: true },
     ...(shift ? [] : [classificationField(getAccess(), "shifts")]),
     { name: "details", label: "Details", type: "textarea", rows: 4, maxLength: 1000, value: shift?.details ?? "", rich: true }
   ];
 
-  const save = (shift) => ({ topic, starts, minutes, classification = shift?.classification, details }) => write("callbox_shift_save", { p_id: shift?.id ?? null, p_topic: topic, p_details: details, p_readers: classification, p_starts: fromWorldInputKeeping(starts, shift?.starts_at), p_minutes: Number(minutes), p_seen: shift?.updated_at ?? null });
+  const save = (shift) => ({ topic, starts, dates = [{ starts }], minutes, classification = shift?.classification, details }) => write("callbox_shift_save", dates.map((date) => ({ p_id: shift?.id ?? null, p_topic: topic, p_details: details, p_readers: classification, p_starts: fromWorldInputKeeping(date.starts, shift?.starts_at), p_minutes: Number(minutes), p_seen: shift?.updated_at ?? null })));
   const shiftForm = (shift) => dialog.form({ submitLabel: shift ? "Save shift" : "Schedule shift", fields: fields(shift), run: save(shift) });
 
   function openShift(shift) {

@@ -47,7 +47,6 @@ export function createRacksSection(context) {
       label, label === issued.label ? linkButton(String(count), `View issued roster, ${plural(count, "item")}`, () => void openIssued(items)) : count
     ]), modelActions.stat(), tuning.stat()],
     all: { icon: "armory", label: "ALL" },
-    search: "Search item, nickname, serial, or agent…",
     searchFields: (item) => [...context.searchFields(item), data.daemonById.get(item.id)?.nickname],
     draw(shown, emptyText) {
       part(rootEl, "add").textContent = section.getGroup() === DAEMON_CATEGORY.id ? "Add daemon" : "Add item";

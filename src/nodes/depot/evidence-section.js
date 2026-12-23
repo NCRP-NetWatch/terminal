@@ -26,7 +26,6 @@ export function createEvidenceSection(context) {
     ...context,
     noun: "evidence",
     views: EVIDENCE_VIEWS,
-    search: "Search item, runner, agent, or case…",
     searchFields: (row) => [evidenceCode(row), row.title, row.source, row.holder_name, row.filer_name, caseOf(row)?.code, codes().label("evidence_kind", row.kind), ...row.notes.map((note) => note.text)],
     getRows: () => data.evidence.rows,
     stats: (rows) => codes().all("evidence_status").map(({ value, label }) => [label, rows.filter((row) => row.status === value).length]),
@@ -89,23 +88,31 @@ export function createEvidenceSection(context) {
     done: ({ title }) => `${evidenceCode(row)} · ${title} saved.`
   });
 
-  const openMove = (row, status, { fields = [], ...change }) => openChange(row, {
-    ...change,
-    fields,
-    run: ({ text: entry, holder, outcome }) => rpc("depot_evidence_move", { p_id: row.id, p_status: status, p_text: entry, p_holder: holder ?? null, p_outcome: outcome ?? null, p_seen: row.updated_at })
-  });
-  const openReceive = (row) => openMove(row, CUSTODY.HELD, { submitLabel: "Receive item", note: `From ${custodian(row)} to DEPOT.`, fields: [entryField("Condition or remarks")], done: () => `${evidenceCode(row)} received.` });
-  const openCheckout = (row) => openMove(row, CUSTODY.OUT, {
-    submitLabel: "Check out item",
+  function openMove(row, step, status, { fields = [], done, ...change }) {
+    const together = data.evidence.rows.filter((other) => other !== row && other.status === row.status && (row.case_id ? other.case_id === row.case_id : other.holder && other.holder === row.holder) && stepsFor(other).some(([label]) => label === step));
+    const moving = ({ also = [] }) => [String(row.id), ...also].map((id) => data.evidence.rows.find((entry) => String(entry.id) === id)).filter((entry) => entry?.status === row.status);
+    openChange(row, {
+      ...change,
+      submitLabel: step,
+      fields: [...fields, ...(together.length ? [{ name: "also", label: `${step} with it`, type: "checkboxes", options: toOptions(together, (other) => `${evidenceCode(other)} · ${titleOf(other)}`) }] : [])],
+      async run(values) {
+        const items = moving(values);
+        await sendEach(rpc, "depot_evidence_move", items.map((item) => ({ p_id: item.id, p_status: status, p_text: values.text, p_holder: values.holder ?? null, p_outcome: values.outcome ?? null, p_seen: item.updated_at })));
+        return formatList(items.map(evidenceCode));
+      },
+      done: (values, codes) => `${codes} ${done(values)}.`
+    });
+  }
+  const openReceive = (row) => openMove(row, "Receive", CUSTODY.HELD, { note: `From ${custodian(row)} to DEPOT.`, fields: [entryField("Condition or remarks")], done: () => "received" });
+  const openCheckout = (row) => openMove(row, "Check out", CUSTODY.OUT, {
     fields: [{ name: "holder", label: "Give to", type: "select", required: true, options: [{ value: "", label: "Choose agent" }, ...personOptions(data.evidence.agents)] }, entryField("Purpose", { required: true })],
-    done: ({ holder }) => `${evidenceCode(row)} checked out to ${data.evidence.agents.find((person) => person.user_id === holder)?.agent_name}.`
+    done: ({ holder }) => `checked out to ${data.evidence.agents.find((person) => person.user_id === holder)?.agent_name}`
   });
-  const openRelease = (row) => openMove(row, CUSTODY.RELEASED, { submitLabel: "Release from evidence", note: text("depot.evidence.release"), fields: [entryField("Reason", { required: true })], done: () => `${evidenceCode(row)} released from evidence.` });
-  const openClose = (row) => openMove(row, CUSTODY.CLOSED, {
-    submitLabel: "Close record",
+  const openRelease = (row) => openMove(row, "Release", CUSTODY.RELEASED, { note: text("depot.evidence.release"), fields: [entryField("Reason", { required: true })], done: () => "released from evidence" });
+  const openClose = (row) => openMove(row, "Close", CUSTODY.CLOSED, {
     note: text("depot.evidence.close"),
     fields: [{ name: "outcome", label: "What became of it", type: "select", options: codes().list("evidence_outcome") }, entryField("Who dealt with it and how", { required: true })],
-    done: () => `${evidenceCode(row)} closed.`
+    done: () => "closed"
   });
   const openPhotos = (row) => openChange(row, {
     submitLabel: "Upload photos",

@@ -14,7 +14,7 @@ export function wholeNumber(value, minimum = 1) {
   return number;
 }
 
-export function createStockSection({ rootEl, dialog, data, rpc, canManage, canAdd = canManage, getAccess, text, refresh, noun, all, groups, groupOf, views, search, searchFields, getRows, stats, draw, onAdd, intro = () => `depot.${rootEl.dataset.section}${canManage() ? ".manage" : ""}` }) {
+export function createStockSection({ rootEl, dialog, data, rpc, canManage, canAdd = canManage, getAccess, text, refresh, noun, all, groups, groupOf, views, searchFields, getRows, stats, draw, onAdd, intro = () => `depot.${rootEl.dataset.section}${canManage() ? ".manage" : ""}` }) {
   const navEl = part(rootEl, "groups");
   const searchEl = part(rootEl, "search");
   const viewEl = part(rootEl, "view");
@@ -134,9 +134,6 @@ export function createStockSection({ rootEl, dialog, data, rpc, canManage, canAd
     setStatus("");
   }
 
-  Object.assign(searchEl, { name: `${rootEl.dataset.section}_search`, placeholder: search });
-  searchEl.setAttribute("aria-label", `Search ${noun}`);
-  viewEl.name = `${rootEl.dataset.section}_view`;
   setOptions(viewEl, views);
   searchEl.addEventListener("input", () => renderResults(getRows()));
   viewEl.addEventListener("input", render);

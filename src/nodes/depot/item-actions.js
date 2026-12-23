@@ -1,7 +1,7 @@
 import { linkButton, readout } from "../../ui/dom.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
 import { DAEMON_CATEGORY, MODEL_CATEGORIES, describeOrder, describeRequest, holderLabel, mayHold, rankLimitLabel, withCount, withSerial } from "../../rules/armory.js";
-import { assignItem, openIssueForm } from "./issue-form.js";
+import { openIssueForm, openReturnForm } from "./issue-form.js";
 import { NOTES_FIELD, SERIAL_FIELD, orderLink, placeOf, purchaseField, serialsField, serialsOf } from "./item-fields.js";
 import { chosenModel, isNewModel, modelFields, modelLabel, modelPick, savePicture, showModelFields } from "./models.js";
 import { openOrderForm } from "./order-form.js";
@@ -42,17 +42,7 @@ export function createItemActions({ groups, data, rpc, images, text, canManage, 
   function openIssue(item) {
     const people = data.assignees.filter((person) => person.user_id !== item.assigned_to && mayHold(data.ranks, person.rank, item));
     if (!people.length) return section.setStatus("No other NCFO personnel can hold this item.");
-    openIssueForm({ section, rpc, units: [item], people });
-  }
-
-  function openReturn(item) {
-    openChange(item, {
-      submitLabel: "Return item",
-      note: `Return this item from ${holderLabel(item)} to the depot.`,
-      reason: "Returned",
-      run: ({ reason }) => assignItem(rpc, item, null, reason),
-      done: () => `${item.name} returned to the depot.`
-    });
+    openIssueForm({ section, data, rpc, units: [item], people });
   }
 
   function openEdit(item) {
@@ -119,7 +109,7 @@ export function createItemActions({ groups, data, rpc, images, text, canManage, 
       ...(canTrace() ? [{ term: "History", description: linkButton("View", `History of ${withSerial(item.name, item.serial)}`, () => void section.openHistory(withSerial(item.name, item.serial), item.id)) }] : [])
     ]),
     actionsFor: (item) => canManage() ? [
-      ...(item.assigned_to ? [["Return", () => openReturn(item)], ["Reassign", () => openIssue(item)]] : [["Issue", () => openIssue(item)]]),
+      ...(item.assigned_to ? [["Return", () => openReturnForm({ section, data, rpc, item })], ["Reassign", () => openIssue(item)]] : [["Issue", () => openIssue(item)]]),
       ["Work order", () => openOrderForm({ section, data, rpc, item })],
       ["Edit", () => openEdit(item)],
       ...(data.control ? [["Remove", () => openRemove(item)]] : [])

@@ -80,4 +80,6 @@ export function fromWorldInput(value) {
   return time;
 }
 
+export const byDay = (rows, stampOf) => [...Map.groupBy(rows, (row) => getWorldDateLabel(stampOf(row)))].map(([label, day]) => ({ label, rows: day }));
+export const weekLater = (value) => value ? toWorldInput(new Date(Date.parse(fromWorldInput(value)) + 7 * 86_400_000).toISOString()).slice(0, 10) + value.slice(10) : "";
 export const fromWorldInputKeeping = (value, original) => !value ? null : original && toWorldInput(original) === normalizeWorldInput(value) ? original : fromWorldInput(value);

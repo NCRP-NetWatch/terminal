@@ -1,5 +1,6 @@
 import { createSectionSwitcher } from "../../ui/navigation.js";
-import { classify, compose, element } from "../../ui/dom.js";
+import { classify, compose, named } from "../../ui/dom.js";
+import { createSection } from "../../ui/sections.js";
 import { createChecklist } from "../../ui/checklist.js";
 import { writer } from "../../db.js";
 import { personOptions } from "../../rules/format.js";
@@ -13,44 +14,15 @@ import { createRecordSection } from "./records.js";
 
 const RECORD_SECTIONS = [["operation", "recorder"], ["intel", "documents"], ["contact", "groups"], ["asset", "equipment"]];
 
-function named(tagName, name, className, props = {}) {
-  const node = Object.assign(element(tagName, className), props);
-  node.dataset.part = name;
-  return node;
-}
-
-function sectionEl(id, ...children) {
-  const title = Object.assign(element("h2", "node-title"), { id: `warren-${id}-title` });
-  const intro = id !== CHARTER && element("p", "intro");
-  title.dataset.text = `warren.nav.${id}`;
-  if (intro) intro.dataset.text = `warren.${id}`;
-  const node = compose("section", "", compose("div", "section-head", compose("div", "section-head-title", title), intro, ...children.splice(0, 1)), ...children);
-  node.dataset.section = id;
-  node.hidden = true;
-  node.setAttribute("aria-labelledby", title.id);
-  return node;
-}
-
-const statusRow = () => compose("div", "stat-row", named("p", "status", "status-line", { role: "status" }));
-const addButton = (label) => named("button", "add", "button-primary", { type: "button", textContent: label });
-
-function recordSectionEl(id) {
-  const search = named("input", "search", "field-search", { type: "search", name: `warren_${id}_search`, autocomplete: "off", ariaLabel: "Search records" });
-  const view = named("select", "view", "field-compact", { name: `warren_${id}_view`, autocomplete: "off" });
-  const list = compose("div", "rail", named("div", "list", "journal-list"));
-  Object.assign(list.dataset, { rail: "warren-list", label: "record list" });
-  return sectionEl(id, named("dl", "stats", "stat-strip", { ariaLive: "polite" }),
-    compose("div", "filter-bar", search, compose("label", "", "Show ", view), addButton("Add record")),
-    statusRow(),
-    compose("div", "journal", list, named("article", "detail", "panel stack record", { hidden: true })));
-}
+const sectionEl = (id, options, ...children) => createSection({ section: id, wording: `warren.nav.${id}`, ...(id !== CHARTER && { intro: `warren.${id}` }), ...options }, ...children);
+const programPage = () => named("div", "body", "stack program-page");
 
 export function createWarren({ rootEl, navEl, dialog, files, personnel, recordOf, rpc, getAccess, can, text, images, history, open, openTarget, openGroup, openCase }) {
   const sections = {
-    overview: sectionEl("overview", null, statusRow(), named("div", "body", "stack program-page")),
-    ...Object.fromEntries(RECORD_SECTIONS.map(([id]) => [id, recordSectionEl(id)])),
-    [CHARTER]: sectionEl(CHARTER, null, named("div", "manual")),
-    personnel: sectionEl("personnel", null, compose("div", "stat-row", named("p", "status", "status-line", { role: "status" }), addButton("Add agent")), named("div", "body", "stack program-page"))
+    overview: sectionEl("overview", { status: "" }, programPage()),
+    ...Object.fromEntries(RECORD_SECTIONS.map(([id]) => [id, sectionEl(id, { stats: "", search: "", show: "", add: "Add record", status: "", journal: "record list" })])),
+    [CHARTER]: sectionEl(CHARTER, {}, named("div", "manual")),
+    personnel: sectionEl("personnel", {}, compose("div", "stat-row", named("p", "status", "status-line", { role: "status" }), named("button", "add", "button-primary", { type: "button", textContent: "Add agent" })), programPage())
   };
   rootEl.append(...Object.values(sections));
   const kicker = rootEl.dataset.title;

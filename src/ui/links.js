@@ -1,3 +1,4 @@
+import { noticeBlock } from "./dialog.js";
 import { formatCount } from "../rules/format.js";
 
 export function openLinks(dialog, { kicker, title, id, heading, sources, linked, unlink, emptyText }) {
@@ -12,5 +13,5 @@ export function openLinks(dialog, { kicker, title, id, heading, sources, linked,
     fields: [{ name: "links", label: "Linked", type: "checkboxes", options: linked, required: true }],
     run: ({ links }) => unlink(links)
   }) });
-  dialog.open({ kicker, title, blocks: [tabs.length ? { type: "tabs", id, heading, tabs } : { type: "facts", items: [{ label: heading, value: emptyText, wide: true }] }] });
+  dialog.open({ kicker, title, blocks: [tabs.length ? { type: "tabs", id, heading, tabs } : noticeBlock(heading, emptyText)] });
 }

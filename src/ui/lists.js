@@ -3,7 +3,7 @@ import { RELOAD_FAILED, reloadIfRefused } from "../db.js";
 import { TONES, formatCount, plural } from "../rules/format.js";
 import { excerpt } from "../rules/markdown.js";
 import { VALUE_CHOICES } from "../rules/watchtower.js";
-import { editTabs } from "./dialog.js";
+import { editTabs, noticeBlock } from "./dialog.js";
 import { blockHeading, button, compose, element, keyList, kickerOf, tag } from "./dom.js";
 import { showField } from "./forms.js";
 
@@ -134,7 +134,7 @@ export function createLists({ dialog, rpc, getAccess, reload }) {
   }
 
   const rowsOf = (lists, kicker) => rpc("config_rows", { p_lists: lists.map((list) => list.key) }).catch((error) => {
-    dialog.open({ kicker, title: "Lists", blocks: [{ type: "facts", items: [{ label: "Could not load the lists", value: error.message, wide: true }] }] });
+    dialog.open({ kicker, title: "Lists", blocks: [noticeBlock("Could not load the lists", error.message)] });
   });
 
   async function open(sectionKey, active) {

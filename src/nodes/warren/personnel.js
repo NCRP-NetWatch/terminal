@@ -96,7 +96,7 @@ export function createPersonnelSection({ rootEl, dialog, files, images, personne
       compose("td", "", fileLink(person), person.lead && compose("span", "", " ", tag({ label: leadLabel(), tone: "case" }))),
       cell(person.rank),
       cell(person.duty ? prose(person.duty) : "—"),
-      cell(working.length ? compose("span", "program-links", ...working.map(recordLink)) : "—"),
+      cell(working.length ? compose("span", "link-row", ...working.map(recordLink)) : "—"),
       cell(formatCount(tasksOf(person.user_id).length), "ledger-count"));
   }
 

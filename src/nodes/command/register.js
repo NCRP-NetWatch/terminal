@@ -8,7 +8,7 @@ import { documentBlock, documentSheet, markdownDownload } from "../../ui/markdow
 import { createPicker, focusPressed } from "../../ui/navigation.js";
 import { writer } from "../../db.js";
 import { createCodeBook, entryField } from "../../rules/watchtower.js";
-import { fromWorldInputKeeping, getRelativeLabel, getWorldDateLabel, getWorldDateTimeLabel, toWorldInput } from "../../rules/dates.js";
+import { byDay, fromWorldInputKeeping, getRelativeLabel, getWorldDateLabel, getWorldDateTimeLabel, toWorldInput } from "../../rules/dates.js";
 import { NONE, agentLabel, noneShown, personOptions, recordCode, textMatcher, toOptions } from "../../rules/format.js";
 
 const EMPTY = { codes: [], entries: [], agents: [], cases: [], filing_kinds: [], fixed_classifications: {} };
@@ -216,7 +216,7 @@ export function createRegister({ rootEl, dialog, rpc, can, text, getAccess, open
     const matches = textMatcher(searchEl.value);
     const shown = data.entries.filter((entry) => view.match(entry) && matches([entryCode(entry), entry.title, entry.body, entry.authority, kindOf(entry).label, entry.subject_name, caseLabel(entry), entry.filer_name]));
     picker.drawList(listEl, {
-      groups: [...Map.groupBy(shown, (entry) => getWorldDateLabel(entry.effective_at))].map(([label, rows]) => ({ label, rows })),
+      groups: byDay(shown, (entry) => entry.effective_at),
       entry: entryPick,
       emptyText: noneShown("entries", data.entries.length, notice)
     });

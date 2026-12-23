@@ -66,7 +66,7 @@ export function createCodexSection({ rootEl, dialog, can, clearance, text, getCo
 
   const remove = async (kind, entry) => await write("codex_remove", { p_kind: kind.kind, p_name: entry.name }) ?? say(`${entry.name} removed from the codex.`);
 
-  const form = (kind, entry) => dialog.form({ submitLabel: `${entry ? "Save" : "Add"} ${kind.noun}`, note: kind.note ?? "", fields: codexFields(codex, kind, entry), run: (values) => save(kind, entry, values) });
+  const form = (kind, entry) => dialog.form({ submitLabel: `${entry ? "Save" : "Add"} ${kind.noun}`, note: kind.note ?? "", again: !entry && codexFields(codex, kind).filter(({ type }) => type !== "select").map(({ name }) => name), fields: codexFields(codex, kind, entry), run: (values) => save(kind, entry, values) });
 
   const edit = (kind, entry) => dialog.open({
     kicker,

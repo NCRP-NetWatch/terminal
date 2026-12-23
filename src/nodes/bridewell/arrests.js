@@ -5,16 +5,16 @@ import { createPicker, focusPressed } from "../../ui/navigation.js";
 import { historyBlock, notesList } from "../../ui/dialog.js";
 import { setOptions } from "../../ui/fields.js";
 import { removalForm } from "../../ui/forms.js";
-import { fromWorldInputKeeping, getWorldDateLabel, getWorldDateTimeLabel, getWorldTimeLabel, toWorldInput } from "../../rules/dates.js";
+import { byDay, fromWorldInputKeeping, getWorldDateLabel, getWorldDateTimeLabel, getWorldTimeLabel, toWorldInput } from "../../rules/dates.js";
 import { agentLabel, choices, codedTitle, noneShown, plural, textMatcher } from "../../rules/format.js";
 import { noteField, traceBody, traceText } from "../../rules/watchtower.js";
-import { ACTIVE, sanctionReason } from "../../rules/bridewell.js";
-import { caseLinkButton, idOrNull, missionNote, placeOf } from "./field.js";
+import { ACTIVE, MISSION_ENDS, sanctionReason } from "../../rules/bridewell.js";
+import { caseLinkButton, fillBlank, idOrNull, missionNote, placeOf } from "./field.js";
 
 const VIEWS = choices([["", "All arrests"], ["unreported", "No report"], ["reported", "Reported"]]);
 const VIEW_TEST = { "": () => true, unreported: (arrest) => !arrest.report, reported: (arrest) => Boolean(arrest.report) };
 
-export function createArrestReports({ rootEl, dialog, can, text, write, wt, data, raw, codeOf, options, caseOptions, missionOptions, agentOptions, caseLink, openCase, goTo }) {
+export function createArrestReports({ rootEl, dialog, can, write, wt, data, raw, codeOf, options, caseOptions, missionOptions, agentOptions, caseLink, openCase, goTo }) {
   const searchEl = part(rootEl, "search");
   const viewEl = part(rootEl, "view");
   const listEl = part(rootEl, "list");
@@ -31,6 +31,9 @@ export function createArrestReports({ rootEl, dialog, can, text, write, wt, data
   function openReport(arrest) {
     const { report } = arrest;
     const wanted = data().wanted.find((entry) => entry.target_id === arrest.target_id && entry.status === ACTIVE);
+    const mission = report ? null : data().missions.find((entry) => entry.target_ids.includes(arrest.target_id) && !MISSION_ENDS.includes(entry.status));
+    const recorder = traceOf(arrest)?.by;
+    let followed = String(report?.mission_id ?? "");
     openForm(`${report ? arrest.code : "File arrest report"} · ${nameOf(arrest)}`, {
       submitLabel: report ? "Save report" : "File report",
       note: `Arrest recorded ${getWorldDateLabel(arrest.trace_at)} by ${agentLabel(arrest.author)}${arrest.minutes ? ` for ${plural(arrest.minutes, "minute")}` : ""}. The report states the officers present, the force used, what was seized and what happened in order (SOP D.5.4).`,
@@ -39,13 +42,19 @@ export function createArrestReports({ rootEl, dialog, can, text, write, wt, data
         { name: "force", label: "Force used", type: "select", value: report?.force, options: options("force", report?.force) },
         { name: "district", label: "District", value: report?.district ?? "", maxLength: 80, list: "watchtowerDistrictSuggestions" },
         { name: "location", label: "Location", value: report?.location ?? "", maxLength: 160 },
-        { name: "mission", label: "Mission", type: "select", value: report?.mission_id ? String(report.mission_id) : "", options: missionOptions() },
+        { name: "mission", label: "Mission", type: "select", value: String(report?.mission_id ?? mission?.id ?? ""), options: missionOptions() },
         { name: "case", label: "Case", type: "select", value: report?.case_id ? String(report.case_id) : "", options: caseOptions() },
-        { name: "officers", label: "Arresting agents", type: "checkboxes", value: report?.officers.map(({ user_id: id }) => id) ?? [], options: agentOptions() },
+        { name: "officers", label: "Arresting agents", type: "checkboxes", value: report?.officers.map(({ user_id: id }) => id) ?? [recorder], options: agentOptions() },
         noteField("Seized: shards, cyberware, weapons, eddies", { name: "seized", value: report?.seized ?? "" }),
         ...(wanted ? [{ name: "apprehend", label: `${wanted.code} is on Most Wanted`, type: "checkboxes", value: ["yes"], options: [{ value: "yes", label: "Take them off the list as apprehended" }] }] : []),
         documentField("narrative", "Narrative: approach, contact, custody", { value: report?.narrative ?? sanctionReason(arrest.text), required: true })
       ],
+      onChange({ mission: id }, form) {
+        if (id === followed) return;
+        followed = id;
+        const chosen = data().missions.find((entry) => entry.id === Number(id));
+        if (chosen) fillBlank(form, { district: chosen.district, location: chosen.location, case: chosen.case_id });
+      },
       run: (values) => write("bridewell_arrest_save", {
         p_id: report?.id ?? null, p_target: arrest.target_id, p_trace_at: arrest.trace_at, p_occurred: fromWorldInputKeeping(values.occurred, report?.occurred_at ?? arrest.trace_at), p_district: values.district, p_location: values.location,
         p_officers: values.officers, p_force: values.force, p_seized: values.seized, p_narrative: values.narrative, p_mission: idOrNull(values.mission), p_case: idOrNull(values.case),
@@ -99,13 +108,12 @@ export function createArrestReports({ rootEl, dialog, can, text, write, wt, data
   const arrestEntry = (arrest) => codedPick({ title: nameOf(arrest), detail: `${getWorldTimeLabel(arrest.trace_at)} · ${prisonTime(arrest)}`, code: arrest.report ? arrest.code : "—", tone: arrest.report ? "case" : "neutral" });
 
   function render() {
-    part(rootEl, "intro").textContent = text("bridewell.arrests");
     const all = data().arrests;
     const matches = textMatcher(searchEl.value);
     const shown = all.filter((arrest) => VIEW_TEST[viewEl.value](arrest) && matches([arrest.code, nameOf(arrest), arrest.text, arrest.author, arrest.report?.narrative, arrest.report?.seized, arrest.report?.location, arrest.report?.district, ...(arrest.report?.officers ?? []).map(({ agent_name: name }) => name)]));
     countStrip([["Arrests", all.length], ["Reported", all.filter((arrest) => arrest.report).length], ["Charged arrests", raw().charge_counts.ARREST ?? 0]], part(rootEl, "stats"));
     picker.drawList(listEl, {
-      groups: [...Map.groupBy(shown, (arrest) => getWorldDateLabel(arrest.trace_at))].map(([label, rows]) => ({ label, rows })),
+      groups: byDay(shown, (arrest) => arrest.trace_at),
       entry: arrestEntry,
       emptyText: noneShown("arrests", all.length, "")
     });

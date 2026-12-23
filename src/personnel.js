@@ -2,7 +2,7 @@ import { emergencySacBlock } from "./nodes/command/emergency-sac.js";
 import { getRelativeLabel, getWorldDateLabel, toWorldDateInput, fromWorldDateInput } from "./rules/dates.js";
 import { groupByChoice, personLabel, recordCode } from "./rules/format.js";
 import { nodeAssignmentLabel } from "./rules/roster.js";
-import { renderBlock, timeline } from "./ui/dialog.js";
+import { noticeBlock, renderBlock, timeline } from "./ui/dialog.js";
 import { actionBar, blockHeading, compose, element } from "./ui/dom.js";
 import { RELOAD_FAILED, reloadIfRefused, reloaded } from "./db.js";
 import { dossier, fact, filePhoto, fileTabs, imageTab } from "./ui/dossier.js";
@@ -59,7 +59,7 @@ export function createPersonnel({ dialog, files, rpc, images, paperwork, getAcce
       await Promise.all([load(), prepare(), id !== access.userId && can("register.view") && peer("command").loadRegister().catch(console.error)]);
       if (access !== getAccess()) return;
     } catch (error) {
-      if (access === getAccess()) dialog.open({ kicker: KICKER, title: "Personnel file", blocks: [{ type: "facts", items: [{ label: "Could not open the file", value: error.message, wide: true }] }] });
+      if (access === getAccess()) dialog.open({ kicker: KICKER, title: "Personnel file", blocks: [noticeBlock("Could not open the file", error.message)] });
       return;
     }
     const name = () => personLabel(file.agent_name);

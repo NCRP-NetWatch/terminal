@@ -1,4 +1,4 @@
-import { button, cell, compose, dataTable, element, kickerOf, linkButton } from "../../ui/dom.js";
+import { actionCell, cell, compose, dataTable, element, kickerOf, linkButton } from "../../ui/dom.js";
 import { showField } from "../../ui/forms.js";
 import { NONE, formatCount, plural, toOptions } from "../../rules/format.js";
 import { DAEMON_CATEGORY, MODEL_CATEGORIES, modelUnits, rankLimitLabel, typeGroups, typeList } from "../../rules/armory.js";
@@ -104,7 +104,7 @@ export function createModelActions({ rootEl, dialog, data, rpc, images, groups, 
     const rows = typeGroups(listed(), data.codes).flatMap(({ label, rows: models }) => models.map((model) => {
       const units = modelUnits(data.items, model.id).length;
       const actions = [["Edit", openEdit], ...(pictureOf(model) ? [["Remove picture", removePicture]] : []), ...(data.control && !units ? [["Retire", openRetire]] : [])];
-      return compose("tr", "", ledgerItem(thumbnail(images, model), model.label, label), cell(model.minimum_rank ? rankLimitLabel(data.ranks, model.minimum_rank) : "None"), cell(formatCount(units), "ledger-count"), cell(compose("div", "button-row", ...actions.map(([text, open]) => button(text, () => open(model))))));
+      return compose("tr", "", ledgerItem(thumbnail(images, model), model.label, label), cell(model.minimum_rank ? rankLimitLabel(data.ranks, model.minimum_rank) : "None"), cell(formatCount(units), "ledger-count"), actionCell(model, actions));
     }));
     dialog.open({
       kicker: `${kickerOf(rootEl)} // MODELS`,

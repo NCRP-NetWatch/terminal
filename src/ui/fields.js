@@ -1,5 +1,6 @@
 import { button, cell, compose, element } from "./dom.js";
 import { normalizeWorldInput } from "../rules/dates.js";
+import { foldText, plural } from "../rules/format.js";
 
 const INPUT_PROPS = ["min", "max", "step", "inputMode", "maxLength", "placeholder", "accept", "multiple"];
 const resolveOptions = (field) => typeof field.options === "function" ? field.options() : field.options ?? [];
@@ -51,6 +52,13 @@ export function optionFilter(field, select) {
 
 const columnFields = (column) => column.fields ?? [column];
 
+function enter(input, value) {
+  const option = [...input.options ?? []].find((choice) => [choice.text, choice.value].some((entry) => foldText(entry) === foldText(value)));
+  if (input.options && !option) return;
+  input.value = option?.value ?? value.trim().slice(0, input.maxLength > 0 ? input.maxLength : undefined);
+  for (const type of ["input", "change"]) input.dispatchEvent(new Event(type, { bubbles: true }));
+}
+
 export function createEntryTable({
   bodyEl,
   columns,
@@ -91,7 +99,7 @@ export function createEntryTable({
     onChange?.(api.rows());
   }
 
-  function addRow(initial = defaults()) {
+  function addRow(initial = defaults(rows.length ? readValues(rows.at(-1)) : {})) {
     const number = rows.length + 1;
 
     const row = { el: element(card ? "article" : "tr", card ? "entry-card" : ""), inputs: {} };
@@ -141,6 +149,22 @@ export function createEntryTable({
     onChange?.(api.rows());
   }
 
+  function spread(event) {
+    const lines = event.clipboardData.getData("text").split(/\r?\n/).filter((line) => line.trim()).map((line) => line.split("\t"));
+    const start = rows.findIndex(({ el }) => el.contains(event.target));
+    const open = fields.filter(({ name }) => !rows[start]?.inputs[name].hidden);
+    const first = open.findIndex(({ name }) => rows[start]?.inputs[name] === event.target);
+    if (first < 0 || event.target.type === "textarea" || (lines.length < 2 && !(lines[0]?.length > 1))) return;
+    event.preventDefault();
+    const kept = lines.slice(0, maxRows - start);
+    kept.forEach((values, index) => {
+      if (!rows[start + index]) addRow();
+      const { inputs } = rows[start + index];
+      values.forEach((value, offset) => { if (open[first + offset]) enter(inputs[open[first + offset].name], value); });
+    });
+    if (countEl && kept.length < lines.length) countEl.textContent += ` · ${plural(lines.length - kept.length, "pasted line")} left out`;
+  }
+
   function clear() {
     rows.length = 0;
     bodyEl.replaceChildren();
@@ -174,6 +198,7 @@ export function createEntryTable({
     addRow();
     bodyEl.dispatchEvent(new Event("change", { bubbles: true }));
   });
+  bodyEl.addEventListener("paste", spread);
   updateCount();
   return api;
 }

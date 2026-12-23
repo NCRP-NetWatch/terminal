@@ -11,7 +11,6 @@
 .wanted-poster:is(:hover, :focus-visible) img { filter: brightness(1.15); }
 .wanted-id { display: grid; gap: 2px; min-width: 0; }
 .wanted-id > strong { color: var(--text); font-size: var(--type-heading); font-weight: 700; letter-spacing: var(--track-tight); line-height: var(--lh-tight); text-transform: uppercase; }
-.wanted-for { color: var(--text-soft); font-size: var(--type-meta); line-height: var(--lh-snug); }
 
 .charge-book { --aside: minmax(440px, 560px); }
 .charge-methods { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: var(--sp-3); }

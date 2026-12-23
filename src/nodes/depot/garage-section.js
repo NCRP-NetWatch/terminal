@@ -18,7 +18,6 @@ export function createGarageSection(context) {
     ...context,
     noun: "vehicles",
     stats: (items) => [...context.stats(items), modelActions.stat()],
-    search: "Search vehicle, serial, or agent…",
     draw: (shown, emptyText) => vehicles.drawList(listEl, { groups: typeGroups(shown, data.codes, (item) => item.model), entry: bayEntry, emptyText }),
     onAdd: () => actions.openAdd("vehicle")
   });

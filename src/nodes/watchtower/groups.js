@@ -1,9 +1,10 @@
-import { itemVisual, tag } from "../../ui/dom.js";
+import { element, itemVisual, tag } from "../../ui/dom.js";
 import { revisionForm, removalForm } from "../../ui/forms.js";
 import { editTabs } from "../../ui/dialog.js";
 import { ENTRY_LIMIT, documentField } from "../../rules/markdown.js";
 import { formatList, toOptions } from "../../rules/format.js";
-import { MEMBER_ROLE, TARGET_FIELDS, entryField, noteField, provenanceFields, readProvenance } from "../../rules/watchtower.js";
+import { NETWATCH } from "../../rules/groups.js";
+import { MEMBER_ROLE, TARGET_FIELDS, entryField, isKnownAffiliation, isNetWatch, noteField, provenanceFields, readProvenance } from "../../rules/watchtower.js";
 
 const NOT_ASSESSED = { label: "Not assessed", tone: "neutral" };
 export const threatsOf = (group, codes) => [["Street", group.threat], ["Net", group.net_threat]].map(([scope, code]) => ({ scope, assessed: Boolean(code), order: codes.get("threat", code)?.order ?? 0, ...(codes.get("threat", code) ?? NOT_ASSESSED) }));
@@ -14,6 +15,11 @@ export const groupEmblem = (group) => {
   return visual;
 };
 export const groupTag = (group, label, onClick) => tag({ label, tone: group.emblemKey, visual: groupEmblem(group), onClick, ariaLabel: onClick && `Open the intelligence file for ${group.name}` });
+export function affiliationTag(affiliation, group, onOpen) {
+  if (group) return groupTag(group, affiliation, () => onOpen(group));
+  if (isNetWatch(affiliation)) return groupTag(NETWATCH, affiliation);
+  return isKnownAffiliation(affiliation) ? affiliation : element("span", "data-label", affiliation || "—");
+}
 
 export function createGroupForms({ kicker, dialog, text, getCodes, write, say, findTarget, updateTargets, addTargetNote, getGroups, onSaved }) {
   const listOf = (category, keep) => getCodes().list(category, keep);

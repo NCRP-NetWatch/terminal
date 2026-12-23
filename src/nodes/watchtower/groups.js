@@ -133,7 +133,7 @@ export function createGroupForms({ kicker, dialog, getCodes, write, say, findTar
   }
 
   const remove = (group) => openForm(group.name, { done: `${group.name} removed.`, ...removalForm("organization", "Cyberintelligence", () => write("watchtower_group_remove", { p_id: group.id })) });
-  const run = (record, { label, block: { type, onSubmit, ...block } }) => openForm(record.name, { ...block, heading: label, done: `${record.name}: ${label.toLowerCase()} saved.`, run: onSubmit });
+  const run = (record, { label, block: { type, onSubmit, ...block } }) => openForm(record.name, { ...block, heading: label, done: "Changes saved.", run: onSubmit });
 
   return { edit, assess, intel, member, location, relation, remove, run };
 }

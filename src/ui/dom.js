@@ -64,7 +64,7 @@ export function toned(node, tone) {
 export const statusCell = (label, tone) => cell(tag({ label, tone }));
 export const logTimeCell = (stamp, tone) => toned(cell(timeTag(getWorldTimeLabel(stamp), stamp), "log-time"), tone);
 
-export function statList(stats, list = element("dl", "stat-strip")) {
+function statList(stats, list = element("dl", "stat-strip")) {
   list.replaceChildren(...stats.map((stat) => {
     const item = element("div", "stat");
     const value = element("dd", "", stat.value);

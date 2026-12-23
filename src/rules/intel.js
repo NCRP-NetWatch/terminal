@@ -56,7 +56,7 @@ function groupEvents(groups) {
   const byId = new Map(groups.map((group) => [group.id, group]));
   const tied = new Set();
   return groups.flatMap((group) => group.notes.flatMap((note) => {
-    const event = { kind: "intel", at: note.addedAt, author: note.author, groups: [group], records: [], title: note.title, text: note.text, meta: note.meta, tone: note.tone === "log" ? undefined : note.tone };
+    const event = { kind: "intel", at: note.addedAt, author: note.author, by: note.by, groups: [group], records: [], title: note.title, text: note.text, meta: note.meta, tone: note.tone === "log" ? undefined : note.tone };
     if (note.tone !== "log") return { ...event, written: true };
     if (note.details.document) return { ...event, title: "Assessment revised", text: "" };
     if (note.kind === "RELATION") {
@@ -75,7 +75,7 @@ function groupEvents(groups) {
 
 function recordEvents(record, groups) {
   const group = groupFor(groups, record.affiliation);
-  const base = (note) => ({ at: note.addedAt, author: note.author, groups: [group].filter(Boolean), records: [record] });
+  const base = (note) => ({ at: note.addedAt, author: note.author, by: note.by, groups: [group].filter(Boolean), records: [record] });
   const first = record.traceNotes[0];
   return record.notes.flatMap((note) => {
     if (note.kind === NOTE_KINDS.NOTE) return { ...base(note), kind: "intel", title: ["Field note", note.provenance.reliability?.label].filter(Boolean).join(" · "), text: note.text, meta: note.provenance.meta.join(" · "), written: true };
@@ -99,7 +99,7 @@ function caseEvents(item, recordById, groups) {
   const linked = [...new Set([...named, ...records.map((record) => groupFor(groups, record.affiliation))])].filter(Boolean);
   return item.notes.filter((note) => !note.logged || TURNS.has(note.kind)).map((note) => {
     const subject = item.subjects.find(({ id }) => id === Number(note.details.subject));
-    return { kind: "case", at: note.addedAt, author: note.author, item, groups: linked, records: subject ? [recordById.get(subject.target_id)].filter(Boolean) : records, subject, title: note.title.replace(/^#\d+ · /, ""), text: note.text, meta: note.meta, tone: note.tone === "log" ? undefined : note.tone, written: !note.logged };
+    return { kind: "case", at: note.addedAt, author: note.author, by: note.by, item, groups: linked, records: subject ? [recordById.get(subject.target_id)].filter(Boolean) : records, subject, title: note.title.replace(/^#\d+ · /, ""), text: note.text, meta: note.meta, tone: note.tone === "log" ? undefined : note.tone, written: !note.logged };
   });
 }
 
@@ -128,7 +128,7 @@ export function createReviewLog(getAccess) {
     since,
     reviewed: () => read().all,
     isNew(event, at) {
-      if (event.author?.split(",")[0] === getAccess().agentName) return false;
+      if (event.by && event.by === getAccess().userId) return false;
       const marks = at === undefined && read();
       return stampOf(event.at) > (at ?? Math.max(since("", marks), ...event.groups.map(({ id }) => since(id, marks))));
     },

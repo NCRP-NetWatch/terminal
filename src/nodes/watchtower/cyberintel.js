@@ -1,13 +1,14 @@
-import { button, blockHeading, cell, compose, element, fillDatalist, fillRows, kickerOf, linkButton, part, readout, sheetHead, statusCell, tableWrap, tag, tagList, timeTag, toned, writeTo } from "../../ui/dom.js";
+import { button, blockHeading, cell, compose, element, fillDatalist, fillRows, kickerOf, linkButton, part, readout, statusCell, tableWrap, tag, tagList, timeTag, toned, writeTo } from "../../ui/dom.js";
 import { renderNavButtons } from "../../ui/navigation.js";
 import { setOptions } from "../../ui/fields.js";
 import { notesList, renderBlock, timeline } from "../../ui/dialog.js";
 import { documentBlock, documentPage, prose } from "../../ui/markdown.js";
+import { dossier, drawTrail, fact, filePhoto } from "../../ui/dossier.js";
 import { describe } from "../../ui/tips.js";
 import { excerpt } from "../../rules/markdown.js";
 import { getRelativeLabel, getWorldDateLabel, getWorldDateTimeLabel, getWorldStampPresentation, olderThan } from "../../rules/dates.js";
 import { compareText, formatCount, formatList, noneShown, plural, recordCode, sortByControl, textMatcher } from "../../rules/format.js";
-import { NOTE_KINDS, isNetWatch, revisionOf } from "../../rules/watchtower.js";
+import { NOTE_KINDS, isNetWatch, needsAgreement, revisionOf } from "../../rules/watchtower.js";
 import { NETWATCH, groupCode, groupFor, groupSearchFields, prepareGroups } from "../../rules/groups.js";
 import { EVENT_KINDS, RECENT_DAYS, aliasesOf, associatesOf, createReviewLog, developmentsOf, eventFields, isOpen, lately, ofInterest, pastAffiliations, stampOf, unfiledAffiliations } from "../../rules/intel.js";
 import { statusTags, targetForms, traceLog } from "./case-file.js";
@@ -23,7 +24,7 @@ const MEMBER_COLUMNS = ["Name", "Role", "Status", "Cases", "Traces", "Last trace
 const viewKey = ({ type, id }) => `${type}:${id ?? ""}`;
 const recent = (value) => olderThan(value, RECENT_DAYS) ? getWorldDateLabel(value) : getRelativeLabel(value);
 
-export function createCyberintel({ rootEl, dialog, images, can, text, getAccess, getStatuses, getCodes, findTarget, findTargetById, fileContext, wantedOf, updateTarget, addTargetNote, write, getCases, openCase, personnel, groupBlocks }) {
+export function createCyberintel({ rootEl, dialog, files, images, can, clearance, text, getAccess, getStatuses, getCodes, findTarget, findTargetById, fileContext, wantedOf, updateTarget, addTargetNote, write, getCases, openCase, personnel, groupBlocks }) {
   const searchEl = part(rootEl, "search");
   const kindEl = part(rootEl, "view");
   const sortEl = part(rootEl, "sort");
@@ -43,9 +44,9 @@ export function createCyberintel({ rootEl, dialog, images, can, text, getAccess,
   const current = () => trail.at(-1);
 
   const forms = createGroupForms({
-    kicker: kickerOf(rootEl), dialog, getCodes, write, say, findTarget, updateTarget, addTargetNote,
+    kicker: kickerOf(rootEl), dialog, getCodes, write, say: (message) => (files.active ? files.say : say)(message), findTarget, updateTarget, addTargetNote,
     getGroups: () => groups,
-    onSaved: (id) => { if (current().type !== "group") go({ type: "group", id }); }
+    onSaved: (id) => { if (!files.active && current().type !== "group") openView({ type: "group", id }); }
   });
   const groupOf = (record) => groupFor(groups, record.affiliation);
   const byId = (id) => groups.find((group) => group.id === id);
@@ -65,22 +66,32 @@ export function createCyberintel({ rootEl, dialog, images, can, text, getAccess,
     return board;
   }
 
-  const titleOf = ({ type, id, label: name }) => name ?? (type === "group" ? byId(id)?.name : type === "person" ? findTargetById(id)?.name : "Directory") ?? "Removed";
+  const subjectOf = ({ type, id }) => ({ group: byId, person: findTargetById })[type]?.(id);
+  const titleOf = (view) => view.type === "directory" ? "Directory" : subjectOf(view)?.name ?? "Removed";
 
   function go(view) {
     const at = trail.findIndex((step) => viewKey(step) === viewKey(view));
     trail = at >= 0 ? trail.slice(0, at + 1) : [...trail, { ...view, scroll: 0 }];
     say("");
-    if (view.type === "group") Object.assign(current(), { since: review.since(view.id) }) && review.mark(view.id);
-    if (!rootEl.checkVisibility()) return;
+    Object.assign(current(), view);
     restore();
     if (current().type !== "directory") Object.assign(bodyEl.querySelector("h3"), { tabIndex: -1 }).focus({ preventScroll: true });
   }
-  const openGroup = (group) => go({ type: "group", id: group.id });
-  const openPerson = (record) => canOpen() && go({ type: "person", id: record.id });
-  const showCase = (item) => openCase(item.id, { label: titleOf(current()) });
+  function openView({ type, id }) {
+    const view = { type, id, ...(type === "group" && { since: review.since(id) }) };
+    if (type === "group") review.mark(id);
+    if (!files.active && rootEl.checkVisibility()) {
+      dialog.close();
+      return go(view);
+    }
+    const draw = () => { const subject = subjectOf(view); return subject && PAGES[type](view, subject); };
+    files.open({ key: viewKey(view), title: () => titleOf(view), kicker: type === "group" ? "WATCHTOWER // ORGANIZATION FILE" : "WATCHTOWER // TARGET FILE", clearance: clearance("watchtower.view"), draw });
+  }
+  const openGroup = (group) => openView({ type: "group", id: group.id });
+  const openPerson = (record) => canOpen() && openView({ type: "person", id: record.id });
+  const showCase = (item) => openCase(item.id, files.active ? undefined : titleOf(current()));
 
-  const personLink = (record, name = record.name) => canOpen() ? linkButton(name, `Open intelligence profile for ${record.name}`, () => openPerson(record)) : element("span", "", name);
+  const personLink = (record, name = record.name) => canOpen() ? linkButton(name, `Open target file for ${record.name}`, () => openPerson(record)) : element("span", "", name);
   const orgTag = (group) => groupTag(group, group.name, () => openGroup(group));
   const affiliationTag = (record) => {
     const group = groupOf(record);
@@ -264,16 +275,6 @@ export function createCyberintel({ rootEl, dialog, images, can, text, getAccess,
     return compose("section", "stack dossier-record", nav, panel);
   }
 
-  function dossier({ visual, code, name, tags, note, facts, actions, main, side }) {
-    return [
-      compose("header", "panel dossier-head", visual,
-        compose("div", "stack", sheetHead(code, name, tagList(tags)), note, compose("div", "stat-row", readout(facts, "readout fact-line"), actions.length > 0 && compose("div", "button-row", ...actions.map(([title, run]) => button(title, run)))))),
-      compose("div", "dossier-body", compose("aside", "stack dossier-side", ...side), compose("div", "stack dossier-main", ...main))
-    ];
-  }
-
-  const fact = (term, description) => ({ term, description });
-
   function memberRow({ record, roleLabel, unverified, lastTrace }) {
     const tone = getStatuses().toneOf(record.status);
     return toned(compose("tr", "", cell(personLink(record)), compose("td", "", roleLabel, unverified && element("small", "", "Unverified")), statusCell(record.status, tone), cell(caseLinks(readable(record).filter(isOpen))), cell(formatCount(record.traces)), cell(getWorldDateLabel(lastTrace ?? record.lastTrace?.addedAt, "—"))), tone);
@@ -338,11 +339,11 @@ export function createCyberintel({ rootEl, dialog, images, can, text, getAccess,
     const totals = context.charges.totals(record.notes.filter(({ kind }) => kind === NOTE_KINDS.SANCTION)).filter(({ meta }) => meta);
     const peers = group ? group.figures.filter((figure) => figure.record !== record) : [];
     return dossier({
-      visual: images.frame(images.portraitOf("target", record.id), { size: "portrait", caption: false, label: `File photo of ${record.name}` }),
+      visual: filePhoto(images, record.id, record.name),
       code: `${recordCode("TGT", record.id)} // ${[group?.name ?? record.affiliation ?? "Individual", record.role && record.roleLabel].filter(Boolean).join(" // ")}`,
       name: record.name,
-      tags: statusTags({ ...record, openCases: [] }, context),
-      note: compose("div", "", toned(element("p", "engagement", getStatuses().get(record.status)?.description), getStatuses().toneOf(record.status)), aliases.length > 0 && none(`Previously filed as ${formatList(aliases)}.`)),
+      tags: statusTags(record, context),
+      note: compose("div", "", toned(element("p", "engagement", getStatuses().get(record.status)?.description), getStatuses().toneOf(record.status)), needsAgreement(getStatuses().get(record.status), record.affiliation) && !record.agreement_id && toned(element("p", "engagement", "No protective agreement in force. Link an approved agreement or change the status."), "warning"), aliases.length > 0 && none(`Previously filed as ${formatList(aliases)}.`)),
       facts: [fact("Affiliation", affiliationTag(record)), ...(group ? [fact("Position", record.roleLabel || label("role", "MEMBER"))] : []), fact("Times traced", formatCount(record.traces)), fact("First trace", getWorldDateLabel(record.traceNotes[0]?.addedAt, "—")), fact("Last trace", getWorldDateLabel(record.lastTrace?.addedAt, "—"))],
       actions: [operation("record"), operation("sanction", "Record sanction"), operation("merge", "Merge duplicate"), personnel.canOpen(record.personnel) && ["Open personnel file", () => void personnel.open(record.personnel)]].filter(Boolean),
       main: [
@@ -367,17 +368,10 @@ export function createCyberintel({ rootEl, dialog, images, can, text, getAccess,
     });
   }
 
-  function renderTrail() {
-    trailEl.replaceChildren(...trail.flatMap((step, index) => {
-      const last = index === trail.length - 1;
-      const node = last ? element("strong", "", titleOf(step)) : linkButton(titleOf(step), `Back to ${titleOf(step)}`, () => step.open ? step.open() : go(step));
-      if (last) node.setAttribute("aria-current", "page");
-      return index ? [element("span", "", "›"), node] : [node];
-    }));
-  }
+  const PAGES = { directory: renderDirectory, group: renderGroup, person: renderPerson };
 
   function render() {
-    const subject = { group: byId, person: findTargetById }[current().type]?.(current().id);
+    const subject = subjectOf(current());
     if (current().type !== "directory" && !subject) {
       if (notice) return void bodyEl.replaceChildren(none(notice));
       trail.pop();
@@ -389,19 +383,14 @@ export function createCyberintel({ rootEl, dialog, images, can, text, getAccess,
     addEl.hidden = !canEdit() || !listing;
     trailEl.hidden = listing;
     for (const control of [kindEl, sortEl]) control.parentElement.hidden = !listing;
-    renderTrail();
+    drawTrail(trailEl, trail.map((step) => ({ label: titleOf(step), open: () => go(step) })));
     bodyEl.className = listing ? "" : "dossier";
-    bodyEl.replaceChildren(...{ directory: renderDirectory, group: renderGroup, person: renderPerson }[view.type](view, subject));
+    bodyEl.replaceChildren(...PAGES[view.type](view, subject));
   }
 
   function restore() {
     render();
     if (current().scroll !== undefined) scrollTo({ top: current().scroll, behavior: "instant" });
-  }
-
-  function reveal(view, from) {
-    if (from || !rootEl.checkVisibility()) trail = [home(), ...(from ? [{ type: "outside", ...from }] : [])];
-    go(view);
   }
 
   function browse() {
@@ -421,8 +410,8 @@ export function createCyberintel({ rootEl, dialog, images, can, text, getAccess,
       board = undefined;
       if (rootEl.checkVisibility()) render();
     },
-    openGroup: (group, from) => reveal({ type: "group", id: group.id }, from),
-    openPerson: (record, from) => reveal({ type: "person", id: record.id }, from),
+    openGroup,
+    openPerson,
     groupFor: (affiliation) => groupFor(groups, affiliation),
     byId,
     all: () => groups,

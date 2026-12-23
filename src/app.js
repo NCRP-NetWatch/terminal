@@ -6,6 +6,7 @@ import { createPersonnel } from "./personnel.js";
 import { createRoster } from "./roster.js";
 import { createPaperwork } from "./ui/paperwork.js";
 import { createDialog } from "./ui/dialog.js";
+import { createFileViewer } from "./ui/dossier.js";
 import { createImages } from "./ui/images.js";
 import { createHistory } from "./ui/history.js";
 import { linkButton, part, writeTo } from "./ui/dom.js";
@@ -82,6 +83,7 @@ function secondaryDialog(id) {
 }
 const sopPopup = secondaryDialog("sopPopup");
 const paperDialog = secondaryDialog("paperDialog");
+const files = createFileViewer(secondaryDialog("fileDialog"));
 const paperwork = createPaperwork({ dialog: paperDialog, rpc, getAccess: () => access });
 const lists = createLists({ dialog, rpc, getAccess: () => access, reload: (list) => reloaded(() => reloadAfterChange(list)) });
 const documents = createDocumentFeed(() => supabaseClient);
@@ -96,6 +98,7 @@ const nodeContext = {
   subNavEl,
   subnodeNavEl,
   dialog,
+  files,
   activeNodeNames: HOSTS.map((node) => node.label),
   getSupabaseClient: () => supabaseClient,
   rpc,
@@ -152,6 +155,7 @@ function showAuthGate(message, { signIn = false, signOut = !signIn, agentNameFor
 function hideNodes(exceptId) {
   sopPopup.close();
   paperDialog.close();
+  files.close();
   dialog.close();
   for (const [nodeId, { viewEl, controller }] of Object.entries(nodes)) {
     if (nodeId === exceptId) continue;
@@ -245,7 +249,7 @@ async function reloadAfterChange(list) {
   reads.clear();
   summaries.clear();
   loadedAt.clear();
-  if (["post", "classification", "classified"].includes(list.kind)) return activateSession({ user: { id: activeUserId } });
+  if (["post", "classification", "classified", "text"].includes(list.kind)) return activateSession({ user: { id: activeUserId } });
   if (activeNodeId === "home") return refreshHome();
   const requestId = nodeRenderRequestId;
   const nodeId = activeNodeId;

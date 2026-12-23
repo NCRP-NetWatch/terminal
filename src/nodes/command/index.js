@@ -254,7 +254,6 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
             const intel = peer("watchtower").intel;
             const target = intel.findTargetById(row.target_id);
             if (!target) throw new Error("This target is no longer available.");
-            open("watchtower", "database");
             intel.openTarget(target);
           }
         }

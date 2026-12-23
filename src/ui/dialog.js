@@ -1,5 +1,5 @@
 import { getWorldStampPresentation } from "../rules/dates.js";
-import { actionBar, button, classify, compose, element, linkButton, part, statList, tagList, timeTag, toned } from "./dom.js";
+import { actionBar, button, classify, compose, element, linkButton, part, timeTag, toned } from "./dom.js";
 import { renderForm } from "./forms.js";
 import { prose } from "./markdown.js";
 
@@ -97,14 +97,7 @@ export function renderBlock(block, state = { tabs: new Map() }) {
   return section;
 }
 
-const DOSSIER_AREAS = ["aside", "main", "ops"];
-
-function renderHeaderStrip(view) {
-  const strip = element("div", "notes-strip");
-  if (view.tags?.length) strip.append(tagList(view.tags));
-  if (view.stats?.length) strip.append(statList(view.stats));
-  return strip;
-}
+let layers = [];
 
 export function createDialog(dialogEl) {
   const kickerEl = part(dialogEl, "kicker");
@@ -127,24 +120,12 @@ export function createDialog(dialogEl) {
     const viewKey = `${view.kicker ?? ""}\n${view.title ?? ""}`;
     if (viewKey !== lastView || !dialogEl.open) state.tabs.clear();
     lastView = viewKey;
-    const blocks = (view.blocks ?? []).filter(Boolean);
-    const dossier = view.layout === "dossier";
-    dialogEl.classList.toggle("notes-dialog-dossier", dossier);
-    bodyEl.classList.toggle("notes-body-dossier", dossier);
-    dialogEl.querySelector(".notes-strip")?.remove();
-    if (view.tags?.length || view.stats?.length) bodyEl.before(renderHeaderStrip(view));
-
-    if (dossier) {
-      bodyEl.replaceChildren(...DOSSIER_AREAS.map((area) => {
-        const region = element("div", `notes-region notes-region-${area}`);
-        region.append(...blocks.filter((block) => (block.area ?? "main") === area).map(draw));
-        return region;
-      }));
-    } else {
-      bodyEl.replaceChildren(...blocks.map(draw));
-    }
+    dialogEl.classList.toggle("notes-dialog-file", view.layout === "file");
+    bodyEl.replaceChildren(...(view.blocks ?? []).filter(Boolean).map(draw));
     edited = false;
+    if (dialogEl.open && layers.at(-1) !== dialogEl) dialogEl.close();
     if (!dialogEl.open) dialogEl.showModal();
+    layers = [...layers.filter((layer) => layer !== dialogEl && layer.open), dialogEl];
     if (view.focus) bodyEl.querySelector(`[name="${view.focus}"]`)?.focus();
   }
 
@@ -156,7 +137,7 @@ export function createDialog(dialogEl) {
 
   closeEl.addEventListener("click", close);
   bodyEl.addEventListener("input", () => { edited = true; });
-  dialogEl.addEventListener("close", () => { edited = false; });
+  dialogEl.addEventListener("close", () => { if (dialogEl.open) return; edited = false; layers = layers.filter((layer) => layer !== dialogEl); });
   dialogEl.addEventListener("cancel", (event) => { if (edited) event.preventDefault(); });
   dialogEl.addEventListener("pointerdown", (event) => { pressedOutside = event.target === dialogEl; });
   dialogEl.addEventListener("click", (event) => { if (event.target === dialogEl && pressedOutside && !edited) close(); });
@@ -179,5 +160,5 @@ export function createDialog(dialogEl) {
     else close();
   }
 
-  return { open, close, form, formIn, reopen };
+  return { open, close, rename(title) { titleEl.textContent = title; }, form, formIn, reopen, get active() { return dialogEl.open; } };
 }

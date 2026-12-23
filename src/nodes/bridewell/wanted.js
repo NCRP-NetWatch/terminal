@@ -1,5 +1,7 @@
-import { blockHeading as heading, button, compose, countStrip, element, kickerOf, part, tag, toned } from "../../ui/dom.js";
-import { prose } from "../../ui/markdown.js";
+import { blockHeading as heading, button, compose, countStrip, element, kickerOf, part, readout, toned } from "../../ui/dom.js";
+import { notesList, renderBlock, timeline } from "../../ui/dialog.js";
+import { dossier, fact, filePhoto } from "../../ui/dossier.js";
+import { documentBlock } from "../../ui/markdown.js";
 import { setOptions } from "../../ui/fields.js";
 import { getRelativeLabel, getWorldDateLabel } from "../../rules/dates.js";
 import { agentLabel, formatCount, noneShown, plural, textMatcher } from "../../rules/format.js";
@@ -8,7 +10,7 @@ import { NOTE_KINDS, TARGET_FIELDS, noteField } from "../../rules/watchtower.js"
 import { ACTIVE, reviewLapsed } from "../../rules/bridewell.js";
 import { arrestNote, caseLinkButton, idOrNull, lastSeen, locationsReadout } from "./field.js";
 
-export function createMostWanted({ rootEl, dialog, can, text, write, wt, data, codeOf, options, choicesOf, caseOptions, caseLink, openCase, goTo, images, history }) {
+export function createMostWanted({ rootEl, dialog, files, can, text, write, wt, data, codeOf, options, choicesOf, caseOptions, caseLink, openCase, goTo, images, history }) {
   const searchEl = part(rootEl, "search");
   const viewEl = part(rootEl, "view");
   const addEl = part(rootEl, "add");
@@ -19,8 +21,15 @@ export function createMostWanted({ rootEl, dialog, can, text, write, wt, data, c
   const order = (entry) => entry.priorityOf.order ?? 99;
   const portraitOf = (target) => target ? images.portraitOf("target", target.id) : null;
   const lastTraced = (target) => target?.lastTrace?.addedAt;
-  const find = (id) => () => data().wanted.find((row) => row.id === id);
-  const reopen = (entry, run) => dialog.reopen(run, find(entry.id), openProfile);
+  const logs = new Map();
+  const find = (id) => data().wanted.find((row) => row.id === id);
+  const change = async (entry, run, done) => {
+    const notice = await run();
+    logs.set(entry.id, await history("wanted", entry.id));
+    files.refresh();
+    files.say(done);
+    return notice;
+  };
   const titleOf = (entry) => `${entry.code} · ${entry.target.name}`;
   const saveArgs = (entry, values = entry) => ({ p_id: entry?.id ?? null, p_priority: values.priority, p_reason: values.reason, p_identifiers: values.identifiers, p_case: idOrNull(values.case ?? values.case_id), p_seen: entry?.updated_at ?? null });
 
@@ -35,11 +44,15 @@ export function createMostWanted({ rootEl, dialog, can, text, write, wt, data, c
         noteField("Why NetWatch wants this target", { name: "reason", value: entry?.reason ?? "", required: true }),
         noteField("Identification: appearance, vehicles, crew, habits", { name: "identifiers", value: entry?.identifiers ?? "" })
       ],
-      run: (values) => {
+      async run(values) {
         const target = entry?.target ?? wt().findTarget(values.name);
         if (!target) throw new Error("No target file has that name.");
         let id = entry?.id;
-        return dialog.reopen(() => write("bridewell_wanted_save", { ...saveArgs(entry, values), p_target: target.id }, (saved) => { id = saved; }), () => data().wanted.find((row) => row.id === id), openProfile);
+        const save = () => write("bridewell_wanted_save", { ...saveArgs(entry, values), p_target: target.id }, (saved) => { id = saved; });
+        if (entry) return change(entry, save, "Entry saved.");
+        const notice = await save();
+        await openProfile(id);
+        return notice;
       }
     });
   }
@@ -48,17 +61,21 @@ export function createMostWanted({ rootEl, dialog, can, text, write, wt, data, c
     submitLabel: "Mark reviewed",
     note: text("bridewell.wanted.review"),
     fields: [],
-    run: () => reopen(entry, () => write("bridewell_wanted_save", { ...saveArgs(entry), p_target: entry.target.id }))
+    run: () => change(entry, () => write("bridewell_wanted_save", { ...saveArgs(entry), p_target: entry.target.id }), "Marked reviewed.")
   });
 
   const openClose = (entry) => openForm(titleOf(entry), {
     submitLabel: "Take off Most Wanted",
     note: "The entry stays on record and the change is logged to the target file. Filing an arrest report can do this for you.",
     fields: [{ name: "status", label: "Outcome", type: "select", options: options("wanted_close") }, noteField("Reason", { required: true })],
-    run: ({ status, text: reason }) => reopen(entry, () => write("bridewell_wanted_close", { p_id: entry.id, p_status: status, p_text: reason, p_seen: entry.updated_at }))
+    run: ({ status, text: reason }) => change(entry, () => write("bridewell_wanted_close", { p_id: entry.id, p_status: status, p_text: reason, p_seen: entry.updated_at }), "Taken off Most Wanted.")
   });
 
-  const engagement = (status, code) => toned(compose("section", "callout", element("span", "data-label", "Rules of engagement"), tag({ label: code, tone: status?.tone ?? "neutral" }), element("p", "", status?.description ?? "No rules of engagement on file for this status."), status?.notice && element("p", "", status.notice)), status?.tone ?? "neutral");
+  const openPhoto = (entry) => openForm(titleOf(entry), {
+    submitLabel: "Upload photo",
+    fields: [images.field("Photo", { required: true, profile: "portrait" })],
+    run: ({ image }) => change(entry, async () => { await images.upload({ kind: "target", id: entry.target.id, purpose: "portrait", file: image }); await images.load(); }, "Photo saved.")
+  });
 
   function actionsOf(entry) {
     const { target } = entry;
@@ -66,14 +83,12 @@ export function createMostWanted({ rootEl, dialog, can, text, write, wt, data, c
     return [
       ...(can("watchtower.file") ? [["Open target file", () => wt().openTarget(target)]] : []),
       ...(active ? [["Plan mission", () => goTo("missions", { plan: target.name })]] : []),
-      ...(active && canManage() ? [...(reviewLapsed(entry) ? [["Mark reviewed", () => openReview(entry)]] : []), ["Edit", () => openEntryForm(entry)], ["Take off the list", () => openClose(entry)]] : [])
+      ...(active && canManage() ? [...(reviewLapsed(entry) ? [["Mark reviewed", () => openReview(entry)]] : []), ["Edit", () => openEntryForm(entry)], ["Upload photo", () => openPhoto(entry)], ...(images.portraitOf("target", target.id) ? [["Remove photo", () => void change(entry, async () => { await images.remove(portraitOf(target)); await images.load(); }, "Photo removed.").catch((error) => files.say(error.message))]] : []), ["Take off the list", () => openClose(entry)]] : [])
     ];
   }
 
-  async function openProfile(entry) {
+  function profile(entry, log) {
     const { target } = entry;
-    if (!target) return;
-    const log = await history("wanted", entry.id);
     const status = wt().getStatuses().get(target.status);
     const group = wt().groupFor(target.affiliation);
     const item = entry.case_id && caseLink(entry.case_id);
@@ -81,43 +96,54 @@ export function createMostWanted({ rootEl, dialog, can, text, write, wt, data, c
     const last = lastTraced(target);
     const charges = wt().getCharges();
     const offenses = target.notes.filter((note) => note.kind === NOTE_KINDS.SANCTION).map((note) => ({ ...note, title: charges.describe(note.details.sanction, note.details), tone: "warning" })).reverse();
-    const actions = actionsOf(entry);
-    const photo = active && canManage() ? [{ type: "form", area: "ops", heading: "File photo", submitLabel: "Upload photo", fields: [images.field("Photo", { required: true, profile: "portrait" })], onSubmit: ({ image }) => reopen(entry, async () => { await images.upload({ kind: "target", id: target.id, purpose: "portrait", file: image }); await images.load(); }) }] : [];
-    dialog.open({
-      kicker: `${kicker} // ${entry.code}`,
-      title: target.name,
-      layout: "dossier",
+    const section = (label, content) => compose("section", "stack", heading(label), content);
+    return dossier({
+      visual: filePhoto(images, target.id, target.name),
+      code: `${entry.code} // MOST WANTED`,
+      name: target.name,
       tags: [{ label: `WANTED · ${entry.priorityOf.label}`, tone: entry.priorityOf.tone ?? "danger" }, { label: entry.statusOf.label, tone: entry.statusOf.tone }, { label: target.status, tone: status?.tone ?? "neutral" }],
-      stats: [{ label: "Times traced", value: formatCount(target.traces) }, { label: "Offenses", value: formatCount(offenses.length) }, { label: "Arrests", value: formatCount(entry.arrests.length) }],
-      blocks: [
-        { type: "content", area: "aside", content: images.frame(portraitOf(target), { size: "portrait", label: `File photo of ${target.name}`, onRemove: canManage() && ((image) => reopen(entry, async () => { await images.remove(image); await images.load(); })) }) },
-        { type: "facts", area: "aside", heading: "Identification", items: [
-          { label: "Affiliation", value: target.affiliation ? wt().groupLink(target.affiliation) : "—" },
-          ...(target.role ? [{ label: "Role", value: target.roleLabel }] : []),
-          ...(group ? [{ label: "Street threat", value: codeOf("threat", group.threat).label, tone: codeOf("threat", group.threat).tone }] : []),
-          { label: "Last seen", value: last ? `${getWorldDateLabel(last)} (${getRelativeLabel(last)})` : "No trace on file" },
-          { label: "Listed", value: `${getWorldDateLabel(entry.issued_at)} by ${agentLabel(entry.issued_by_name)}` },
-          ...(active ? [{ label: "Reviewed", value: getRelativeLabel(entry.updated_at), tone: reviewLapsed(entry) ? "warning" : undefined }] : [{ label: entry.statusOf.label, value: [getWorldDateLabel(entry.closed_at), entry.closing, agentLabel(entry.closed_by_name)].filter(Boolean).join(" · ") }]),
-          ...(item ? [{ label: "Case", value: caseLinkButton(item, openCase) }] : [])
-        ] },
-        ...(group?.locations.length ? [{ type: "content", area: "aside", heading: `Known ${group.name} locations`, content: locationsReadout(group.locations, codeOf) }] : []),
-        { type: "content", area: "main", heading: "Caution", content: engagement(status, target.status) },
-        { type: "content", area: "main", heading: "Wanted for", content: prose(entry.reason, "brief") },
-        { type: "notes", area: "main", heading: "Offenses on file", emptyText: "No sanctions recorded.", notes: offenses },
-        { type: "content", area: "main", heading: "Description", content: prose(entry.identifiers || "No identification recorded. Add appearance, vehicles, crew, and habits so agents can recognize this target.", "brief") },
-        { type: "notes", area: "main", timeline: true, heading: "Last seen", emptyText: "No traces recorded.", notes: lastSeen(target, 5) },
-        { type: "notes", area: "main", heading: "Arrests", emptyText: "No arrests on file.", notes: entry.arrests.map((arrest) => arrestNote(arrest, goTo, `${arrest.code} · ${getWorldDateLabel(arrest.trace_at)}`)) },
-        ...(log ? [log] : []),
-        ...(actions.length ? [{ type: "actions", area: "ops", heading: "Actions", actions }] : []),
-        ...photo
+      note: toned(compose("div", "", element("p", "engagement", status?.description ?? "No rules of engagement on file for this status."), status?.notice && element("p", "engagement", status.notice)), status?.tone),
+      facts: [
+        fact("Affiliation", target.affiliation ? wt().groupLink(target.affiliation) : "—"),
+        ...(target.role ? [fact("Role", target.roleLabel)] : []),
+        ...(group ? [fact("Street threat", codeOf("threat", group.threat).label, codeOf("threat", group.threat).tone)] : []),
+        fact("Times traced", formatCount(target.traces)),
+        fact("Last seen", last ? `${getWorldDateLabel(last)} (${getRelativeLabel(last)})` : "No trace on file"),
+        ...(active ? [fact("Reviewed", getRelativeLabel(entry.updated_at), reviewLapsed(entry) ? "warning" : undefined)] : [])
+      ],
+      actions: actionsOf(entry),
+      side: [
+        heading("LISTING"),
+        readout([
+          fact("Listed", compose("span", "", getWorldDateLabel(entry.issued_at), element("small", "", agentLabel(entry.issued_by_name)))),
+          ...(active ? [] : [fact(entry.statusOf.label, compose("span", "", getWorldDateLabel(entry.closed_at), element("small", "", [entry.closing, agentLabel(entry.closed_by_name)].filter(Boolean).join(" · "))))]),
+          ...(item ? [fact("Case", caseLinkButton(item, openCase))] : [])
+        ]),
+        heading(`ARRESTS (${formatCount(entry.arrests.length)})`),
+        notesList(entry.arrests.map((arrest) => arrestNote(arrest, goTo, `${arrest.code} · ${getWorldDateLabel(arrest.trace_at)}`)), "No arrests on file."),
+        ...(group?.locations.length ? [heading(`KNOWN ${group.name.toUpperCase()} LOCATIONS`), locationsReadout(group.locations, codeOf)] : []),
+        ...(log ? [renderBlock(log)] : [])
+      ],
+      main: [
+        documentBlock({ label: "WANTED FOR", text: entry.reason, empty: "No reason recorded." }),
+        documentBlock({ label: "DESCRIPTION", text: entry.identifiers, empty: "No identification recorded. Add appearance, vehicles, crew, and habits so agents can recognize this target." }),
+        section("LAST SEEN", timeline(lastSeen(target, 5), "No traces recorded.")),
+        section(`OFFENSES ON FILE (${formatCount(offenses.length)})`, timeline(offenses, "No sanctions recorded."))
       ]
     });
+  }
+
+  async function openProfile(id) {
+    const log = await history("wanted", id);
+    logs.set(id, log);
+    if (!find(id)?.target) return;
+    files.open({ key: `wanted:${id}`, title: () => `${find(id)?.target.name ?? "Removed"} (Most Wanted)`, kicker, draw: () => { const entry = find(id); return entry?.target && profile(entry, logs.get(id)); } });
   }
 
   function poster(entry) {
     const { target } = entry;
     const last = lastTraced(target);
-    const node = toned(button("", () => openProfile(entry), "wanted-poster"), entry.priorityOf.tone ?? "danger");
+    const node = toned(button("", () => void openProfile(entry.id), "wanted-poster"), entry.priorityOf.tone ?? "danger");
     node.setAttribute("aria-label", `Open the Most Wanted profile for ${target?.name ?? entry.code}`);
     node.disabled = !target;
     node.append(
@@ -150,11 +176,11 @@ export function createMostWanted({ rootEl, dialog, can, text, write, wt, data, c
     if (!entry) return;
     viewEl.value = entry.status;
     render();
-    openProfile(entry);
+    void openProfile(id);
   }
 
   for (const control of [searchEl, viewEl]) control.addEventListener("input", render);
   addEl.addEventListener("click", () => openEntryForm());
 
-  return { render, reveal, focus: () => listEl.querySelector("button")?.focus(), reset() { searchEl.value = ""; render(); } };
+  return { render, reveal, openProfile, focus: () => listEl.querySelector("button")?.focus(), reset() { searchEl.value = ""; render(); } };
 }

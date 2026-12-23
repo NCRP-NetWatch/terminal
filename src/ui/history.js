@@ -6,5 +6,5 @@ export const historyNote = (entry) => ({ title: `${entry.area} · ${entry.action
 
 export const createHistory = (rpc) => async (entity, record) => {
   const rows = await rpc("record_history", { p_entity: entity, p_record: String(record) }).catch(() => []);
-  return rows.length ? { type: "notes", area: "main", heading: "History", notes: rows.map(historyNote) } : null;
+  return rows.length ? { type: "notes", heading: "History", notes: rows.map(historyNote) } : null;
 };

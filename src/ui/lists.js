@@ -1,6 +1,7 @@
 import { NODES } from "../access.js";
 import { RELOAD_FAILED, reloadIfRefused } from "../db.js";
 import { TONES, formatCount, plural } from "../rules/format.js";
+import { excerpt } from "../rules/markdown.js";
 import { VALUE_CHOICES } from "../rules/watchtower.js";
 import { editTabs } from "./dialog.js";
 import { blockHeading, button, compose, element, keyList, kickerOf, tag } from "./dom.js";
@@ -66,6 +67,10 @@ const KINDS = {
     ],
     retireNote: "Retired classifications stay on records that already carry them and keep protecting them, but are no longer offered.",
     describe: (row, extra) => compose("span", "", row.audience, element("small", "", [`Level ${row.level}`, row.applies_to.length ? `Offered for ${row.applies_to.map((key) => extra.record_types.find(({ value }) => value === key)?.label ?? key).join(", ")}` : "Not offered for records", `${plural(Object.values(row.usage).reduce((sum, count) => sum + count, 0), "record")} classified`].join(" · ")))
+  },
+  text: {
+    fields: (row) => [{ name: "body", label: "Text", type: "textarea", rows: 12, maxLength: 10000, value: row.body, required: true }],
+    describe: (row) => element("span", "", excerpt(row.body, 160))
   },
   classified: {
     fields: (row, extra) => [{ name: "default", label: "Default classification", type: "select", value: row.default ?? "", wide: true, options: [...(row.optional ? [{ value: "", label: "Unclassified" }] : []), ...extra.classification_options.filter(({ applies_to: types, value }) => types.includes(row.key) || value === row.default)] }],

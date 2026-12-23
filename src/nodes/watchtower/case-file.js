@@ -1,10 +1,9 @@
-import { formTab, galleryBlock, imageTab, portraitBlock } from "../../ui/dossier.js";
+import { formTab, imageTab } from "../../ui/dossier.js";
 import { showField } from "../../ui/forms.js";
-import { getWorldDateLabel as dateLabel, getWorldStampPresentation } from "../../rules/dates.js";
+import { getWorldStampPresentation } from "../../rules/dates.js";
 import { titleCase } from "../../rules/format.js";
 import { excerpt } from "../../rules/markdown.js";
 import { MEMBER_ROLE, NOTE_KINDS, TARGET_FIELDS, VALUE_FIELDS, entryField, isLogNote, needsAgreement, noteField, provenanceFields, readProvenance, traceBody, traceMeta, traceText } from "../../rules/watchtower.js";
-import { caseNote, underInvestigation } from "../../rules/cases.js";
 
 const kindLabel = (kind) => kind === NOTE_KINDS.EDIT ? "Record edit" : titleCase(kind);
 
@@ -18,8 +17,6 @@ export function traceLog(notes, charges) {
     return { ...note, ...(trace && { text: traceBody(note) }), title: trace ? ["Trace", charged].filter(Boolean).join(" · ") : charged || [kindLabel(note.kind), note.provenance.reliability?.label].filter(Boolean).join(" · "), meta: traceMeta(note), tone: sanction ? "warning" : isLogNote(note) ? "log" : undefined };
   });
 }
-
-export const fileLink = (record, onOpen, kind = "target file") => record ? { onOpen: () => onOpen(record), openLabel: `Open ${kind} for ${record.name}` } : {};
 
 const noteTab = (codes, actions) => formTab("note", "Add note", "Add note", { fields: [entryField("Note", { required: true }), ...provenanceFields(codes)], onSubmit: ({ text, ...values }) => actions.onAddEntry(NOTE_KINDS.NOTE, text, readProvenance(values)) });
 
@@ -95,60 +92,9 @@ function fileTabs(row, { can, statuses, roles, charges, agreements, actions }) {
   ];
 }
 
-const caseNotes = (row, cases, onOpenCase) => cases.map((item) => caseNote(item, onOpenCase, item.subjects.find((subject) => subject.target_id === row.id)?.involvementOf.label));
-
 export const targetForms = (row, context) => {
   const { can, text, images, codes, grounds, actions } = context;
   return can("watchtower.note") ? [noteTab(codes, actions), ...(row.openCases.length || row.serving ? [] : [referTab(row, grounds, actions, text)]), imageTab(images, actions.onAddImage), ...fileTabs(row, context)] : [];
 };
 
-export const statusTags = (row, { statuses, wanted }) => [...(wanted ? [{ label: `MOST WANTED · ${wanted.label}`, tone: "danger" }] : []), { label: row.status, tone: statuses.toneOf(row.status) ?? "neutral" }, ...underInvestigation(row.openCases).map((label) => ({ label, tone: "case" }))];
-
-export function buildTargetFileView(row, context) {
-  const { clearance, images, statuses, charges, cases, affiliation, extraBlocks = [], actions } = context;
-  const { notes, traceNotes } = row;
-  const statusTone = statuses.toneOf(row.status);
-  const profile = [
-    { label: "Status", value: row.status, tone: statusTone },
-    { label: "Rules of engagement", value: statuses.get(row.status)?.description, tone: statusTone, wide: true },
-    ...(needsAgreement(statuses.get(row.status), row.affiliation) && !row.agreement_id ? [{ label: "Protective agreement", value: "None in force. Link an approved agreement or change the status.", tone: "warning", wide: true }] : []),
-    { label: "Affiliation", value: affiliation || "—" },
-    ...(row.role ? [{ label: "Group role", value: row.roleLabel }] : []),
-    { label: "First trace", value: dateLabel(traceNotes[0]?.addedAt, "—") },
-    { label: "Last trace", value: dateLabel(row.lastTrace?.addedAt, "—") }
-  ];
-  const stats = [
-    { label: "Times traced", value: String(row.traces) },
-    { label: "Notes", value: String(notes.filter((note) => note.kind === NOTE_KINDS.NOTE).length) }
-  ];
-  const blocks = [
-    portraitBlock(images, row.id, row.name, actions.onRemoveImage),
-    { type: "facts", area: "aside", heading: "Target profile", items: profile },
-    galleryBlock(images, "target", row.id, row.name, actions.onRemoveImage)
-  ].filter(Boolean);
-  const linked = caseNotes(row, cases, actions.onOpenCase);
-  if (linked.length) blocks.push({ type: "notes", area: "aside", heading: "Cases", notes: linked });
-  blocks.push(...extraBlocks.map((block) => ({ area: "aside", ...block })));
-  const tabs = targetForms(row, context);
-  const sanctions = notes.filter((note) => note.kind === NOTE_KINDS.SANCTION);
-  stats.push(...charges.totals(sanctions));
-  blocks.push({
-    type: "notes",
-    area: "aside",
-    heading: "Sanction record",
-    emptyText: "No sanctions recorded.",
-    notes: sanctions.map((note) => ({ ...note, title: charges.describe(note.details.sanction, note.details), tone: "warning" })).reverse()
-  });
-  blocks.push({ type: "notes", area: "main", timeline: true, heading: "Trace log", emptyText: "No traces or notes recorded.", notes: traceLog(notes, charges).reverse() });
-  if (tabs.length) blocks.push({ type: "tabs", id: "target-file-ops", area: "ops", heading: "Operations", tabs });
-
-  return {
-    kicker: "WATCHTOWER // TARGET FILE",
-    title: row.name,
-    clearance: clearance("watchtower.view"),
-    layout: "dossier",
-    tags: statusTags(row, context),
-    stats,
-    blocks
-  };
-}
+export const statusTags = (row, { statuses, wanted }) => [...(wanted ? [{ label: `MOST WANTED · ${wanted.label}`, tone: "danger" }] : []), { label: row.status, tone: statuses.toneOf(row.status) ?? "neutral" }];

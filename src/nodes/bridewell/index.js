@@ -17,7 +17,7 @@ const SECTIONS = [
 ];
 const EMPTY = { wanted: [], arrests: [], missions: [], agents: [], charge_counts: {} };
 
-export function createBridewellNode({ viewEl, subNavEl, dialog, rpc, can, clearance, text, peer, ensure, open, lists, images, history }) {
+export function createBridewellNode({ viewEl, subNavEl, dialog, files, rpc, can, clearance, text, peer, ensure, open, lists, images, history }) {
   const sections = sectionsOf(viewEl);
   const wt = () => peer("watchtower").intel;
   let raw = EMPTY;
@@ -61,7 +61,7 @@ export function createBridewellNode({ viewEl, subNavEl, dialog, rpc, can, cleara
     subs[section].focus();
   }
 
-  const context = { dialog, images, history, can, clearance, text, lists, write, wt, data: () => data, raw: () => raw, codeOf, options, choicesOf, caseOptions, missionOptions, agentOptions, caseLink, openCase, openGroup, goTo: reveal };
+  const context = { dialog, files, images, history, can, clearance, text, lists, write, wt, data: () => data, raw: () => raw, codeOf, options, choicesOf, caseOptions, missionOptions, agentOptions, caseLink, openCase, openGroup, goTo: reveal };
   const subs = {
     wanted: createMostWanted({ ...context, rootEl: sections.wanted }),
     arrests: createArrestReports({ ...context, rootEl: sections.arrests }),
@@ -87,7 +87,7 @@ export function createBridewellNode({ viewEl, subNavEl, dialog, rpc, can, cleara
     const arrests = data.arrests.filter((arrest) => arrest.target_id === row.id);
     const missions = data.missions.filter((mission) => mission.target_ids.includes(row.id));
     const notes = [
-      ...wanted.map((entry) => ({ title: `${entry.code} · Most Wanted · ${entry.priorityOf.label}`, text: entry.reason, meta: entry.statusOf.label, addedAt: entry.issued_at, tone: entry.status === ACTIVE ? "danger" : "log", onOpen: () => reveal("wanted", entry.id), openLabel: `Open ${entry.code}` })),
+      ...wanted.map((entry) => ({ title: `${entry.code} · Most Wanted · ${entry.priorityOf.label}`, text: entry.reason, meta: entry.statusOf.label, addedAt: entry.issued_at, tone: entry.status === ACTIVE ? "danger" : "log", onOpen: () => void subs.wanted.openProfile(entry.id), openLabel: `Open ${entry.code}` })),
       ...arrests.map((arrest) => ({ ...arrestNote(arrest, reveal, `${arrest.code} · Arrest${arrest.minutes ? ` · ${plural(arrest.minutes, "minute")}` : ""}`), addedAt: arrest.trace_at })),
       ...missions.map((mission) => missionNote(mission, reveal))
     ];

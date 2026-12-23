@@ -12,6 +12,7 @@ export function normalizeNotes(value, kinds = NOTE_KINDS) {
       kind: kinds[note.kind] ? note.kind : NOTE_KINDS.NOTE,
       text: String(note.text ?? "").trim(),
       author: note.author ?? "",
+      by: note.by,
       addedAt: note.addedAt ?? "",
       details: note.details && typeof note.details === "object" ? note.details : {}
     }))

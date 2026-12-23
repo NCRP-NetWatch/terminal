@@ -38,10 +38,10 @@ export function createDatafort({ rootEl, rpc, can, peer, ensure, dialog, text, p
   let generation = 0;
 
   const opener = (label, open) => linkButton(label, `Open ${label}`, () => void open().catch((error) => say(error.message)));
-  async function openTarget(name) {
+  async function openTarget(id) {
     await ensure("watchtower");
-    const record = peer("watchtower").intel.findTarget(name);
-    if (!record) return say(`No target file is named ${name}.`);
+    const record = peer("watchtower").intel.findTargetById(Number(id));
+    if (!record) return say("That target file is no longer on record.");
     peer("watchtower").intel.openTarget(record);
   }
   async function openDepot(id) {
@@ -54,7 +54,7 @@ export function createDatafort({ rootEl, rpc, can, peer, ensure, dialog, text, p
     if (!intel.cases().some((row) => row.id === id)) return say("That case is not open to you.");
     intel.openCase(id);
   }
-  const OPENERS = { agent: (entry) => personnel.open(entry.record), case: (entry) => openCase(Number(entry.record)), target: (entry) => openTarget(entry.subject), item: (entry) => openDepot(entry.record) };
+  const OPENERS = { agent: (entry) => personnel.open(entry.record), case: (entry) => openCase(Number(entry.record)), target: (entry) => openTarget(entry.record), trace: (entry) => openTarget(entry.record), item: (entry) => openDepot(entry.record) };
   const subjectOf = (entry) => OPENERS[entry.entity] && entry.action !== "REMOVED" ? opener(entry.subject, () => OPENERS[entry.entity](entry)) : entry.subject;
 
   async function act(run, done) {
@@ -107,7 +107,7 @@ export function createDatafort({ rootEl, rpc, can, peer, ensure, dialog, text, p
         const sanction = charge && [charge, entry.amount && formatEddies(entry.amount), entry.minutes && plural(entry.minutes, "minute")].filter(Boolean).join(" · ");
         return {
           at: entry.at, action: charge ? charge.toUpperCase() : "TRACE", tone: charge ? "warning" : "neutral", sanctioned: Boolean(charge), node: "watchtower",
-          record: recordCell(opener(entry.subject, () => openTarget(entry.subject)), entry.affiliation),
+          record: recordCell(subjectOf(entry), entry.affiliation),
           changes: [entry.status && shift("Status", undefined, entry.status), sanction && shift("Sanction", undefined, sanction), entry.method && shift("Route", undefined, [entry.method, entry.relay && `via ${entry.relay}`].filter(Boolean).join(" "))].filter(Boolean),
           reason: entry.note, actor: agentLabel(entry.actor), search: [entry.subject, entry.affiliation, entry.status, sanction, entry.note, entry.relay]
         };

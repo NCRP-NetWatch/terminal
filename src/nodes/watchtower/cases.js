@@ -36,7 +36,6 @@ export function createCases({ paperwork, rootEl, dialog, images, can, clearance,
   let purchases = [];
   let agents = [];
   let notice = LOADING;
-  let shownCase;
   let origin;
 
   const codeOf = (category, code) => codes.of(category, code);
@@ -430,7 +429,6 @@ export function createCases({ paperwork, rootEl, dialog, images, can, clearance,
   }
 
   function renderDetail(row) {
-    shownCase = row;
     detailEl.hidden = !row;
     if (!row) return detailEl.replaceChildren();
     (row.code ? renderCase : renderTip)(row);
@@ -478,10 +476,7 @@ export function createCases({ paperwork, rootEl, dialog, images, can, clearance,
     reveal,
     focus: () => focusPressed(listEl),
     all: () => cases,
-    shown: () => shownCase && keyOf(shownCase),
-    select(key) { say(""); picker.select(key); },
     awaiting: () => cases.filter(({ status }) => status === CASE_STATUS.REFERRED).length,
-    forTarget: (id) => cases.filter((item) => item.subjects.some((subject) => subject.target_id === id)),
     async setData(data) {
       codes = createCodeBook(data?.codes ?? []);
       cases = prepareCases(data?.cases ?? [], codes);

@@ -6,7 +6,7 @@ import { aggregateBudgetRows, getOpenCommitments, toLedgerEntry, validateLedgerB
 import { createCodeBook } from "../../rules/watchtower.js";
 import { createBudgetView } from "./budget-view.js";
 import { DATAFORT_READERS, createDatafort } from "./datafort.js";
-import { createPersonnelRoster } from "./personnel-roster.js";
+import { createPersonnelRoster } from "../../ui/personnel-roster.js";
 import { createOversight } from "./oversight.js";
 import { createClassifications } from "./classifications.js";
 import { createRegister } from "./register.js";
@@ -27,7 +27,7 @@ const SECTIONS = [
 ];
 const BUDGET_READERS = SECTIONS.find((section) => section.id === "budget").capability;
 
-export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, dialog, activeNodeNames, getSupabaseClient, rpc, getAccess, can, clearance, text, peer, ensure, open, lists, documents, paperwork, images, personnel: files }) {
+export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, dialog, activeNodeNames, table, readRows, rpc, getAccess, can, clearance, text, peer, ensure, open, lists, documents, paperwork, images, pendingIn, personnel: files }) {
   const sections = sectionsOf(viewEl);
   const budgetEl = sections.budget;
   const fundsEl = part(budgetEl, "funds");
@@ -48,7 +48,7 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
     back: (id) => { open("callbox", callbox.returnPage()); if (callbox.returnPage() === "agreements") affairs.reveal(id); },
     backLabel: () => callbox.returnPage() === "relationships" ? "Return to relationship" : "Return to agreement"
   });
-  const callbox = createCallbox({ affairs, letters, paperwork, rootEl: sections.callbox, navEl: subnodeNavEl, dialog, images, rpc, getAccess, can, clearance, text });
+  const callbox = createCallbox({ affairs, letters, pendingIn, paperwork, rootEl: sections.callbox, navEl: subnodeNavEl, dialog, images, rpc, getAccess, can, clearance, text });
   const classifications = createClassifications({ rootEl: sections.classifications, rpc, lists });
   const datafort = createDatafort({ rootEl: sections.datafort, rpc, can, peer, ensure, dialog, text, personnel: files });
   const openCase = async (id) => {
@@ -75,7 +75,8 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
     sections,
     items: [...SECTIONS, ...subnodes],
     can, clearance,
-    getCount: (id) => id === "budget" && canPostBudget() ? purchaseRequests.getPending() : id === "personnel" ? roster.awaiting() + submissions().length : 0,
+    pendingIn: () => pendingIn("command"),
+    getCount: (id) => id === "budget" ? purchaseRequests.getPending() : id === "personnel" && roster.loaded() ? roster.awaiting() + submissions().length : undefined,
     onShow: (id, section) => {
       for (const [name, controller] of Object.entries(inners)) if (name !== id) controller.hide();
       if (inners[id]) return inners[id].show(section);
@@ -89,7 +90,7 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
 
   async function loadAgentNames() {
     const access = getAccess();
-    const data = await unwrap(getSupabaseClient().from("profiles").select("user_id, agent_name"));
+    const data = await readRows("profiles", "user_id, agent_name");
     if (access !== getAccess()) return;
     agentNames = new Map(data.map((profile) => [profile.user_id, profile.agent_name?.trim()]));
   }
@@ -104,7 +105,7 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
   async function loadLedger() {
     const access = getAccess();
     const [rows, purchases] = await Promise.all([
-      readHistory(getSupabaseClient().from("command_budget_ledger"),
+      readHistory(table("command_budget_ledger"),
         "id, created_at, fiscal_year, fund_code, division, object_code, ref_id, entry_type, amount, memo, recorded_by", "created_at", true),
       can("armory.view") ? rpc("armory_purchases") : []
     ]);
@@ -131,10 +132,23 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
   }
 
   const loadBudget = () => can("budget.view") ? loadLedger() : loadFunds();
+  const loads = {
+    oversight: () => register.load(),
+    personnel: () => Promise.all([register.load(), roster.load()]).then(roster.refresh),
+    register: () => register.load(),
+    async budget() {
+      await Promise.all([can("budget.view") && loadAgentNames(), loadBudget(), loadCodes()]);
+      if (can("budget.request") || canPostBudget()) await purchaseRequests.load();
+    },
+    datafort: () => datafort.reload(),
+    affairs: () => affairs.load(),
+    ncpd: () => callbox.loadNcpd(),
+    collator: () => affairs.load()
+  };
 
   async function loadCodes() {
     const access = getAccess();
-    const rows = await rowsIf(BUDGET_READERS.some(can), () => unwrap(getSupabaseClient().from("command_codes").select("category, code, label, tone, sort_order, retired_at")));
+    const rows = await rowsIf(BUDGET_READERS.some(can), () => readRows("command_codes", "category, code, label, tone, sort_order, retired_at"));
     if (access !== getAccess()) return;
     codes = createCodeBook(rows);
     purchaseForm.renderSuggestions();
@@ -147,8 +161,8 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
     if (!validation.valid) return say(validation.errors.join(" "));
 
     const batch = validation.entries.map((entry) => ({ ...toLedgerEntry(entry), recorded_by: getAccess().userId }));
-    if (!await attempt([submitButton], say, "Posting…", "Could not post to the budget ledger.", () => unwrap(getSupabaseClient().from("command_budget_ledger").insert(batch)).catch(reloadIfRefused(loadLedger)))) return;
-    rpc.forget();
+    if (!await attempt([submitButton], say, "Posting…", "Could not post to the budget ledger.", () => unwrap(table("command_budget_ledger").insert(batch)).catch(reloadIfRefused(loadLedger)))) return;
+    rpc.changed("command_budget_ledger");
     const fresh = await reloaded(loadLedger);
     afterPost();
     submitButton.disabled = false;
@@ -168,7 +182,7 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
   const purchaseRequests = createPurchaseRequests({
     bodyEl: part(budgetEl, "purchase-requests"),
     messageEl: part(budgetEl, "purchase-message"),
-    getSupabaseClient,
+    table,
     rpc,
     getAgentName,
     getUserId: () => getAccess().userId,
@@ -191,14 +205,8 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
   });
 
   return {
-    async load() {
-      const access = getAccess();
-      await Promise.all([register.load().then(() => can("personnel.view") && roster.load()), can("budget.view") && loadAgentNames(), loadBudget(), loadCodes(), can("node.callbox") && callbox.load()]);
-      if (access !== getAccess()) return;
-      datafort.reload();
-      if (can("budget.request") || canPostBudget()) await purchaseRequests.load();
-    },
-    count: () => rpc("home_pending"),
+    get section() { return switcher.active === "callbox" ? callbox.section : switcher.active; },
+    load: async (section) => loads[section]?.(),
     reset() {
       roster.reset();
       register.reset();
@@ -259,10 +267,12 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
         }
       });
     },
-    registerEntry: (id) => can("register.view") && register.find(id),
-    openEntry,
+    async openRegister(id) {
+      await ensure("command", "register");
+      openEntry(register.find(id));
+    },
     async manage(id) {
-      await ensure("command");
+      await ensure("command", "personnel");
       open("command", "personnel");
       return roster.manage(id);
     },

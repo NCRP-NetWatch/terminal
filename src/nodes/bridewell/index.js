@@ -72,7 +72,7 @@ export function createBridewellNode({ viewEl, subNavEl, dialog, files, rpc, can,
     sections,
     items: SECTIONS,
     can, clearance,
-    getCount: (id) => id === "missions" ? data.missions.filter((mission) => mission.review).length : id === "wanted" && can("bridewell.wanted") ? data.wanted.filter(reviewLapsed).length : 0,
+    getCount: (id) => id === "missions" ? data.missions.filter((mission) => mission.review).length : id === "wanted" && can("bridewell.wanted") ? data.wanted.filter(reviewLapsed).length : undefined,
     onShow: (id) => subs[id]?.render()
   });
 
@@ -103,7 +103,6 @@ export function createBridewellNode({ viewEl, subNavEl, dialog, files, rpc, can,
       await Promise.all([ensure("watchtower"), refresh(), images.load().catch(console.error)]);
       renderAll();
     },
-    count: () => rpc("home_pending"),
     reset() {
       loadId += 1;
       raw = EMPTY;

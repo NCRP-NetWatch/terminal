@@ -1,0 +1,35 @@
+const ALWAYS = ["home_pending", "my_access", "datafort_log", "config_rows", "access_history", "armory_log", "record_history", "personnel_file", "paper_read"];
+const ARMORY = ["armory_items", "armory_parts", "armory_orders", "armory_requests", "armory_purchases", "armory_assignees", "armory_daemons", "armory_tuning"];
+const TRACES = ["watchtower_targets", "watchtower_cases", "bridewell", "external_affairs", "depot_evidence_records", "terminal_images"];
+const LEDGER = ["command_budget_ledger", "command_budget_purchase_requests", "budget_funds", "armory_purchases", "watchtower_cases"];
+
+const CHANGES = {
+  armory_: ARMORY,
+  codex_: ["my_codex", "watchtower_breaches", ...ARMORY],
+  depot_evidence_: ["depot_evidence_records", "terminal_images"],
+  bridewell_mission_: ["bridewell"],
+  bridewell_arrest_remove: ["bridewell"],
+  bridewell_: TRACES,
+  callbox_agreement_: ["paperwork", ...TRACES],
+  callbox_memo_: ["callbox", "watchtower_cases"],
+  callbox_shift_: ["callbox"],
+  watchtower_case_: ["callbox", "command_register", "paperwork", "watchtower_breaches", ...TRACES],
+  watchtower_group_: ["watchtower_groups", "watchtower_cases", "external_affairs"],
+  watchtower_breach_: ["watchtower_breaches"],
+  watchtower_add_note: [...TRACES, ...LEDGER],
+  watchtower_record_traces: [...TRACES, ...LEDGER],
+  watchtower_update_runner: TRACES,
+  image_: ["terminal_images"],
+  paper_: ["paperwork"],
+  personnel_: ["watchtower_targets", "terminal_images"],
+  command_budget_ledger: LEDGER,
+  submit_command_purchase_request: LEDGER,
+  review_command_purchase_request: LEDGER,
+  withdraw_command_purchase_request: LEDGER,
+  discord_: []
+};
+
+export function affects(write, read) {
+  const [, reads] = Object.entries(CHANGES).find(([start]) => write.startsWith(start)) ?? [];
+  return !reads || ALWAYS.includes(read) || reads.includes(read);
+}

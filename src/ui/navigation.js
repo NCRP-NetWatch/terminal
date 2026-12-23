@@ -35,7 +35,7 @@ export function createPicker({ keyOf, onPick }) {
 
   function draw(rows, renderEntry) {
     const current = rows.find((row) => keyOf(row) === selected) ?? rows[0];
-    selected = current && keyOf(current);
+    if (current) selected = keyOf(current);
     entries = rows.map((row) => {
       const entry = { key: keyOf(row), node: renderEntry(row) };
       entry.node.addEventListener("click", () => {
@@ -72,7 +72,7 @@ export function createPicker({ keyOf, onPick }) {
 let placement = () => undefined;
 export const installPlacement = (provider) => { placement = provider; };
 
-export function createSectionSwitcher({ sections, items, can, clearance, getCount = () => 0, onShow, allowPlacement = true }) {
+export function createSectionSwitcher({ sections, items, can, clearance, getCount = () => undefined, pendingIn = () => undefined, onShow, allowPlacement = true }) {
   let active;
   const rootEl = Object.values(sections)[0].parentElement;
   const placed = !allowPlacement || sections.documents ? [] : placement(rootEl) ?? [];
@@ -100,12 +100,12 @@ export function createSectionSwitcher({ sections, items, can, clearance, getCoun
       const focused = navEl.contains(document.activeElement);
       select(id, page);
       renderNavButtons(navEl, available().map((item) => {
-        const count = getCount(item.id);
+        const count = getCount(item.id) ?? pendingIn()?.[item.id];
         return { ...item, label: count ? `${item.label} (${formatCount(count)})` : item.label };
       }), { activeId: active, onSelect: select });
       if (focused) navEl.querySelector(".active")?.focus();
     },
-    pending: (counts) => available().map(({ id }) => ({ id, count: counts ? counts[id] : getCount(id) })).filter(({ count }) => count),
+    pending: (counts) => available().map(({ id }) => ({ id, count: counts?.[id] })).filter(({ count }) => count),
     reset() {
       active = undefined;
       placed.forEach((entry) => entry.reset());

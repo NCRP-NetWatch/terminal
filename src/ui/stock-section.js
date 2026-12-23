@@ -1,9 +1,9 @@
-import { focusPressed, renderNavButtons } from "../../ui/navigation.js";
-import { button, countStrip, element, kickerOf, linkButton, part, writeTo } from "../../ui/dom.js";
-import { setOptions } from "../../ui/fields.js";
-import { RELOAD_FAILED, reloadIfRefused, reloaded } from "../../db.js";
-import { noneShown } from "../../rules/format.js";
-import { filterStock, toHistoryNote } from "../../rules/armory.js";
+import { focusPressed, renderNavButtons } from "./navigation.js";
+import { button, countStrip, element, kickerOf, linkButton, part, writeTo } from "./dom.js";
+import { setOptions } from "./fields.js";
+import { RELOAD_FAILED, reloadIfRefused, reloaded } from "../db.js";
+import { noneShown } from "../rules/format.js";
+import { filterStock, toHistoryNote } from "../rules/armory.js";
 
 const REASON_FIELD = { name: "reason", label: "Reason", type: "textarea", maxLength: 500, required: true };
 
@@ -96,8 +96,8 @@ export function createStockSection({ rootEl, dialog, data, rpc, canManage, canAd
   function renderBody(source, rows) {
     const shown = filterStock(rows, { group, groupOf });
     const filtered = group || searchEl.value || viewEl.value !== views[0].value;
-    clear.disabled = !filtered;
-    result.textContent = data.notice ? "" : `Showing ${shown.length} of ${source.length} ${noun}`;
+    clear.hidden = !filtered;
+    result.textContent = data.notice || !filtered ? "" : `Showing ${shown.length} of ${source.length} ${noun}`;
     draw(shown, noneShown(noun, source.length, data.notice));
   }
 

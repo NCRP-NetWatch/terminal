@@ -48,7 +48,7 @@ async function process(file, name) {
 }
 
 const prepared = new WeakMap();
-export function prepareImage(file, profile = "attachment") {
+function prepareImage(file, profile = "attachment") {
   const jobs = prepared.get(file) ?? new Map();
   prepared.set(file, jobs);
   if (!jobs.has(profile)) jobs.set(profile, process(file, profile).catch((error) => { jobs.delete(profile); throw error; }));

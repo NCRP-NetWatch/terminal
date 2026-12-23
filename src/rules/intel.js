@@ -15,7 +15,7 @@ export const EVENT_KINDS = [{ value: "intel", label: "Intelligence" }, { value: 
 
 export const stampOf = (value) => Date.parse(value) || 0;
 export const lately = (events) => events.filter(({ at }) => !olderThan(at, RECENT_DAYS));
-export function changesIn(text) {
+function changesIn(text) {
   const found = [...text.matchAll(CHANGE)];
   const last = found.at(-1);
   const rest = last ? text.slice(last.index + last[0].length) : "";

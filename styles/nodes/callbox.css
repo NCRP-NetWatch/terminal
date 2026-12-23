@@ -8,8 +8,6 @@
 #callboxView .ncpd-pages nav { flex: 1 1 auto; flex-wrap: wrap; }
 .party-columns { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: var(--sp-5); }
 .party-columns > .stack + .stack { padding-left: var(--sp-4); border-left: 1px solid var(--rule); }
-.party-agreement { gap: var(--sp-2); padding: var(--sp-3); border-left: var(--bar-thin) solid var(--blue-dim); background: var(--inset-fill); }
-.party-agreement > .tag { justify-self: start; }
 @container (max-width: 780px) {
   .party-columns { grid-template-columns: minmax(0, 1fr); }
   .party-columns > .stack + .stack { border: 0; padding: 0; }

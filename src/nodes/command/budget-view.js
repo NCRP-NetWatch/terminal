@@ -1,5 +1,5 @@
-import { cell, countStrip, element, linkButton, part, statusCell, toned } from "../../ui/dom.js";
-import { agentLabel, formatCents, formatList, plural, sortByControl, textMatcher } from "../../rules/format.js";
+import { cell, countStrip, element, fillRows, linkButton, part, statusCell, toned } from "../../ui/dom.js";
+import { agentLabel, formatCents, formatList, sortByControl, textMatcher } from "../../rules/format.js";
 import { filterBudgetSummary, getAuditTrail, getEntryLabel, getReferenceLabel, ledgerMemo } from "../../rules/budget.js";
 
 const BUDGET_TONES = {
@@ -12,7 +12,6 @@ const BUDGET_TONES = {
 
 export function createBudgetView({ rootEl, dialog, getLedgerRows, getBudgetSummary, getPurchaseRecords, getAgentName }) {
   const bodyEl = part(rootEl, "budget-body");
-  const statusEl = part(rootEl, "budget-status");
   const fundFilter = part(rootEl, "budget-fund");
   const search = part(rootEl, "budget-search");
   const sort = part(rootEl, "budget-sort");
@@ -45,7 +44,7 @@ export function createBudgetView({ rootEl, dialog, getLedgerRows, getBudgetSumma
     const matches = textMatcher(search.value);
     const shown = sortByControl(result.rows.filter((row) => matches([row.fund_code, row.node])), sort.value, { numericFields: ["available"] });
 
-    bodyEl.replaceChildren(...shown.map((row) => {
+    fillRows(bodyEl, shown.map((row) => {
       const tone = BUDGET_TONES[row.status];
       const tr = toned(element("tr"), tone);
       tr.append(
@@ -57,8 +56,7 @@ export function createBudgetView({ rootEl, dialog, getLedgerRows, getBudgetSumma
         statusCell(row.status, tone)
       );
       return tr;
-    }));
-    statusEl.textContent = `${plural(shown.length, "fund")} shown.`;
+    }), "No matching funds.");
   }
 
   for (const control of [fundFilter, search, sort]) control.addEventListener("input", render);

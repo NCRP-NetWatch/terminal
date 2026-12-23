@@ -5,7 +5,7 @@ import { foldText, formatCount, plural, toOptions } from "../../rules/format.js"
 import { PART_CATEGORIES, PART_VIEWS, shortfall, viewStats } from "../../rules/armory.js";
 import { setOptions } from "../../ui/fields.js";
 import { NOTES_FIELD, ledgerItem, purchaseField } from "./item-fields.js";
-import { createStockSection, wholeNumber } from "./stock-section.js";
+import { createStockSection, wholeNumber } from "../../ui/stock-section.js";
 
 const CATEGORY_FIELD = { name: "category", label: "Category", type: "select", options: toOptions(PART_CATEGORIES) };
 const NAME_FIELD = { name: "name", label: "Part", maxLength: 80, required: true };

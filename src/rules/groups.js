@@ -1,4 +1,4 @@
-import { compareText, foldText, recordCode, slugOf, sumOf } from "./format.js";
+import { compareText, foldText, recordCode, slugOf } from "./format.js";
 import { MEMBER_ROLE, normalizeNotes, provenanceOf, reportedAffiliation } from "./watchtower.js";
 
 const LOG_ENTRIES = { LOCATION: "Location", LOCATION_CLEARED: "Location cleared", RELATION: "Relation", EDIT: "Record edit" };
@@ -67,4 +67,3 @@ export function prepareGroups(rows, targets, codes) {
 }
 
 export const groupSearchFields = (group, codes) => [group.name, ...group.aliases, codes.label("kind", group.kind), group.turf, group.overview, ...group.members.map(({ name }) => name), ...group.locations.flatMap(({ place, district }) => [place, district])];
-export const groupTotals = (groups) => ({ members: sumOf(groups, ({ members }) => members.length), locations: sumOf(groups, ({ locations }) => locations.length), investigated: sumOf(groups, ({ investigated }) => investigated) });

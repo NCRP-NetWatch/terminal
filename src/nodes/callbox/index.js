@@ -9,14 +9,15 @@ const SECTIONS = [
   { id: "ncpd", icon: "callbox", label: "NCPD", capability: ["callbox.view", "callbox.manage"], group: true }
 ];
 
-export function createCallbox({ letters, affairs, rootEl, navEl, ...context }) {
+export function createCallbox({ letters, affairs, pendingIn, rootEl, navEl, ...context }) {
   const { can, clearance } = context;
   const main = sectionsOf(rootEl);
   const ncpd = createNcpd({ ...context, rootEl: main.ncpd });
   let returnPage;
   const switcher = createSectionSwitcher({
     sections: main, items: SECTIONS, can, clearance,
-    getCount: (id) => id === "ncpd" ? ncpd.awaiting() : id === "agreements" ? affairs.pending() : 0,
+    pendingIn: () => ({ ...pendingIn("callbox"), ncpd: pendingIn("callbox")?.memoranda }),
+    getCount: (id) => id === "ncpd" ? ncpd.awaiting() : id === "agreements" ? affairs.pending() : undefined,
     onShow(id, page) {
       if (id !== "correspondence") letters.hide();
       if (id === "ncpd") ncpd.show(page);
@@ -41,7 +42,8 @@ export function createCallbox({ letters, affairs, rootEl, navEl, ...context }) {
     returnPage: () => returnPage === "relationships" ? "relationships" : "agreements",
     openLetter(id) { correspondence(); letters.open(id); },
     composeLetter(id) { correspondence(); letters.compose({ agreement_id: id }); },
-    load: () => Promise.all([affairs.load(), ncpd.load()]),
+    get section() { return switcher.active === "ncpd" ? "ncpd" : "affairs"; },
+    loadNcpd: ncpd.load,
     reset() {
       returnPage = undefined;
       affairs.reset();

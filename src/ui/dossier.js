@@ -20,7 +20,7 @@ export function dossier({ visual, code, name, tags, note, facts, actions, main, 
   return [
     compose("header", "panel dossier-head", visual,
       compose("div", "stack", sheetHead(code, name, tagList(tags)), note, compose("div", "stat-row", readout(facts, "readout fact-line"), actions.length > 0 && compose("div", "button-row", ...actions.map(([title, run]) => button(title, run)))))),
-    compose("div", "dossier-body", rail("file-details", "file details", "stack dossier-side", ...side), compose("div", "stack dossier-main", ...main))
+    compose("div", "dossier-body", rail({ key: "file-details", label: "file details" }, "stack dossier-side", ...side), compose("div", "stack dossier-main", ...main))
   ];
 }
 

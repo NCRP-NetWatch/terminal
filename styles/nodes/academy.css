@@ -7,7 +7,7 @@
 .syllabus > li > .note-title::before { flex: none; color: var(--blue); font: 700 var(--type-meta)/1 var(--font-deco); content: counter(module, decimal-leading-zero); }
 .syllabus > li > .prose { --flow-gap: 1em; min-width: 0; }
 
-.sop-letter { --notch: var(--notch-lg); z-index: 1; display: grid; place-items: center; width: 56px; aspect-ratio: 1; border: 1px solid var(--line); border-top: var(--bar-thin) solid var(--blue); background: var(--black); color: var(--blue-hi); font: 800 var(--type-lead)/1 var(--font-deco); clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--notch)), calc(100% - var(--notch)) 100%, 0 100%); }
+.sop-letter { --notch: var(--notch-lg); z-index: 1; display: grid; place-items: center; width: 64px; aspect-ratio: 1; border: 1px solid var(--line); border-top: var(--bar-thin) solid var(--blue); background: var(--black); color: var(--blue-hi); font: 800 var(--type-title)/1 var(--font-deco); clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--notch)), calc(100% - var(--notch)) 100%, 0 100%); }
 
 .sop { display: grid; grid-template-columns: var(--rail-w, minmax(260px, 340px)) minmax(0, 1fr); align-items: start; gap: var(--sp-6); }
 .sop-rail { position: sticky; top: calc(var(--header-h) + var(--sp-3)); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: var(--sp-3); max-height: calc(100vh - var(--header-h) - var(--sp-6)); padding-right: var(--sp-4); border-right: 1px solid var(--rule); }
@@ -41,7 +41,6 @@
 .sop-cover > [data-level]:not([data-level="1"]) { margin-top: var(--sp-4); color: var(--blue); font: 700 var(--type-micro)/1.4 var(--font-deco); letter-spacing: var(--track-wide); text-transform: uppercase; }
 .sop-manual > .sop-part { margin-top: calc(2 * var(--sp-6)); }
 .sop-part-head { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--sp-4); padding-bottom: var(--sp-3); border-bottom: 1px solid var(--line); }
-.sop-letter { width: 64px; font-size: var(--type-title); }
 .sop-part-head > h3 { color: var(--blue-hi); font-size: var(--type-heading); text-transform: uppercase; }
 .sop-part > .sop-section { margin-top: var(--sp-6); }
 .sop-part > .sop-section[data-depth="2"] { margin-top: var(--sp-5); }

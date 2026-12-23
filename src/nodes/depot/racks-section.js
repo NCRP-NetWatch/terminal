@@ -4,10 +4,10 @@ import { getWorldDateLabel } from "../../rules/dates.js";
 import { compareText, plural, titleCase } from "../../rules/format.js";
 import { createPicker } from "../../ui/navigation.js";
 import { DAEMON_CATEGORY, armoryGroups, groupModels, holderLabel, isDutyWeapon, modelKey, orderCode, serialLabel, stockTone } from "../../rules/armory.js";
-import { createDaemonDetails } from "./daemons-section.js";
+import { createDaemonDetails } from "../../ui/daemons.js";
 import { createItemActions } from "./item-actions.js";
 import { pip, thumbnail } from "./item-fields.js";
-import { createStockSection } from "./stock-section.js";
+import { createStockSection } from "../../ui/stock-section.js";
 import { createTuning } from "./tuning.js";
 
 export function createRacksSection(context) {

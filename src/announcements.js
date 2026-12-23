@@ -6,7 +6,7 @@ import { getWorldDateLabel } from "./rules/dates.js";
 const LOADING = "Loading announcements…";
 const FAILED = "Could not load announcements.";
 
-export function createAnnouncements({ rootEl, dialog, getSupabaseClient, rpc, can }) {
+export function createAnnouncements({ rootEl, dialog, table, rpc, can }) {
   const listEl = part(rootEl, "announcement-list");
   const noteEl = part(rootEl, "announcement-note");
   const postEl = part(rootEl, "announcement-post");
@@ -29,7 +29,7 @@ export function createAnnouncements({ rootEl, dialog, getSupabaseClient, rpc, ca
   async function load() {
     const id = ++loadId;
     try {
-      const data = await unwrap(getSupabaseClient().from("announcements").select("id, created_at, updated_at, title, body, author, edited_by").order("created_at", { ascending: false }));
+      const data = await unwrap(table("announcements").select("id, created_at, updated_at, title, body, author, edited_by").order("created_at", { ascending: false }));
       if (id !== loadId || (!notice && JSON.stringify(data) === JSON.stringify(announcements))) return;
       announcements = data;
       notice = "";

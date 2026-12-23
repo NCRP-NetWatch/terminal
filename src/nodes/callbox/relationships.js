@@ -1,7 +1,7 @@
 import { agreementCode, relationships, reviewDue } from "../../rules/agreements.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
 import { compareText, plural, textMatcher } from "../../rules/format.js";
-import { blockHeading, codedPick, compose, countStrip, marking, part, readout, recordHead } from "../../ui/dom.js";
+import { blockHeading, codedPick, compose, countStrip, marking, part, recordHead } from "../../ui/dom.js";
 import { createPicker } from "../../ui/navigation.js";
 
 export function createRelationships({ rootEl, getData, getAccess, paperwork, agreements, openAgreement }) {
@@ -18,7 +18,9 @@ export function createRelationships({ rootEl, getData, getAccess, paperwork, agr
     const pick = codedPick({ title: row.title, code: agreementCode(row.id), tone: due ? "warning" : undefined,
       detail: [standing(row), row.lead_name || "No liaison", row.contact, row.review_on && (due ? "Review due " : "Review ") + getWorldDateLabel(row.review_on)].filter(Boolean).join(" · ") });
     pick.addEventListener("click", () => openAgreement(row.id));
-    return compose("section", "stack party-agreement", mark(row), pick, ...agreements.actions(row));
+    const badge = mark(row);
+    if (badge) pick.prepend(badge);
+    return compose("section", "stack", pick, ...agreements.actions(row));
   }
 
   function show(party) {
@@ -28,11 +30,9 @@ export function createRelationships({ rootEl, getData, getAccess, paperwork, agr
     const recent = party.events[0];
     const link = getAccess().can("affairs.manage") && ["New agreement", () => agreements.file(party.name)];
     detail.append(
-      recordHead({ icon: "callbox", kicker: "EXTERNAL AFFAIRS", title: party.name,
+      recordHead({ icon: "callbox", kicker: "NETWATCH // CALLBOX // EXTERNAL PARTY", title: party.name,
         meta: recent ? "Last activity " + getWorldDateLabel(recent.at) : "No exchanges recorded",
         mark: party.due.length ? { label: "Review due", tone: "warning" } : undefined }),
-      readout([{ term: "Contacts", description: party.contacts.join(" · ") || "None on file" },
-        { term: "NetWatch liaisons", description: party.leads.join(" · ") || "Unassigned" }]),
       compose("div", "party-columns",
         compose("div", "stack", blockHeading("AGREEMENTS", link), ...party.rows.map(agreement)),
         compose("div", "stack", blockHeading("ACTIVITY"), agreements.history(party.events, openAgreement))));

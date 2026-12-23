@@ -1,16 +1,15 @@
-import { classificationField, reclassifyForm } from "../../ui/classification.js";
-import { actionBar, blockHeading as heading, button, card, cell, codedPick, compose, countStrip, element, fillRows, gauge, kickerOf, linkButton, listOr, marking, part, readout, sheetHead, tableWrap, tag, timeTag, toned, writeTo } from "../../ui/dom.js";
-import { createPicker, focusPressed } from "../../ui/navigation.js";
-import { editTabs, historyBlock, notesList } from "../../ui/dialog.js";
-import { describe } from "../../ui/tips.js";
-import { rail } from "../../ui/rails.js";
-import { removalForm, revisionForm, showField } from "../../ui/forms.js";
-import { fromWorldDateInput, getWorldDateLabel, getWorldDateTimeLabel, getWorldStampPresentation, toWorldDateInput } from "../../rules/dates.js";
-import { NONE, agentLabel, clipText, codedTitle, formatCount, formatEddies, groupByChoice, noneShown, personOptions, plural, recordCode, textMatcher, toOptions } from "../../rules/format.js";
-import { CASE_STATUS, EVIDENCE, SITREP, TIP, caseCode, caseSearchFields, entryCode, memoCode, prepareCases } from "../../rules/cases.js";
-import { createCodeBook, entryField, noteField, provenanceFields, readProvenance, revisionOf } from "../../rules/watchtower.js";
-import { documentBlock, documentSheet, prose } from "../../ui/markdown.js";
-import { documentField, excerpt } from "../../rules/markdown.js";
+import { classificationField, reclassifyForm } from "./classification.js";
+import { actionBar, blockHeading as heading, button, card, cell, codedPick, compose, countStrip, element, fillRows, gauge, kickerOf, linkButton, listOr, marking, part, readout, sheetHead, tableWrap, tag, timeTag, toned, writeTo } from "./dom.js";
+import { createPicker, focusPressed } from "./navigation.js";
+import { editTabs, historyBlock, notesList } from "./dialog.js";
+import { describe } from "./tips.js";
+import { removalForm, revisionForm, showField } from "./forms.js";
+import { fromWorldDateInput, getWorldDateLabel, getWorldDateTimeLabel, getWorldStampPresentation, toWorldDateInput } from "../rules/dates.js";
+import { NONE, agentLabel, clipText, codedTitle, formatCount, formatEddies, groupByChoice, noneShown, personOptions, plural, recordCode, textMatcher, toOptions } from "../rules/format.js";
+import { CASE_STATUS, EVIDENCE, SITREP, TIP, caseCode, caseSearchFields, entryCode, memoCode, prepareCases } from "../rules/cases.js";
+import { createCodeBook, entryField, noteField, provenanceFields, readProvenance, revisionOf } from "../rules/watchtower.js";
+import { documentBlock, documentSheet, prose } from "./markdown.js";
+import { documentField, excerpt } from "../rules/markdown.js";
 
 const LOADING = "Loading cases…";
 const SUBJECT_KINDS = [{ value: "target", label: "Target file" }, { value: "group", label: "Organization" }, { value: "name", label: "Name not on file" }];
@@ -369,19 +368,20 @@ export function createCases({ paperwork, rootEl, dialog, images, can, clearance,
       sheetHead(item.code, item.title, compose("div", "tag-list", tag({ label: item.statusOf.label, tone: item.statusOf.tone }), marking(getAccess().classification(item.classification) ?? clearance(item.joint ? "callbox.view" : "watchtower.note")))),
       ...actionBar([...caseActions(item), ...(item.can_classify ? [["Reclassify", () => openForm(item.code, "Classification", reclassifyForm(getAccess(), "cases", item, (args) => write("reclassify", args)))]] : [])]),
       paperwork.contextBar("case", item.id, item.code + " · " + item.title, { readOnly: !item.can_log, parentMark: item.classification }),
-      documentSheet(
-        rail("case-file", "case file", "stack case-rail",
-          heading("CASE FILE"),
-          readout([
-            { term: "Lead", description: item.lead_name ?? "Unassigned" },
-            { term: "Deadline", description: item.due_on ? compose("span", "", getWorldDateLabel(item.due_on), item.overdue && element("small", "", "Overdue")) : "None", tone: item.overdue ? "danger" : undefined },
-            { term: "Grounds", description: compose("span", "", ...item.grounds.map((ground) => element("small", "", codeOf("case_ground", ground).label))) },
-            { term: item.status === CASE_STATUS.REFERRED ? "Referred by" : "Filed by", description: compose("span", "", agentLabel(item.filer_name), element("small", "", getWorldDateLabel(item.created_at))) },
-            ...(item.closed_at ? [{ term: "Closed", description: getWorldDateLabel(item.closed_at) }] : []),
-            { term: "Team", description: memberNames(item.agents) || "—" },
-            { term: "NCPD team", description: item.ncpd.length ? compose("span", "", ...item.ncpd.map(releasedMember)) : "Not shared" },
-            { term: "Last activity", description: getWorldDateLabel(item.updated_at) }
-          ], "readout readout-stack"),
+      documentSheet({
+        key: "case-file",
+        label: "CASE FILE",
+        facts: [
+          { term: "Lead", description: item.lead_name ?? "Unassigned" },
+          { term: "Deadline", description: item.due_on ? compose("span", "", getWorldDateLabel(item.due_on), item.overdue && element("small", "", "Overdue")) : "None", tone: item.overdue ? "danger" : undefined },
+          { term: "Grounds", description: compose("span", "", ...item.grounds.map((ground) => element("small", "", codeOf("case_ground", ground).label))) },
+          { term: item.status === CASE_STATUS.REFERRED ? "Referred by" : "Filed by", description: compose("span", "", agentLabel(item.filer_name), element("small", "", getWorldDateLabel(item.created_at))) },
+          ...(item.closed_at ? [{ term: "Closed", description: getWorldDateLabel(item.closed_at) }] : []),
+          { term: "Team", description: memberNames(item.agents) || "—" },
+          { term: "NCPD team", description: item.ncpd.length ? compose("span", "", ...item.ncpd.map(releasedMember)) : "Not shared" },
+          { term: "Last activity", description: getWorldDateLabel(item.updated_at) }
+        ],
+        more: [
           heading(`SUBJECTS (${formatCount(item.subjects.length)})`, item.can_log && ["Add", () => openAddSubject(item)]),
           listOr(item.subjects, (rows) => compose("div", "card-grid", ...rows.map((subject) => subjectCard(item, subject))), "No subjects named."),
           heading(`OBJECTIVES (${item.done}/${item.objectives.length})`, item.can_manage && ["Add", () => openObjective(item)]),
@@ -390,13 +390,13 @@ export function createCases({ paperwork, rootEl, dialog, images, can, clearance,
           heading("CALLBOX", item.can_manage && ["Link", () => openMemo(item)]),
           notesList(item.memos.map(memoEntry), "No memos or tips linked."),
           ...(item.origin ? [heading("ORIGIN"), notesList([originEntry(item)], "")] : [])
-        ),
-        [
+        ],
+        main: [
           documentBlock({ label: "CASE DOCUMENT", title: `${item.code} case document`, text: item.summary, empty: "No case document recorded.", stamp: revisionOf(item.history), actions: [item.can_document && ["Edit document", () => openDocument(item)]] }),
           heading(`CASE LOG (${formatCount(item.entries.length)})`, item.can_log && ["Log entry", () => openEntry(item)]),
           caseLogTable(item)
         ],
-        [
+        side: [
           ...(item.conclusion ? [heading("CONCLUSION"), notesList([{ ...item.conclusion, tone: "case" }], "")] : []),
           heading("CURRENT SITUATION", item.can_log && ["Update", () => openEntry(item, SITREP)]),
           item.situation ? notesList([logEntry(item, item.situation)], "") : element("p", "form-note", "No situation report yet. Say where the case stands so the next agent can pick it up."),
@@ -404,7 +404,7 @@ export function createCases({ paperwork, rootEl, dialog, images, can, clearance,
           ...reviewerBlock(item),
           historyBlock("CASE HISTORY", item.history)
         ]
-      )
+      })
     );
   }
 
@@ -412,10 +412,12 @@ export function createCases({ paperwork, rootEl, dialog, images, can, clearance,
     detailEl.replaceChildren(
       sheetHead(`${memoCode(memo.id)} // ${codeOf("memo_kind", memo.kind).label}`, memo.subject, compose("div", "tag-list", tag(codeOf("memo_status", memo.status)), marking(getAccess().classification(memo.classification)))),
       ...actionBar([...(can("watchtower.investigate") ? [["Open case", () => openCaseForm(null, memo)]] : []), ...(linkable().length ? [["Link to case", () => openLinkTip(memo)]] : [])]),
-      documentSheet(
-        rail("case-file", "tip details", "stack case-rail", heading("TIP"), readout([{ term: "From", description: agentLabel(memo.filer_name) }, { term: "Filed", description: getWorldDateLabel(memo.created_at) }], "readout readout-stack")),
-        [documentBlock({ label: "REPORT", title: memo.subject, text: memo.body })]
-      )
+      documentSheet({
+        key: "case-file",
+        label: "TIP",
+        facts: [{ term: "From", description: agentLabel(memo.filer_name) }, { term: "Filed", description: getWorldDateLabel(memo.created_at) }],
+        main: [documentBlock({ label: "REPORT", title: memo.subject, text: memo.body })]
+      })
     );
   }
 

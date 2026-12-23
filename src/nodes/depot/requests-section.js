@@ -4,7 +4,7 @@ import { REQUEST_VIEWS, describeRequest, mayHold, modelUnits, requesterName, vie
 import { openIssueForm } from "./issue-form.js";
 import { itemLink, ledgerItem, orderLink } from "./item-fields.js";
 import { openOrderForm } from "./order-form.js";
-import { createStockSection } from "./stock-section.js";
+import { createStockSection } from "../../ui/stock-section.js";
 
 export function createRequestsSection(context) {
   const { rootEl, data, rpc, canManage, getAccess, openItem, openOrder } = context;

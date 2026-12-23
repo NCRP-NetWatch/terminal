@@ -103,7 +103,7 @@
         </div>
         <div class="journal">
           <div class="rail" data-rail="case-list" data-label="case list"><div class="journal-list" data-part="list"></div></div>
-          <div class="panel stack" data-part="detail" hidden></div>
+          <article class="panel stack record" data-part="detail" hidden></article>
         </div>
       </section>
       <section data-section="groups" hidden aria-labelledby="gangIntelTitle">
@@ -350,7 +350,7 @@
         </div>
         <div class="journal">
           <div class="rail" data-rail="evidence-list" data-label="evidence list"><div class="journal-list" data-part="list"></div></div>
-          <div class="dock"><article class="panel stack" data-part="detail"></article></div>
+          <article class="panel stack record" data-part="detail" hidden></article>
         </div>
       </section>
       <section data-section="workshop" hidden aria-labelledby="workshopTitle">
@@ -371,7 +371,7 @@
         </div>
         <div class="journal">
           <div class="rail" data-rail="order-list" data-label="order list"><div class="journal-list" data-part="list"></div></div>
-          <div class="dock"><article class="panel stack" data-part="detail"></article></div>
+          <article class="panel stack record" data-part="detail" hidden></article>
         </div>
       </section>
     </section>
@@ -455,7 +455,7 @@
         </div>
         <div class="journal">
           <div class="rail" data-rail="mission-list" data-label="mission list"><div class="journal-list" data-part="list"></div></div>
-          <div class="panel stack" data-part="detail" hidden></div>
+          <article class="panel stack record" data-part="detail" hidden></article>
         </div>
       </section>
       <section data-section="charges" hidden aria-labelledby="chargesTitle">
@@ -483,6 +483,7 @@
         </div>
         <div class="filter-bar">
           <input class="field-search" data-part="search" name="oversight_search" type="search" aria-label="Search reviews" placeholder="Search by agent, case, filer or reference…" />
+          <label>Show <select class="field-compact" data-part="view" name="oversight_view" autocomplete="off"></select></label>
           <div data-part="actions"></div>
         </div>
         <div class="journal">
@@ -545,7 +546,6 @@
                 <option value="available-desc">Available Funds (highest first)</option>
               </select></label>
             </div>
-            <p class="status-line" data-part="budget-status" role="status"></p>
             <div class="table-wrap">
               <table aria-label="Funds">
                 <thead><tr><th scope="col">Fund</th><th scope="col">NODE</th><th scope="col">Cash Balance</th><th scope="col">Held Funds</th><th scope="col">Available Funds</th><th scope="col">Status</th></tr></thead>
@@ -606,13 +606,16 @@
           <p class="intro" data-text="command.classifications"></p>
           <dl class="stat-strip" data-part="stats" aria-live="polite"></dl>
         </div>
+        <div class="stat-row">
+          <h3 class="block-heading">MARKINGS</h3>
+          <button class="button-primary" data-part="add" type="button">Add classification</button>
+        </div>
         <div class="table-wrap">
           <table aria-label="Classifications">
             <thead><tr><th scope="col">Marking</th><th scope="col">Who may read it</th><th scope="col">Offered for</th><th scope="col">In use</th></tr></thead>
             <tbody data-part="catalog"></tbody>
           </table>
         </div>
-        <div class="form-actions"><button class="button-primary" data-part="add" type="button">Add classification</button></div>
         <section class="log-block" aria-labelledby="classifiedTitle">
           <h3 id="classifiedTitle" class="block-heading">RECORD TYPES</h3>
           <div class="table-wrap">
@@ -678,6 +681,7 @@
           </div>
           <div class="filter-bar">
             <input class="field-search" data-part="search" name="agreement_search" type="search" autocomplete="off" aria-label="Search agreements" placeholder="Search agreement, party, contact, or terms…" />
+            <label>Show <select class="field-compact" data-part="view" name="agreement_view" autocomplete="off"></select></label>
             <button class="button-primary" type="button" data-part="add" hidden>File agreement</button>
           </div>
           <div class="stat-row">
@@ -708,7 +712,7 @@
             <div class="stat-row"><p class="status-line" data-part="status" role="status"></p></div>
             <div class="journal">
               <div class="rail" data-rail="memo-list" data-label="memo list"><div class="journal-list" data-part="list"></div></div>
-              <div class="dock" data-part="detail" hidden></div>
+              <article class="panel stack record" data-part="detail" hidden></article>
             </div>
           </section>
           <section data-section="cases" hidden aria-labelledby="jointCasesTitle">
@@ -728,7 +732,7 @@
             </div>
             <div class="journal">
               <div class="rail" data-rail="case-list" data-label="case list"><div class="journal-list" data-part="list"></div></div>
-              <div class="panel stack" data-part="detail" hidden></div>
+              <article class="panel stack record" data-part="detail" hidden></article>
             </div>
           </section>
           <section data-section="training" hidden aria-labelledby="trainingScheduleTitle">
@@ -769,10 +773,11 @@
               </div>
               <p class="intro" data-text="callbox.badge"></p>
             </div>
-            <div class="filter-bar">
-              <p class="status-line" data-part="status" role="status"></p>
+            <div class="stat-row">
+              <h3 class="block-heading">YOUR BADGE</h3>
               <button class="button-primary" type="button" data-part="download" data-icon="download" hidden>Download badge</button>
             </div>
+            <p class="status-line" data-part="status" role="status"></p>
             <div class="panel preview" data-part="preview"></div>
           </section>
         </section>

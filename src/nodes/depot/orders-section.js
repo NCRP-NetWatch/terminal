@@ -1,12 +1,12 @@
-import { actionBar, blockHeading, codedPick, compose, element, listOr, part, readout, sheetHead, stage, tagList } from "../../ui/dom.js";
+import { actionBar, blockHeading, codedPick, compose, element, listOr, part, sheetHead, stage, tagList } from "../../ui/dom.js";
 import { createPicker } from "../../ui/navigation.js";
-import { rail } from "../../ui/rails.js";
+import { documentSheet, passage } from "../../ui/markdown.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
 import { agentLabel, formatCount } from "../../rules/format.js";
 import { ORDER_KINDS, ORDER_VIEWS, holderLabel, isBuild, isOpen, modelKey, modelUnits, orderCode, orderTitle, serialLabel, viewCounts, withCount, withSerial } from "../../rules/armory.js";
 import { itemArgs, itemFields, itemLink, pip, placeOf, thumbnail } from "./item-fields.js";
 import { openOrderForm, orderArgs, orderFields } from "./order-form.js";
-import { createStockSection, wholeNumber } from "./stock-section.js";
+import { createStockSection, wholeNumber } from "../../ui/stock-section.js";
 
 const STATUS = {
   OPEN: { label: "Open", tone: "warning" },
@@ -52,32 +52,32 @@ export function createOrdersSection(context) {
     if (!order) return;
     const open = isOpen(order);
     const { label, tone, outcome } = STATUS[order.status];
-    const block = (heading, ...content) => [blockHeading(heading), ...content];
     const several = order.units.length > 1;
     const item = data.items.find((entry) => entry.id === order.item_id);
     const reopens = isBuild(order) ? order.status === "CANCELLED" : item;
     const choices = !canManage() ? [] : open ? [["Parts", openParts], ["Complete", openComplete], ["Edit", openEdit], ["Cancel", openCancel]] : reopens ? [["Reopen", openReopen]] : [];
     detailEl.replaceChildren(
       sheetHead([orderCode(order), order.kind, several ? `${order.units.length} UNITS` : order.item_serial && `SN ${order.item_serial}`].filter(Boolean).join(" // "), several ? orderTitle(order) : itemLink(item, order.item_name, openItem), tagList([{ label, tone }])),
-      compose("div", "sheet-columns",
-        rail("order-facts", "order details", "stack",
-          stage({ code: orderCode(order), visual: thumbnail(order.item_name, order.item_category), variant: isBuild(order) && order.status !== "COMPLETED" ? "planned" : "plan" }),
-          readout([
-            { term: "Assigned to", description: order.assignee_name ?? "Unassigned" },
-            ...section.purchaseRows(order.purchase_id),
-            { term: "Opened", description: getWorldDateLabel(order.opened_at) },
-            { term: "Opened by", description: agentLabel(order.opened_name) },
-            ...(open ? [] : [{ term: "Closed", description: getWorldDateLabel(order.closed_at) }, { term: "Closed by", description: agentLabel(order.closed_name) }])
-          ])
-        ),
-        compose("div", "",
-          ...block("WORK", element("p", "note-text", order.details)),
-          ...(several && item ? block("UNITS", compose("ul", "component-list", ...order.units.map(unit))) : []),
-          ...block("PARTS ON THIS ORDER", listOr(order.parts, (parts) => compose("ul", "component-list", ...parts.map(component)), "No parts added.")),
-          ...(open ? [] : block(outcome.toUpperCase(), element("p", "note-text", order.outcome)))
-        )
-      ),
-      ...actionBar(choices.map(([text, act]) => [text, () => act(order)]))
+      ...actionBar(choices.map(([text, act]) => [text, () => act(order)])),
+      documentSheet({
+        key: "order-facts",
+        label: "ORDER",
+        facts: [
+          { term: "Assigned to", description: order.assignee_name ?? "Unassigned" },
+          ...section.purchaseRows(order.purchase_id),
+          { term: "Opened", description: getWorldDateLabel(order.opened_at) },
+          { term: "Opened by", description: agentLabel(order.opened_name) },
+          ...(open ? [] : [{ term: "Closed", description: getWorldDateLabel(order.closed_at) }, { term: "Closed by", description: agentLabel(order.closed_name) }])
+        ],
+        more: [stage({ visual: thumbnail(order.item_name, order.item_category), variant: isBuild(order) && order.status !== "COMPLETED" ? "planned" : "plan" })],
+        main: [
+          ...passage("WORK", order.details),
+          ...(several && item ? [blockHeading("UNITS"), compose("ul", "component-list", ...order.units.map(unit))] : []),
+          blockHeading("PARTS ON THIS ORDER"),
+          listOr(order.parts, (parts) => compose("ul", "component-list", ...parts.map(component)), "No parts added."),
+          ...(open ? [] : passage(outcome.toUpperCase(), order.outcome))
+        ]
+      })
     );
   }
 

@@ -1,4 +1,5 @@
-import { button, blockHeading, cell, compose, element, tableWrap } from "./dom.js";
+import { button, blockHeading, cell, compose, element, readout, tableWrap } from "./dom.js";
+import { rail } from "./rails.js";
 import { parseMarkdown, safeHref } from "../rules/markdown.js";
 
 const WRAPS = [["code", "code"], ["italic", "em"], ["bold", "strong"], ["strike", "s"], ["underline", "u"]];
@@ -93,4 +94,8 @@ export function markdownDownload(read, name) {
 }
 
 export const documentBlock = ({ label, title = label, text, empty, stamp, actions = [], framed }) => compose("section", "document-block", blockHeading(label, ...actions), documentPage(text, title, empty, framed), stamp && element("p", "data-label document-stamp", stamp));
-export const documentSheet = (railEl, main, side = []) => compose("div", "case-sheet document-sheet", railEl, compose("div", "stack document-main", ...main), side.some(Boolean) && compose("div", "stack document-side", ...side));
+export const documentSheet = ({ key, label, facts, more = [], main, side = [] }) => compose("div", "document-sheet",
+  compose("div", "stack document-main", ...main),
+  rail({ key, label: label.toLowerCase(), side: "right" }, "stack document-facts", blockHeading(label), readout(facts, "readout readout-stack"), ...more),
+  side.some(Boolean) && compose("div", "stack document-side", ...side)
+);

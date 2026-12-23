@@ -56,11 +56,11 @@ export function createTraceRecorder({ rootEl, intro, submitLabel, initialRows = 
   const searchEl = Object.assign(element("input", "field-search"), { type: "search", autocomplete: "off", placeholder: "Search target, route, or notes…" });
   searchEl.setAttribute("aria-label", "Search recent traces");
   const recentEl = element("div", "trace-recent");
-  const recentPanel = rail("recent-traces", "recent traces", "panel", element("h3", "block-heading", "RECENT TRACES"), searchEl, recentEl);
+  const recentPanel = rail({ key: "recent-traces", label: "recent traces" }, "panel", element("h3", "block-heading", "RECENT TRACES"), searchEl, recentEl);
   const formEl = compose("form", "trace-recorder", deckEl, compose("div", "form-actions trace-recorder-bar", countEl, compose("div", "button-row", button("Clear", () => { table.reset(); say(""); }), addButton, submitBatchBtn)), messageEl);
   const say = writeTo(messageEl);
   countEl.setAttribute("aria-live", "polite");
-  rootEl.append(compose("div", "split-layout trace-layout", rail("status-key", "status key", "panel", element("h3", "block-heading", "STATUS KEY"), keyEl), recentPanel, formEl));
+  rootEl.append(compose("div", "split-layout trace-layout", rail({ key: "status-key", label: "status key" }, "panel", element("h3", "block-heading", "STATUS KEY"), keyEl), recentPanel, formEl));
 
   function describeTarget(name, chosenStatus) {
     if (!name || !canLookup()) return { text: "" };

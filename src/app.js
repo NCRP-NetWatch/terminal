@@ -12,10 +12,12 @@ import { createHistory } from "./ui/history.js";
 import { linkButton, part, writeTo } from "./ui/dom.js";
 import { installPlacement, renderNavButtons } from "./ui/navigation.js";
 import { createDocumentFeed, createPlacedDocuments } from "./nodes/collator/documents.js";
+import { editTemplate } from "./nodes/collator/form-editor.js";
 import { installIntros, installTips } from "./ui/tips.js";
 import { installSopRefs } from "./ui/refs.js";
 import { installRails } from "./ui/rails.js";
 import { createLists } from "./ui/lists.js";
+import { affects } from "./rules/changes.js";
 import { getWorldDateTimeLabel } from "./rules/dates.js";
 import { createAcademyNode } from "./nodes/academy/index.js";
 import { createBridewellNode } from "./nodes/bridewell/index.js";
@@ -56,22 +58,35 @@ let access = NO_ACCESS;
 let supabaseClient;
 
 const reads = new Map();
-const summaries = new Map();
+const loadedAt = new Map();
+const loading = new Map();
+const pageReads = new Map();
+const tracing = new Set();
+const track = (...names) => { for (const trace of tracing) for (const name of names) trace.add(name); };
+const table = (name) => {
+  track(name);
+  return supabaseClient.from(name);
+};
 const parameterizedReads = new Set(["my_access", "roster", "access_history", "armory_log", "config_rows", "datafort_log", "paper_read", "personnel_file", "record_history"]);
-const rpc = (name, args) => {
-  if (args && !parameterizedReads.has(name)) {
-    reads.clear();
-    return unwrap(supabaseClient.rpc(name, args)).finally(() => reads.clear());
-  }
-  const key = args ? JSON.stringify([name, args]) : name;
+const shared = (name, key, run) => {
+  track(name);
   const hit = reads.get(key);
   if (hit && !(hit.at < Date.now() - SHARED_FOR)) return hit.request;
-  const entry = { request: unwrap(supabaseClient.rpc(name, args)) };
+  const entry = { name, request: unwrap(run()) };
   reads.set(key, entry);
   entry.request.then(() => { if (reads.get(key) === entry) entry.at = name === "my_access" ? 0 : Date.now(); }, () => { if (reads.get(key) === entry) reads.delete(key); });
   return entry.request;
 };
-rpc.forget = () => reads.clear();
+const readRows = (name, columns) => shared(name, `${name}(${columns})`, () => supabaseClient.from(name).select(columns));
+const rpc = (name, args) => {
+  if (!args || parameterizedReads.has(name)) return shared(name, args ? JSON.stringify([name, args]) : name, () => supabaseClient.rpc(name, args));
+  rpc.changed(name);
+  return unwrap(supabaseClient.rpc(name, args)).finally(() => rpc.changed(name));
+};
+rpc.changed = (write) => {
+  for (const [key, { name }] of reads) if (affects(write, name)) reads.delete(key);
+  for (const [page, names] of pageReads) if (loadedAt.has(page) && [...names].some((name) => affects(write, name))) loadedAt.set(page, 0);
+};
 const dialog = createDialog($("dialog"));
 function secondaryDialog(id) {
   const el = $("dialog").cloneNode(true);
@@ -84,7 +99,7 @@ function secondaryDialog(id) {
 const sopPopup = secondaryDialog("sopPopup");
 const paperDialog = secondaryDialog("paperDialog");
 const files = createFileViewer(secondaryDialog("fileDialog"));
-const paperwork = createPaperwork({ dialog: paperDialog, rpc, getAccess: () => access });
+const paperwork = createPaperwork({ dialog: paperDialog, rpc, getAccess: () => access, editTemplate });
 const lists = createLists({ dialog, rpc, getAccess: () => access, reload: (list) => reloaded(() => reloadAfterChange(list)) });
 const documents = createDocumentFeed(() => supabaseClient);
 const images = createImages({ getSupabaseClient: () => supabaseClient, rpc });
@@ -100,7 +115,8 @@ const nodeContext = {
   dialog,
   files,
   activeNodeNames: HOSTS.map((node) => node.label),
-  getSupabaseClient: () => supabaseClient,
+  table,
+  readRows,
   rpc,
   getAccess: () => access,
   refreshAccess: () => activateSession({ user: { id: activeUserId } }),
@@ -108,10 +124,15 @@ const nodeContext = {
   clearance: (capability) => access.clearance(capability),
   text: (key, values) => access.text(key, values),
   peer: (id) => nodes[id]?.controller,
-  ensure: (id) => isFresh(id) && !loading.has(id) ? Promise.resolve() : loadData(id),
+  pendingIn: (nodeId) => pendingCounts[nodeId],
+  async ensure(id, section) {
+    const page = pageKey(id, section);
+    if (!isFresh(page)) await loadPage(id, section);
+    track(...pageReads.get(page) ?? []);
+  },
   open: (nodeId, sectionId) => void renderNode(nodeId, sectionId)
 };
-nodeContext.personnel = createPersonnel({ ...nodeContext, prepare: () => Promise.all([!isFresh("paperwork") && loadData("paperwork", paperwork), images.load()].filter(Boolean)) });
+nodeContext.personnel = createPersonnel({ ...nodeContext, prepare: () => Promise.all([loadShared("paperwork", paperwork), images.load()]) });
 function applyAccess() {
   document.querySelectorAll("[data-text]").forEach((el) => { el.textContent = access.text(el.dataset.text); });
   lists.sync();
@@ -129,12 +150,11 @@ for (const node of HOSTS) {
 }
 for (const { controller } of Object.values(nodes)) controller.connect?.();
 const controllerOf = (nodeId) => nodeId === hostOf(nodeId) ? nodes[nodeId].controller : nodes[hostOf(nodeId)].controller.subnodes[nodeId];
-const home = createHome({ viewEl: homeViewEl, getAccess: nodeContext.getAccess, getController: controllerOf, openNode: (...target) => void renderNode(...target), loadNode: (nodeId) => void loadHomeNode(nodeId), openProfile: () => void nodeContext.personnel.open() });
+const home = createHome({ viewEl: homeViewEl, getAccess: nodeContext.getAccess, getController: controllerOf, openNode: (...target) => void renderNode(...target), reload: () => void loadHome(), openProfile: () => void nodeContext.personnel.open() });
 const announcements = createAnnouncements({ ...nodeContext, rootEl: part(homeViewEl, "announcements") });
 const roster = createRoster(nodeContext);
 const rosterButton = part(homeViewEl, "roster");
-const loadedAt = new Map();
-const loading = new Map();
+let pendingCounts = {};
 let activeUserId;
 let activeNodeId = "home";
 let sessionRequestId = 0;
@@ -169,10 +189,11 @@ function clearTerminalData() {
   nodeRenderRequestId += 1;
   access = NO_ACCESS;
   applyAccess();
+  pendingCounts = {};
   reads.clear();
-  summaries.clear();
   loadedAt.clear();
   loading.clear();
+  pageReads.clear();
   documents.reset();
   images.reset();
   paperwork.reset();
@@ -203,60 +224,63 @@ function showHome() {
 }
 
 function refreshHome() {
-  for (const node of access.nodes) if (!node.parent) void loadHomeNode(node.id);
-  if (access.can("announcements.view") && !isFresh("announcements")) loadData("announcements", announcements).catch(console.error);
+  void loadHome();
+  if (access.can("announcements.view")) loadShared("announcements", announcements).catch(console.error);
 }
 
 const isFresh = (id) => Date.now() - loadedAt.get(id) <= STALE_AFTER;
 
-async function loadHomeNode(nodeId) {
+async function loadHome() {
   const generation = sessionGeneration;
-  const hostId = hostOf(nodeId);
-  const countId = `${hostId}:count`;
-  const { count } = nodes[hostId].controller;
-  if (!count) return home.update(nodeId);
-  const update = () => home.update(nodeId, isFresh(hostId) ? undefined : summaries.get(hostId));
-  if (loadedAt.has(hostId) || loadedAt.has(countId)) update();
-  const busy = loading.get(hostId) ?? loading.get(countId);
-  if (!busy && (isFresh(hostId) || isFresh(countId))) return;
-  home.load(nodeId);
+  const hosts = access.nodes.filter((node) => !node.parent);
+  if (!isFresh("home")) for (const { id } of hosts) home.load(id);
   try {
-    await (busy ?? loadData(countId, { load: async () => {
-      const counts = await count();
-      if (generation === sessionGeneration) summaries.set(hostId, counts);
-    } }));
-    if (generation === sessionGeneration) update();
+    const counts = await rpc("home_pending");
+    if (generation !== sessionGeneration) return;
+    pendingCounts = counts;
+    loadedAt.set("home", Date.now());
+    for (const { id } of hosts) home.update(id, counts);
   } catch (error) {
+    if (generation !== sessionGeneration) return;
     console.error(error);
-    if (generation === sessionGeneration) home.fail(nodeId);
+    for (const { id } of hosts) home.fail(id);
   }
 }
 
-function loadData(id, controller = nodes[id].controller) {
-  if (loading.has(id)) return loading.get(id);
-  const needsDocuments = nodes[id] && access.can("documents.view") && !isFresh("documents");
-  const needsForms = nodes[id] && access.can("forms.use") && !isFresh("paperwork");
-  const request = Promise.all([controller.load(), needsDocuments && loadData("documents", documents), needsForms && loadData("paperwork", paperwork).catch(console.error)]).then(() => {
-    if (loading.get(id) === request) loadedAt.set(id, Date.now());
+function loadOnce(key, run) {
+  if (loading.has(key)) return loading.get(key);
+  const request = run().then(() => {
+    if (loading.get(key) === request) loadedAt.set(key, Date.now());
   }).finally(() => {
-    if (loading.get(id) === request) loading.delete(id);
+    if (loading.get(key) === request) loading.delete(key);
   });
-  loading.set(id, request);
+  loading.set(key, request);
   return request;
 }
 
+const loadShared = (key, source) => isFresh(key) ? Promise.resolve() : loadOnce(key, () => source.load());
+const pageKey = (nodeId, section = nodes[nodeId].controller.section) => `${nodeId}/${section ?? ""}`;
+const loadPage = (nodeId, section = nodes[nodeId].controller.section) => loadOnce(pageKey(nodeId, section), () => {
+  const trace = new Set();
+  tracing.add(trace);
+  pageReads.set(pageKey(nodeId, section), trace);
+  return Promise.all([
+    nodes[nodeId].controller.load(section),
+    access.can("documents.view") && loadShared("documents", documents),
+    access.can("forms.use") && loadShared("paperwork", paperwork).catch(console.error)
+  ]).finally(() => tracing.delete(trace));
+});
+
 async function reloadAfterChange(list) {
   reads.clear();
-  summaries.clear();
   loadedAt.clear();
   if (["post", "classification", "classified", "text"].includes(list.kind)) return activateSession({ user: { id: activeUserId } });
   if (activeNodeId === "home") return refreshHome();
   const requestId = nodeRenderRequestId;
   const nodeId = activeNodeId;
-  const previous = loading.get(nodeId);
-  if (previous) await previous.catch(console.error);
+  await loading.get(pageKey(nodeId))?.catch(console.error);
   if (requestId !== nodeRenderRequestId) return;
-  await loadData(nodeId);
+  await loadPage(nodeId);
   if (requestId === nodeRenderRequestId) nodes[nodeId].controller.show();
 }
 
@@ -264,14 +288,34 @@ function refreshIfStale() {
   const editing = document.activeElement?.matches("input:not([type=search]), select, textarea, [contenteditable=true]");
   if (editing || document.hidden || terminalAppEl.hidden) return;
   if (activeNodeId === "home") return refreshHome();
-  if (!loadedAt.has(activeNodeId) || isFresh(activeNodeId)) return;
-  loadData(activeNodeId).catch(console.error);
+  const key = pageKey(activeNodeId);
+  if (loadedAt.has(key) && !isFresh(key)) loadPage(activeNodeId).catch(console.error);
 }
 
-async function renderNode(nodeId, sectionId) {
+async function openPage() {
+  const nodeId = activeNodeId;
+  const key = pageKey(nodeId);
+  const { viewEl, controller } = nodes[nodeId];
+  viewEl.removeAttribute("data-failed");
+  if (loadedAt.has(key)) return refreshIfStale();
+
+  const requestId = nodeRenderRequestId;
+  const left = () => requestId !== nodeRenderRequestId || key !== pageKey(nodeId);
+  try {
+    await loadPage(nodeId);
+    if (!left()) controller.show();
+  } catch (error) {
+    if (left()) return;
+    console.error(error);
+    viewEl.setAttribute("data-failed", "");
+    subNavEl.replaceChildren(`Could not load ${nodeId.toUpperCase()}. ${error.message ?? error}`, " ", linkButton("Retry", `Retry loading ${nodeId}`, () => { controller.show(); void openPage(); }));
+  }
+}
+
+function renderNode(nodeId, sectionId) {
   if (!access.nodes.some((node) => node.id === nodeId)) return;
 
-  const requestId = ++nodeRenderRequestId;
+  nodeRenderRequestId += 1;
   const hostId = hostOf(nodeId);
   const { viewEl, controller } = nodes[hostId];
   activeNodeId = hostId;
@@ -281,19 +325,7 @@ async function renderNode(nodeId, sectionId) {
 
   viewEl.hidden = false;
   controller.show(...(hostId === nodeId ? [sectionId] : [nodeId, sectionId]));
-  if (loadedAt.has(hostId)) return refreshIfStale();
-
-  try {
-    await loadData(hostId);
-    if (requestId !== nodeRenderRequestId) return;
-    controller.show();
-  } catch (error) {
-    if (requestId !== nodeRenderRequestId) return;
-    console.error(error);
-    const message = `Could not load ${hostId.toUpperCase()}. ${error.message ?? error}`;
-    subNavEl.replaceChildren(message, " ", linkButton("Retry", `Retry loading ${hostId}`, () => void renderNode(nodeId, sectionId)));
-    controller.showError?.(message);
-  }
+  return openPage();
 }
 
 async function activateSession(session) {
@@ -424,7 +456,7 @@ async function openSop(code) {
   const current = access;
   const show = (blocks, clearance) => sopPopup.open({ kicker: "STANDARD OPERATING PROCEDURES", title: `SOP ${code}`, blocks, clearance });
   try {
-    if (!isFresh("documents")) await loadData("documents", documents);
+    await loadShared("documents", documents);
     if (access !== current || !canReadSop()) return;
     const section = nodes.academy.controller.popup(code);
     if (section) show([{ type: "content", content: section.content }], section.clearance);
@@ -450,7 +482,7 @@ async function init() {
   rosterButton.addEventListener("click", () => void roster.open(rosterButton));
   document.addEventListener("fullscreenchange", syncFullscreen);
   syncFullscreen();
-  for (const nav of [subNavEl, subnodeNavEl]) nav.addEventListener("click", refreshIfStale);
+  for (const nav of [subNavEl, subnodeNavEl]) nav.addEventListener("click", () => void openPage());
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden && activeUserId) void nodeContext.refreshAccess();
     refreshIfStale();

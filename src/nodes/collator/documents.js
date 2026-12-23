@@ -1,10 +1,10 @@
-import { button, classify, compose, element, groupHead, kickerOf, marking, part } from "../../ui/dom.js";
+import { blockHeading, button, classify, compose, element, kickerOf, marking, part } from "../../ui/dom.js";
 import { removalForm, renderForm } from "../../ui/forms.js";
 import { unwrap, writer } from "../../db.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
-import { NONE, asOptions, plural, recordCode, slugOf } from "../../rules/format.js";
+import { NONE, asOptions, formatCount, recordCode, slugOf } from "../../rules/format.js";
 import { agreementCode } from "../../rules/agreements.js";
-import { SOP_ID } from "../academy/sop.js";
+import { SOP_ID } from "../../config.js";
 import { documentPage, markdownDownload, verifiedDownload } from "../../ui/markdown.js";
 import { documentField } from "../../rules/markdown.js";
 import { LETTER_TEXT, letterFonts, renderLetter } from "./letterhead.js";
@@ -112,19 +112,15 @@ export function createDocumentsSection({ afterSave, back, backLabel, rootEl, dia
         element("span", "pick-code", "Resume"));
       entries.push(pick);
     }
-    if (entries.length) return compose("div", "pick-list", groupHead({ label: "SESSION DRAFTS", count: plural(entries.length, "draft") }, "h3"), ...entries);
+    if (entries.length) return compose("section", "stack", blockHeading(`SESSION DRAFTS (${formatCount(entries.length)})`), compose("div", "pick-list", ...entries));
   }
 
   function showCatalog() {
     closeDocument();
-    const actions = [letters ? canWrite() && button("Write a new letter", () => openComposer(null, {}, Symbol()), "button-primary") : canManage() && button("Add document", () => openEditor(), "button-primary")].filter(Boolean);
-    const tools = actions.length ? [compose("div", "document-toolbar", ...actions)] : [];
-    const pending = draftList();
-    if (pending) tools.push(pending);
-    if (!documents.length) return contentEl.replaceChildren(...tools, element("p", "panel intro", notice || `No ${letters ? "letters" : "documents"} recorded.`));
-
-    const catalog = compose("div", "pick-list", groupHead({ label: letters ? "OUTBOUND TRAY" : "ARCHIVE INDEX", count: plural(documents.length, letters ? "letter" : "document") }, "h3"), ...documents.map(indexEntry));
-    contentEl.replaceChildren(...tools, catalog);
+    const action = letters ? canWrite() && ["Write a new letter", () => openComposer(null, {}, Symbol()), "button-primary"] : canManage() && ["Add document", () => openEditor(), "button-primary"];
+    const heading = blockHeading(`${letters ? "OUTBOUND TRAY" : "ARCHIVE INDEX"}${notice ? "" : ` (${formatCount(documents.length)})`}`, action);
+    const catalog = documents.length ? compose("div", "pick-list", ...documents.map(indexEntry)) : element("p", "panel intro", notice || `No ${letters ? "letters" : "documents"} recorded.`);
+    contentEl.replaceChildren(...[draftList(), heading, catalog].filter(Boolean));
   }
 
   const write = writer(rpc, feed.load);

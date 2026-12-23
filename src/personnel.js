@@ -15,10 +15,9 @@ export function createPersonnel({ dialog, files, rpc, images, paperwork, getAcce
   const read = (id) => rpc("personnel_file", { p_agent: id });
 
   function eventNote(event) {
-    const entry = event.entity === "register" && peer("command").registerEntry(event.record);
     return {
       title: event.label, text: event.from ? `${event.from} → ${event.to || "None"}` : event.to ?? "", addedAt: event.at, author: authorOf(event), meta: event.reason,
-      ...(entry && { onOpen: () => peer("command").openEntry(entry), openLabel: `Open ${event.label}` })
+      ...(event.entity === "register" && can("register.view") && { onOpen: () => void peer("command").openRegister(event.record).catch(console.error), openLabel: `Open ${event.label}` })
     };
   }
 

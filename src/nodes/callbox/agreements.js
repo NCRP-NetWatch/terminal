@@ -1,8 +1,7 @@
-import { createControl } from "../../ui/fields.js";
+import { setOptions } from "../../ui/fields.js";
 import { classificationField, reclassifyForm } from "../../ui/classification.js";
-import { actionBar, blockHeading as heading, codedPick, compose, countStrip, element, kickerOf, linkButton, marking, part, readout, recordHead, writeTo } from "../../ui/dom.js";
+import { actionBar, blockHeading as heading, codedPick, compose, countStrip, element, kickerOf, linkButton, marking, part, recordHead, writeTo } from "../../ui/dom.js";
 import { documentBlock, documentSheet, passage } from "../../ui/markdown.js";
-import { rail } from "../../ui/rails.js";
 import { documentField } from "../../rules/markdown.js";
 import { createPicker } from "../../ui/navigation.js";
 import { historyBlock, notesList, timeline } from "../../ui/dialog.js";
@@ -15,9 +14,8 @@ import { agreementActivity, CLOSED_STANDINGS, IN_FORCE, agreementCode, reviewDue
 
 export function createAgreements({ paperwork, getAccess, rootEl, dialog, can, text, write, getData, openLetter, composeLetter, openGroup, openTarget }) {
   const searchEl = part(rootEl, "search");
-  const scope = createControl({ name: "agreement_scope", type: "select", options: ["All agreements", "My agreements", "Review due", "In force", "No liaison"].map((label, i) => ({ label, value: String(i) })) }, { label: "Agreement filter" });
-  searchEl.after(scope);
-  const inScope = (row) => [true, row.lead === getAccess().userId, reviewDue(row), row.status === IN_FORCE, !row.lead][Number(scope.value)];
+  const viewEl = part(rootEl, "view");
+  const inScope = (row) => [true, row.lead === getAccess().userId, reviewDue(row), row.status === IN_FORCE, !row.lead][Number(viewEl.value)];
   const addEl = part(rootEl, "add");
   const listEl = part(rootEl, "list");
   const detailEl = part(rootEl, "detail");
@@ -82,27 +80,27 @@ export function createAgreements({ paperwork, getAccess, rootEl, dialog, can, te
       recordHead({ icon: "callbox", kicker: "NETWATCH // CALLBOX // INTERCOOPERATION AGREEMENT", title: row.title, code: agreementCode(row.id), meta: `Filed ${dateLabel(row.created_at)}`, mark: status }),
       compose("p", "record-parties", element("span", "", "NetWatch"), element("span", "data-label", "and"), element("span", "", row.party), spec && marking(spec)),
       ...actions(row, true),
-      documentSheet(
-        rail("agreement-record", "agreement record", "stack case-rail",
-          heading("AGREEMENT"),
-          readout([
-            { term: "Standing", description: status.label },
-            { term: "In force from", description: dateLabel(row.effective_on) },
-            { term: "Review by", description: row.review_on ? compose("span", "", dateLabel(row.review_on), element("small", "", due ? "Review due" : getRelativeLabel(row.review_on))) : "—", tone: due ? "warning" : undefined },
-            { term: "NetWatch lead", description: row.lead_name ?? "Unassigned" },
-            { term: "Their point of contact", description: row.contact || "—" },
-            { term: "Group on file", description: group ? linkButton(group.name, `Open intelligence file for ${group.name}`, () => void openGroup(group).catch((error) => say(error.message))) : "—" },
-            { term: "Filed by", description: agentLabel(row.filer_name) }
-          ], "readout readout-stack"),
+      documentSheet({
+        key: "agreement-record",
+        label: "AGREEMENT",
+        facts: [
+          { term: "In force from", description: dateLabel(row.effective_on) },
+          { term: "Review by", description: row.review_on ? compose("span", "", dateLabel(row.review_on), element("small", "", due ? "Review due" : getRelativeLabel(row.review_on))) : "—", tone: due ? "warning" : undefined },
+          { term: "NetWatch lead", description: row.lead_name ?? "Unassigned" },
+          { term: "Their point of contact", description: row.contact || "—" },
+          { term: "Group on file", description: group ? linkButton(group.name, `Open intelligence file for ${group.name}`, () => void openGroup(group).catch((error) => say(error.message))) : "—" },
+          { term: "Filed by", description: agentLabel(row.filer_name) }
+        ],
+        more: [
           ...passage("PURPOSE", row.purpose || "No purpose recorded.")
-        ),
-        [documentBlock({ label: "TERMS", title: `${agreementCode(row.id)} terms`, text: row.terms, empty: "No terms recorded." })],
-        [
+        ],
+        main: [documentBlock({ label: "TERMS", title: `${agreementCode(row.id)} terms`, text: row.terms, empty: "No terms recorded." })],
+        side: [
           heading(`ACTIVITY (${formatCount(events.length)})`), history(events),
           ...(row.protects ? [heading(`PROTECTS (${formatCount(row.protects.length)})`), notesList(row.protects.map((target) => ({ title: target.name, meta: target.status, onOpen: () => void openTarget(target.id).catch(console.error), openLabel: `Open target file for ${target.name}` })), "No target file names this agreement as its protection.")] : []),
           historyBlock("RECORD HISTORY", edits)
         ]
-      )
+      })
     );
   }
 
@@ -122,17 +120,18 @@ export function createAgreements({ paperwork, getAccess, rootEl, dialog, can, te
   function reveal(id) {
     const row = getData().agreements.find((a) => a.id === id);
     if (!row) return say("This agreement is no longer available.");
-    if (!inScope(row)) scope.value = "0";
+    if (!inScope(row)) viewEl.value = "0";
     searchEl.value = "";
     say("");
     select(id);
     render();
   }
 
-  scope.addEventListener("change", render);
+  setOptions(viewEl, ["All agreements", "My agreements", "Review due", "In force", "No liaison"].map((label, i) => ({ label, value: String(i) })));
+  viewEl.addEventListener("input", render);
   searchEl.addEventListener("input", render);
   addEl.addEventListener("click", () => openEdit());
 
   paperwork.listen(() => { if (!rootEl.hidden) render(); });
-  return { render, reveal, actions, history, file: (party) => openEdit(null, party), reset() { scope.value = "0"; searchEl.value = ""; say(""); render(); } };
+  return { render, reveal, actions, history, file: (party) => openEdit(null, party), reset() { viewEl.value = "0"; searchEl.value = ""; say(""); render(); } };
 }

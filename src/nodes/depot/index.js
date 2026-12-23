@@ -20,11 +20,23 @@ const SECTIONS = [
   { id: "workshop", icon: "workshop", label: "WORKSHOP", capability: "armory.view" },
   { id: "parts", icon: "parts", label: "PARTS", capability: "armory.view" }
 ];
-const EMPTY = { items: [], parts: [], orders: [], requests: [], purchases: [], ranks: [], control: false, assignees: [], daemons: [], tuning: { tunes: [], specialists: [], items: [] }, evidence: { rows: [], cases: [], agents: [], targets: [], codes: createCodeBook() }, codex: createCodex(), notice: "Loading the depot…" };
+const EMPTY = { items: [], parts: [], orders: [], requests: [], purchases: [], ranks: [], control: false, assignees: [], daemons: [], tuning: { tunes: [], specialists: [], items: [] }, evidence: { rows: [], cases: [], agents: [], targets: [], codes: createCodeBook() }, codex: createCodex() };
+const LOADING = "Loading the depot…";
+const STOCK = ["items", "orders", "requests", "purchases", "assignees"];
+const NEEDS = {
+  armory: [...STOCK, "daemons", "tuning", "codex"],
+  garage: STOCK,
+  requests: ["items", "orders", "requests", "assignees"],
+  evidence: ["evidence"],
+  workshop: [...STOCK, "parts"],
+  parts: ["parts", "purchases"]
+};
 
-export function createDepotNode({ viewEl, subNavEl, dialog, rpc, getAccess, can, clearance, text, open, ensure, peer, images }) {
+export function createDepotNode({ viewEl, subNavEl, dialog, rpc, getAccess, can, clearance, text, open, ensure, peer, images, pendingIn }) {
   const sections = sectionsOf(viewEl);
   const data = { ...EMPTY };
+  const stocked = new Set();
+  const latest = new Map();
   const suggestions = { items: part(viewEl, "item-suggestions"), parts: part(viewEl, "part-suggestions") };
   const sourcesEl = part(viewEl, "evidence-sources");
   const canManage = () => can("armory.manage");
@@ -38,37 +50,46 @@ export function createDepotNode({ viewEl, subNavEl, dialog, rpc, getAccess, can,
     for (const [key, listEl] of Object.entries(suggestions)) fillDatalist(listEl, [...new Set([...data[key], ...(key === "items" ? codexNames : [])].map((row) => row.name))]);
   }
 
-  async function load() {
+  const list = (name, allowed = true) => () => rowsIf(allowed, () => rpc(name));
+  const reads = {
+    items: list("armory_items"),
+    parts: list("armory_parts"),
+    orders: list("armory_orders"),
+    requests: () => list("armory_requests", canManage() || can("armory.request"))(),
+    purchases: () => list("armory_purchases", canManage() || can("budget.view"))(),
+    assignees: () => list("armory_assignees", canManage())(),
+    daemons: list("armory_daemons"),
+    tuning: () => rpc("armory_tuning"),
+    codex: () => loadCodex(rpc, can("codex.view")),
+    evidence: async () => {
+      const [evidence] = await Promise.all([rpc("depot_evidence_records"), images.load().catch(console.error)]);
+      return { ...evidence, codes: createCodeBook(evidence.codes) };
+    }
+  };
+
+  async function load(section) {
     const id = ++loadId;
-    const list = (name, allowed = true) => rowsIf(allowed, () => rpc(name));
-    const [items, parts, orders, requests, purchases, assignees, daemons, tuning, codex, evidence] = await Promise.all([
-      list("armory_items"),
-      list("armory_parts"),
-      list("armory_orders"),
-      list("armory_requests", canManage() || can("armory.request")),
-      list("armory_purchases", canManage() || can("budget.view")),
-      list("armory_assignees", canManage()),
-      list("armory_daemons"),
-      rpc("armory_tuning"),
-      loadCodex(rpc, can("codex.view")),
-      rpc("depot_evidence_records"),
-      images.load().catch(console.error)
-    ]);
-    if (id !== loadId) return;
-    setData({ items: prepareItems(items, orders, requests), parts, orders, requests, purchases, ranks: getAccess().ncfoRanks, control: can("armory.control"), assignees, daemons, tuning, codex, evidence: { ...evidence, codes: createCodeBook(evidence.codes) }, notice: "" });
+    const names = NEEDS[section] ?? [];
+    for (const name of names) latest.set(name, id);
+    const loaded = await Promise.all(names.map(async (name) => [name, await reads[name]()]));
+    const next = Object.fromEntries(loaded.filter(([name]) => latest.get(name) === id));
+    if (!Object.keys(next).length) return;
+    stocked.add(section);
+    if (next.items) next.items = prepareItems(next.items, next.orders, next.requests);
+    setData({ ...next, ranks: getAccess().ncfoRanks, control: can("armory.control") });
   }
 
-  async function refresh() {
-    await load();
-    if (viewEl.hidden) return;
-    const picked = [...sections[switcher.active].querySelectorAll('[aria-pressed="true"]')].indexOf(document.activeElement);
+  async function refresh(section = switcher.active) {
+    await load(section);
+    if (viewEl.hidden || section !== switcher.active) return;
+    const picked = [...sections[section].querySelectorAll('[aria-pressed="true"]')].indexOf(document.activeElement);
     switcher.show(subNavEl);
-    if (picked >= 0) controllers[switcher.active].focusSelected(picked);
+    if (picked >= 0) controllers[section].focusSelected(picked);
   }
 
   function reveal(id, record) {
     controllers[id].reveal(record);
-    switcher.show(subNavEl, id);
+    open("depot", id);
     controllers[id].focusSelected();
   }
 
@@ -85,7 +106,7 @@ export function createDepotNode({ viewEl, subNavEl, dialog, rpc, getAccess, can,
     data,
     rpc,
     text,
-    refresh,
+    refresh: () => refresh(),
     canManage,
     canRequest: () => can("armory.request") && !canManage(),
     canRig: () => can("armory.rig"),
@@ -121,31 +142,30 @@ export function createDepotNode({ viewEl, subNavEl, dialog, rpc, getAccess, can,
     sections,
     items: SECTIONS,
     can, clearance,
-    getCount: (id) => !canManage() ? 0 : id === "requests" ? data.requests.filter(isPending).length : id === "evidence" ? data.evidence.rows.filter(({ status }) => status === CUSTODY.SUBMITTED).length : 0,
-    onShow: (id) => controllers[id]?.render()
+    pendingIn: () => pendingIn("depot"),
+    getCount: (id) => !canManage() || data[id] === EMPTY[id] ? undefined : id === "requests" ? data.requests.filter(isPending).length : id === "evidence" ? data.evidence.rows.filter(({ status }) => status === CUSTODY.SUBMITTED).length : undefined,
+    onShow(id) {
+      data.notice = stocked.has(id) ? "" : LOADING;
+      controllers[id]?.render();
+    }
   });
 
   return {
+    get section() { return switcher.active; },
     load: refresh,
-    count: () => rpc("home_pending"),
     reset() {
-      loadId += 1;
+      stocked.clear();
+      latest.clear();
       setData(EMPTY);
       for (const controller of Object.values(controllers)) controller.reset();
       switcher.reset();
-    },
-    showError(message) {
-      data.notice = message;
-      controllers[switcher.active]?.render();
     },
     openEntry(id) {
       const order = data.orders.find((entry) => entry.id === id);
       const item = data.items.find((entry) => entry.id === id);
       const target = order ? ["workshop", order] : item && [sectionOf(item.category), item];
       if (!target) return false;
-      controllers[target[0]].reveal(target[1]);
-      open("depot", target[0]);
-      controllers[target[0]].focusSelected();
+      reveal(...target);
       return true;
     },
     pending: switcher.pending,

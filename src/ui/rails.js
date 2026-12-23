@@ -21,9 +21,9 @@ function setRail(railEl, collapsed) {
   toggle.dataset.hint = text;
 }
 
-export function rail(key, label, className, ...children) {
+export function rail({ key, label, side = "left" }, className, ...children) {
   const node = compose("aside", `rail ${className}`, toggleFor(), ...children);
-  Object.assign(node.dataset, { rail: key, label });
+  Object.assign(node.dataset, { rail: key, label, side });
   setRail(node, stored(key));
   return node;
 }

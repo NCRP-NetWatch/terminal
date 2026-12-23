@@ -1,7 +1,6 @@
-import { actionBar, blockHeading as heading, codedPick, compose, countStrip, element, kickerOf, listOr, part, phases, readout, sheetHead, tagList } from "../../ui/dom.js";
+import { actionBar, blockHeading as heading, codedPick, compose, countStrip, element, kickerOf, listOr, part, phases, sheetHead, tagList } from "../../ui/dom.js";
 import { documentBlock, documentSheet, passage } from "../../ui/markdown.js";
 import { documentField, excerpt } from "../../rules/markdown.js";
-import { rail } from "../../ui/rails.js";
 import { createPicker, focusPressed } from "../../ui/navigation.js";
 import { historyBlock, notesList, timeline } from "../../ui/dialog.js";
 import { NODES } from "../../access.js";
@@ -122,38 +121,39 @@ export function createMissions({ rootEl, dialog, can, text, write, wt, data, cod
         ...(mission.can_hold && mission.status !== HELD ? [["Place on hold", () => openHold(mission)]] : []),
         ...(mission.can_edit ? [["Remove", () => openRemove(mission)]] : [])
       ]),
-      documentSheet(
-        rail("mission-orders", "orders", "stack case-rail",
-          heading("ORDERS"),
-          readout([
-            { term: "Starts", description: mission.starts_at ? compose("span", "", startLabel(mission), element("small", "", getRelativeLabel(mission.starts_at))) : "Not set" },
-            { term: "Where", description: placeOf(mission) },
-            { term: "Lead", description: mission.lead_name ?? "Unassigned" },
-            { term: "Team", description: mission.team.map(({ agent_name: name }) => agentLabel(name)).join(", ") || "—" },
-            ...(item ? [{ term: "Case", description: caseLinkButton(item, openCase) }] : []),
-            { term: "Planned by", description: agentLabel(mission.filer_name) },
-            ...(notified.length ? [{ term: "Notice to", description: notified.map((node) => node.toUpperCase()).join(" · ") }] : []),
-            ...(mission.approval || notified.length ? [{ term: "Reviewed by", description: reviewers(reviewsOf(mission, REVIEWS), "Not yet reviewed") }] : []),
-            ...(mission.approval ? [{ term: "Approval", description: reviewers(reviewsOf(mission, [APPROVAL]), "Needed before deployment"), tone: mission.approved ? undefined : "warning" }] : [])
-          ], "readout readout-stack"),
+      documentSheet({
+        key: "mission-orders",
+        label: "ORDERS",
+        facts: [
+          { term: "Starts", description: mission.starts_at ? compose("span", "", startLabel(mission), element("small", "", getRelativeLabel(mission.starts_at))) : "Not set" },
+          { term: "Where", description: placeOf(mission) },
+          { term: "Lead", description: mission.lead_name ?? "Unassigned" },
+          { term: "Team", description: mission.team.map(({ agent_name: name }) => agentLabel(name)).join(", ") || "—" },
+          ...(item ? [{ term: "Case", description: caseLinkButton(item, openCase) }] : []),
+          { term: "Planned by", description: agentLabel(mission.filer_name) },
+          ...(notified.length ? [{ term: "Notice to", description: notified.map((node) => node.toUpperCase()).join(" · ") }] : []),
+          ...(mission.approval || notified.length ? [{ term: "Reviewed by", description: reviewers(reviewsOf(mission, REVIEWS), "Not yet reviewed") }] : []),
+          ...(mission.approval ? [{ term: "Approval", description: reviewers(reviewsOf(mission, [APPROVAL]), "Needed before deployment"), tone: mission.approved ? undefined : "warning" }] : [])
+        ],
+        more: [
           heading(`TARGETS (${formatCount(mission.targets.length)})`),
           listOr(mission.targets, (rows) => compose("div", "card-grid", ...rows.map((target) => targetCard(target, wt))), "No targets named."),
           heading("GROUPS"),
           listOr(mission.groups, (rows) => compose("div", "card-grid", ...rows.map(groupBlock)), "No groups named.")
-        ),
-        [
+        ],
+        main: [
           documentBlock({ label: "BRIEFING", title: `${mission.code} briefing`, text: mission.briefing, empty: "No briefing written yet." }),
           ...passage("OBJECTIVE", mission.objective),
           mission.debrief && documentBlock({ label: "DEBRIEF", title: `${mission.code} debrief`, text: mission.debrief })
         ],
-        [
+        side: [
           heading("MISSION LOG", mission.can_log && !ended && ["Log update", () => openLog(mission)]),
           timeline(log, "Nothing logged yet."),
           heading("ARRESTS"),
           notesList(mission.arrests.map((arrest) => ({ title: `${arrest.code} · ${arrest.target?.name ?? "Target"}`, text: excerpt(arrest.report?.narrative ?? "", 280), addedAt: arrest.trace_at, tone: "case", onOpen: () => goTo("arrests", arrest.key), openLabel: `Open ${arrest.code}` })), "No arrests linked. Link one from its arrest report."),
           historyBlock("MISSION HISTORY", (mission.notes ?? []).filter((note) => !LOG_KINDS.has(note.kind)))
         ]
-      )
+      })
     );
   }
 

@@ -2,7 +2,6 @@ import { writer } from "../db.js";
 import { getWorldDateTimeLabel } from "../rules/dates.js";
 import { asOptions, NONE, personOptions, toOptions } from "../rules/format.js";
 import { answersFor, choicesFor, initialAnswer, paperCode, paperDecisions, paperStanding, paperText, workflowOf } from "../rules/paperwork.js";
-import { editTemplate } from "../nodes/collator/form-editor.js";
 import { classificationField, combinedMark, reclassifyForm } from "./classification.js";
 import { actionBar, blockHeading, button, codedPick, compose, element, marking, orEmpty, part, statusLine, tag } from "./dom.js";
 import { setOptions } from "./fields.js";
@@ -23,7 +22,7 @@ const fieldOf = (field, draft) => ({
   rows: 6, rich: field.type === "narrative", options: [{ value: "", label: "Choose" }, ...asOptions(choicesFor(field))]
 });
 
-export function createPaperwork({ dialog, rpc, getAccess }) {
+export function createPaperwork({ dialog, rpc, getAccess, editTemplate }) {
   let data = EMPTY;
   let generation = 0;
   let notice = "Loading forms…";

@@ -6,7 +6,6 @@ import { getWorldDateLabel } from "../../rules/dates.js";
 import { formatCount, plural } from "../../rules/format.js";
 import { NODES } from "../../access.js";
 
-export const SOP_ID = 1;
 const PART = /^([A-Z])\.\s+(.+)$/;
 const SECTION = /^([A-Z]\.\s?\d+(?:\.\d+)*)\s*(?:[-–—:]\s*)?(.+)$/;
 const CODE = /\b([A-Z]\.\d+(?:\.\d+)*)\b/g;
@@ -219,7 +218,7 @@ export function createSop({ documents, rootEl, getAccess, canManage, onEdit, ope
     });
     const finder = compose("div", "sop-find", searchEl, compose("div", "sop-find-row", countEl, button("Previous", () => moveMatch(-1)), button("Next", () => moveMatch(1))));
     const tools = compose("div", "sop-tools", markdownDownload(() => documents.source(doc, getAccess()), "standard-operating-procedures"), canManage() && button("Edit", () => onEdit(doc)), element("span", "data-label", `Revised ${getWorldDateLabel(doc.updated_at)}`));
-    manualEl.replaceChildren(compose("div", "sop", rail("sop-contents", "contents", "sop-rail", finder, toc, tools), article));
+    manualEl.replaceChildren(compose("div", "sop", rail({ key: "sop-contents", label: "contents" }, "sop-rail", finder, toc, tools), article));
     classify(rootEl, getAccess().classification(doc.classification));
     if (!rootEl.hidden) watch();
     if (pending && !rootEl.hidden) reveal(pending);

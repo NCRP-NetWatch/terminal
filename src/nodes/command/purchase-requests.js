@@ -8,8 +8,8 @@ import { formatCents, personLabel } from "../../rules/format.js";
 const ACTION_NAMES = { ENCUMBRANCE: "Hold funds", PURCHASE: "Record paid purchase" };
 const NOTE_FIELD = { name: "review_note", maxLength: 500, placeholder: "Optional review note" };
 
-export function createPurchaseRequests({ bodyEl, messageEl, getSupabaseClient, rpc, getAgentName, getUserId, canPostBudget, reloadBudget, onLoad }) {
-  let pending = 0;
+export function createPurchaseRequests({ bodyEl, messageEl, table, rpc, getAgentName, getUserId, canPostBudget, reloadBudget, onLoad }) {
+  let pending;
   let loadId = 0;
   const say = writeTo(messageEl);
 
@@ -44,7 +44,7 @@ export function createPurchaseRequests({ bodyEl, messageEl, getSupabaseClient, r
 
   async function load() {
     const id = ++loadId;
-    const requests = await readHistory(getSupabaseClient().from("command_budget_purchase_requests"),
+    const requests = await readHistory(table("command_budget_purchase_requests"),
       "id,purchase_id,fund_code,division,object_code,entry_type,amount,memo,requested_by,status,submitted_at,review_note,reviewed_by", "submitted_at", false);
     if (id !== loadId) return;
     pending = requests.filter(isPending).length;
@@ -69,7 +69,7 @@ export function createPurchaseRequests({ bodyEl, messageEl, getSupabaseClient, r
     getPending: () => pending,
     clear() {
       loadId += 1;
-      pending = 0;
+      pending = undefined;
       say("");
       bodyEl.replaceChildren();
     }

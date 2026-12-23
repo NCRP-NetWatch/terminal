@@ -2,7 +2,8 @@ import { createSectionSwitcher } from "../../ui/navigation.js";
 import { compose, element, part, sectionsOf } from "../../ui/dom.js";
 import { prose } from "../../ui/markdown.js";
 import { linkRefs } from "../../ui/refs.js";
-import { SOP_ID, createSop } from "./sop.js";
+import { SOP_ID } from "../../config.js";
+import { createSop } from "./sop.js";
 
 const SECTIONS = [
   { id: "sop", icon: "codex", label: "STANDARD OPERATING PROCEDURES", capability: "documents.view" },

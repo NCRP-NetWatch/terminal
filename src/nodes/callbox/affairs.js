@@ -58,7 +58,7 @@ export function createAffairs({ documents, paperwork, getAccess, sections, openA
     showRelationships: relationships.render,
     reveal: agreements.reveal,
     options: () => visible(() => true).map((row) => ({ value: String(row.id), label: agreementTitle(row), classification: row.classification })),
-    pending: () => visible(reviewDue).length,
+    pending: () => data === EMPTY ? undefined : visible(reviewDue).length,
     reset() { loadId++; data = EMPTY; agreements.reset(); relationships.reset(); }
   };
 }

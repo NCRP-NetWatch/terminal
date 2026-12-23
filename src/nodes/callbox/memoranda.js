@@ -1,7 +1,6 @@
-import { actionBar, blockHeading, codedPick, compose, kickerOf, marking, part, linkButton, readout, sheetHead, tag, writeTo } from "../../ui/dom.js";
+import { actionBar, blockHeading, codedPick, compose, kickerOf, marking, part, linkButton, sheetHead, tag, writeTo } from "../../ui/dom.js";
 import { createPicker } from "../../ui/navigation.js";
 import { editTabs, timeline } from "../../ui/dialog.js";
-import { rail } from "../../ui/rails.js";
 import { removalForm } from "../../ui/forms.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
 import { agentLabel, codedTitle, formatCount, groupByChoice, noneShown, textMatcher } from "../../rules/format.js";
@@ -84,19 +83,17 @@ export function createMemoranda({ linkedCase, rootEl, dialog, can, getAccess, ge
     detailEl.replaceChildren(
       sheetHead(`${memoCode(memo)} // ${kindOf(memo.kind).label}`, memo.subject, compose("div", "tag-list", statusTag(memo.status), marking(getAccess().classification(memo.classification)))),
       ...actionBar(canEdit(memo) ? [["Edit", () => openEdit(memo)]] : []),
-      documentSheet(
-        rail("memo-record", "memo details", "stack case-rail",
-          blockHeading("MEMO"),
-          readout([
-            { term: "Type", description: tag(kindOf(memo.kind)) },
-            ...(memo.case ? [{ term: "NetWatch case", description: follow ? linkButton(label, "Open joint case " + label, follow) : label }] : []),
-            { term: "From", description: [agentLabel(memo.filer_name), memo.filer_rank].filter(Boolean).join(", ") },
-            { term: "Filed", description: getWorldDateLabel(memo.created_at) }
-          ], "readout readout-stack")
-        ),
-        [documentBlock({ label: "MEMORANDUM", title: memo.subject, text: memo.body })],
-        [blockHeading(`REPLIES (${formatCount(memo.notes.length)})`, ["Reply", () => openReply(memo)]), timeline(memo.notes.map(replyNote), "No replies recorded.")]
-      )
+      documentSheet({
+        key: "memo-record",
+        label: "MEMO",
+        facts: [
+          ...(memo.case ? [{ term: "NetWatch case", description: follow ? linkButton(label, "Open joint case " + label, follow) : label }] : []),
+          { term: "From", description: [agentLabel(memo.filer_name), memo.filer_rank].filter(Boolean).join(", ") },
+          { term: "Filed", description: getWorldDateLabel(memo.created_at) }
+        ],
+        main: [documentBlock({ label: "MEMORANDUM", title: memo.subject, text: memo.body })],
+        side: [blockHeading(`REPLIES (${formatCount(memo.notes.length)})`, ["Reply", () => openReply(memo)]), timeline(memo.notes.map(replyNote), "No replies recorded.")]
+      })
     );
   }
 

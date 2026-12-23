@@ -5,7 +5,6 @@ import { showField } from "../../ui/forms.js";
 import { historyBlock } from "../../ui/dialog.js";
 import { classificationField } from "../../ui/classification.js";
 import { documentBlock, documentSheet, markdownDownload } from "../../ui/markdown.js";
-import { rail } from "../../ui/rails.js";
 import { createPicker, focusPressed } from "../../ui/navigation.js";
 import { writer } from "../../db.js";
 import { createCodeBook, entryField } from "../../rules/watchtower.js";
@@ -190,20 +189,19 @@ export function createRegister({ rootEl, dialog, rpc, can, text, getAccess, open
       ...actionBar(entry.can_edit && can("register.write") ? [...(!data.filing_kinds.includes(entry.kind) || !entry.can_correct ? [] : [["Correct", () => openCorrect(entry)]]), ["End", () => openEnd(entry)]] : []),
       ...(entry.kind === "APPOINTMENT" ? [markdownDownload(() => appointmentNotice(entry), entryCode(entry))] : []),
       ...(entry.kind === RELEASE && entry.case_id ? [toned(compose("div", "callout", element("span", "data-label", `NCPD release · ${entry.case_code} · ${state.label}`), element("p", "", text("command.register.release"))), entry.in_effect ? "danger" : "neutral")] : []),
-      documentSheet(
-        rail("register-record", "register record", "stack case-rail",
-          heading("RECORD"),
-          readout([
-            { term: "Authority", description: entry.authority },
-            ...(entry.subject_name ? [{ term: "Agent concerned", description: agentLabel(entry.subject_name) }] : []),
-            ...(caseItem ? [{ term: "Case", description: caseItem }] : []),
-            ...(spec ? [{ term: "Classification", description: marking(spec) }] : []),
-            { term: "Filed by", description: `${agentLabel(entry.filer_name)} · ${when(entry.created_at)}` }
-          ], "readout readout-stack")
-        ),
-        [documentBlock({ label: "ENTRY", title: `${entryCode(entry)} entry`, text: entry.body })],
-        entry.notes?.length ? [...corrections.toReversed().map(superseded), historyBlock("REGISTER HISTORY", entry.notes)] : []
-      )
+      documentSheet({
+        key: "register-record",
+        label: "RECORD",
+        facts: [
+          { term: "Authority", description: entry.authority },
+          ...(entry.subject_name ? [{ term: "Agent concerned", description: agentLabel(entry.subject_name) }] : []),
+          ...(caseItem ? [{ term: "Case", description: caseItem }] : []),
+          ...(spec ? [{ term: "Classification", description: marking(spec) }] : []),
+          { term: "Filed by", description: `${agentLabel(entry.filer_name)} · ${when(entry.created_at)}` }
+        ],
+        main: [documentBlock({ label: "ENTRY", title: `${entryCode(entry)} entry`, text: entry.body })],
+        side: entry.notes?.length ? [...corrections.toReversed().map(superseded), historyBlock("REGISTER HISTORY", entry.notes)] : []
+      })
     );
   }
 
@@ -234,7 +232,7 @@ export function createRegister({ rootEl, dialog, rpc, can, text, getAccess, open
     reveal(entry) {
       viewEl.value = "all";
       searchEl.value = "";
-      picker.select(entry.id);
+      if (entry) picker.select(entry.id);
       render();
     },
     appointment: (person) => data.filing_kinds.includes("APPOINTMENT") && data.agents.some((p) => p.user_id === person.user_id && !p.ncpd && p.user_id !== getAccess().userId)

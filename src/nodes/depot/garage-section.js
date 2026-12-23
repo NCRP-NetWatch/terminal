@@ -3,7 +3,7 @@ import { createPicker } from "../../ui/navigation.js";
 import { holderLabel, rankGroups, unitTone } from "../../rules/armory.js";
 import { createItemActions } from "./item-actions.js";
 import { thumbnail } from "./item-fields.js";
-import { createStockSection } from "./stock-section.js";
+import { createStockSection } from "../../ui/stock-section.js";
 
 const CAPTION_LENGTH = 60;
 

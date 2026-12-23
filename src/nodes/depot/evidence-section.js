@@ -1,12 +1,13 @@
-import { actionBar, blockHeading, codedPick, linkButton, part, readout, sheetHead, tagList } from "../../ui/dom.js";
-import { notesList } from "../../ui/dialog.js";
+import { actionBar, blockHeading, codedPick, linkButton, part, sheetHead, tagList } from "../../ui/dom.js";
+import { timeline } from "../../ui/dialog.js";
+import { documentSheet } from "../../ui/markdown.js";
 import { removalForm } from "../../ui/forms.js";
 import { createPicker } from "../../ui/navigation.js";
 import { fromWorldInputKeeping, getWorldDateTimeLabel, toWorldInput } from "../../rules/dates.js";
 import { NONE, agentLabel, codedTitle, formatCount, groupByChoice, personOptions, toOptions } from "../../rules/format.js";
 import { entryField, noteField } from "../../rules/watchtower.js";
 import { CUSTODY, EVIDENCE_VIEWS, evidenceCode, handoverLapsed, withCount } from "../../rules/armory.js";
-import { createStockSection, wholeNumber } from "./stock-section.js";
+import { createStockSection, wholeNumber } from "../../ui/stock-section.js";
 
 const SOURCES = "depotEvidenceSources";
 
@@ -111,17 +112,23 @@ export function createEvidenceSection(context) {
     detailEl.replaceChildren(
       sheetHead(`${evidenceCode(row)} // ${codes().of("evidence_kind", row.kind).label.toUpperCase()}`, titleOf(row), tagList([status, ...(row.outcome ? [codes().of("evidence_outcome", row.outcome)] : [])].map(({ label, tone }) => ({ label, tone })))),
       ...actionBar(stepsFor(row).map(([label, act]) => [label, () => act(row)])),
-      readout([
-        { term: "Held by", description: custodian(row), tone: handoverLapsed(row) ? "danger" : undefined },
-        { term: "Quantity", description: formatCount(row.quantity) },
-        { term: "Taken from", description: row.target_id && can("watchtower.file") ? linkButton(row.source, `Open target file for ${row.source}`, () => openTarget(row.target_id).catch((error) => section.setStatus(error.message))) : row.source ?? "—" },
-        { term: "Taken at", description: getWorldDateTimeLabel(row.seized_at) },
-        { term: "Case", description: item ? linkButton(codedTitle(item), `Open ${item.code}`, () => openCase(item.id).catch((error) => section.setStatus(error.message))) : row.linked ? "On a case you cannot open" : "—" },
-        { term: "Submitted by", description: agentLabel(row.filer_name) }
-      ]),
-      ...(photos.length ? [blockHeading("PHOTOS"), images.gallery(photos, { label: row.title, onRemove: (image) => images.remove(image).then(context.refresh) })] : []),
-      blockHeading("CHAIN OF CUSTODY"),
-      notesList(row.notes.map((note) => ({ ...note, title: codes().of("evidence_log", note.kind).label, tone: codes().of("evidence_log", note.kind).tone })).reverse(), "No transfers recorded.")
+      documentSheet({
+        key: "evidence-record",
+        label: "RECORD",
+        facts: [
+          { term: "Held by", description: custodian(row), tone: handoverLapsed(row) ? "danger" : undefined },
+          { term: "Quantity", description: formatCount(row.quantity) },
+          { term: "Taken from", description: row.target_id && can("watchtower.file") ? linkButton(row.source, `Open target file for ${row.source}`, () => openTarget(row.target_id).catch((error) => section.setStatus(error.message))) : row.source ?? "—" },
+          { term: "Taken at", description: getWorldDateTimeLabel(row.seized_at) },
+          { term: "Case", description: item ? linkButton(codedTitle(item), `Open ${item.code}`, () => openCase(item.id).catch((error) => section.setStatus(error.message))) : row.linked ? "On a case you cannot open" : "—" },
+          { term: "Submitted by", description: agentLabel(row.filer_name) }
+        ],
+        main: [
+          ...(photos.length ? [blockHeading("PHOTOS"), images.gallery(photos, { label: row.title, onRemove: (image) => images.remove(image).then(context.refresh) })] : []),
+          blockHeading("CHAIN OF CUSTODY"),
+          timeline(row.notes.map((note) => ({ ...note, title: codes().of("evidence_log", note.kind).label, tone: codes().of("evidence_log", note.kind).tone })).reverse(), "No transfers recorded.")
+        ]
+      })
     );
   }
 

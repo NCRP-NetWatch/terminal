@@ -1,13 +1,13 @@
-import { button, cell, compose, element, flagSpec, gauge, keyList, part, tag, toned, writeTo } from "../../ui/dom.js";
-import { ROSTER_COLUMNS, createRosterView } from "../../ui/roster.js";
-import { createControl } from "../../ui/fields.js";
-import { attempt } from "../../ui/forms.js";
-import { RELOAD_FAILED, reloadIfRefused, reloaded } from "../../db.js";
-import { postLabel } from "../../access.js";
-import { agentLabel, asOptions, formatList, personLabel, plural, titleCase } from "../../rules/format.js";
-import { getRelativeLabel, getWorldDateTimeLabel } from "../../rules/dates.js";
-import { nodeAssignmentOptions, subnodeAssignmentOptions } from "../../rules/roster.js";
-import { AUTOMATED } from "../../ui/history.js";
+import { button, cell, compose, element, flagSpec, gauge, keyList, part, tag, toned, writeTo } from "./dom.js";
+import { ROSTER_COLUMNS, createRosterView } from "./roster.js";
+import { createControl } from "./fields.js";
+import { attempt } from "./forms.js";
+import { RELOAD_FAILED, reloadIfRefused, reloaded } from "../db.js";
+import { postLabel } from "../access.js";
+import { agentLabel, asOptions, formatList, personLabel, plural, titleCase } from "../rules/format.js";
+import { getRelativeLabel, getWorldDateTimeLabel } from "../rules/dates.js";
+import { nodeAssignmentOptions, subnodeAssignmentOptions } from "../rules/roster.js";
+import { AUTOMATED } from "./history.js";
 
 const EMPTY_FLAG = "—";
 const CHANGES = { RANK: { title: "RANK CHANGE", empty: "Unassigned" }, FLAGS: { title: "FLAG CHANGE", empty: EMPTY_FLAG }, NAME: { title: "NAME CHANGE", empty: EMPTY_FLAG }, TITLE: { title: "TITLE CHANGE", empty: EMPTY_FLAG }, STATUS: { title: "STATUS CHANGE", empty: EMPTY_FLAG }, POST: { title: "POST CHANGE", empty: "None" }, SUBNODE_POST: { title: "SUBNODE POST CHANGE", empty: "None" }, NODE: { title: "NODE ASSIGNMENT", empty: "Unsorted" }, SUBNODE: { title: "SUBNODE ASSIGNMENT", empty: "None" } };
@@ -107,7 +107,7 @@ export function createPersonnelRoster({ submissions = () => [], files, register,
       ...(person.can_set_node ? [{ name: "home_node", label: "Home NODE", type: "select", value: person.home_node ?? "", options: placements(person, nodeAssignmentOptions, person.home_node) }] : []),
       ...(person.can_set_subnode ? [{ name: "subnode_assignment", label: "SUBNODE assignment", type: "select", value: person.subnode_assignment ?? "", options: placements(person, subnodeAssignmentOptions, person.subnode_assignment) }] : []),
       ...(person.can_set_flags && editableFlags(person).length ? [{ name: "flags", label: "Additional permissions retained across assignments", type: "checkboxes", value: assignableFlags(person), options: asOptions(editableFlags(person)) }] : []),
-      ...(person.can_set_post ? [postField("post", "Leadership post", person.post, false), postField("subnode_post", "SUBNODE post", person.subnode_post, true)] : [])
+      ...(person.can_set_post ? [postField("post", "Leadership post", person.post, false), ...(access.leadershipPosts.some((post) => post.subnode) ? [postField("subnode_post", "SUBNODE post", person.subnode_post, true)] : [])] : [])
     ];
     const history = {
       type: "notes",
@@ -120,10 +120,9 @@ export function createPersonnelRoster({ submissions = () => [], files, register,
         meta: entry.reason
       }))
     };
-    const appoint = register?.appointment(person);
+    const actions = [register?.appointment(person), files && ranked(person) && ["Open personnel file", () => void files.open(person.user_id)]].filter(Boolean);
     const blocks = [
-      appoint && { type: "actions", actions: [appoint] },
-      files && ranked(person) && { type: "actions", actions: [["Open personnel file", () => void files.open(person.user_id)]] },
+      actions.length && { type: "actions", actions },
       person.duty_flags?.length && { type: "facts", items: [{ label: "Inherited from current duties", value: person.duty_flags.join(", ") }] },
       fields.length && { type: "form", heading: "Personnel record", note: person.can_set_post ? access.text("command.personnel.post") : "", submitLabel: "Save record", fields, onSubmit: (values) => saveRecord(person, values) },
       person.can_set_status && statusBlock(person),
@@ -175,7 +174,7 @@ export function createPersonnelRoster({ submissions = () => [], files, register,
     setStatus(`${displayName(person)} ${person.active ? "set inactive" : "reactivated"}.${holdingsNote(person, data)}${await reloadNote()}`);
   }
 
-  async function saveRecord(person, { agent_name: name, flags, post, subnode_post: subnodePost, home_node: node, subnode_assignment: subnode }) {
+  async function saveRecord(person, { agent_name: name, flags, post, subnode_post: subnodePost = person.subnode_post ?? "", home_node: node, subnode_assignment: subnode }) {
     const nextNode = person.can_set_node ? node || null : person.home_node ?? null;
     const nextSubnode = person.can_set_subnode ? subnode || null : person.subnode_assignment ?? null;
     const changes = [
@@ -222,6 +221,7 @@ export function createPersonnelRoster({ submissions = () => [], files, register,
 
   return {
     load,
+    loaded: () => roster.length > 0,
     awaiting: () => roster.filter(({ restriction }) => restriction?.can_review && !restriction.expired).length,
     manage(id) {
       const person = roster.find((row) => row.user_id === id);

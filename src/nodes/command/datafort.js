@@ -45,7 +45,7 @@ export function createDatafort({ rootEl, rpc, can, peer, ensure, dialog, text, p
     peer("watchtower").intel.openTarget(record);
   }
   async function openDepot(id) {
-    await ensure("depot");
+    await ensure("depot", "workshop");
     if (!peer("depot").openEntry(id)) say("That depot record is no longer on file.");
   }
   async function openCase(id) {

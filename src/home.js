@@ -9,7 +9,7 @@ const GAP = 6;
 const moved = (rect, dx, lift) => new DOMRect(rect.x + dx, rect.y - lift, rect.width, rect.height);
 const apart = (a, b) => a.right + GAP <= b.left || b.right + GAP <= a.left || a.bottom + GAP <= b.top || b.bottom + GAP <= a.top;
 
-export function createHome({ viewEl, getAccess, getController, openNode, loadNode, openProfile }) {
+export function createHome({ viewEl, getAccess, getController, openNode, reload, openProfile }) {
   const badgeEl = part(viewEl, "badge");
   const gatehouseEl = part(viewEl, "gatehouse");
   const markersEl = part(viewEl, "markers");
@@ -180,7 +180,7 @@ export function createHome({ viewEl, getAccess, getController, openNode, loadNod
       for (const [, member] of group(nodeId)) member.tone = "danger";
       settle(nodeId, "Could not load · Retry", "danger", (event) => {
         event.target.textContent = "Loading…";
-        loadNode(nodeId);
+        reload();
       });
     }
   };

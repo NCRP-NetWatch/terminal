@@ -1,4 +1,4 @@
-import { createControl } from "../../ui/fields.js";
+import { setOptions } from "../../ui/fields.js";
 import { actionBar, blockHeading, codedPick, compose, countStrip, element, linkButton, part, statusLine } from "../../ui/dom.js";
 import { createPicker } from "../../ui/navigation.js";
 import { textMatcher } from "../../rules/format.js";
@@ -12,8 +12,7 @@ const stageOf = (file) => file.decision.length ? 3 : file.review.length ? 2 : 1;
 export function createOversight({ rootEl, paperwork, openCase, personnel, entries, openEntry }) {
   const picker = createPicker({ keyOf: (file) => file.row.id, onPick: show });
   const search = part(rootEl, "search");
-  const stage = createControl({ name: "review_stage", type: "select", options: stages.map((label, i) => ({ label, value: String(i) })) }, { label: "Review stage" });
-  search.after(stage);
+  const stage = part(rootEl, "view");
   const detail = part(rootEl, "detail");
   const actions = paperwork.formActions;
   let selected;
@@ -79,7 +78,8 @@ export function createOversight({ rootEl, paperwork, openCase, personnel, entrie
       emptyText: paperwork.notice() || "No matching reviews." });
   }
 
-  stage.addEventListener("change", render);
+  setOptions(stage, stages.map((label, i) => ({ label, value: String(i) })));
+  stage.addEventListener("input", render);
   search.addEventListener("input", render);
   paperwork.listen(render);
   return {

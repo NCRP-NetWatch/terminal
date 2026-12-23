@@ -291,9 +291,24 @@ tr:has(> td > :is(input, select, textarea)) > td { --field-min: 124px; }
 tr:has(> td > :is(input, textarea, select:not(:only-child)), > td > .change-list) > td { vertical-align: top; }
 td .tag { white-space: nowrap; }
 .agent-roster :is(th, td) { padding-inline: var(--sp-2); }
-.agent-roster td > select { min-width: max-content; field-sizing: content; }
+.agent-roster > .filter-bar { margin-bottom: var(--sp-4); }
+.agent-roster .sub-nav > button { --icon-size: 1.25em; padding-inline: var(--sp-2); font-size: var(--type-micro); letter-spacing: var(--track-tight); }
+.agent-roster .sub-nav > button[data-node] { margin-left: 0; }
+.agent-roster td { height: 42px; }
+.agent-roster .group-head { --icon-size: 24px; gap: var(--sp-3); padding-block: var(--sp-2); }
+.agent-roster .group-head .nav-code { margin-right: var(--sp-1); color: var(--blue); }
+.agent-roster .group-head > .tag { margin-left: auto; }
+.agent-roster .group-head > .tag ~ :is(.tag, .data-label) { margin-left: 0; }
+.agent-roster .roster tr > :first-child:not([colspan]) { padding-left: var(--sp-4); }
+.agent-roster tr[data-tone] > .roster-rank { color: var(--tone-ink); font-weight: 600; }
+.roster-place { --icon-size: 18px; vertical-align: middle; color: var(--text-soft); font-size: var(--type-meta); font-weight: 600; letter-spacing: var(--track-tight); }
+.roster-place::before { color: var(--blue); }
+.roster-edit { display: flex; align-items: center; gap: var(--sp-2); }
+.roster-edit > select { min-width: max-content; min-height: var(--control-h-sm); margin-left: calc(-1 * var(--sp-2)); padding: 2px 28px 2px var(--sp-2); border-color: transparent; background-color: transparent; color: inherit; font-weight: inherit; field-sizing: content; }
+.roster-edit > select:is(:hover, :focus) { border-color: var(--edge); background-color: var(--field-fill); }
+.roster-edit > button:disabled { visibility: hidden; }
 .agent-roster .roster :is(th, td):nth-child(n + 2) { width: 1%; min-width: 0; white-space: nowrap; }
-.agent-roster .roster :is(th, td):first-child { min-width: 160px; }
+.agent-roster .roster :is(th, td):first-child { width: 26%; min-width: 160px; }
 .agent-roster .roster :is(th, td).roster-wrap { width: auto; min-width: 180px; white-space: normal; }
 .roster-items > small { display: block; }
 .sort-button { min-height: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; clip-path: none; }
@@ -483,7 +498,7 @@ fieldset.field > legend { margin-bottom: var(--sp-1); padding: 0; }
 .stage[data-variant="planned"] .item-visual { mask: repeating-linear-gradient(var(--black) 0 3px, transparent 3px 4px); filter: grayscale(1) brightness(2.2); opacity: .8; }
 .stage[data-variant="art"] { min-height: 0; padding: 0; }
 .stage[data-variant="art"] .item-visual { width: 100%; max-width: none; height: auto; aspect-ratio: 1; }
-:is(.slot-grid, .bay-strip, .emblem-rail) > .stage { grid-column: 1 / -1; }
+:is(.slot-grid, .bay-strip) > .stage { grid-column: 1 / -1; }
 :is(.inspect-layout, .journal):has([data-part="detail"][hidden]) { grid-template-columns: minmax(0, 1fr); }
 @keyframes scan-in { from { clip-path: inset(0 0 100%); opacity: .2; } }
 @keyframes pulse { to { opacity: .25; } }
@@ -562,7 +577,7 @@ fieldset.field > legend { margin-bottom: var(--sp-1); padding: 0; }
 .ledger-fit { width: 1%; white-space: nowrap; }
 .ledger-main { width: 24%; }
 .ledger-note { min-width: 40ch; }
-.ledger tbody th { padding: 0; background: none; }
+:is(.ledger, .agent-roster) tbody th { padding: 0; background: none; }
 .ledger-item { display: flex; align-items: center; gap: var(--sp-3); }
 :is(.ledger-item, .component-list li) > .item-visual { --item-visual: 40px; flex: none; width: 84px; }
 .image-frame { --frame-ratio: 4 / 3; position: relative; display: grid; align-content: start; gap: var(--sp-1); min-width: 0; margin: 0; }
@@ -607,17 +622,17 @@ td:has(> .change-list) { width: 45%; }
 @media (min-width: 801px) and (min-height: 600px) {
   .journal:has(> [data-part="detail"]:not([hidden])) > .rail:not([data-collapsed]) { position: sticky; top: calc(var(--header-h) + var(--sp-2)); max-height: calc(100dvh - var(--header-h) - var(--sp-5)); overflow: auto; scrollbar-width: thin; scrollbar-gutter: stable; overscroll-behavior: contain; }
 }
-.journal > :is([data-part="detail"], .dock), .faction { container-type: inline-size; }
+.journal > :is([data-part="detail"], .dock) { container-type: inline-size; }
 .panel > .stat-strip { width: 100%; }
 .panel > .stat-strip > .stat { flex: 1 1 0; min-width: 104px; }
 .panel > .stat-strip dd { font-size: var(--type-lead); }
-:is(:is(.case-sheet, .faction) .stack, .dock > .stack) > :is(.block-heading, .stat-row) { margin-bottom: 0; }
-:is(:is(.case-sheet, .faction) .stack, .dock > .stack) > :is(.block-heading, .stat-row, .history):not(:first-child) { margin-top: var(--sp-3); }
-:is(.case-sheet, .faction) .card-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: var(--sp-2); }
-:is(.case-sheet, .faction) .node-card { min-height: 0; gap: 0; padding: var(--sp-2) var(--sp-3) var(--sp-2) var(--sp-4); }
-:is(.case-sheet, .faction) .node-card-title { font-size: var(--type-lead); }
-:is(.case-sheet, .faction) .node-card-action { display: none; }
-:is(.case-sheet, .faction) :is(th, td) { padding-block: var(--sp-1); }
+:is(:is(.case-sheet, .dossier, .intel-board) .stack, .dock > .stack) > :is(.block-heading, .stat-row) { margin-bottom: 0; }
+:is(:is(.case-sheet, .dossier, .intel-board) .stack, .dock > .stack) > :is(.block-heading, .stat-row, .history):not(:first-child) { margin-top: var(--sp-3); }
+.case-sheet .card-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: var(--sp-2); }
+.case-sheet .node-card { min-height: 0; gap: 0; padding: var(--sp-2) var(--sp-3) var(--sp-2) var(--sp-4); }
+.case-sheet .node-card-title { font-size: var(--type-lead); }
+.case-sheet .node-card-action { display: none; }
+.case-sheet :is(th, td) { padding-block: var(--sp-1); }
 
 .case-sheet { display: grid; grid-template-columns: minmax(280px, 340px) minmax(0, 1fr); align-items: start; gap: var(--sp-5); margin-top: var(--sp-2); }
 .case-rail { padding-right: var(--sp-4); border-right: 1px solid var(--rule); }
@@ -690,9 +705,9 @@ button.tag[aria-pressed="true"] { --edge: var(--tone, var(--blue-hi)); backgroun
 .roster table { border: 0; }
 .roster thead th { background: linear-gradient(var(--tint), var(--tint)), var(--black); box-shadow: inset 0 -1px var(--line); }
 .roster td { padding-block: var(--sp-1); }
-.roster :is(th, td):nth-child(n + 3), .faction-members td:nth-child(n + 2) { width: 1%; white-space: nowrap; }
-:is(.roster, .faction-members) tbody tr[data-tone] { background: linear-gradient(90deg, var(--tone-tint), transparent 45%); }
-:is(.roster, .faction-members) tbody tr[data-tone] > td:first-child { box-shadow: inset var(--bar) 0 var(--tone); }
+.roster :is(th, td):nth-child(n + 3) { width: 1%; white-space: nowrap; }
+:is(.roster, .intel-table) tbody tr[data-tone] { background: linear-gradient(90deg, var(--tone-tint), transparent 45%); }
+:is(.roster, .intel-table) tbody tr[data-tone] > td:first-child { box-shadow: inset var(--bar) 0 var(--tone); }
 .roster td small.data-label { display: block; margin-top: 0; }
 .roster :is(th, td):last-child { width: auto; min-width: 260px; white-space: normal; }
 .latest-trace { display: grid; gap: var(--sp-0); line-height: var(--lh-snug); }
@@ -826,6 +841,7 @@ span.sop-ref:not(:has(:nth-child(3))) { white-space: nowrap; }
 .notes-dialog { --dialog-w: 680px; --frame-z: 4; position: fixed; width: min(var(--dialog-w), calc(100vw - 2 * var(--dialog-gutter))); max-height: var(--dialog-max-h); padding: 0; overflow: hidden; background: var(--dialog-fill); color: var(--text); }
 .notes-dialog:where(:not(.notes-dialog-dossier)):has(.table-wrap) { --dialog-w: 960px; }
 #paperDialog:has(.paper-composer, .template-editor, .paper-record) { --dialog-w: 1380px; }
+.notes-dialog:has(.agent-roster > .filter-bar) { --dialog-w: 1180px; }
 .notes-dialog:has(.roster-split) { width: fit-content; max-width: min(960px, calc(100vw - 2 * var(--dialog-gutter))); }
 .roster-split > section { min-width: 0; }
 .notes-dialog :is(.notes-block, .table-wrap, fieldset) { min-inline-size: 0; }

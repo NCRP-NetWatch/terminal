@@ -63,18 +63,22 @@ export function createPersonnelRoster({ submissions = () => [], files, register,
     if (!person.can_change_rank) return null;
     if (controls.has(person)) return controls.get(person);
     const selects = [choose(person, "rank", getAccess().ncfoRanks.includes(person.rank) ? ranks().filter((rank) => getAccess().ncfoRanks.includes(rank)) : ranks(), "Unassigned"), ...(titles ? [choose(person, "title", titles(person), "None")] : [])];
-    const save = button("Save rank", () => void saveRank(person, selects, save));
+    const save = Object.assign(button("Save rank", () => void saveRank(person, selects, save)), { disabled: true });
+    const held = selects.map((select) => select.value);
+    selects.forEach((select) => select.addEventListener("input", () => { save.disabled = selects.every((entry, index) => entry.value === held[index]); }));
     controls.set(person, { selects, save });
     return controls.get(person);
   }
-  const selectCell = (index, fallback) => (person) => cell(controlsOf(person)?.selects[index] ?? fallback(person));
+  const selectCell = (index, fallback) => (person) => {
+    const controls = controlsOf(person);
+    return cell(controls ? compose("span", "roster-edit", controls.selects[index], index === controls.selects.length - 1 && controls.save) : fallback(person));
+  };
   const columns = [
     "agent",
-    { key: "rank", label: "Rank", sort: ROSTER_COLUMNS.rank.sort, cell: selectCell(0, (person) => person.rank || "Unassigned") },
-    ...(titles ? [{ key: "title", label: "Title", cell: selectCell(1, (person) => person.title || EMPTY_FLAG) }] : ["node", "subnode", "flags"]),
-    { key: "action", label: "Action", cell: (person) => cell(controlsOf(person)?.save ?? "") }
+    { key: "rank", ...ROSTER_COLUMNS.rank, cell: selectCell(0, (person) => person.rank || "Unassigned") },
+    ...(titles ? [{ key: "title", label: "Title", cell: selectCell(1, (person) => person.title || EMPTY_FLAG) }] : ["subnode", "flags"])
   ];
-  const view = createRosterView({ label: titles ? "NCPD roster" : "Personnel roster", columns, filters: titles ? [] : ["node"], search: !titles, onOpen: (person) => void openPerson(person), badges: statusTags });
+  const view = createRosterView({ label: titles ? "NCPD roster" : "Personnel roster", columns, ...(titles ? { grouped: false } : { search: "Search agent, rank, NODE, or flag…", posts: () => getAccess().leadershipPosts }), onOpen: (person) => void openPerson(person), badges: statusTags });
   part(rootEl, "roster").replaceWith(view.el);
   const render = () => { controls = new WeakMap(); view.setRows(roster); };
 
@@ -198,7 +202,6 @@ export function createPersonnelRoster({ submissions = () => [], files, register,
   async function saveRank(person, selects, saveButton) {
     const [newRank, newTitle = person.title ?? ""] = selects.map((select) => select.value);
     const sameRank = newRank === (person.rank ?? "");
-    if (sameRank && newTitle === (person.title ?? "")) return setStatus("No rank change to save.");
 
     const send = (values) => write("set_rank", { p_target_user_id: person.user_id, p_rank: newRank || null, ...values });
     const report = async (result) => setStatus(`${sameRank ? "Title updated" : `Rank ${newRank ? "updated" : "cleared"}`}.${holdingsNote(person, result, newRank && person.active ? " the new rank does not allow" : "")}${await reloadNote()}`);

@@ -1,100 +1,103 @@
-import { button, cell, compose, element, linkButton, noteRow, tag, tagList } from "./dom.js";
-import { NODES } from "../access.js";
+import { button, cell, compose, element, fillGroups, flagSpec, flagTags, linkButton, rowGroup, tag, toned } from "./dom.js";
+import { renderNavButtons, shortCode } from "./navigation.js";
+import { NODES, hostOf } from "../access.js";
+import { getRankTone } from "../badges/badges.js";
 import { compareText, formatCount, personLabel, textMatcher } from "../rules/format.js";
+import { vacantPosts } from "../rules/roster.js";
 
-const flagOrder = (flag) => /^[0-9X]{2}-/.test(flag) ? 0 : flag === "ACTING SAC" ? 0 : 1;
-const sortedFlags = (flags = []) => [...flags].sort((a, b) => flagOrder(a) - flagOrder(b) || compareText(a, b));
-const nodeName = (id) => NODES.find((node) => node.id === id)?.title ?? "Unsorted";
-const nodeTag = (id) => id ? tag({ label: nodeName(id), tone: "case" }) : element("span", "data-label", "—");
+const sortedFlags = (flags) => [...flags].sort((a, b) => !flagSpec(a).tone - !flagSpec(b).tone || compareText(a, b));
+const nodeOf = (id) => NODES.find((node) => node.id === id);
+const blank = () => element("span", "data-label", "—");
+const subnodeMark = ({ icon, title }) => { const node = element("span", "roster-place", title); node.dataset.icon = icon; return node; };
 
-export const rosterFlags = (flags) => flags?.length ? compose("span", "roster-flags", tagList(sortedFlags(flags).map((label) => ({ label, tone: "case" })))) : element("span", "data-label", "—");
+const GROUPS = [
+  ...NODES.filter((node) => !node.parent).map(({ id, icon, code, title }) => ({ id, icon, code: shortCode(code), label: title })),
+  { id: "unsorted", icon: "personnel", label: "Unsorted" },
+  { id: "staff", icon: "personnel", label: "NCRP Staff" },
+  { id: "external", icon: "callbox", label: "NCPD" },
+  { id: "unranked", icon: "personnel", label: "Unassigned" },
+  { id: "inactive", icon: "disconnect", label: "Inactive" }
+];
+const groupOf = (person) => person.active === false ? "inactive" : ["staff", "external"].includes(person.kind) ? person.kind : !person.rank ? "unranked" : person.home_node ?? "unsorted";
+const toneOf = (person, badges) => person.active === false ? "neutral" : badges.some(({ tone }) => tone === "danger") ? "danger" : getRankTone(person.rank_key) === "warning" ? "warning" : undefined;
+const vacancyTag = (post) => ({ label: `${[nodeOf(post.node)?.parent && nodeOf(post.node).title, post.label].filter(Boolean).join(" ")} vacant`, tone: "warning" });
 
 export const ROSTER_COLUMNS = {
   agent: { label: "Agent", sort: (a, b) => compareText(personLabel(a.agent_name), personLabel(b.agent_name)), cell: (person, view) => {
-    const name = view.onOpen && view.canOpen(person) ? linkButton(personLabel(person.agent_name), `Open ${personLabel(person.agent_name)}`, () => view.onOpen(person)) : element("strong", "", personLabel(person.agent_name));
-    return compose("td", "", compose("span", "ledger-name", name), ...view.badges(person).map((spec) => compose("span", "", " ", tag(spec))));
+    const name = personLabel(person.agent_name);
+    return compose("td", "", compose("span", "ledger-name", element("strong", "", view.onOpen && view.canOpen(person) ? linkButton(name, `Open ${name}`, () => view.onOpen(person)) : name)), ...view.badges(person).map((spec) => compose("span", "", " ", tag(spec))));
   } },
-  rank: { label: "Rank", sort: (a, b) => (b.level ?? -1) - (a.level ?? -1), cell: (person) => cell(person.rank || "Unassigned") },
-  node: { label: "NODE", sort: (a, b) => compareText(nodeName(a.home_node), nodeName(b.home_node)), cell: (person) => cell(person.kind === "ncfo" ? nodeTag(person.home_node) : "—") },
-  subnode: { label: "SUBNODE", cell: (person) => cell(nodeTag(person.subnode_assignment)) },
-  flags: { label: "Flags", className: "roster-wrap", cell: (person) => cell(rosterFlags(person.flags)) }
+  rank: { label: "Rank", className: "roster-rank", sort: (a, b) => (b.level ?? -1) - (a.level ?? -1), cell: (person) => cell(person.rank || "Unassigned") },
+  subnode: { label: "SUBNODE", sort: (a, b) => compareText(nodeOf(a.subnode_assignment)?.title ?? "~", nodeOf(b.subnode_assignment)?.title ?? "~"), cell: (person) => cell(nodeOf(person.subnode_assignment) ? subnodeMark(nodeOf(person.subnode_assignment)) : blank()) },
+  flags: { label: "Flags", className: "roster-wrap", cell: (person) => cell(person.flags?.length ? flagTags(sortedFlags(person.flags)) : blank()) }
 };
 
-export function createRosterView({ label, columns, rows: initial = [], filters = [], search = false, sort = "rank", onOpen, canOpen = () => true, badges = () => [], emptyText = "No agents recorded.", searchFields = (person) => [person.agent_name, person.rank, ...(person.flags ?? [])] }) {
+export function createRosterView({ label, columns, rows: initial = [], grouped = true, search, posts = () => [], onOpen, canOpen = () => true, badges = () => [], emptyText = "No agents recorded.", searchFields = (person) => [person.agent_name, person.rank, nodeOf(person.home_node)?.title, nodeOf(person.subnode_assignment)?.title, ...(person.flags ?? [])] }) {
   const specs = columns.map((column) => typeof column === "string" ? { key: column, ...ROSTER_COLUMNS[column] } : column);
   const view = { onOpen, canOpen, badges };
-  const bodyEl = element("tbody");
   const headEl = element("tr");
-  const chipsEl = element("div", "chip-row");
-  const searchEl = Object.assign(element("input", "field-search"), { type: "search", name: `${label.toLowerCase().replace(/\W+/g, "_")}_search`, autocomplete: "off", placeholder: "Search agent, rank, or flag…" });
+  const tabsEl = element("nav", "sub-nav");
+  const searchEl = Object.assign(element("input", "field-search"), { type: "search", name: `${label.toLowerCase().replace(/\W+/g, "_")}_search`, autocomplete: "off", placeholder: search ?? "" });
   const countEl = element("span", "data-label");
   let rows = initial;
   let shown = "";
-  let order = sort;
+  let order = "rank";
   let descending = false;
   searchEl.setAttribute("aria-label", `Search ${label}`);
-  chipsEl.setAttribute("role", "group");
-  chipsEl.setAttribute("aria-label", `Filter ${label}`);
+  tabsEl.setAttribute("aria-label", `Filter ${label}`);
 
-  const table = compose("table", "", compose("thead", "", headEl), bodyEl);
+  const table = compose("table", "", compose("thead", "", headEl));
   table.setAttribute("aria-label", label);
-  const el = compose("div", "stack agent-roster",
-    (search || filters.length > 0) && compose("div", "filter-bar", search && searchEl, countEl),
-    filters.length > 0 && chipsEl,
-    compose("div", "table-wrap roster", table)
-  );
+  const el = compose("div", "agent-roster", search && compose("div", "filter-bar", grouped && tabsEl, searchEl, countEl), compose("div", "table-wrap roster", table));
 
-  const FILTERS = {
-    node: () => NODES.filter((node) => rows.some((person) => [person.home_node, person.subnode_assignment].includes(node.id))).map((node) => ({ value: node.id, label: node.title, match: (person) => [person.home_node, person.subnode_assignment].includes(node.id) })),
-    rank: () => [...new Set(rows.map((person) => person.rank).filter(Boolean))].map((rank) => ({ value: rank, label: rank, match: (person) => person.rank === rank }))
-  };
-  const choices = () => filters.flatMap((name) => typeof name === "string" ? FILTERS[name]() : name.choices(rows));
+  const inPlace = (id) => (person) => groupOf(person) === id || person.subnode_assignment === id;
 
-  function renderHead() {
+  function drawTabs() {
+    const tabs = [...GROUPS, ...NODES.filter((node) => node.parent).map(({ id, icon, title }) => ({ id, icon, label: title, node: id }))]
+      .map(({ id, icon, label: name, node }) => ({ id, icon, node, name, count: rows.filter(inPlace(id)).length })).filter(({ count }) => count);
+    if (!tabs.some(({ id }) => id === shown)) shown = "";
+    renderNavButtons(tabsEl, [{ id: "", icon: "personnel", name: "All", count: rows.length }, ...tabs].map(({ name, count, ...tab }) => ({ ...tab, label: `${name} (${formatCount(count)})` })), { activeId: shown, onSelect: (id) => { shown = id; draw(); } });
+  }
+
+  function drawHead() {
     headEl.replaceChildren(...specs.map((spec) => {
-      const th = Object.assign(element("th"), { scope: "col" });
+      const th = Object.assign(element("th", spec.className), { scope: "col" });
       if (!spec.sort) th.textContent = spec.label;
       else {
         const active = order === spec.key;
-        th.append(button(spec.label, () => { descending = active ? !descending : false; order = spec.key; render(); }, "sort-button"));
+        th.append(button(spec.label, () => { descending = active && !descending; order = spec.key; draw(); headEl.children[specs.indexOf(spec)].firstChild.focus(); }, "sort-button"));
         th.setAttribute("aria-sort", active ? (descending ? "descending" : "ascending") : "none");
       }
-      if (spec.className) th.className = spec.className;
       return th;
     }));
   }
 
-  function renderChips(options) {
-    if (!filters.length) return;
-    if (shown && !options.some((option) => option.value === shown)) shown = "";
-    const chip = (value, text, count) => {
-      const node = tag({ label: `${text} (${formatCount(count)})`, tone: value ? "case" : undefined, onClick: () => { shown = shown === value ? "" : value; render(); } });
-      node.setAttribute("aria-pressed", String(shown === value));
-      return node;
-    };
-    chipsEl.replaceChildren(chip("", "All", rows.length), ...options.map((option) => chip(option.value, option.label, rows.filter(option.match).length)));
-  }
+  const row = (person) => toned(compose("tr", "", ...specs.map((spec) => {
+    const td = spec.cell(person, view);
+    if (spec.className) td.className = spec.className;
+    return td;
+  })), toneOf(person, badges(person)));
 
-  function render() {
-    const options = choices();
-    renderChips(options);
-    renderHead();
-    const filter = options.find((option) => option.value === shown)?.match ?? (() => true);
+  function draw() {
+    drawHead();
     const matches = textMatcher(searchEl.value);
-    const by = specs.find((spec) => spec.key === order)?.sort ?? ROSTER_COLUMNS.rank.sort;
-    const visible = rows.filter((person) => filter(person) && matches(searchFields(person))).sort((a, b) => (descending ? by(b, a) : by(a, b)) || ROSTER_COLUMNS.rank.sort(a, b) || ROSTER_COLUMNS.agent.sort(a, b));
-    countEl.textContent = visible.length === rows.length ? "" : `Showing ${formatCount(visible.length)} of ${formatCount(rows.length)}`;
-    bodyEl.replaceChildren(...(visible.length ? visible.map((person) => compose("tr", "", ...specs.map((spec) => Object.assign(spec.cell(person, view), spec.className && { className: spec.className })))) : [noteRow(rows.length ? "No agents match." : emptyText, specs.length)]));
+    const by = specs.find((spec) => spec.key === order).sort;
+    const visible = rows.filter((person) => (!shown || inPlace(shown)(person)) && matches(searchFields(person))).sort((a, b) => (descending ? by(b, a) : by(a, b)) || ROSTER_COLUMNS.rank.sort(a, b) || ROSTER_COLUMNS.agent.sort(a, b));
+    const whole = visible.length === rows.length;
+    const vacant = vacantPosts(posts(), rows);
+    const members = Map.groupBy(visible, groupOf);
+    const groups = GROUPS.map((group) => ({ ...group, people: members.get(group.id) ?? [], marks: vacant.filter((post) => hostOf(post.node) === group.id).map(vacancyTag) })).filter(({ people, marks }) => people.length || (whole && rows.length && marks.length));
+    countEl.textContent = whole ? "" : `Showing ${formatCount(visible.length)} of ${formatCount(rows.length)}`;
+    fillGroups(table, !grouped && visible.length ? [compose("tbody", "", ...visible.map(row))] : groups.map(({ icon, code, label: name, people, marks }) => rowGroup({ icon, marks, label: compose("span", "", code && element("small", "nav-code", `${code} `), name), count: formatCount(people.length), columns: specs.length }, people.map(row))), rows.length ? "No agents match." : emptyText);
   }
 
-  searchEl.addEventListener("input", render);
+  const render = () => { if (search && grouped) drawTabs(); draw(); };
+  searchEl.addEventListener("input", draw);
   render();
 
   return {
     el,
-    rows: () => rows,
     setRows(next) { rows = next; render(); },
-    reset() { rows = []; shown = ""; searchEl.value = ""; render(); },
-    render
+    reset() { rows = []; shown = ""; searchEl.value = ""; render(); }
   };
 }

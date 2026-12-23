@@ -7,13 +7,13 @@ import { rail } from "../../ui/rails.js";
 import { removalForm, revisionForm, showField } from "../../ui/forms.js";
 import { fromWorldDateInput, getWorldDateLabel, getWorldDateTimeLabel, getWorldStampPresentation, toWorldDateInput } from "../../rules/dates.js";
 import { NONE, agentLabel, clipText, codedTitle, formatCount, formatEddies, groupByChoice, noneShown, personOptions, plural, recordCode, textMatcher, toOptions } from "../../rules/format.js";
-import { CASE_STATUS, EVIDENCE, SITREP, TIP, caseCode, caseSearchFields, entryCode, memoCode, names, prepareCases } from "../../rules/cases.js";
+import { CASE_STATUS, EVIDENCE, SITREP, TIP, caseCode, caseSearchFields, entryCode, memoCode, prepareCases } from "../../rules/cases.js";
 import { createCodeBook, entryField, noteField, provenanceFields, readProvenance, revisionOf } from "../../rules/watchtower.js";
 import { documentBlock, documentSheet, prose } from "../../ui/markdown.js";
 import { documentField, excerpt } from "../../rules/markdown.js";
 
 const LOADING = "Loading cases…";
-const SUBJECT_KINDS = [{ value: "target", label: "Target file" }, { value: "group", label: "Gang file" }, { value: "name", label: "Name not on file" }];
+const SUBJECT_KINDS = [{ value: "target", label: "Target file" }, { value: "group", label: "Organization" }, { value: "name", label: "Name not on file" }];
 const SUBJECT_LISTS = { target: "watchtowerTargetSuggestions", group: "watchtowerGroupSuggestions", name: "" };
 const ENTRY_ONLY = ["subject", "reliability", "source", "occurred", "cites", "image"];
 const keyOf = (row) => row.code ?? memoCode(row.id);
@@ -36,6 +36,8 @@ export function createCases({ paperwork, rootEl, dialog, images, can, clearance,
   let purchases = [];
   let agents = [];
   let notice = LOADING;
+  let shownCase;
+  let origin;
 
   const codeOf = (category, code) => codes.of(category, code);
   const options = (category, keep) => codes.list(category, keep);
@@ -161,8 +163,8 @@ export function createCases({ paperwork, rootEl, dialog, images, can, clearance,
   function subjectCard(item, subject) {
     const target = subject.target_id && findTargetById(subject.target_id);
     const group = subject.group_id && findGroupById(subject.group_id);
-    const file = target ? { label: "Open target file", open: () => openTarget(target) } : group ? { label: "Open gang file", open: () => openGroup(group) } : null;
-    const description = subject.target_id ? [subject.status, subject.affiliation].filter(Boolean).join(" · ") || "Target file" : subject.group_id ? ["Gang file", subject.threat && `Street threat: ${subject.threat.label}`].filter(Boolean).join(" · ") : "Not on file";
+    const file = target ? { label: "Open target file", open: () => openTarget(target) } : group ? { label: "Open organization file", open: () => openGroup(group) } : null;
+    const description = subject.target_id ? [subject.status, subject.affiliation].filter(Boolean).join(" · ") || "Target file" : subject.group_id ? ["Organization", subject.threat && `Street threat: ${subject.threat.label}`].filter(Boolean).join(" · ") : "Not on file";
     return toned(card({ label: subject.involvementOf.label, title: subject.name, description, action: "Entries", onClick: () => openSubject(item, subject, file) }), subject.involvementOf.tone);
   }
 
@@ -428,9 +430,11 @@ export function createCases({ paperwork, rootEl, dialog, images, can, clearance,
   }
 
   function renderDetail(row) {
+    shownCase = row;
     detailEl.hidden = !row;
-    if (row) (row.code ? renderCase : renderTip)(row);
-    else detailEl.replaceChildren();
+    if (!row) return detailEl.replaceChildren();
+    (row.code ? renderCase : renderTip)(row);
+    if (origin?.key === row.code) detailEl.prepend(compose("div", "trail", linkButton(`‹ Back to ${origin.label}`, `Back to ${origin.label}`, origin.open)));
   }
 
   const caseEntry = (item) => codedPick({
@@ -460,9 +464,10 @@ export function createCases({ paperwork, rootEl, dialog, images, can, clearance,
     });
   }
 
-  function reveal(id) {
+  function reveal(id, from) {
     searchEl.value = "";
     say("");
+    origin = from && { ...from, key: caseCode(id) };
     picker.select(caseCode(id));
   }
 
@@ -473,9 +478,10 @@ export function createCases({ paperwork, rootEl, dialog, images, can, clearance,
     reveal,
     focus: () => focusPressed(listEl),
     all: () => cases,
+    shown: () => shownCase && keyOf(shownCase),
+    select(key) { say(""); picker.select(key); },
     awaiting: () => cases.filter(({ status }) => status === CASE_STATUS.REFERRED).length,
-    forTarget: (id) => cases.filter((item) => names(item, { targetIds: [id] })),
-    forGroup: (group) => cases.filter((item) => names(item, { targetIds: group.members.map(({ record }) => record.id), groupId: group.id })),
+    forTarget: (id) => cases.filter((item) => item.subjects.some((subject) => subject.target_id === id)),
     async setData(data) {
       codes = createCodeBook(data?.codes ?? []);
       cases = prepareCases(data?.cases ?? [], codes);

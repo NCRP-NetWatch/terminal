@@ -36,6 +36,7 @@ export function createWatchtowerDatabase({
   images,
   casesFor,
   onOpenCase,
+  onOpenProfile,
   personnel
 }) {
   const totalsEl = part(rootEl, "totals");
@@ -58,13 +59,13 @@ export function createWatchtowerDatabase({
     return isKnownAffiliation(affiliation) ? affiliation : element("span", "data-label", affiliation || "—");
   };
 
-  function openTarget(row) {
-    if (!can("watchtower.file")) return;
-    dialog.open(buildTargetFileView(row, {
+  function fileContext(row, after = (run) => run()) {
+    return {
       text,
       can,
       clearance,
       images,
+      codes: getCodes(),
       statuses: getStatuses(),
       roles: getCodes().list("role", row.role),
       grounds: getCodes().list("case_ground"),
@@ -75,19 +76,25 @@ export function createWatchtowerDatabase({
       extraBlocks: extraBlocks(row),
       agreements: agreements(),
       actions: {
-        onUpdateTarget: (values) => reopenAfter(row, () => onUpdateTarget(row, values)),
-        onAddEntry: (kind, text, details) => reopenAfter(row, () => onAddNote(row, text, kind, details)),
+        onUpdateTarget: (values) => after(() => onUpdateTarget(row, values)),
+        onAddEntry: (kind, text, details) => after(() => onAddNote(row, text, kind, details)),
         onMerge(name) {
           const duplicate = findByName(name, row);
           if (!duplicate) throw new Error(foldText(name) === foldText(row.name) ? "Choose a different target file to merge." : "No target file has that name.");
-          return reopenAfter(row, () => onMergeTargets(row, duplicate));
+          return after(() => onMergeTargets(row, duplicate));
         },
-        onRefer: (values) => reopenAfter(row, () => onRefer(row, values)),
-        onAddImage: ({ purpose, caption, image }) => reopenAfter(row, async () => { await images.upload({ kind: "target", id: row.id, purpose, caption, file: image }); await images.load(); }),
-        onRemoveImage: (image) => reopenAfter(row, async () => { await images.remove(image); await images.load(); }),
+        onRefer: (values) => after(() => onRefer(row, values)),
+        onAddImage: ({ purpose, caption, image }) => after(async () => { await images.upload({ kind: "target", id: row.id, purpose, caption, file: image }); await images.load(); }),
+        onRemoveImage: (image) => after(async () => { await images.remove(image); await images.load(); }),
         onOpenCase
       }
-    }));
+    };
+  }
+
+  function openTarget(row) {
+    if (!can("watchtower.file")) return;
+    const context = fileContext(row, (run) => reopenAfter(row, run));
+    dialog.open(buildTargetFileView(row, { ...context, extraBlocks: [{ type: "actions", actions: [["Open intelligence profile", () => onOpenProfile(row)], ...(personnel.canOpen(row.personnel) ? [["Open personnel file", () => void personnel.open(row.personnel)]] : [])] }, ...context.extraBlocks] }));
   }
 
   const targetLink = (row) => personnel.canOpen(row.personnel) ? linkButton(row.name, `Open personnel file for ${row.name}`, () => void personnel.open(row.personnel)) : can("watchtower.file") ? linkButton(row.name, `Open target file for ${row.name}`, () => openTarget(row)) : element("span", "", row.name);
@@ -156,7 +163,7 @@ export function createWatchtowerDatabase({
       }
       const status = statusCell(row.status, tone);
       describe(status.firstChild, getStatuses().get(row.status)?.description);
-      const flags = [...(row.personnel ? [toned(element("small", "data-label", "PERSONNEL"), "case")] : []), ...(row.wanted ? [toned(element("small", "data-label", `MOST WANTED · ${wantedOf(row).label}`), "danger")] : []), ...underInvestigation(row.openCases).map((label) => toned(element("small", "data-label", label), "case"))];
+      const flags = [...(row.wanted ? [toned(element("small", "data-label", `MOST WANTED · ${wantedOf(row).label}`), "danger")] : []), ...underInvestigation(row.openCases).map((label) => toned(element("small", "data-label", label), "case"))];
       return toned(compose("tr", "", compose("td", "", nameButton, ...flags), compose("td", "", groupLink(row.affiliation ?? ""), row.role && element("small", "", row.roleLabel)), status, cell(formatCount(row.traces), "ledger-count"), latestCell(row)), tone);
     }), "No targets match.");
   }
@@ -193,6 +200,7 @@ export function createWatchtowerDatabase({
     findById: (id) => records.find((record) => record.id === id),
     traces: () => records.flatMap((record) => record.traceNotes.map((note) => ({ note, record }))),
     openTarget,
+    fileContext,
     targetLink,
     groupLink,
     wantedOf,

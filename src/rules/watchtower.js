@@ -25,7 +25,7 @@ export function isLogNote(note) {
 const traceRoute = (codes, { method, relay }) => method ? [codes.label("method", method) ?? method, relay && `via ${relay}`].filter(Boolean).join(" ") : "";
 
 export const prepareTargets = (rows, codes) => rows.map((row) => {
-  const notes = normalizeNotes(row.notes).map((note) => ({ ...note, route: traceRoute(codes, note.details) }));
+  const notes = normalizeNotes(row.notes).map((note) => ({ ...note, route: traceRoute(codes, note.details), provenance: provenanceOf(note.details, codes) }));
   const traceNotes = notes.filter((note) => note.kind === NOTE_KINDS.TRACE);
   const lastTrace = traceNotes.at(-1) ?? (row.last_trace && { kind: NOTE_KINDS.TRACE, text: "", addedAt: row.last_trace.addedAt, details: row.last_trace, route: traceRoute(codes, row.last_trace) });
   return { ...row, notes, serving: Boolean(row.personnel) && isNetWatch(row.affiliation), roleLabel: codes.label("role", row.role) ?? "", traceNotes, lastTrace, openCases: row.cases ?? [], written: notes.filter((note) => note.kind !== NOTE_KINDS.SANCTION && !isLogNote(note)) };
@@ -78,7 +78,7 @@ const NOTE_MAX_LENGTH = 1000;
 export const reportedAffiliation = (note) => note.details.affiliation ?? "";
 
 export const DEEP_DIVE = "DEEP_DIVE";
-export const traceMeta = (note) => [reportedAffiliation(note) && `Reported affiliation: ${reportedAffiliation(note)}`, note.route].filter(Boolean).join(" · ");
+export const traceMeta = (note) => [reportedAffiliation(note) && `Reported affiliation: ${reportedAffiliation(note)}`, note.route, ...note.provenance?.meta ?? []].filter(Boolean).join(" · ");
 
 export const TARGET_FIELDS = Object.freeze({
   name: Object.freeze({ name: "name", label: "Name", maxLength: 100, list: "watchtowerTargetSuggestions" }),

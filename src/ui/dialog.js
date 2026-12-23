@@ -89,6 +89,14 @@ const BLOCK_RENDERERS = {
   }
 };
 
+export function renderBlock(block, state = { tabs: new Map() }) {
+  const section = toned(element("section", "notes-block"), block.tone);
+  section.dataset.type = block.type;
+  if (block.heading) section.append(element("h3", "block-heading", block.heading));
+  section.append(BLOCK_RENDERERS[block.type](block, state));
+  return section;
+}
+
 const DOSSIER_AREAS = ["aside", "main", "ops"];
 
 function renderHeaderStrip(view) {
@@ -109,14 +117,7 @@ export function createDialog(dialogEl) {
   let pressedOutside = false;
   let revision = 0;
 
-  function renderBlock(block) {
-    const section = toned(element("section", "notes-block"), block.tone);
-    section.dataset.type = block.type;
-    if (block.heading) section.append(element("h3", "block-heading", block.heading));
-    section.append(BLOCK_RENDERERS[block.type](block, state));
-    return section;
-  }
-
+  const draw = (block) => renderBlock(block, state);
 
   function open(view) {
     revision += 1;
@@ -136,11 +137,11 @@ export function createDialog(dialogEl) {
     if (dossier) {
       bodyEl.replaceChildren(...DOSSIER_AREAS.map((area) => {
         const region = element("div", `notes-region notes-region-${area}`);
-        region.append(...blocks.filter((block) => (block.area ?? "main") === area).map(renderBlock));
+        region.append(...blocks.filter((block) => (block.area ?? "main") === area).map(draw));
         return region;
       }));
     } else {
-      bodyEl.replaceChildren(...blocks.map(renderBlock));
+      bodyEl.replaceChildren(...blocks.map(draw));
     }
     edited = false;
     if (!dialogEl.open) dialogEl.showModal();

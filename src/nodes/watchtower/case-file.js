@@ -3,25 +3,25 @@ import { showField } from "../../ui/forms.js";
 import { getWorldDateLabel as dateLabel, getWorldStampPresentation } from "../../rules/dates.js";
 import { titleCase } from "../../rules/format.js";
 import { excerpt } from "../../rules/markdown.js";
-import { MEMBER_ROLE, NOTE_KINDS, TARGET_FIELDS, VALUE_FIELDS, entryField, isLogNote, needsAgreement, noteField, traceBody, traceMeta, traceText } from "../../rules/watchtower.js";
+import { MEMBER_ROLE, NOTE_KINDS, TARGET_FIELDS, VALUE_FIELDS, entryField, isLogNote, needsAgreement, noteField, provenanceFields, readProvenance, traceBody, traceMeta, traceText } from "../../rules/watchtower.js";
 import { caseNote, underInvestigation } from "../../rules/cases.js";
 
 const kindLabel = (kind) => kind === NOTE_KINDS.EDIT ? "Record edit" : titleCase(kind);
 
-function traceLog(notes, charges) {
+export function traceLog(notes, charges) {
   const sanctionAt = new Map(notes.filter((note) => note.kind === NOTE_KINDS.SANCTION).map((note) => [note.addedAt, note]));
   const paired = new Set(notes.filter((note) => note.kind === NOTE_KINDS.TRACE).map((note) => sanctionAt.get(note.addedAt)).filter(Boolean));
   return notes.filter((note) => !paired.has(note)).map((note) => {
     const trace = note.kind === NOTE_KINDS.TRACE;
     const sanction = trace ? sanctionAt.get(note.addedAt) : note.kind === NOTE_KINDS.SANCTION && note;
     const charged = sanction && charges.describe(sanction.details.sanction, sanction.details);
-    return { ...note, ...(trace && { text: traceBody(note) }), title: trace ? ["Trace", charged].filter(Boolean).join(" · ") : charged || kindLabel(note.kind), meta: traceMeta(note), tone: sanction ? "warning" : isLogNote(note) ? "log" : undefined };
+    return { ...note, ...(trace && { text: traceBody(note) }), title: trace ? ["Trace", charged].filter(Boolean).join(" · ") : charged || [kindLabel(note.kind), note.provenance.reliability?.label].filter(Boolean).join(" · "), meta: traceMeta(note), tone: sanction ? "warning" : isLogNote(note) ? "log" : undefined };
   });
 }
 
 export const fileLink = (record, onOpen, kind = "target file") => record ? { onOpen: () => onOpen(record), openLabel: `Open ${kind} for ${record.name}` } : {};
 
-const noteTab = (actions) => formTab("note", "Add note", "Add note", { fields: [entryField("Note", { required: true })], onSubmit: ({ text }) => actions.onAddEntry(NOTE_KINDS.NOTE, text, null) });
+const noteTab = (codes, actions) => formTab("note", "Add note", "Add note", { fields: [entryField("Note", { required: true }), ...provenanceFields(codes)], onSubmit: ({ text, ...values }) => actions.onAddEntry(NOTE_KINDS.NOTE, text, readProvenance(values)) });
 
 export const traceOptions = (row) => row.traceNotes.toReversed().map((note) => ({ value: note.addedAt, label: [getWorldStampPresentation(note.addedAt)?.label ?? note.addedAt, excerpt(traceText(note) || "No notes", 60)].join(" · ") }));
 
@@ -97,8 +97,16 @@ function fileTabs(row, { can, statuses, roles, charges, agreements, actions }) {
 
 const caseNotes = (row, cases, onOpenCase) => cases.map((item) => caseNote(item, onOpenCase, item.subjects.find((subject) => subject.target_id === row.id)?.involvementOf.label));
 
-export function buildTargetFileView(row, { can, clearance, text, images, statuses, roles, grounds, charges, wanted, cases, affiliation, extraBlocks = [], agreements = [], actions }) {
-  const { notes, openCases, traceNotes } = row;
+export const targetForms = (row, context) => {
+  const { can, text, images, codes, grounds, actions } = context;
+  return can("watchtower.note") ? [noteTab(codes, actions), ...(row.openCases.length || row.serving ? [] : [referTab(row, grounds, actions, text)]), imageTab(images, actions.onAddImage), ...fileTabs(row, context)] : [];
+};
+
+export const statusTags = (row, { statuses, wanted }) => [...(wanted ? [{ label: `MOST WANTED · ${wanted.label}`, tone: "danger" }] : []), { label: row.status, tone: statuses.toneOf(row.status) ?? "neutral" }, ...underInvestigation(row.openCases).map((label) => ({ label, tone: "case" }))];
+
+export function buildTargetFileView(row, context) {
+  const { clearance, images, statuses, charges, cases, affiliation, extraBlocks = [], actions } = context;
+  const { notes, traceNotes } = row;
   const statusTone = statuses.toneOf(row.status);
   const profile = [
     { label: "Status", value: row.status, tone: statusTone },
@@ -109,7 +117,6 @@ export function buildTargetFileView(row, { can, clearance, text, images, statuse
     { label: "First trace", value: dateLabel(traceNotes[0]?.addedAt, "—") },
     { label: "Last trace", value: dateLabel(row.lastTrace?.addedAt, "—") }
   ];
-  const tags = [...(row.personnel ? [{ label: "PERSONNEL", tone: "case" }] : []), ...(wanted ? [{ label: `MOST WANTED · ${wanted.label}`, tone: "danger" }] : []), { label: row.status, tone: statusTone ?? "neutral" }, ...underInvestigation(openCases).map((label) => ({ label, tone: "case" }))];
   const stats = [
     { label: "Times traced", value: String(row.traces) },
     { label: "Notes", value: String(notes.filter((note) => note.kind === NOTE_KINDS.NOTE).length) }
@@ -122,7 +129,7 @@ export function buildTargetFileView(row, { can, clearance, text, images, statuse
   const linked = caseNotes(row, cases, actions.onOpenCase);
   if (linked.length) blocks.push({ type: "notes", area: "aside", heading: "Cases", notes: linked });
   blocks.push(...extraBlocks.map((block) => ({ area: "aside", ...block })));
-  const tabs = can("watchtower.note") ? [noteTab(actions), ...(openCases.length || row.serving ? [] : [referTab(row, grounds, actions, text)]), imageTab(images, actions.onAddImage), ...fileTabs(row, { can, statuses, roles, charges, agreements, actions })] : [];
+  const tabs = targetForms(row, context);
   const sanctions = notes.filter((note) => note.kind === NOTE_KINDS.SANCTION);
   stats.push(...charges.totals(sanctions));
   blocks.push({
@@ -140,7 +147,7 @@ export function buildTargetFileView(row, { can, clearance, text, images, statuse
     title: row.name,
     clearance: clearance("watchtower.view"),
     layout: "dossier",
-    tags,
+    tags: statusTags(row, context),
     stats,
     blocks
   };

@@ -94,5 +94,4 @@ export const caseNote = (item, onOpen, involvement) => ({
   onOpen: () => onOpen(item.id),
   openLabel: `Open ${item.code}`
 });
-export const names = (item, { targetIds = [], groupId } = {}) => item.subjects.some((subject) => targetIds.includes(subject.target_id) || (groupId && subject.group_id === groupId));
 export const caseSearchFields = (item) => [item.code, item.title, item.summary, item.lead_name, item.statusOf.label, ...item.team.map(({ agent_name: name }) => name), ...item.subjects.map(({ name }) => name), ...item.notes.flatMap(({ text, details }) => [text, details.source])];

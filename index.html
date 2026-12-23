@@ -112,19 +112,24 @@
             <h2 id="gangIntelTitle" class="node-title">CYBERINTELLIGENCE</h2>
           </div>
           <p class="intro" data-part="intro"></p>
-          <dl class="stat-strip" data-part="stats" aria-live="polite"></dl>
         </div>
         <datalist id="watchtowerDistrictSuggestions" data-part="district-suggestions"></datalist>
         <div class="filter-bar">
-          <input class="field-search" data-part="search" name="group_search" type="search" autocomplete="off" aria-label="Search cyberintelligence" placeholder="Search group, district, member, or location…" />
+          <nav class="trail" data-part="trail" aria-label="Path to this file" hidden></nav>
+          <input class="field-search" data-part="search" name="group_search" type="search" autocomplete="off" aria-label="Search cyberintelligence" placeholder="Search organization, individual, place, or intel…" />
           <label>Show <select class="field-compact" data-part="view" name="group_view" autocomplete="off"></select></label>
-          <button class="button-primary" type="button" data-part="add" hidden>Add group</button>
+          <label>Sort by <select class="field-compact" data-part="sort" name="group_sort" autocomplete="off">
+            <option value="activity-desc">Latest development</option>
+            <option value="threat-desc">Highest threat</option>
+            <option value="members-desc">Most individuals</option>
+            <option value="name-asc">Name (A–Z)</option>
+          </select></label>
+          <button class="button-primary" type="button" data-part="add" hidden>Add organization</button>
         </div>
         <div class="stat-row">
           <p class="status-line" data-part="status" role="status"></p>
         </div>
-        <nav class="emblem-rail" data-part="list" aria-label="Groups on file"></nav>
-        <div class="faction" data-part="detail" hidden></div>
+        <div data-part="body"></div>
       </section>
       <section data-section="recorder" hidden aria-labelledby="traceRecorderTitle">
         <div class="section-head">

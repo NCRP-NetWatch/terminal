@@ -44,10 +44,10 @@ export const fillGroups = (tableEl, groups, emptyText) => tableEl.replaceChildre
 export const headRow = (labels) => compose("tr", "", ...labels.map((label) => Object.assign(element("th", "", label), { scope: "col" })));
 export const tableWrap = (labels, bodyEl) => compose("div", "table-wrap", compose("table", "", compose("thead", "", headRow(labels)), bodyEl));
 
-export function groupHead({ label, count, icon }, tag = "div") {
-  const head = element(tag, "group-head", label);
+export function groupHead({ label, count, icon, marks = [] }, tagName = "div") {
+  const head = element(tagName, "group-head", label);
   if (icon) head.dataset.icon = icon;
-  head.append(element("span", "data-label", count));
+  head.append(...marks.map((spec) => tag(spec)), element("span", "data-label", count));
   return head;
 }
 
@@ -112,7 +112,7 @@ export function classify(rootEl, spec) {
 export const tagList = (tags) => compose("ul", "tag-list", ...tags.map((spec) => tag(spec, "li")));
 export const tagsOr = (tags, emptyText = "None") => tags.length ? tagList(tags) : element("span", "data-label", emptyText);
 
-export const flagSpec = (label) => ({ label, tone: "case" });
+export const flagSpec = (label) => ({ label, tone: /^[0-9X]{2}-|^(ACTING )?SAC$/.test(label) ? "case" : undefined });
 export const flagTags = (flags) => tagList(flags.map(flagSpec));
 
 export function button(text, onClick, className = "") {

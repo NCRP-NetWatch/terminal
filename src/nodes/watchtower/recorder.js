@@ -59,7 +59,7 @@ export function createTraceRecorder({ rootEl, intro, submitLabel, initialRows = 
   const formEl = compose("form", "trace-recorder", deckEl, compose("div", "form-actions trace-recorder-bar", countEl, compose("div", "button-row", button("Clear", () => { table.reset(); say(""); }), addButton, submitBatchBtn)), messageEl);
   const say = writeTo(messageEl);
   countEl.setAttribute("aria-live", "polite");
-  rootEl.append(compose("div", "split-layout trace-layout", formEl, compose("aside", "panel", element("h3", "block-heading", "STATUS KEY"), keyEl), recentPanel));
+  rootEl.append(compose("div", "split-layout trace-layout", compose("aside", "panel", element("h3", "block-heading", "STATUS KEY"), keyEl), recentPanel, formEl));
 
   function describeTarget(name, chosenStatus) {
     if (!name || !canLookup()) return { text: "" };

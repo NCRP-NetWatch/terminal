@@ -557,7 +557,8 @@ fieldset.field > legend { margin-bottom: var(--sp-1); padding: 0; }
 .marker > .tag { background: linear-gradient(var(--tone-tint), var(--tone-tint)), var(--black); }
 .bulletin { display: flex; grid-area: bulletin; flex-direction: column; align-self: stretch; justify-self: end; gap: var(--sp-3); width: min(100%, 600px); padding-bottom: var(--sp-3); contain: size; }
 .bulletin > section { display: flex; flex: 1; flex-direction: column; gap: var(--sp-2); min-height: 0; }
-.bulletin .stat-row, .bulletin .count-line > .data-label { margin: 0; }
+.bulletin :is(.stat-row, .status-line, .count-line > .data-label) { margin: 0; }
+.bulletin:has(> .status-line:not([hidden])) { margin-bottom: calc(-2 * var(--sp-6)); }
 .bulletin .count-line { display: grid; grid: auto auto / auto-flow auto; grid-template-columns: 1fr; align-items: center; gap: 0 var(--sp-2); }
 .bulletin .count-line > button { grid-row: span 2; }
 :is(.bulletin .count-line, .stat-row) > button { min-height: var(--control-h-sm); padding: var(--sp-1) var(--sp-3); font-size: var(--type-meta); }

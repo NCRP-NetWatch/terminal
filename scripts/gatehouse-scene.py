@@ -449,19 +449,29 @@ def abyss(b):
 
 
 def commission(b):
-    chamber = b.box(-9, 9, -8, 8, 0, 17)
+    step, plinth, hall, attic = b.box(-19.5, -14.5, -10, 10, 0, 2.5), b.box(-14.5, 18, -20, 20, 0, 5), b.box(-9, 18, -20, 20, 5, 34), b.box(-3, 14, -10, 10, 40, 48)
+    roof = b.box(-14.5, 18, -20, 20, 34, 40)
+    columns = [b.box(-14, -10, v - 2, v + 2, 5, 34) for v in (17.5, 10.5, -10.5, -17.5)]
     west, south = b.facing(dark, bright)
-    wing = lambda v: (b.box(-12, 12, v - 5.5, v + 5.5, 0, 30), b.box(-13.5, 13.5, v - 7, v + 7, 30, 33), windows(b, *(q for z in (6, 13, 20) for q in strip(-12, 12, v - 5.5, v + 5.5, z, z + 4, 1))))
-    far, near = wing(13), wing(-13)
-    draw = lambda body, roof, glass: (solid(body), glass, scan(body["hull"]), solid(roof, edge=5), scan(roof["hull"]))
+    beam = b.line((5, 0, 48), (5, 0, 69)) + b.line((5, 13, 65), (5, -13, 65))
+    pans = "".join(b.line((5, v, 65), (5, v + 5, 55), (5, v - 5, 55), (5, v, 65)) for v in (13, -13))
+    x, y = b.p(5, 0, 71)
     return (
-        footing(b, 17, 23),
-        *draw(*far),
-        solid(chamber),
-        door(b, -9, 3, 11, 1.4, 1),
-        west(b.line((-9, 7.5, 14), (-9, -7.5, 14)), 1.8),
-        scan(chamber["hull"]),
-        *draw(*near),
+        footing(b, 21, 24),
+        solid(plinth, edge=5),
+        solid(hall, edge=5),
+        south(mullions(b, (-5, -1, 3, 7, 11, 15), (-20,), 11, 28)),
+        path(b.wall((-9, 20), (-9, -20), 5, 34), f'fill="{DEEP}"'),
+        door(b, -9, 5, 21, 1.8, 1.2, z=5),
+        inked(faces(step)),
+        *(solid(column, edge=4) for column in columns),
+        solid(roof, edge=6),
+        west(b.line((-14.5, 20, 37), (-14.5, -20, 37)), 1.8),
+        south(b.line((-14.5, -20, 37), (18, -20, 37))),
+        scan(roof["hull"]),
+        solid(attic, edge=6), scan(attic["hull"]),
+        outline(beam, 7), outline(pans, 5), stroke(pans, BLUSH, 1.8), stroke(beam, BLUSH, 3),
+        circle(x, y, 3, f'fill="{BULB}" stroke="{OUT}" stroke-width="2"'),
     )
 
 
@@ -654,9 +664,9 @@ CAMPUS = (
     ("academy", academy, 1, 0, 1.06, 56, False),
 )
 ANNEXES = (
-    ("wellhouse", wellhouse, "watchtower", 24),
-    ("warren", warren, "watchtower", 27),
-    ("commission", commission, "command", 24),
+    ("wellhouse", wellhouse, "watchtower", 24, 1),
+    ("warren", warren, "watchtower", 27, 1),
+    ("commission", commission, "command", 24, 1.2),
 )
 NODES = [(node, draw, side, t, reach * s, B(*on(side, t), s, bool(side) == broadside)) for node, draw, side, t, s, reach, broadside in CAMPUS]
 HOST = {node: (side, t, reach) for node, _, side, t, reach, _ in NODES}
@@ -665,7 +675,8 @@ ARMS = {PITCH: ((0, -1), (1, -1)), 0: ((None, -1), (None, 1)), -PITCH: ((None, 1
 
 def annexes(start=36, gap=30):
     used, placed = {}, [(wing, t, reach) for side, t, reach in HOST.values() for wing in ((0, 1) if t == PITCH else (side,))]
-    for node, draw, host, r in ANNEXES:
+    for node, draw, host, half, s in ANNEXES:
+        r = half * s
         side, t, reach = HOST[host]
         arm = min(((host, side if wing is None else wing, way) for wing, way in ARMS[t]), key=lambda key: used.get(key, 0))
         _, wing, way = arm
@@ -675,7 +686,7 @@ def annexes(start=36, gap=30):
             raise SystemExit(f"No room for {node} beside {host}: raise PITCH")
         used[arm] = near + 2 * r + gap
         placed.append((wing, spot, r))
-        yield node, draw, wing, spot, r, B(*on(wing, spot), 1, not wing), t
+        yield node, draw, wing, spot, r, B(*on(wing, spot), s, not wing), t
 
 
 SUBNODES = list(annexes())

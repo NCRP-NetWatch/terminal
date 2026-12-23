@@ -221,14 +221,15 @@ def warren():
 
 
 def commission():
-    b = I(24, 34.5, 0.62)
+    b = I(24, 36.5, 0.45)
     seg = b.pts
-    wings = [(v - 5.5, v + 5.5) for v in (13, -13)]
-    body = occlude(b.box(-12, 12, *wings[0], 0, 30), b.box(-13.5, 13.5, wings[0][0] - 1.5, wings[0][1] + 1.5, 30, 33), b.box(-9, 9, -7.5, 7.5, 0, 17), b.box(-12, 12, *wings[1], 0, 30), b.box(-13.5, 13.5, wings[1][0] - 1.5, wings[1][1] + 1.5, 30, 33))
-    body += b.door((-9, 3.5), (-9, -3), 11)
-    body += lines('stroke-width="1.2"', *(seg((-12, hi - 1.5, z), (-12, lo + 1.5, z)) for lo, hi in wings for z in (9, 16, 23)))
-    body += lines('stroke-width="0.9" opacity="0.7"', *(seg((-9, wings[1][0], z), (9, wings[1][0], z)) for z in (9, 16, 23)))
-    body += lines('stroke-width="0.6" opacity="0.5"', "3,8 8,8", "3,11 6,11", "40,40 45,40")
+    columns = [b.box(-14, -10, v - 2, v + 2, 5, 34) for v in (17.5, 10.5, -10.5, -17.5)]
+    body = occlude(b.box(-19.5, -14.5, -10, 10, 0, 2.5), b.box(-14.5, 18, -20, 20, 0, 5), b.box(-9, 18, -20, 20, 5, 34), *columns, b.box(-14.5, 18, -20, 20, 34, 40), b.box(-3, 14, -10, 10, 40, 48))
+    body += b.door((-9, 4), (-9, -4), 20, 5)
+    body += lines('stroke-width="0.9" opacity="0.7"', *(seg((u, -20, 11), (u, -20, 28)) for u in (-3, 2, 7, 12)))
+    body += lines('stroke-width="1.3"', seg((5, 0, 48), (5, 0, 69)), seg((5, 15, 65), (5, -15, 65)))
+    body += lines('stroke-width="1"', *(seg((5, v, 65), (5, v + 5, 55), (5, v - 5, 55), (5, v, 65)) for v in (15, -15)))
+    body += lines('stroke-width="0.6" opacity="0.5"', "3,8 8,8", "3,11 6,11", "40,42 45,42")
     return svg(body)
 
 

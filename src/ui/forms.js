@@ -1,6 +1,7 @@
 import { button, compose, element, statusLine, submitButton, tableWrap, writeTo } from "./dom.js";
 import { createControl, createEntryTable } from "./fields.js";
 import { imageDrop } from "./images.js";
+import { describe } from "./tips.js";
 import { formatCount, plural } from "../rules/format.js";
 import { mergeText } from "../rules/merge.js";
 
@@ -31,9 +32,9 @@ function renderField(field) {
   if (field.type === "file") return compose("div", "field field-wide", element("span", "", field.label), imageDrop(createControl({ ...field, required: false }, { label: field.label }), field.profile));
   if (field.type === "checkboxes") {
     const group = element("fieldset", "field field-checks");
-    group.append(element("legend", "", field.label));
+    group.append(describe(element("legend", "", field.label), field.hint));
     for (const option of field.options) {
-      const label = element("label");
+      const label = describe(element("label"), option.hint);
       const input = element("input");
       input.type = "checkbox";
       input.name = field.name;

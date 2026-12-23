@@ -18,7 +18,7 @@ export function traceLog(notes, charges) {
   });
 }
 
-const noteTab = (codes, actions) => formTab("note", "Add note", "Add note", { fields: [entryField("Note", { required: true }), ...provenanceFields(codes)], onSubmit: ({ text, ...values }) => actions.onAddEntry(NOTE_KINDS.NOTE, text, readProvenance(values)) });
+const noteTab = (codes, actions, text) => formTab("note", "Add note", "Add note", { fields: [entryField("Note", { required: true }), ...provenanceFields(codes, text)], onSubmit: ({ text, ...values }) => actions.onAddEntry(NOTE_KINDS.NOTE, text, readProvenance(values)) });
 
 export const traceOptions = (row) => row.traceNotes.toReversed().map((note) => ({ value: note.addedAt, label: [getWorldStampPresentation(note.addedAt)?.label ?? note.addedAt, excerpt(traceText(note) || "No notes", 60)].join(" · ") }));
 
@@ -94,7 +94,7 @@ function fileTabs(row, { can, statuses, roles, charges, agreements, actions }) {
 
 export const targetForms = (row, context) => {
   const { can, text, images, codes, grounds, actions } = context;
-  return can("watchtower.note") ? [noteTab(codes, actions), ...(row.openCases.length || row.serving ? [] : [referTab(row, grounds, actions, text)]), imageTab(images, actions.onAddImage), ...fileTabs(row, context)] : [];
+  return can("watchtower.note") ? [noteTab(codes, actions, text), ...(row.openCases.length || row.serving ? [] : [referTab(row, grounds, actions, text)]), imageTab(images, actions.onAddImage), ...fileTabs(row, context)] : [];
 };
 
 export const statusTags = (row, { statuses, wanted }) => [...(wanted ? [{ label: `MOST WANTED · ${wanted.label}`, tone: "danger" }] : []), { label: row.status, tone: statuses.toneOf(row.status) ?? "neutral" }];

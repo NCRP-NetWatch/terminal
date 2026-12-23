@@ -1,6 +1,6 @@
 import { button, cell, compose, element, fillGroups, flagSpec, flagTags, linkButton, rowGroup, tag, toned } from "./dom.js";
 import { renderNavButtons, shortCode } from "./navigation.js";
-import { NODES, hostOf } from "../access.js";
+import { NODES, OPEN_NODES, hostOf } from "../access.js";
 import { getRankTone } from "../badges/badges.js";
 import { compareText, formatCount, personLabel, textMatcher } from "../rules/format.js";
 import { vacantPosts } from "../rules/roster.js";
@@ -53,7 +53,7 @@ export function createRosterView({ label, columns, rows: initial = [], grouped =
   const inPlace = (id) => (person) => groupOf(person) === id || person.subnode_assignment === id;
 
   function drawTabs() {
-    const tabs = [...GROUPS, ...NODES.filter((node) => node.parent).map(({ id, icon, title }) => ({ id, icon, label: title, node: id }))]
+    const tabs = [...GROUPS, ...OPEN_NODES.filter((node) => node.parent).map(({ id, icon, title }) => ({ id, icon, label: title, node: id }))]
       .map(({ id, icon, label: name, node }) => ({ id, icon, node, name, count: rows.filter(inPlace(id)).length })).filter(({ count }) => count);
     if (!tabs.some(({ id }) => id === shown)) shown = "";
     renderNavButtons(tabsEl, [{ id: "", icon: "personnel", name: "All", count: rows.length }, ...tabs].map(({ name, count, ...tab }) => ({ ...tab, label: `${name} (${formatCount(count)})` })), { activeId: shown, onSelect: (id) => { shown = id; draw(); } });

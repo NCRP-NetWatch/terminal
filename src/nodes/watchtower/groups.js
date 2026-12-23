@@ -14,7 +14,7 @@ export const groupEmblem = (group) => {
 };
 export const groupTag = (group, label, onClick) => tag({ label, tone: group.emblemKey, visual: groupEmblem(group), onClick, ariaLabel: onClick && `Open the intelligence file for ${group.name}` });
 
-export function createGroupForms({ kicker, dialog, getCodes, write, say, findTarget, updateTarget, addTargetNote, getGroups, onSaved }) {
+export function createGroupForms({ kicker, dialog, text, getCodes, write, say, findTarget, updateTarget, addTargetNote, getGroups, onSaved }) {
   const listOf = (category, keep) => getCodes().list(category, keep);
   const threatOptions = (keep) => [{ value: "", label: NOT_ASSESSED.label }, ...listOf("threat", keep)];
 
@@ -69,7 +69,7 @@ export function createGroupForms({ kicker, dialog, getCodes, write, say, findTar
     fields: [
       { ...TARGET_FIELDS.name, name: "about", label: "Individual (optional)", wide: true },
       { name: "kind", label: "Entry type", type: "select", options: listOf("intel") },
-      ...provenanceFields(getCodes()),
+      ...provenanceFields(getCodes(), text),
       entryField("Entry", { required: true })
     ],
     done: ({ about }) => about ? `Intel filed on ${findTarget(about)?.name ?? about}.` : `Intel logged to ${group.name}.`,

@@ -13,6 +13,7 @@ const CHANGES = {
   callbox_agreement_: ["paperwork", ...TRACES],
   callbox_memo_: ["callbox", "watchtower_cases"],
   callbox_shift_: ["callbox"],
+  watchtower_case_link: ["watchtower_cases"],
   watchtower_case_: ["callbox", "command_register", "paperwork", "watchtower_breaches", ...TRACES],
   watchtower_group_: ["watchtower_groups", "watchtower_cases", "external_affairs"],
   watchtower_breach_: ["watchtower_breaches"],

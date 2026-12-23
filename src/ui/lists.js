@@ -1,4 +1,4 @@
-import { NODES } from "../access.js";
+import { NODES, OPEN_NODES } from "../access.js";
 import { RELOAD_FAILED, reloadIfRefused } from "../db.js";
 import { TONES, formatCount, plural } from "../rules/format.js";
 import { excerpt } from "../rules/markdown.js";
@@ -9,7 +9,7 @@ import { showField } from "./forms.js";
 
 const RETIRE_NOTE = "Retired entries stay on every record that already uses them but are no longer offered.";
 const RESTORE_NOTE = "Restored entries are offered again everywhere this list is used.";
-const NODE_OPTIONS = NODES.filter((n) => n.id !== "collator").map(({ id, title }) => ({ value: id, label: title }));
+const NODE_OPTIONS = OPEN_NODES.filter((n) => n.id !== "collator").map(({ id, title }) => ({ value: id, label: title }));
 const nodeTitle = (id) => NODES.find((node) => node.id === id)?.title ?? id;
 const toneField = (value, blank) => ({ name: "tone", label: "Color", type: "select", value: value ?? "", options: blank ? [{ value: "", label: "None" }, ...TONES] : TONES });
 const yesNo = (name, label, value, [yes, no]) => ({ name, label, type: "select", value: String(Boolean(value)), options: [{ value: "true", label: yes }, { value: "false", label: no }] });

@@ -1,4 +1,4 @@
-import { NODES } from "../access.js";
+import { OPEN_NODES } from "../access.js";
 import { getRankIcon } from "./rank-icons.js";
 
 const PLACEHOLDER_PATTERN = /\[[^\[\]\r\n]+\]/g;
@@ -55,7 +55,7 @@ export const getRankTone = (rankKey) => (RANK_PALETTES[rankKey] ?? BADGE_PALETTE
 
 export const titled = ({ title, agentName }) => [title, agentName].filter(Boolean).join(" ");
 
-export const badgeNodes = NODES;
+export const badgeNodes = OPEN_NODES;
 
 async function building(node) {
   const svg = await fetchText(new URL(`../../assets/icons/${node.icon}.svg`, import.meta.url).href);

@@ -79,10 +79,11 @@ export function prepareCases(rows, codes) {
       lapse: lapseOf(row, entries),
       overdue: isOverdue(row.due_on) && row.status !== CASE_STATUS.CLOSED,
       purchases,
+      links: row.links ?? [],
       spent: sumOf(purchases, ({ spent }) => Number(spent)),
       held: sumOf(purchases, ({ held }) => Number(held))
     };
   });
 }
 
-export const caseSearchFields = (item) => [item.code, item.title, item.summary, item.lead_name, item.statusOf.label, ...item.team.map(({ agent_name: name }) => name), ...item.subjects.map(({ name }) => name), ...item.notes.flatMap(({ text, details }) => [text, details.source])];
+export const caseSearchFields = (item) => [item.code, item.title, item.summary, item.lead_name, item.statusOf.label, ...item.team.map(({ agent_name: name }) => name), ...item.subjects.map(({ name }) => name), ...item.notes.flatMap(({ text, meta }) => [text, meta])];

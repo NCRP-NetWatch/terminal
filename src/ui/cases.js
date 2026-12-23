@@ -14,7 +14,7 @@ import { documentField, excerpt } from "../rules/markdown.js";
 const LOADING = "Loading cases…";
 const SUBJECT_KINDS = [{ value: "target", label: "Target file" }, { value: "group", label: "Organization" }, { value: "name", label: "Name not on file" }];
 const SUBJECT_LISTS = { target: "watchtowerTargetSuggestions", group: "watchtowerGroupSuggestions", name: "" };
-const ENTRY_ONLY = ["subject", "reliability", "source", "occurred", "cites", "image"];
+const ENTRY_ONLY = ["subject", "reliability", "source", "occurred", "disciplines", "cites", "image"];
 const keyOf = (row) => row.code ?? memoCode(row.id);
 const ids = (members) => members.map((member) => member.user_id);
 
@@ -166,6 +166,21 @@ export function createCases({ paperwork, rootEl, dialog, images, can, clearance,
     return toned(card({ label: subject.involvementOf.label, title: subject.name, description, action: "Entries", onClick: () => openSubject(item, subject, file) }), subject.involvementOf.tone);
   }
 
+  const linkedCases = (item) => shared().flatMap((other) => item.links.filter(({ id }) => id === other.id).map(({ reason }) => ({ ...other, reason })));
+
+  function openLinks(item) {
+    const linked = linkedCases(item);
+    const open = shared().filter((other) => other !== item && !linked.some(({ id }) => id === other.id));
+    linkDialog(item, "Linked cases", "case-links",
+      { submitLabel: "Link case", note: "The link shows on both cases, to agents who can read both.", fields: [{ name: "id", label: "Case", type: "select", options: caseOptions(open), wide: true }, { name: "reason", label: "Connection", maxLength: 240, wide: true }], run: ({ id, reason }) => write("watchtower_case_link", { p_case: item.id, p_linked: Number(id), p_reason: reason || null }) },
+      linked.length && { submitLabel: "Unlink case", fields: [{ name: "id", label: "Case", type: "select", options: caseOptions(linked), wide: true }], run: ({ id }) => write("watchtower_case_link", { p_case: item.id, p_linked: Number(id), p_remove: true }) });
+  }
+
+  function linkedCard(item, other) {
+    const back = origin?.key === item.code ? origin : undefined;
+    return toned(card({ label: `${other.code} · ${other.statusOf.label}`, title: other.title, description: other.reason, action: "Open case", onClick: () => follow(other.id, { label: item.code, open: () => follow(item.id, back) }) }), other.statusOf.tone);
+  }
+
   const objectiveCall = (item, args) => write("watchtower_case_objective", { p_case: item.id, p_id: null, p_text: null, p_due: null, p_done: null, p_remove: false, ...args });
   const objectiveFields = (objective) => [
     { name: "text", label: "Objective", maxLength: 200, required: true, wide: true, value: objective?.text ?? "" },
@@ -198,7 +213,7 @@ export function createCases({ paperwork, rootEl, dialog, images, can, clearance,
       fields: [
         { name: "kind", label: "Entry type", type: "select", value: kind, options: options("case_entry") },
         { name: "subject", label: "Subject", type: "select", options: [NONE, ...toOptions(item.subjects, (subject) => subject.name)] },
-        ...provenanceFields(codes),
+        ...provenanceFields(codes, text),
         { name: "seized", label: "Item seized", maxLength: 120 },
         { name: "quantity", label: "Quantity", type: "number", min: 1, max: 9999, step: 1, value: "1" },
         entryField("Entry", { required: true }),
@@ -364,6 +379,7 @@ export function createCases({ paperwork, rootEl, dialog, images, can, clearance,
   const memberNames = (members) => members.map((member) => member.agent_name).join(", ");
 
   function renderCase(item) {
+    const linked = linkedCases(item);
     detailEl.replaceChildren(
       sheetHead(item.code, item.title, compose("div", "tag-list", tag({ label: item.statusOf.label, tone: item.statusOf.tone }), marking(getAccess().classification(item.classification) ?? clearance(item.joint ? "callbox.view" : "watchtower.note")))),
       ...actionBar([...caseActions(item), ...(item.can_classify ? [["Reclassify", () => openForm(item.code, "Classification", reclassifyForm(getAccess(), "cases", item, (args) => write("reclassify", args)))]] : [])]),
@@ -384,6 +400,8 @@ export function createCases({ paperwork, rootEl, dialog, images, can, clearance,
         more: [
           heading(`SUBJECTS (${formatCount(item.subjects.length)})`, item.can_log && ["Add", () => openAddSubject(item)]),
           listOr(item.subjects, (rows) => compose("div", "card-grid", ...rows.map((subject) => subjectCard(item, subject))), "No subjects named."),
+          heading(`LINKED CASES (${formatCount(linked.length)})`, (item.can_log || item.can_manage) && ["Link", () => openLinks(item)]),
+          listOr(linked, (rows) => compose("div", "card-grid", ...rows.map((other) => linkedCard(item, other))), "No cases linked."),
           heading(`OBJECTIVES (${item.done}/${item.objectives.length})`, item.can_manage && ["Add", () => openObjective(item)]),
           listOr(item.objectives, (rows) => compose("div", "field-checks objective-list", ...rows.map((objective) => objectiveRow(item, objective))), "No objectives recorded."),
           ...budgetBlock(item),
@@ -469,6 +487,13 @@ export function createCases({ paperwork, rootEl, dialog, images, can, clearance,
     say("");
     origin = from && { ...from, key: caseCode(id) };
     picker.select(caseCode(id));
+  }
+
+  function follow(id, from) {
+    reveal(id, from);
+    render();
+    scrollTo({ top: 0, behavior: "instant" });
+    focusPressed(listEl);
   }
 
   for (const [control, event, handler] of [[searchEl, "input", render], [addEl, "click", () => openCaseForm()]]) control.addEventListener(event, handler);

@@ -4,11 +4,13 @@ export const NODES = [
   { id: "collator", icon: "collator", code: "NODE-0X2", title: "COLLATOR", parent: "command" },
   { id: "watchtower", icon: "watchtower", code: "NODE-01", title: "WATCHTOWER" },
   { id: "wellhouse", icon: "wellhouse", code: "NODE-01A", title: "WELLHOUSE", parent: "watchtower" },
+  { id: "warren", icon: "warren", code: "NODE-01B", title: "WARREN", parent: "watchtower", restricted: true },
   { id: "depot", icon: "logistics", code: "NODE-02", title: "DEPOT" },
   { id: "academy", icon: "academy", code: "NODE-03", title: "ACADEMY" },
   { id: "bridewell", icon: "bridewell", code: "NODE-04", title: "BRIDEWELL" }
 ].map((node) => ({ ...node, label: `${node.code}-${node.title}` }));
 
+export const OPEN_NODES = NODES.filter((node) => !node.restricted);
 export const hostOf = (id) => NODES.find((node) => node.id === id)?.parent ?? id;
 export const postLabel = (post) => `${NODES.find((node) => node.id === post.node)?.title ?? post.node} · ${post.label}`;
 

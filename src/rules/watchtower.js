@@ -95,16 +95,22 @@ export function revisionOf(notes) {
 }
 
 export const UNSETTLED = new Set(["UNVERIFIED", "DISPUTED"]);
-export const provenanceFields = (codes) => [
+export function disciplineField(codes, text, value = []) {
+  const options = codes.list("discipline", value);
+  return options.length ? [{ name: "disciplines", label: "Intelligence disciplines", type: "checkboxes", value, hint: text("discipline"), options: options.map((option) => ({ ...option, hint: text(`discipline.${option.value.toLowerCase()}`) })) }] : [];
+}
+export const disciplineLabels = (codes, values = []) => values.map((code) => codes.of("discipline", code).label);
+export const provenanceFields = (codes, text) => [
   { name: "reliability", label: "Reliability", type: "select", options: codes.list("reliability") },
   { name: "source", label: "Source", maxLength: 200, placeholder: "Who or what supplied this" },
-  { name: "occurred", label: "When it happened (Pacific)", type: "datetime-local" }
+  { name: "occurred", label: "When it happened (Pacific)", type: "datetime-local" },
+  ...disciplineField(codes, text)
 ];
-export const readProvenance = ({ reliability, source, occurred }) => ({ reliability, source: source || null, occurred: occurred ? fromWorldInput(occurred) : null });
+export const readProvenance = ({ reliability, source, occurred, disciplines }) => ({ reliability, source: source || null, occurred: occurred ? fromWorldInput(occurred) : null, disciplines });
 export function provenanceOf(details, codes) {
   const reliability = details.reliability && codes.of("reliability", details.reliability);
   const occurred = details.occurred && (getWorldDateTimePresentation(details.occurred)?.label ?? details.occurred);
-  return { reliability, meta: [occurred && `Happened ${occurred}`, details.source && `Source: ${details.source}`].filter(Boolean) };
+  return { reliability, meta: [disciplineLabels(codes, details.disciplines).join(", "), occurred && `Happened ${occurred}`, details.source && `Source: ${details.source}`].filter(Boolean) };
 }
 
 export function describeSanction(sanction, details = {}, charges) {

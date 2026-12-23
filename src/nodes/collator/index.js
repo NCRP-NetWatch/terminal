@@ -2,7 +2,7 @@ import { createSectionSwitcher, shortCode } from "../../ui/navigation.js";
 import { sectionsOf } from "../../ui/dom.js";
 import { createBadgeSection } from "./badge-section.js";
 import { createDocumentsSection } from "./documents.js";
-import { NODES } from "../../access.js";
+import { OPEN_NODES } from "../../access.js";
 
 const SECTIONS = [
   { id: "forms", icon: "requests", label: "FORMS", capability: "forms.use" },
@@ -13,7 +13,7 @@ const SECTIONS = [
 export function createCollator({ paperwork, rootEl, navEl, dialog, rpc, getAccess, can, clearance, text, letters, documents: feed }) {
   const sections = sectionsOf(rootEl);
   const forms = paperwork.mount(sections.forms, "collator", true);
-  const places = NODES.filter((node) => node.id !== "collator").map((node) => ({ value: node.id, label: `${shortCode(node.code)} ${node.title}` }));
+  const places = OPEN_NODES.filter((node) => node.id !== "collator").map((node) => ({ value: node.id, label: `${shortCode(node.code)} ${node.title}` }));
   const documents = createDocumentsSection({ rootEl: sections.documents, dialog, feed, rpc, getAccess, place: "the Terminal", places, canManage: () => can("documents.manage") });
   feed.setEditor(documents.edit);
   const badges = createBadgeSection({ rootEl: sections.badges, canExport: () => can("badges.export"), text, getAccess });

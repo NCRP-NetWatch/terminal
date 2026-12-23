@@ -45,7 +45,7 @@ export function createCyberintel({ rootEl, dialog, files, images, can, clearance
   const current = () => trail.at(-1);
 
   const forms = createGroupForms({
-    kicker: kickerOf(rootEl), dialog, getCodes, write, say: (message) => (files.active ? files.say : say)(message), findTarget, updateTarget, addTargetNote,
+    kicker: kickerOf(rootEl), dialog, text, getCodes, write, say: (message) => (files.active ? files.say : say)(message), findTarget, updateTarget, addTargetNote,
     getGroups: () => groups,
     onSaved: (id) => { if (!files.active && current().type !== "group") openView({ type: "group", id }); }
   });

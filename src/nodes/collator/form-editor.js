@@ -1,4 +1,4 @@
-import { NODES } from "../../access.js";
+import { OPEN_NODES } from "../../access.js";
 import { asOptions, choices } from "../../rules/format.js";
 import { choicesFor, fieldTypes, validateTemplate, workflowOf, workflows } from "../../rules/paperwork.js";
 import { classificationField } from "../../ui/classification.js";
@@ -42,7 +42,7 @@ export function editTemplate({ dialog, access, template, save, preview }) {
   const fields = [
     { name: "title", label: "Title", required: true, value: values.title, maxLength: 100, wide: true },
     { name: "workflow", label: "Use in", type: "select", options: workflows, value: values.workflow },
-    { name: "node", label: "Workspace", type: "select", value: values.node, options: NODES.map(({ id, title }) => ({ value: id, label: title })) },
+    { name: "node", label: "Workspace", type: "select", value: values.node, options: OPEN_NODES.map(({ id, title }) => ({ value: id, label: title })) },
     { name: "state", label: "Availability", type: "select", value: values.state ?? "disabled", options: asOptions(["enabled", "disabled", "archived"]) },
     { ...classification, label: "Default classification" },
     { name: "shared", label: "The agent concerned", type: "select", value: values.shared ? "yes" : "", options: [{ value: "", label: "Reads it once COMMAND or ACADEMY releases it" }, { value: "yes", label: "Reads it as soon as it is filed" }] },

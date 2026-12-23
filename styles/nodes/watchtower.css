@@ -6,7 +6,7 @@
 
 [data-section="groups"] > .stat-row { position: sticky; top: calc(var(--header-h) + var(--sp-1)); z-index: 5; width: fit-content; padding: var(--sp-2) var(--sp-4); border: 1px solid var(--line); border-left: var(--bar) solid var(--blue-hi); background: var(--dialog-fill); }
 [data-section="groups"] > .stat-row > .status-line { margin: 0; }
-.intel-board { display: grid; grid-template-columns: minmax(0, 1fr) clamp(320px, 27%, 440px); align-items: start; gap: var(--sp-5); }
+.intel-board { display: grid; grid-template-columns: clamp(320px, 27%, 440px) minmax(0, 1fr); align-items: start; gap: var(--sp-5); }
 .intel-board > *, .dossier-body > * { min-width: 0; }
 .intel-board > .stack { gap: var(--sp-5); }
 .intel-board > aside.stack { gap: var(--sp-3); }
@@ -45,10 +45,10 @@ td.latest-trace > * { display: block; }
 .dossier-head { --item-visual: 132px; display: grid; grid-template-columns: 150px minmax(0, 1fr); align-items: center; gap: var(--sp-5); padding: var(--sp-4); }
 .dossier-head > .image-frame { align-self: start; }
 .dossier-head .sheet-head h3 { font-size: var(--type-title); outline: none; }
-.dossier-body { display: grid; grid-template-columns: minmax(0, 1fr) clamp(320px, 28%, 420px); align-items: start; gap: var(--sp-5); }
+.dossier-body { display: grid; grid-template-columns: clamp(320px, 28%, 420px) minmax(0, 1fr); align-items: start; gap: var(--sp-5); }
 .dossier-main { gap: var(--sp-5); }
 .dossier-body :is(.block-heading, .stat-row) { min-height: var(--control-h-sm); }
-.dossier-side { padding-left: var(--sp-5); border-left: 1px solid var(--rule); }
+.dossier-side { padding-right: var(--sp-5); border-right: 1px solid var(--rule); }
 .fact-line { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-6); }
 .fact-line .key-item { display: grid; gap: 0; margin: 0; padding: 0; border: 0; }
 .fact-line dd { text-align: left; }
@@ -67,10 +67,11 @@ td.latest-trace > * { display: block; }
 .case-brief .note-text { font-size: var(--type-meta); line-height: var(--lh-body); }
 @media (max-width: 1360px) {
   .intel-board { grid-template-columns: minmax(0, 1fr); }
+  .intel-board > aside { order: 1; }
 }
 @container (width < 860px) {
   .dossier-body { grid-template-columns: minmax(0, 1fr); }
-  .dossier-side { padding: var(--sp-4) 0 0; border-top: 1px solid var(--rule); border-left: 0; }
+  .dossier-side { order: 1; padding: var(--sp-4) 0 0; border-top: 1px solid var(--rule); border-right: 0; }
 }
 
 .case-log td { min-width: 17ch; vertical-align: top; overflow-wrap: break-word; }

@@ -9,7 +9,7 @@ import { getRelativeLabel, getWorldDateLabel, getWorldDateTimeLabel, getWorldSta
 import { compareText, formatCount, formatList, noneShown, plural, recordCode, sortByControl, textMatcher } from "../../rules/format.js";
 import { NOTE_KINDS, isNetWatch, revisionOf } from "../../rules/watchtower.js";
 import { NETWATCH, groupCode, groupFor, groupSearchFields, prepareGroups } from "../../rules/groups.js";
-import { EVENT_KINDS, REVIEW_DAYS, aliasesOf, associatesOf, createReviewLog, developmentsOf, eventFields, isOpen, ofInterest, pastAffiliations, stampOf, unfiledAffiliations } from "../../rules/intel.js";
+import { EVENT_KINDS, RECENT_DAYS, aliasesOf, associatesOf, createReviewLog, developmentsOf, eventFields, isOpen, lately, ofInterest, pastAffiliations, stampOf, unfiledAffiliations } from "../../rules/intel.js";
 import { statusTags, targetForms, traceLog } from "./case-file.js";
 import { createGroupForms, groupEmblem, groupTag, threatsOf } from "./groups.js";
 
@@ -21,7 +21,7 @@ const ORG_COLUMNS = ["Organization", "Threat", "Key figures", "Cases", "Latest d
 const PERSON_COLUMNS = ["Individual", "Affiliation", "Status", "Cases", "Last trace"];
 const MEMBER_COLUMNS = ["Name", "Role", "Status", "Cases", "Traces", "Last trace"];
 const viewKey = ({ type, id }) => `${type}:${id ?? ""}`;
-const recent = (value) => olderThan(value, REVIEW_DAYS) ? getWorldDateLabel(value) : getRelativeLabel(value);
+const recent = (value) => olderThan(value, RECENT_DAYS) ? getWorldDateLabel(value) : getRelativeLabel(value);
 
 export function createCyberintel({ rootEl, dialog, images, can, text, getAccess, getStatuses, getCodes, findTarget, findTargetById, fileContext, wantedOf, updateTarget, addTargetNote, write, getCases, openCase, personnel, groupBlocks }) {
   const searchEl = part(rootEl, "search");
@@ -212,21 +212,21 @@ export function createCyberintel({ rootEl, dialog, images, can, text, getAccess,
     });
     const people = records.filter((record) => query ? matches([record.name, record.affiliation, record.roleLabel, record.status, ...aliasesOf(record)]) : ofInterest(record)).sort((a, b) => Boolean(b.wanted) - Boolean(a.wanted) || lastSeen(b) - lastSeen(a));
     const unfiled = unfiledAffiliations(records, groups).filter(({ name }) => matches([name]));
-    const scope = events.filter((event) => query ? matches(eventFields(event)) : event.groups.length || event.item || event.records.some(ofInterest));
+    const scope = lately(events).filter((event) => query ? matches(eventFields(event)) : event.groups.length || event.item || event.records.some(ofInterest));
     const fresh = scope.filter((event) => !event.minor && review.isNew(event)).length;
-    const since = review.reviewed();
-    const intel = feed(view, scope, { emptyText: query ? "No intelligence matches." : "No developments recorded." });
+    const since = review.since("") === review.reviewed() && review.reviewed();
+    const intel = feed(view, scope, { emptyText: query ? `No developments match in the last ${RECENT_DAYS} days.` : `No developments in the last ${RECENT_DAYS} days.` });
     const markAll = button("Mark reviewed", () => { review.mark(); render(); });
     return [compose("div", "intel-board",
+      compose("aside", "panel stack",
+        heading("DEVELOPMENTS"),
+        !query && compose("div", "stat-row", element("span", "form-note", `${fresh ? `${formatCount(fresh)} new` : "Nothing new"} ${since ? `since ${getWorldDateTimeLabel(new Date(since).toISOString())}` : `in the last ${RECENT_DAYS} days`}`), fresh > 0 && markAll),
+        intel),
       compose("div", "stack",
         compose("section", "stack", blockHeading(`ORGANIZATIONS (${formatCount(orgs.length)})`), table(ORG_COLUMNS, orgs.map(orgRow), "Organizations on file", noneShown("organizations", groups.length, notice))),
         peopleList(view, people, query ? "INDIVIDUALS" : "PERSONS OF INTEREST", query ? "No individuals match." : "No key figures, wanted individuals or case subjects on file."),
         unfiled.length > 0 && compose("section", "stack", blockHeading("AFFILIATIONS WITHOUT A FILE"), none("Reported on target files, but no organization here uses the name."), compose("div", "tag-list", ...unfiled.map(({ name, count }) => tag({ label: `${name} (${formatCount(count)})`, ariaLabel: `Show individuals affiliated with ${name}`, onClick: () => { searchEl.value = name; view.people = undefined; render(); scrollTo({ top: 0, behavior: "instant" }); } }))), query && canEdit() && compose("div", "button-row", ...unfiled.slice(0, 3).map(({ name }) => button(`Open a file for ${name}`, () => forms.edit(null, { name })))))
-      ),
-      compose("aside", "panel stack",
-        heading("DEVELOPMENTS"),
-        !query && compose("div", "stat-row", element("span", "form-note", `${fresh ? `${formatCount(fresh)} new` : "Nothing new"} ${since ? `since ${getWorldDateTimeLabel(new Date(since).toISOString())}` : `in the last ${REVIEW_DAYS} days`}`), fresh > 0 && markAll),
-        intel)
+      )
     )];
   }
 
@@ -268,7 +268,7 @@ export function createCyberintel({ rootEl, dialog, images, can, text, getAccess,
     return [
       compose("header", "panel dossier-head", visual,
         compose("div", "stack", sheetHead(code, name, tagList(tags)), note, compose("div", "stat-row", readout(facts, "readout fact-line"), actions.length > 0 && compose("div", "button-row", ...actions.map(([title, run]) => button(title, run)))))),
-      compose("div", "dossier-body", compose("div", "stack dossier-main", ...main), compose("aside", "stack dossier-side", ...side))
+      compose("div", "dossier-body", compose("aside", "stack dossier-side", ...side), compose("div", "stack dossier-main", ...main))
     ];
   }
 
@@ -281,8 +281,8 @@ export function createCyberintel({ rootEl, dialog, images, can, text, getAccess,
 
   function renderGroup(view, group) {
     const { activity, involved } = overview();
-    const events = activity.get(group.id);
-    const history = group.notes.filter((entry) => entry.tone === "log");
+    const events = lately(activity.get(group.id));
+    const history = group.notes;
     const threats = threatsOf(group, getCodes()).map(({ scope, label: level, tone }) => ({ label: `${scope} threat: ${level}`, tone }));
     const recordMember = ["Record member", () => forms.member(group)];
     return dossier({
@@ -294,9 +294,9 @@ export function createCyberintel({ rootEl, dialog, images, can, text, getAccess,
       facts: [fact("Turf", group.turf || "Not recorded"), fact("Individuals on file", formatCount(group.members.length)), fact("Last traced", getWorldDateLabel(group.traced[0]?.note.addedAt, "—"))],
       actions: canEdit() ? [["Edit file", () => forms.edit(group)], ...(can("watchtower.control") ? [["Remove", () => forms.remove(group)]] : [])] : [],
       main: [
-        documentBlock({ label: "ASSESSMENT", title: `${group.name} assessment`, text: group.overview, empty: "No assessment written. Developments below show what is on record.", stamp: revisionOf(group.notes), actions: [canEdit() && ["Edit assessment", () => forms.assess(group)]] }),
+        documentBlock({ label: "ASSESSMENT", title: `${group.name} assessment`, text: group.overview, empty: "No assessment written. File history below shows what is on record.", stamp: revisionOf(group.notes), actions: [canEdit() && ["Edit assessment", () => forms.assess(group)]] }),
         tabs(view, [
-          { id: "developments", label: "Developments", count: events.length, draw: () => [feed(view, events, { since: view.since, action: can("watchtower.note") && ["Log intel", () => forms.intel(group)], emptyText: "No intel, traces or case activity recorded." })] },
+          { id: "developments", label: "Developments", count: events.length, draw: () => [feed(view, events, { since: view.since, action: can("watchtower.note") && ["Log intel", () => forms.intel(group)], emptyText: `No intel, traces or case activity in the last ${RECENT_DAYS} days.` })] },
           { id: "members", label: "Individuals", count: group.members.length, draw: () => [canEdit() && compose("div", "button-row", button(...recordMember)), table(MEMBER_COLUMNS, group.members.map(memberRow), `${group.name} individuals on file`, "No target files name this organization.")] },
           { id: "history", label: "File history", count: history.length, draw: () => [timeline(history.toReversed(), "No changes recorded.")] }
         ])
@@ -327,7 +327,7 @@ export function createCyberintel({ rootEl, dialog, images, can, text, getAccess,
     const offered = new Map(targetForms(record, context).map((form) => [form.id, form]));
     const operation = (id, title = offered.get(id)?.label) => offered.has(id) && [title, () => forms.run(record, offered.get(id))];
     const cases = casesOf((subject) => subject.target_id === record.id);
-    const changes = events.filter((event) => event.kind !== "trace" && event.title.split(" · ")[0] !== "Field note" && event.records.includes(record));
+    const changes = lately(events).filter((event) => event.kind !== "trace" && event.title.split(" · ")[0] !== "Field note" && event.records.includes(record));
     const traces = record.notes.filter(({ kind }) => kind === NOTE_KINDS.TRACE || kind === NOTE_KINDS.SANCTION);
     const history = record.notes.filter(({ kind }) => kind === NOTE_KINDS.EDIT);
     const group = groupOf(record);
@@ -348,7 +348,7 @@ export function createCyberintel({ rootEl, dialog, images, can, text, getAccess,
       main: [
         fieldNotes(record, operation("note")),
         tabs(view, [
-          { id: "developments", label: "Developments", count: changes.length, draw: () => [feed(view, changes, { emptyText: "No status, affiliation or case changes recorded." })] },
+          { id: "developments", label: "Developments", count: changes.length, draw: () => [feed(view, changes, { emptyText: `No status, affiliation or case changes in the last ${RECENT_DAYS} days.` })] },
           { id: "traces", label: "Traces and sanctions", count: traces.length, draw: () => [timeline(traceLog(traces, context.charges).reverse(), "No traces recorded.")] },
           { id: "history", label: "File history", count: history.length, draw: () => [timeline(traceLog(history, context.charges).reverse(), "No changes recorded.")] }
         ])

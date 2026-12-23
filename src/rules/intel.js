@@ -1,3 +1,4 @@
+import { olderThan } from "./dates.js";
 import { compareText, foldText } from "./format.js";
 import { groupFor } from "./groups.js";
 import { CASE_STATUS } from "./cases.js";
@@ -9,10 +10,11 @@ const WANTED = /^(?:(?:Placed on|Taken off) Most Wanted|Most Wanted priority)/;
 const HEADLINES = { Affiliation: "Affiliation changed", Role: "Role changed", Status: "Status changed" };
 const TURNS = new Set(["REFERRED", "OPENED", "REOPENED", "CLOSED", "FOLDED"]);
 const DAY = 86_400_000;
-export const REVIEW_DAYS = 7;
+export const RECENT_DAYS = 3;
 export const EVENT_KINDS = [{ value: "intel", label: "Intelligence" }, { value: "case", label: "Investigations" }, { value: "person", label: "Individuals" }, { value: "trace", label: "Traces" }];
 
 export const stampOf = (value) => Date.parse(value) || 0;
+export const lately = (events) => events.filter(({ at }) => !olderThan(at, RECENT_DAYS));
 export function changesIn(text) {
   const found = [...text.matchAll(CHANGE)];
   const last = found.at(-1);
@@ -121,7 +123,7 @@ export function createReviewLog(getAccess) {
       return {};
     }
   };
-  const since = (groupId, marks = read()) => Math.max(marks.all ?? Date.now() - REVIEW_DAYS * DAY, marks[groupId] ?? 0);
+  const since = (groupId, marks = read()) => Math.max(Date.now() - RECENT_DAYS * DAY, marks.all ?? 0, marks[groupId] ?? 0);
   return {
     since,
     reviewed: () => read().all,

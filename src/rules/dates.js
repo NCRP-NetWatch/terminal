@@ -28,19 +28,19 @@ function presentWorldDate(value, formatter) {
   return date && { iso: inWorldYear(ISO_DATE_FORMATTER, date), label: inWorldYear(formatter, date) };
 }
 
-export const getTodayIso = (now = Date.now()) => ISO_DATE_FORMATTER.format(now);
+export const getTodayIso = () => ISO_DATE_FORMATTER.format(Date.now());
 export const isOverdue = (date) => Boolean(date) && date < getTodayIso();
-export const daysUntil = (date, now) => (Date.parse(date) - Date.parse(getTodayIso(now))) / 86_400_000;
+export const daysUntil = (date) => (Date.parse(date) - Date.parse(getTodayIso())) / 86_400_000;
 export const toWorldDateInput = (value) => isDateOnly(value) ? `${worldYear(String(value).trim().slice(0, 4))}${String(value).trim().slice(4)}` : "";
 export const fromWorldDateInput = (value) => isDateOnly(value) ? normalizeWorldInput(value).replace(/^\d{4}/, (year) => Number(year) - WORLD_YEAR_OFFSET) : null;
 
-export const getWorldFiscalYear = (now = new Date()) => worldYear(wallOf(now).year);
+export const getWorldFiscalYear = () => worldYear(wallOf(new Date()).year);
 
-export function normalizeWorldInput(value, now = new Date()) {
+export function normalizeWorldInput(value) {
   return String(value ?? "").trim().replace(/^(\d{4})-/, (match, year) => {
     const entered = Number(year);
     if (entered >= WORLD_START_YEAR) return match;
-    const current = Number(wallOf(now).year);
+    const current = Number(wallOf(new Date()).year);
     return `${worldYear(entered >= REAL_START_YEAR && entered <= current + 1 ? entered : current)}-`;
   });
 }
@@ -52,15 +52,15 @@ export const getWorldDateLabel = (value, fallback = value ?? "") => getWorldDate
 export const getWorldDateTimeLabel = (value, fallback = value ?? "") => getWorldDateTimePresentation(value)?.label ?? fallback;
 export const getWorldTimeLabel = (value) => presentWorldDate(value, WORLD_TIME_FORMATTER)?.label ?? value;
 
-export const olderThan = (value, days, now = Date.now()) => now - Date.parse(value) > days * 86_400_000;
+export const olderThan = (value, days) => Date.now() - Date.parse(value) > days * 86_400_000;
 
 const RELATIVE_FORMATTER = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
 const SPANS = [["day", 86_400_000], ["hour", 3_600_000], ["minute", 60_000]];
-export function getRelativeLabel(value, now = Date.now()) {
+export function getRelativeLabel(value) {
   const date = parseSourceDate(value);
   if (!date) return "";
-  if (isDateOnly(value)) return RELATIVE_FORMATTER.format(daysUntil(value, now), "day");
-  const delta = date - now;
+  if (isDateOnly(value)) return RELATIVE_FORMATTER.format(daysUntil(value), "day");
+  const delta = date - Date.now();
   const [unit, size] = SPANS.find(([, span]) => Math.abs(delta) >= span) ?? SPANS.at(-1);
   return RELATIVE_FORMATTER.format(Math.round(delta / size), unit);
 }

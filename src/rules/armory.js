@@ -264,7 +264,7 @@ export function armoryGroups(models, ranks, order) {
   return groups;
 }
 
-export function rankGroups(rows, ranks, itemOf = (row) => row, nameOf = (row) => row.name) {
+export function rankGroups(rows, ranks, itemOf = (row) => row) {
   const duty = Symbol("Duty Weapons");
   const groups = Map.groupBy(rows, (row) => {
     const item = itemOf(row);
@@ -273,7 +273,7 @@ export function rankGroups(rows, ranks, itemOf = (row) => row, nameOf = (row) =>
   const order = new Set([duty, "", ...ranks, ...groups.keys()]);
   return [...order].filter((rank) => groups.has(rank)).map((rank) => ({
     label: rank === duty ? "Duty Weapons" : rank ? rankLimitLabel(ranks, rank) : "No rank restriction",
-    rows: groups.get(rank).sort((a, b) => compareText(nameOf(a), nameOf(b)) || compareText(itemOf(a).serial, itemOf(b).serial))
+    rows: groups.get(rank).sort((a, b) => compareText(a.name, b.name) || compareText(itemOf(a).serial, itemOf(b).serial))
   }));
 }
 export const mayHold = (ranks, rank, { minimum_rank: limit }) => !limit || (ranks.includes(limit) && ranks.indexOf(rank) >= ranks.indexOf(limit));

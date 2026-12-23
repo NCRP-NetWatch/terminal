@@ -32,7 +32,7 @@ const BLOCK_RENDERERS = {
   facts(block) {
     const list = element("dl", "notes-facts");
     for (const item of block.items) {
-      const row = toned(element("div", `notes-fact${item.wide ? " notes-fact-wide" : ""}`), item.tone);
+      const row = element("div", `notes-fact${item.wide ? " notes-fact-wide" : ""}`);
       row.append(element("dt", "", item.label), element("dd", "", item.value ?? "—"));
       list.append(row);
     }

@@ -1,4 +1,4 @@
-import { blockHeading, card, compose, element, listOr, part, readout, sheetHead, tag, toned, writeTo } from "../../ui/dom.js";
+import { blockHeading, card, compose, element, listOr, part, readout, sheetHead, toned, writeTo } from "../../ui/dom.js";
 import { timeline } from "../../ui/dialog.js";
 import { formatCount } from "../../rules/format.js";
 import { MESSAGE } from "../../rules/warren.js";

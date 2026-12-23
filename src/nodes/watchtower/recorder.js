@@ -37,7 +37,7 @@ function describeResults(results) {
   return lines;
 }
 
-export function createTraceRecorder({ rootEl, intro, submitLabel, initialRows = 1, text, images, findRecord, recentTraces, linkOf, getStatuses, getCodes, getCharges, getCodex, canLookup, canReview, renderStatusKey, followUp = () => [], onSubmitTraceBatch }) {
+export function createTraceRecorder({ rootEl, intro, submitLabel, text, images, findRecord, recentTraces, linkOf, getStatuses, getCodes, getCharges, getCodex, canLookup, canReview, renderStatusKey, followUp = () => [], onSubmitTraceBatch }) {
   const methodOf = (values) => values.method || ACCESS_POINT;
   const sanctionsFor = (method) => [NONE, ...getCharges().options(method)];
   const options = {
@@ -84,7 +84,7 @@ export function createTraceRecorder({ rootEl, intro, submitLabel, initialRows = 
     };
   }
 
-  function refreshRows(rows = table.rows()) {
+  function refreshRows(rows) {
     const firstRows = new Map();
     rows.forEach(({ el, inputs, values, contextEl }, index) => {
       const method = methodOf(values);
@@ -146,8 +146,6 @@ export function createTraceRecorder({ rootEl, intro, submitLabel, initialRows = 
     addButton,
     countEl,
     maxRows: MAX_TRACE_BATCH,
-    initialRows,
-    removable: true,
     card: "TRACE",
     defaults: () => ({ method: table.rows().at(-1)?.values.method ?? ACCESS_POINT }),
     onRowCreate(row) {
@@ -248,7 +246,7 @@ export function createTraceRecorder({ rootEl, intro, submitLabel, initialRows = 
         for (const [name, list] of lists) if (name !== "sanction") setOptions(inputs[name], list);
         delete el.dataset.method;
       }
-      refreshRows();
+      refreshRows(table.rows());
       renderRecent();
     }
   };

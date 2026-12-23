@@ -5,19 +5,7 @@ import { ENTRY_LIMIT } from "./markdown.js";
 export const NOTE_KINDS = Object.freeze(Object.fromEntries(["NOTE", "TRACE", "EDIT", "SANCTION"].map((kind) => [kind, kind])));
 export const MEMBER_ROLE = "MEMBER";
 
-export function normalizeNotes(value, kinds = NOTE_KINDS) {
-  return (Array.isArray(value) ? value : [])
-    .filter((note) => typeof note === "object" && note !== null)
-    .map((note) => ({
-      kind: kinds[note.kind] ? note.kind : NOTE_KINDS.NOTE,
-      text: String(note.text ?? "").trim(),
-      author: note.author ?? "",
-      by: note.by,
-      addedAt: note.addedAt ?? "",
-      details: note.details && typeof note.details === "object" ? note.details : {}
-    }))
-    .filter((note) => note.text);
-}
+export const withDetails = (notes) => notes.map((note) => ({ ...note, details: note.details ?? {} }));
 
 export function isLogNote(note) {
   return note.kind === NOTE_KINDS.EDIT || (note.kind === NOTE_KINDS.TRACE && !traceText(note));
@@ -26,7 +14,7 @@ export function isLogNote(note) {
 const traceRoute = (codes, { method, relay }) => method ? [codes.label("method", method) ?? method, relay && `via ${relay}`].filter(Boolean).join(" ") : "";
 
 export const prepareTargets = (rows, codes) => rows.map((row) => {
-  const notes = normalizeNotes(row.notes).map((note) => ({ ...note, route: traceRoute(codes, note.details), provenance: provenanceOf(note.details, codes) }));
+  const notes = withDetails(row.notes).map((note) => ({ ...note, route: traceRoute(codes, note.details), provenance: provenanceOf(note.details, codes) }));
   const traceNotes = notes.filter((note) => note.kind === NOTE_KINDS.TRACE);
   const lastTrace = traceNotes.at(-1) ?? (row.last_trace && { kind: NOTE_KINDS.TRACE, text: "", addedAt: row.last_trace.addedAt, details: row.last_trace, route: traceRoute(codes, row.last_trace) });
   return { ...row, notes, serving: Boolean(row.personnel) && isNetWatch(row.affiliation), roleLabel: codes.label("role", row.role) ?? "", traceNotes, lastTrace, openCases: row.cases ?? [], written: notes.filter((note) => note.kind !== NOTE_KINDS.SANCTION && !isLogNote(note)) };

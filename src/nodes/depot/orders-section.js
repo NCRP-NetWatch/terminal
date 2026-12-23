@@ -134,7 +134,7 @@ export function createOrdersSection(context) {
       submitLabel: "Save order",
       reasonLabel: null,
       fields: orderFields(data, order, data.items.filter((item) => modelKey(item.name) === modelKey(order.item_name) || order.units.some((entry) => entry.item_id === item.id))),
-      run: async (values) => rpc("armory_order_update", { p_order_id: order.id, ...orderArgs(isBuild(order), values, order.units.map((entry) => entry.item_id)) }),
+      run: (values) => rpc("armory_order_update", { p_order_id: order.id, ...orderArgs(isBuild(order), values, order.units.map((entry) => entry.item_id)) }),
       done: () => `${orderCode(order)} updated.`
     });
   }

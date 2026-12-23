@@ -497,7 +497,7 @@ async function init() {
   supabaseClient = createTerminalClient(window.supabase);
   installSopRefs(document.body, canReadSop);
   installTips();
-  installIntros(document, { refs: canReadSop });
+  installIntros(canReadSop);
   document.addEventListener("sop-ref", (event) => void openSop(event.detail));
   installRails();
   signInBtn.addEventListener("click", () => void signInWithDiscord());

@@ -78,7 +78,10 @@ export function createDocumentsSection({ afterSave, back, backLabel, rootEl, dia
   const indexButton = () => button(letters ? "← CORRESPONDENCE" : "← DOCUMENT INDEX", showCatalog);
   const returnButton = (id) => back && id && button(backLabel(), () => back(id));
   const placesOf = (doc) => places.length && !doc.letterhead && (places.filter((option) => doc.places?.includes(option.value)).map((option) => option.label).join(", ") || "Unassigned");
-  const ownLetterhead = ({ agentName, rank, rankKey, badgeNodes } = getAccess()) => ({ agent_name: agentName, rank, rank_key: rankKey, badge_nodes: badgeNodes });
+  const ownLetterhead = () => {
+    const { agentName, rank, rankKey, badgeNodes } = getAccess();
+    return { agent_name: agentName, rank, rank_key: rankKey, badge_nodes: badgeNodes };
+  };
   const canWrite = () => getAccess().can("letters.write");
   const canEdit = (doc) => canManage() || (canWrite() && doc.letterhead?.user_id === getAccess().userId);
   const letterOf = ({ id, letterhead = ownLetterhead(), font = letterhead.font, size = letterhead.size, created_at: createdAt = new Date().toISOString(), title, body, classification, agreement_mark }) =>

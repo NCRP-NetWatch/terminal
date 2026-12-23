@@ -86,7 +86,7 @@ export function createPartsSection(context) {
       note: `${inStock(entry)}.${shortfall(entry) ? ` ${formatCount(shortfall(entry))} more brings it to the minimum of ${formatCount(entry.minimum)}.` : ""}`,
       fields: [{ ...QUANTITY_FIELD, value: shortfall(entry) || "" }, purchaseField(data.purchases)],
       reasonLabel: SOURCE_FIELD.label,
-      run: async (values) => rpc("armory_part_receive", receiveArgs({ ...entry, ...values, notes: "" })),
+      run: (values) => rpc("armory_part_receive", receiveArgs({ ...entry, ...values, notes: "" })),
       done: ({ quantity }) => moved(entry.name, quantity, "received")
     });
   }
@@ -96,7 +96,7 @@ export function createPartsSection(context) {
       submitLabel: "Use parts",
       note: `${inStock(entry)}. Add parts for a work order from the order itself, in Workshop.`,
       fields: [{ ...QUANTITY_FIELD, max: entry.quantity }],
-      run: async ({ quantity, reason }) => rpc("armory_part_use", { p_part_id: entry.id, p_quantity: wholeNumber(quantity), p_reason: reason }),
+      run: ({ quantity, reason }) => rpc("armory_part_use", { p_part_id: entry.id, p_quantity: wholeNumber(quantity), p_reason: reason }),
       done: ({ quantity }) => moved(entry.name, quantity, "used")
     });
   }
@@ -109,7 +109,7 @@ export function createPartsSection(context) {
       reasonLabel: null,
       fields: [...[CATEGORY_FIELD, NAME_FIELD, { ...QUANTITY_FIELD, label: "Stock count", min: 0 }, MINIMUM_FIELD, NOTES_FIELD].map((field) => ({ ...field, value: entry[field.name] ?? "" })), RECOUNT_FIELD],
       onChange: (values, form) => showField(form, "reason", recounted(values)),
-      run: async (values) => rpc("armory_part_update", {
+      run: (values) => rpc("armory_part_update", {
         p_part_id: entry.id,
         p_category: values.category,
         p_name: values.name,

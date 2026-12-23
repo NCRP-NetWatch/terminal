@@ -5,7 +5,7 @@ export const FIELDS_PER_EMBED = 15;
 const MAX_MESSAGE_SIZE = 6000;
 const MAX_MESSAGE_EMBEDS = 10;
 
-export const escapeDiscordText = (value, maxLength = 120) => clipText(String(value ?? "").replace(/@/g, "＠").replace(/[\\`*_{}\[\]()<>#+\-.!|~]/g, "\\$&").replace(/[\r\n\t]+/g, " ").trim(), Math.max(1, maxLength));
+export const escapeDiscordText = (value, maxLength = 120) => clipText(String(value ?? "").replace(/@/g, "＠").replace(/[\\`*_{}[\]()<>#+\-.!|~]/g, "\\$&").replace(/[\r\n\t]+/g, " ").trim(), Math.max(1, maxLength));
 export const continuedTitle = (title) => `${title} // CONTINUED`;
 
 const embedSize = ({ title = "", description = "", fields = [] }) => fields.reduce((size, { name, value }) => size + name.length + value.length, title.length + description.length);
@@ -46,7 +46,7 @@ export async function checkWebhook(webhook) {
   return response.status;
 }
 
-export async function postDiscordEmbeds(webhook, embeds, deadline = Date.now() + 45000, wait = sleep) {
+export async function postDiscordEmbeds(webhook, embeds, deadline) {
   const url = new URL(webhook);
   url.searchParams.set("wait", "true");
   const messages = packMessages(embeds);
@@ -63,7 +63,7 @@ export async function postDiscordEmbeds(webhook, embeds, deadline = Date.now() +
       if (response.status === 429 && attempt < 3) {
         const delay = await retryDelay(response);
         if (Date.now() + delay >= deadline) return { sent, messages: messages.length, status: 429 };
-        await wait(delay);
+        await sleep(delay);
         continue;
       }
       await response.body?.cancel();

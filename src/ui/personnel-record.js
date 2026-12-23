@@ -17,7 +17,7 @@ const panel = (block) => renderBlock({ type: "form", ...block });
 
 const separatedBy = (kind, entries) => entries.some((entry) => entry.kind === kind && entry.in_effect);
 
-export function standingTags(person, entries = []) {
+export function standingTags(person, entries) {
   const { active, restriction } = person;
   return [
     ...(!active ? [separatedBy("DISMISSAL", entries) ? { label: "DISMISSED", tone: "danger" } : { label: separatedBy("RESIGNATION", entries) ? "RESIGNED" : "INACTIVE", tone: "neutral" }] : []),
@@ -166,7 +166,7 @@ export function createPersonnelRecord({ rpc, getAccess }) {
     ranked,
     rankOptions,
     saveRank,
-    draw: (person, { entries = [], update, ...choices }) => ({
+    draw: (person, { entries, update, ...choices }) => ({
       record: [
         person.duty_flags?.length && renderBlock({ type: "facts", items: [{ label: "Inherited from current duties", value: person.duty_flags.join(", ") }] }),
         rankBlock(person, { ...choices, update }), recordBlock(person, update), statusBlock(person, entries, update)

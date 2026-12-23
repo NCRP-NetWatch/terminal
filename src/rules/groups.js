@@ -1,5 +1,5 @@
 import { compareText, foldText, recordCode, slugOf } from "./format.js";
-import { MEMBER_ROLE, normalizeNotes, provenanceOf, reportedAffiliation } from "./watchtower.js";
+import { MEMBER_ROLE, provenanceOf, reportedAffiliation, withDetails } from "./watchtower.js";
 
 const LOG_ENTRIES = { LOCATION: "Location", LOCATION_CLEARED: "Location cleared", RELATION: "Relation", EDIT: "Record edit" };
 const EMBLEMS = new Set(["6th-street", "aldecaldos", "animals", "arasaka", "maelstrom", "militech", "netwatch", "the-mox", "tyger-claws", "valentinos", "voodoo-boys", "wraiths"]);
@@ -16,7 +16,6 @@ export const groupFor = (groups, affiliation) => groupKey(affiliation) && groups
 const newestFirst = (a, b) => (Date.parse(b.note.addedAt) || 0) - (Date.parse(a.note.addedAt) || 0);
 
 export function prepareGroups(rows, targets, codes) {
-  const kinds = Object.fromEntries([...codes.all("intel").map(({ value }) => value), ...Object.keys(LOG_ENTRIES)].map((kind) => [kind, kind]));
   const ranked = (category, key) => (a, b) => (codes.get(category, a[key])?.order ?? 0) - (codes.get(category, b[key])?.order ?? 0) || compareText(a.name, b.name);
   const toEntry = (note) => {
     const intel = codes.get("intel", note.kind);
@@ -25,9 +24,8 @@ export function prepareGroups(rows, targets, codes) {
   };
 
   function prepareGroup(row) {
-    const notes = normalizeNotes(row.notes, kinds).map(toEntry);
-    const aliases = row.aliases ?? [];
-    const keys = new Set([row.name, ...aliases].map(groupKey).filter(Boolean));
+    const notes = withDetails(row.notes).map(toEntry);
+    const keys = new Set([row.name, ...row.aliases].map(groupKey).filter(Boolean));
     const inGroup = (affiliation) => keys.has(groupKey(affiliation));
     const places = new Map();
     const ties = new Map();
@@ -45,7 +43,6 @@ export function prepareGroups(rows, targets, codes) {
       .map((note) => ({ note, record, member: inGroup(record.affiliation) }))).sort(newestFirst);
     return {
       ...row,
-      aliases,
       notes,
       keys,
       ties,
@@ -53,8 +50,7 @@ export function prepareGroups(rows, targets, codes) {
       figures: members.filter(({ record }) => record.role),
       traced,
       locations: [...places.values()].sort(ranked("location", "type")),
-      ...emblemOf([row.name, ...aliases]),
-      investigated: members.filter(({ record }) => record.openCases.length).length
+      ...emblemOf([row.name, ...row.aliases])
     };
   }
 

@@ -187,7 +187,6 @@ export function createWatchtowerDatabase({
     findById: (id) => records.find((record) => record.id === id),
     traces: () => records.flatMap((record) => record.traceNotes.map((note) => ({ note, record }))),
     fileContext,
-    targetLink,
     groupLink,
     wantedOf,
     setData

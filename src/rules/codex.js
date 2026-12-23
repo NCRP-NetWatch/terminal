@@ -53,7 +53,7 @@ export function groupsOf(codex, kind) {
 
 export const scaleOf = (kind, field) => field.scale ? Math.max(1, ...kind.entries.flatMap((entry) => kind.fields.filter((spec) => spec.scale === field.scale).map((spec) => entry[spec.key] ?? 0))) : field.max;
 export const headOf = (codex, kind, entry) => kind.fields.filter((field) => field.head).map((field) => valueLabel(codex, field, entry)).filter(Boolean).join(" // ") || kind.heading || "";
-export const codexOptions = (codex, kind, first = `Choose ${codex.kind(kind)?.noun ?? ""}`.trim()) => [{ value: "", label: first }, ...codex.entries(kind).map(({ name }) => ({ value: name, label: name }))];
+export const codexOptions = (codex, kind) => [{ value: "", label: `Choose ${codex.kind(kind)?.noun ?? ""}`.trim() }, ...codex.entries(kind).map(({ name }) => ({ value: name, label: name }))];
 
 const FORM = {
   text: (field) => ({ maxLength: field.max }),

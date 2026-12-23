@@ -135,7 +135,8 @@ export function createReviewLog(getAccess) {
     mark(groupId = "all") {
       try {
         localStorage.setItem(storageKey(getAccess().userId), JSON.stringify(groupId === "all" ? { all: Date.now() } : { ...read(), [groupId]: Date.now() }));
-      } catch {
+      } catch (error) {
+        console.error(error);
       }
     }
   };

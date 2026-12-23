@@ -24,7 +24,7 @@ export function createChecklist({ dialog, kicker, noun, label, maxLength, people
   function addLine(owner) {
     const key = `${noun}-add-${owner?.id ?? "all"}`;
     const spec = fields();
-    const form = Object.assign(element("form", "entry-form entry-line"), { id: key, noValidate: true });
+    const form = Object.assign(element("form", "entry-form"), { id: key, noValidate: true });
     const submit = submitButton(`Add ${noun}`);
     const values = () => Object.fromEntries(spec.map(({ name }) => [name, form.elements[name].value.trim()]));
     form.append(compose("div", "field-grid", ...spec.map((field) => renderField({ ...field, value: drafts.get(key)?.[field.name] ?? field.value })), submit), statusLine());

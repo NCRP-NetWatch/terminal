@@ -35,7 +35,7 @@ export function fileTabs(view, items) {
   const active = view.tab ?? (items.find(({ count }) => count !== 0) ?? items[0]).id;
   renderNavButtons(nav, items.map(({ id, label, count }) => ({ id, label: count === undefined ? label : `${label} (${formatCount(count)})` })), { activeId: active, onSelect: select });
   select(active);
-  return compose("section", "stack dossier-record", nav, panel);
+  return compose("section", "stack", nav, panel);
 }
 
 export function drawTrail(trailEl, steps) {

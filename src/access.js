@@ -22,7 +22,7 @@ function createAccess(record) {
   const sees = (capability) => can(capability) || can("oversight");
   const classifications = record.classifications ?? [];
   return Object.freeze({
-    signature: record.signature ?? JSON.stringify(record),
+    signature: record.signature,
     userId: record.user_id,
     active: record.active !== false,
     restriction: record.restriction ?? null,

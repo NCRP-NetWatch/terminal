@@ -10,7 +10,7 @@ export function describe(node, text) {
   return node;
 }
 
-export function installTips(root = document) {
+export function installTips() {
   const tip = element("div", "tip");
   tip.setAttribute("role", "tooltip");
   tip.hidden = true;
@@ -28,14 +28,14 @@ export function installTips(root = document) {
     tip.style.top = `${below ? box.bottom + GAP : box.top - GAP - tip.offsetHeight}px`;
   }
 
-  root.addEventListener("pointerover", show);
-  root.addEventListener("focusin", show);
-  root.addEventListener("pointerout", (event) => { if (!event.relatedTarget?.closest?.("[data-hint]")) hide(); });
-  root.addEventListener("focusout", hide);
+  document.addEventListener("pointerover", show);
+  document.addEventListener("focusin", show);
+  document.addEventListener("pointerout", (event) => { if (!event.relatedTarget?.closest?.("[data-hint]")) hide(); });
+  document.addEventListener("focusout", hide);
   addEventListener("scroll", hide, true);
 }
 
-export function installIntros(root = document, { refs = () => false } = {}) {
+export function installIntros(refs) {
   const toggles = new Map();
   const fit = (intro) => {
     if (refs()) linkRefs(intro);
@@ -43,7 +43,7 @@ export function installIntros(root = document, { refs = () => false } = {}) {
   };
   const resized = new ResizeObserver((entries) => entries.forEach(({ target }) => fit(target)));
   const edited = new MutationObserver((records) => new Set(records.map(({ target }) => target.closest?.(".intro") ?? target.parentElement?.closest(".intro")).filter(Boolean)).forEach(fit));
-  for (const intro of root.querySelectorAll(".section-head > .intro")) {
+  for (const intro of document.querySelectorAll(".section-head > .intro")) {
     const toggle = button("More", () => {
       const open = intro.toggleAttribute("data-open");
       toggle.textContent = open ? "Less" : "More";

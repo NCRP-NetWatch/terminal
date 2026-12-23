@@ -1,8 +1,9 @@
 import { renderNavButtons } from "../../ui/navigation.js";
 import { element, linkButton, part } from "../../ui/dom.js";
 import { createControl } from "../../ui/fields.js";
-import { badgeNodes, withBuildings, getBadgeFields, loadBadgeEntries, renderBadgeSvg } from "../../badges/badges.js";
+import { withBuildings, getBadgeFields, loadBadgeEntries, renderBadgeSvg } from "../../badges/badges.js";
 import { downloadPng } from "../../badges/export.js";
+import { NODES } from "../../access.js";
 
 export function createBadgeSection({ rootEl, canExport, text, getAccess }) {
   const badgeNavEl = part(rootEl, "groups");
@@ -44,7 +45,7 @@ export function createBadgeSection({ rootEl, canExport, text, getAccess }) {
     if (item.buildings) {
       item.nodes ??= [...getAccess().badgeNodes];
       const fields = [["Home NODE", false], ["SUBNODE", true]].map(([name, isSubnode]) => {
-        const nodes = badgeNodes.filter((node) => Boolean(node.parent) === isSubnode);
+        const nodes = NODES.filter((node) => Boolean(node.parent) === isSubnode);
         const label = element("label", "field", name);
         const input = createControl({ name: isSubnode ? "badge_subnode" : "badge_node", type: "select", value: nodes.find(({ id }) => item.nodes.includes(id))?.id ?? "", options: [{ value: "", label: "None" }, ...nodes.map(({ id, title }) => ({ value: id, label: title }))] });
         input.disabled = !canExport();

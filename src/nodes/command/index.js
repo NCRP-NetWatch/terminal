@@ -201,7 +201,7 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
 
   return {
     get section() { return switcher.active === "callbox" ? callbox.section : switcher.active; },
-    load: async (section) => loads[section]?.(),
+    load: (section) => loads[section]?.(),
     reset() {
       roster.reset();
       register.reset();

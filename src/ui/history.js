@@ -1,6 +1,6 @@
 import { agentLabel } from "../rules/format.js";
 
-export const AUTOMATED = "Automated or database";
+const AUTOMATED = "Automated or database";
 export const authorOf = (entry) => entry.manual ? AUTOMATED : agentLabel(entry.actor);
 const historyNote = (entry) => ({ title: `${entry.area} · ${entry.action}`, text: entry.changes ?? entry.subject, addedAt: entry.at, author: authorOf(entry), meta: entry.reason });
 

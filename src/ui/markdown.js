@@ -51,17 +51,17 @@ const BLOCKS = {
   table
 };
 
-export function renderMarkdown(source, level = 2) {
+export function renderMarkdown(source, level) {
   const output = document.createDocumentFragment();
   for (const block of parseMarkdown(source)) output.append(BLOCKS[block.type](block, level));
   return output;
 }
 
-export const prose = (source, className = "", level = 5) => compose("div", `prose ${className}`.trim(), renderMarkdown(source, level));
+export const prose = (source, className = "") => compose("div", `prose ${className}`.trim(), renderMarkdown(source, 5));
 export const passage = (label, text, ...actions) => [blockHeading(label, ...actions), prose(text, "brief")];
 
-export function documentPage(source, label, empty = "", framed = true) {
-  const page = compose("article", `${framed ? "document-page " : ""}prose document`, source?.trim() ? renderMarkdown(source, 5) : element("p", "document-empty", empty));
+export function documentPage(source, label, empty = "") {
+  const page = compose("article", "document-page prose document", source?.trim() ? renderMarkdown(source, 5) : element("p", "document-empty", empty));
   page.setAttribute("aria-label", label);
   return page;
 }
@@ -93,7 +93,7 @@ export function markdownDownload(read, name) {
   });
 }
 
-export const documentBlock = ({ label, title = label, text, empty, stamp, actions = [], framed }) => compose("section", "document-block", blockHeading(label, ...actions), documentPage(text, title, empty, framed), stamp && element("p", "data-label document-stamp", stamp));
+export const documentBlock = ({ label, title = label, text, empty, stamp, actions = [] }) => compose("section", "document-block", blockHeading(label, ...actions), documentPage(text, title, empty), stamp && element("p", "data-label document-stamp", stamp));
 export const documentSheet = ({ key, label, facts, more = [], main, side = [] }) => compose("div", "document-sheet",
   rail({ key, label: label.toLowerCase() }, "stack document-facts", blockHeading(label), readout(facts, "readout readout-stack"), ...more),
   compose("div", "stack document-main", ...main),

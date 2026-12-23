@@ -68,10 +68,10 @@ export function createManual({ rootEl, key, title, short = title, missing, getAc
     el.setAttribute("data-flash", "");
   };
 
-  function jump(entry, focus = true) {
+  function jump(entry) {
     entry.el.scrollIntoView({ block: "start" });
     flash(entry.el);
-    if (focus) entry.el.querySelector(".sop-heading").focus({ preventScroll: true });
+    entry.el.querySelector(".sop-heading").focus({ preventScroll: true });
   }
 
   function reveal(code) {

@@ -6,7 +6,7 @@ export const agreementTitle = (row) => codedTitle(row, agreementCode(row.id));
 export const CLOSED_STANDINGS = Object.freeze(["ENDED"]);
 export const IN_FORCE = "IN_FORCE";
 const REVIEW_NOTICE = 7;
-export const reviewDue = (agreement, now = Date.now()) => Boolean(agreement.review_on) && !CLOSED_STANDINGS.includes(agreement.status) && daysUntil(agreement.review_on, now) <= REVIEW_NOTICE;
+export const reviewDue = (agreement) => Boolean(agreement.review_on) && !CLOSED_STANDINGS.includes(agreement.status) && daysUntil(agreement.review_on) <= REVIEW_NOTICE;
 
 export function agreementActivity(rows, records) {
   const byId = new Map(rows.map((row) => [row.id, row]));

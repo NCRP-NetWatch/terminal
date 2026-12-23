@@ -1,7 +1,7 @@
 import { NODES } from "../access.js";
 import { getRankIcon } from "./rank-icons.js";
 
-const PLACEHOLDER_PATTERN = /\[[^\[\]\r\n]+\]/g;
+const PLACEHOLDER_PATTERN = /\[[^[\]\r\n]+\]/g;
 const HTML_ESCAPE_ENTITIES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" };
 const ID_OR_REFERENCE = /\bid="|url\(#|href="#/g;
 const MANIFEST_URL = new URL("../../assets/badges/badges.json", import.meta.url).href;
@@ -55,8 +55,6 @@ export const getRankTone = (rankKey) => (RANK_PALETTES[rankKey] ?? BADGE_PALETTE
 
 export const titled = ({ title, agentName }) => [title, agentName].filter(Boolean).join(" ");
 
-export const badgeNodes = NODES;
-
 async function building(node) {
   const svg = await fetchText(new URL(`../../assets/icons/${node.icon}.svg`, import.meta.url).href);
   return svg.trim().replace(/^<svg [^>]*>/, "").replace(/<\/svg>$|<metadata>[\s\S]*?<\/metadata>/g, "")
@@ -64,7 +62,7 @@ async function building(node) {
 }
 
 export function withBuildings(template, artwork, ids = []) {
-  const selected = badgeNodes.filter(({ id }) => ids.includes(id))
+  const selected = NODES.filter(({ id }) => ids.includes(id))
     .sort((a, b) => Number(Boolean(a.parent)) - Number(Boolean(b.parent)));
   const size = selected.length === 1 ? 92 : Math.min(74, 224 / selected.length);
   const icons = selected.map(({ id }, index) => {
@@ -117,7 +115,7 @@ export async function loadBadge(id, nodes = [], titleKey) {
   const template = await fetchText(new URL(item.file, MANIFEST_URL).href);
   const svgText = item.iconId || item.nodeBadge ? renderRankBadgeSvg(template, item, titleKey) : template;
   if (!item.nodeBadge) return { ...item, svgText };
-  const artwork = await loadBuildings(badgeNodes.filter(({ id }) => nodes.includes(id)));
+  const artwork = await loadBuildings(NODES.filter(({ id }) => nodes.includes(id)));
   return { ...item, template: svgText, svgText: withBuildings(svgText, artwork, nodes) };
 }
 
@@ -131,7 +129,7 @@ export const loadGatehouseSvg = async () => namespaceSvgIds(await fetchText(GATE
 const loadBuildings = async (nodes) => new Map(await Promise.all(nodes.map(async (node) => [node.id, await building(node)])));
 
 export async function loadBadgeEntries() {
-  const [manifest, buildings] = await Promise.all([loadManifest(), loadBuildings(badgeNodes)]);
+  const [manifest, buildings] = await Promise.all([loadManifest(), loadBuildings(NODES)]);
   return Promise.all(manifest.map(async ({ id, nodeBadge }) => ({
     ...await loadBadge(id), buildings: nodeBadge ? buildings : null
   })));

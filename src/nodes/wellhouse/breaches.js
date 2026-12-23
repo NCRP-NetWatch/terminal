@@ -11,7 +11,6 @@ import { fromWorldInputKeeping, toWorldInput } from "../../rules/dates.js";
 const LOADING = "Loading the breach log…";
 const breachCode = (breach) => recordCode("BR", breach.id);
 const agentNames = (breach) => breach.agents.map(({ agent_name: name }) => agentLabel(name));
-const openedAt = (breach) => breach.occurred_at ?? breach.created_at;
 
 export function createBreachLog({ rootEl, dialog, can, text, getCodes, getCodex, getCases, openCase, getUserId, write }) {
   const searchEl = part(rootEl, "search");
@@ -31,7 +30,7 @@ export function createBreachLog({ rootEl, dialog, can, text, getCodes, getCodex,
     return [NONE, ...kept, ...open];
   };
   const linkFields = (breach) => [
-    { name: "occurred", label: "Incident time (Pacific)", type: "datetime-local", required: true, value: toWorldInput(breach ? openedAt(breach) : new Date().toISOString()) },
+    { name: "occurred", label: "Incident time (Pacific)", type: "datetime-local", required: true, value: toWorldInput(breach?.occurred_at ?? new Date().toISOString()) },
     { name: "case", label: "WATCHTOWER case", type: "select", value: breach?.case_id ? String(breach.case_id) : "", options: caseOptions(breach) }
   ];
 
@@ -50,7 +49,7 @@ export function createBreachLog({ rootEl, dialog, can, text, getCodes, getCodex,
 
   const save = (breach) => ({ relay, outcome: code, hostiles, agents: chosen, text: notes, occurred, case: caseId }) => write("watchtower_breach_save", {
     p_id: breach?.id ?? null, p_relay: relay, p_outcome: code, p_agents: chosen, p_notes: notes, p_seen: breach?.updated_at ?? null, p_hostiles: Number(hostiles),
-    p_occurred: fromWorldInputKeeping(occurred, breach && openedAt(breach)), p_case: caseId ? Number(caseId) : null
+    p_occurred: fromWorldInputKeeping(occurred, breach?.occurred_at), p_case: caseId ? Number(caseId) : null
   });
 
   function openBreach(breach) {
@@ -66,11 +65,11 @@ export function createBreachLog({ rootEl, dialog, can, text, getCodes, getCodex,
   function breachRow(breach) {
     const { label, tone } = outcome(breach.outcome);
     return compose("tr", "",
-      logTimeCell(openedAt(breach), tone),
+      logTimeCell(breach.occurred_at, tone),
       cell(canEdit(breach) ? linkButton(breachCode(breach), `Edit ${breachCode(breach)}`, () => openBreach(breach)) : breachCode(breach), "ledger-fit"),
       cell(tag({ label, tone }), "ledger-fit"),
       cell(breach.relay),
-      cell(breach.hostiles == null ? "—" : formatCount(breach.hostiles), "ledger-count ledger-mid"),
+      cell(formatCount(breach.hostiles), "ledger-count ledger-mid"),
       cell(formatList(agentNames(breach)) || "—"),
       cell(compose("div", "", breach.case_code && linkButton(breach.case_code, `Open ${breach.case_code}`, () => openCase(breach.case_id)), prose(breach.notes))),
       cell(agentLabel(breach.recorder_name), "ledger-fit")
@@ -81,8 +80,8 @@ export function createBreachLog({ rootEl, dialog, can, text, getCodes, getCodex,
     addEl.hidden = !can("watchtower.record");
     const matches = textMatcher(searchEl.value);
     const shown = breaches.filter((breach) => (!viewEl.value || breach.outcome === viewEl.value) && matches([breach.relay, breach.notes, breachCode(breach), outcome(breach.outcome).label, breach.recorder_name, breach.case_code, ...agentNames(breach)]));
-    countStrip([["Breaches", shown.length], ["Hostile runners", sumOf(shown, (breach) => breach.hostiles ?? 0)], ["Agents on the wall", sumOf(shown, (breach) => breach.agents.length)],...getCodes().list("breach").map(({ value, label }) => [label, shown.filter((breach) => breach.outcome === value).length])], part(rootEl, "stats"));
-    fillDays(tableEl, shown, (day) => day.map(breachRow), noneShown("breaches", breaches.length, notice), ["breach", "breaches"], openedAt);
+    countStrip([["Breaches", shown.length], ["Hostile runners", sumOf(shown, (breach) => breach.hostiles)], ["Agents on the wall", sumOf(shown, (breach) => breach.agents.length)], ...getCodes().list("breach").map(({ value, label }) => [label, shown.filter((breach) => breach.outcome === value).length])], part(rootEl, "stats"));
+    fillDays(tableEl, shown, (day) => day.map(breachRow), noneShown("breaches", breaches.length, notice), ["breach", "breaches"], (breach) => breach.occurred_at);
   }
 
   addEl.addEventListener("click", () => openBreach());

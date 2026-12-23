@@ -91,7 +91,7 @@ export function createCyberintel({ rootEl, dialog, files, images, can, clearance
   const openPerson = (record) => canOpen() && openView({ type: "person", id: record.id });
   const showCase = (item) => openCase(item.id, files.active ? undefined : titleOf(current()));
 
-  const personLink = (record, name = record.name) => canOpen() ? linkButton(name, `Open target file for ${record.name}`, () => openPerson(record)) : element("span", "", name);
+  const personLink = (record) => canOpen() ? linkButton(record.name, `Open target file for ${record.name}`, () => openPerson(record)) : element("span", "", record.name);
   const orgTag = (group) => groupTag(group, group.name, () => openGroup(group));
   const affiliationTag = (record) => {
     const group = groupOf(record);
@@ -100,7 +100,7 @@ export function createCyberintel({ rootEl, dialog, files, images, can, clearance
   const caseLink = (item) => describe(linkButton(item.code, `Open ${item.code}: ${item.title}`, () => showCase(item)), item.title);
   const caseLinks = (items) => items.length ? compose("span", "link-row", ...items.map(caseLink)) : element("span", "data-label", "—");
   const readable = (record) => overview().casesOf((subject) => subject.target_id === record.id);
-  const face = (record, size = "icon") => images.frame(images.portraitOf("target", record.id), { size, open: false, caption: false });
+  const face = (record) => images.frame(images.portraitOf("target", record.id), { size: "icon", open: false, caption: false });
   const subjectLink = (subject) => {
     const record = subject.target_id && findTargetById(subject.target_id);
     const group = subject.group_id && byId(subject.group_id);
@@ -111,7 +111,7 @@ export function createCyberintel({ rootEl, dialog, files, images, can, clearance
   const none = (message) => element("p", "form-note", message);
   const more = (left, step, onClick) => left > 0 && button(`Show ${Math.min(left, step)} more`, onClick, "show-more");
 
-  function redraw(view, node, draw) {
+  function redraw(node, draw) {
     node.replaceChildren(...draw().filter(Boolean));
     return node;
   }
@@ -123,7 +123,7 @@ export function createCyberintel({ rootEl, dialog, files, images, can, clearance
     const people = event.kind === "case" && !event.subject ? [] : event.records.filter((record) => view.type !== "person" || record.id !== view.id);
     const links = [
       ...(event.item ? [caseLink(event.item)] : []),
-      ...people.map((record) => personLink(record)),
+      ...people.map(personLink),
       ...(event.kind === "case" ? [] : event.groups.filter((group) => group !== own).map(orgTag))
     ];
     const body = event.item && !event.written ? event.item.title : event.text;
@@ -143,7 +143,7 @@ export function createCyberintel({ rootEl, dialog, files, images, can, clearance
     const state = view.feed ??= { kind: "", limit: FEED_STEP };
     const node = element("div", "stack");
     const tests = { "": (event) => !event.minor, ...Object.fromEntries(EVENT_KINDS.map(({ value }) => [value, (event) => event.kind === value])) };
-    const draw = () => redraw(view, node, () => {
+    const draw = () => redraw(node, () => {
       const kinds = [{ value: "", label: "Key changes" }, ...EVENT_KINDS].map((kind) => ({ ...kind, count: events.filter(tests[kind.value]).length })).filter(({ value, count }) => !value || count);
       if (!kinds.some(({ value }) => value === state.kind)) state.kind = "";
       const shown = events.filter(tests[state.kind]);
@@ -194,7 +194,7 @@ export function createCyberintel({ rootEl, dialog, files, images, can, clearance
   function peopleList(view, rows, title, emptyText) {
     const node = element("section", "stack");
     view.people ??= PEOPLE_STEP;
-    const draw = () => redraw(view, node, () => [
+    const draw = () => redraw(node, () => [
       blockHeading(`${title} (${formatCount(rows.length)})`),
       rows.length ? table(PERSON_COLUMNS, rows.slice(0, view.people).map(personRow), title, "") : none(emptyText),
       more(rows.length - view.people, PEOPLE_STEP, () => { view.people += PEOPLE_STEP; draw(); })
@@ -304,7 +304,7 @@ export function createCyberintel({ rootEl, dialog, files, images, can, clearance
   }
 
   function renderPerson(view, record) {
-    const { activity, events, casesOf } = overview();
+    const { events, casesOf } = overview();
     const context = fileContext(record);
     const offered = new Map(targetForms(record, context).map((form) => [form.id, form]));
     const operation = (id, title = offered.get(id)?.label) => offered.has(id) && [title, () => forms.run(record, offered.get(id))];

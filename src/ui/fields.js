@@ -58,7 +58,6 @@ export function createEntryTable({
   countEl,
   maxRows,
   initialRows = 1,
-  removable = false,
   reorder = false,
   card = "",
   defaults = () => ({}),
@@ -111,31 +110,29 @@ export function createEntryTable({
       }
       row.el.append(box);
     }
-    if (removable) {
-      const tools = (card ? (node) => node : cell)(button("Remove", () => {
-        removeRow(row);
-        bodyEl.dispatchEvent(new Event("change", { bubbles: true }));
-      }));
-      if (reorder) {
-        const move = (offset) => {
-          const i = rows.indexOf(row);
-          const other = rows[i + offset];
-          if (!other) return;
-          rows.splice(i, 1);
-          rows.splice(i + offset, 0, row);
-          if (offset < 0) other.el.before(row.el);
-          else other.el.after(row.el);
-          updateCount();
-          onChange?.(api.rows());
-          Object.values(row.inputs).find((input) => !input.hidden)?.focus();
-          row.el.dispatchEvent(new Event("change", { bubbles: true }));
-        };
-        row.up = button("Up", () => move(-1));
-        row.down = button("Down", () => move(1));
-        tools.prepend(row.up, row.down);
-      }
-      (row.head ?? row.el).append(tools);
+    const tools = (card ? (node) => node : cell)(button("Remove", () => {
+      removeRow(row);
+      bodyEl.dispatchEvent(new Event("change", { bubbles: true }));
+    }));
+    if (reorder) {
+      const move = (offset) => {
+        const i = rows.indexOf(row);
+        const other = rows[i + offset];
+        if (!other) return;
+        rows.splice(i, 1);
+        rows.splice(i + offset, 0, row);
+        if (offset < 0) other.el.before(row.el);
+        else other.el.after(row.el);
+        updateCount();
+        onChange?.(api.rows());
+        Object.values(row.inputs).find((input) => !input.hidden)?.focus();
+        row.el.dispatchEvent(new Event("change", { bubbles: true }));
+      };
+      row.up = button("Up", () => move(-1));
+      row.down = button("Down", () => move(1));
+      tools.prepend(row.up, row.down);
     }
+    (row.head ?? row.el).append(tools);
     for (const type of ["input", "change"]) row.el.addEventListener(type, () => onChange?.(api.rows()));
     rows.push(row);
     bodyEl.append(row.el);

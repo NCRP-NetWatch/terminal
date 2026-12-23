@@ -61,7 +61,7 @@ export function groupHead({ label, count, icon, marks = [] }, tagName = "div") {
 }
 
 export const rowGroup = ({ columns, ...group }, rows) => compose("tbody", "", element("tr", "", Object.assign(element("th", "", groupHead(group)), { colSpan: columns, scope: "rowgroup" })), ...rows);
-export const fillDays = (tableEl, rows, draw, emptyText, noun, at = (row) => row.created_at) => fillGroups(tableEl, [...Map.groupBy(rows, (row) => getWorldDateLabel(at(row)))].map(([label, day]) => rowGroup({ label, count: plural(day.length, ...noun), columns: columnsOf(tableEl) }, draw(day))), emptyText);
+export const fillDays = (tableEl, rows, draw, emptyText, noun, at) => fillGroups(tableEl, [...Map.groupBy(rows, (row) => getWorldDateLabel(at(row)))].map(([label, day]) => rowGroup({ label, count: plural(day.length, ...noun), columns: columnsOf(tableEl) }, draw(day))), emptyText);
 export const timeTag = (label, dateTime, className) => Object.assign(element("time", className, label), { dateTime });
 
 export function toned(node, tone) {
@@ -73,18 +73,7 @@ export function toned(node, tone) {
 export const statusCell = (label, tone) => cell(tag({ label, tone }));
 export const logTimeCell = (stamp, tone) => toned(cell(timeTag(getWorldTimeLabel(stamp), stamp), "log-time"), tone);
 
-function statList(stats, list = element("dl", "stat-strip")) {
-  list.replaceChildren(...stats.map((stat) => {
-    const item = element("div", "stat");
-    const value = element("dd", "", stat.value);
-    if (stat.meta) value.append(element("small", "", stat.meta));
-    item.append(element("dt", "", stat.label), value);
-    return item;
-  }));
-  return list;
-}
-
-export const countStrip = (counts, list) => statList(counts.map(([label, value]) => ({ label, value })), list);
+export const countStrip = (counts, list) => list.replaceChildren(...counts.map(([label, value]) => compose("div", "stat", element("dt", "", label), element("dd", "", value))));
 
 export function keyList(list, items) {
   list.replaceChildren(...items.map(({ term, description, tone, wide }) => {
@@ -107,7 +96,7 @@ export function tag({ label, tone, visual, onClick, ariaLabel }, tagName = "span
 
 export const strictest = (specs) => specs.filter(Boolean).sort((a, b) => b.level - a.level)[0] ?? null;
 export const marking = (spec, label = spec?.marking) => spec && Object.assign(tag({ label, tone: spec.tone }), { title: `${spec.marking}: ${spec.audience}` });
-export const portion = (label, spec, within = null) => spec && spec.level > (within?.level ?? 0) ? compose("span", "", marking(spec, spec.code), " ", label) : label;
+export const portion = (label, spec, within) => spec && spec.level > (within?.level ?? 0) ? compose("span", "", marking(spec, spec.code), " ", label) : label;
 
 const headingOf = (rootEl) => rootEl.querySelector(".section-head-title > h2");
 export const kickerOf = (rootEl) => `${rootEl.closest("[data-title]").dataset.title} // ${headingOf(rootEl).textContent}`;
@@ -119,7 +108,7 @@ export function classify(rootEl, spec) {
 }
 
 export const tagList = (tags) => compose("ul", "tag-list", ...tags.map((spec) => tag(spec, "li")));
-export const tagsOr = (tags, emptyText = "None") => tags.length ? tagList(tags) : element("span", "data-label", emptyText);
+export const tagsOr = (tags) => tags.length ? tagList(tags) : element("span", "data-label", "None");
 
 export const flagSpec = (label) => ({ label, tone: /^[0-9X]{2}-|^(ACTING )?SAC$/.test(label) ? "case" : undefined });
 export const flagTags = (flags) => tagList(flags.map(flagSpec));
@@ -215,9 +204,8 @@ export function checkItem({ id, text, done, disabled, note, tone, onToggle, acti
 
 export const actionBar = (actions) => actions.length ? [compose("div", "action-bar", ...actions.map(([text, onClick]) => button(text, onClick)))] : [];
 
-export function card({ label, title, description, action, onClick, visual }) {
+export function card({ label, title, description, action, onClick }) {
   const node = button("", onClick, "node-card");
-  if (visual) node.append(visual);
   if (label) node.append(element("span", "node-card-label", label));
   node.append(element("strong", "node-card-title", title));
   if (description) node.append(element("span", "node-card-description", description));

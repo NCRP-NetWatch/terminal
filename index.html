@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="./styles/nodes/collator.css" />
   <link rel="stylesheet" href="./styles/nodes/watchtower.css" />
   <link rel="stylesheet" href="./styles/nodes/wellhouse.css" />
+  <link rel="stylesheet" href="./styles/nodes/warren.css" />
   <link rel="stylesheet" href="./styles/nodes/depot.css" />
   <link rel="stylesheet" href="./styles/nodes/academy.css" />
   <link rel="stylesheet" href="./styles/nodes/bridewell.css" />
@@ -35,7 +36,23 @@
     </section>
   </main>
 
+  <dialog id="maintenance" class="maintenance" closedby="none" aria-labelledby="maintenanceTitle" aria-describedby="maintenanceNote">
+    <img class="maintenance-scene" src="./assets/brand/gatehouse.svg" alt="" loading="lazy" />
+    <section class="maintenance-notice">
+      <p class="kicker">NCRP // NETWATCH NCFO</p>
+      <h1 id="maintenanceTitle">Terminal under maintenance</h1>
+      <p class="maintenance-stamp"><span class="data-label">As of</span><b data-part="time"></b><span data-part="date"></span></p>
+      <p id="maintenanceNote">The Special Agent in Charge has closed the Terminal while its records are serviced. It reopens here when the work is done.</p>
+      <button type="button" class="disconnect" data-icon="disconnect">Disconnect</button>
+    </section>
+  </dialog>
+
   <main id="terminalApp" hidden>
+    <aside id="maintenanceStrip" class="maintenance-strip" aria-label="Maintenance mode" hidden>
+      <b data-icon="maintenance">Terminal under maintenance</b>
+      <span data-part="since"></span>
+      <button type="button" data-part="control">End maintenance</button>
+    </aside>
     <header class="terminal-header">
       <div class="terminal-brand">
         <img class="terminal-logo" src="./assets/brand/netwatch-logo.png" alt="NetWatch" />
@@ -68,7 +85,7 @@
         <nav class="markers" data-part="markers" aria-label="NODEs"></nav>
         <span class="stage-code" aria-hidden="true">GATEHOUSE_PROJECTION_02</span>
         <div class="bulletin">
-          <p class="count-line"><b data-part="time"></b><span class="data-label" data-part="date"></span><button type="button" class="ncfo-roster" data-part="roster" data-icon="personnel" title="Field office roster" aria-label="Field office roster"></button><button type="button" class="fullscreen" data-icon="fullscreen" aria-pressed="false" title="Full screen"></button><button type="button" class="disconnect" data-icon="disconnect">Disconnect</button></p>
+          <p class="count-line"><b data-part="time"></b><span class="data-label" data-part="date"></span><button type="button" class="ncfo-roster" data-part="roster" data-icon="personnel" title="Field office roster" aria-label="Field office roster"></button><button type="button" class="ncfo-roster" data-part="maintenance" data-icon="maintenance" title="Maintenance mode" aria-label="Maintenance mode" aria-pressed="false" hidden></button><button type="button" class="fullscreen" data-icon="fullscreen" aria-pressed="false" title="Full screen"></button><button type="button" class="disconnect" data-icon="disconnect">Disconnect</button></p>
           <section data-part="announcements" aria-labelledby="homeAnnouncementsTitle" hidden>
             <div class="stat-row">
               <h2 id="homeAnnouncementsTitle" class="block-heading">ANNOUNCEMENTS</h2>

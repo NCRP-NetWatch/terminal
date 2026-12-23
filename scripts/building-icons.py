@@ -1,4 +1,5 @@
 import math
+import re
 from pathlib import Path
 
 OUT = Path(__file__).resolve().parents[1] / "assets/icons"
@@ -205,6 +206,21 @@ def wellhouse():
     return svg(body)
 
 
+def warren():
+    b = I(24, 33, 0.31)
+    seg = b.pts
+    vent = b.box(-7, 7, -7, 7, 34, 52)
+    body = occlude(b.prism(50, 0, 17), b.prism(32, 17, 34), vent)
+    base, upper = b.ring(50, 0), b.ring(32, 17)
+    between = lambda ring, i, t: tuple(p + (q - p) * t for p, q in zip(ring[i], ring[i + 1]))[:2]
+    for ring, i, height, z in ((base, 3, 12, 0), (base, 4, 12, 0), (base, 5, 12, 0), (upper, 4, 11, 17)):
+        body += b.door(between(ring, i, 0.28), between(ring, i, 0.72), height, z)
+    body += lines('stroke-width="0.9" opacity="0.75"', seg((-7, 4, 47), (-7, -4, 47)), seg((-7, 4, 43), (-7, -4, 43)))
+    body += lines('stroke-width="0.7" stroke-dasharray="1.4 1.2" opacity="0.6"', *(seg((*between(base, i, 0.5), 0), (*(1.32 * c for c in between(base, i, 0.5)), 0)) for i in (3, 4, 5)))
+    body += lines('stroke-width="0.6" opacity="0.5"', "3,8 8,8", "3,11 6,11", "40,8 45,8")
+    return svg(body)
+
+
 def callbox():
     b = I(24, 42.5, 0.74)
     seg = b.pts
@@ -246,5 +262,11 @@ def collator():
     return svg(body)
 
 
-for name, build in (("watchtower", watchtower), ("command", command), ("logistics", depot), ("academy", academy), ("gatehouse", gatehouse), ("wellhouse", wellhouse), ("callbox", callbox), ("bridewell", bridewell), ("collator", collator)):
-    open(OUT / f"{name}.svg", "w", encoding="utf-8", newline="\n").write(build())
+def drawing(text):
+    return "".join(re.sub(r'<metadata>.*?</metadata>|\sxmlns:c2pa="[^"]*"', "", text, flags=re.S).split())
+
+
+for name, build in (("watchtower", watchtower), ("command", command), ("logistics", depot), ("academy", academy), ("gatehouse", gatehouse), ("wellhouse", wellhouse), ("warren", warren), ("callbox", callbox), ("bridewell", bridewell), ("collator", collator)):
+    path, art = OUT / f"{name}.svg", build()
+    if not path.exists() or drawing(path.read_text(encoding="utf-8")) != drawing(art):
+        path.write_text(art, encoding="utf-8", newline="\n")

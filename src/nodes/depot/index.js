@@ -32,7 +32,7 @@ const NEEDS = {
   parts: ["parts", "purchases"]
 };
 
-export function createDepotNode({ viewEl, subNavEl, dialog, rpc, getAccess, can, clearance, text, open, ensure, peer, images, pendingIn }) {
+export function createDepotNode({ viewEl, subNavEl, dialog, rpc, getAccess, can, sees, clearance, text, open, ensure, peer, images, pendingIn }) {
   const sections = sectionsOf(viewEl);
   const data = { ...EMPTY };
   const stocked = new Set();
@@ -55,7 +55,7 @@ export function createDepotNode({ viewEl, subNavEl, dialog, rpc, getAccess, can,
     items: list("armory_items"),
     parts: list("armory_parts"),
     orders: list("armory_orders"),
-    requests: () => list("armory_requests", canManage() || can("armory.request"))(),
+    requests: () => list("armory_requests", sees("armory.manage") || can("armory.request"))(),
     purchases: () => list("armory_purchases", canManage() || can("budget.view"))(),
     assignees: () => list("armory_assignees", canManage())(),
     daemons: list("armory_daemons"),
@@ -108,6 +108,7 @@ export function createDepotNode({ viewEl, subNavEl, dialog, rpc, getAccess, can,
     text,
     refresh: () => refresh(),
     canManage,
+    canTrace: () => sees("armory.manage"),
     canRequest: () => can("armory.request") && !canManage(),
     canRig: () => can("armory.rig"),
     getAccess,
@@ -141,7 +142,7 @@ export function createDepotNode({ viewEl, subNavEl, dialog, rpc, getAccess, can,
   const switcher = createSectionSwitcher({
     sections,
     items: SECTIONS,
-    can, clearance,
+    can: sees, clearance,
     pendingIn: () => pendingIn("depot"),
     getCount: (id) => !canManage() || data[id] === EMPTY[id] ? undefined : id === "requests" ? data.requests.filter(isPending).length : id === "evidence" ? data.evidence.rows.filter(({ status }) => status === CUSTODY.SUBMITTED).length : undefined,
     onShow(id) {

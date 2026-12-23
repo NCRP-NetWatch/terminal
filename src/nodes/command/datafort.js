@@ -21,7 +21,7 @@ const parseChanges = (text) => (text ? text.split("; ") : []).map((line) => {
 const counts = (pairs) => (shown) => pairs.map(([label, action]) => [label, shown.filter((row) => row.action === action).length]);
 const valuesOf = (rows, keyOf, labelOf = (value) => value) => [ALL, ...[...new Set(rows.map(keyOf))].sort(compareText).map((value) => ({ value, label: labelOf(value), match: (row) => keyOf(row) === value }))];
 
-export function createDatafort({ rootEl, rpc, can, peer, ensure, dialog, text, personnel }) {
+export function createDatafort({ rootEl, rpc, can, sees, peer, ensure, dialog, text, personnel }) {
   const sourcesEl = part(rootEl, "sources");
   const searchEl = part(rootEl, "search");
   const viewEl = part(rootEl, "view");
@@ -79,7 +79,7 @@ export function createDatafort({ rootEl, rpc, can, peer, ensure, dialog, text, p
       }]
     });
   }
-  const discordTools = (state) => [
+  const discordTools = (state) => !can("command.override") ? [] : [
     button("Check webhook", () => act(() => rpc("discord_check"), () => "Webhook check queued. Its result appears here in a few seconds.")),
     button("Retry failed", () => act(() => rpc("discord_retry", { p_ids: null }), (count) => count ? `${plural(count, "notification")} queued again.` : "Nothing has failed.")),
     button("Settings", () => openRoutes(state))
@@ -163,7 +163,7 @@ export function createDatafort({ rootEl, rpc, can, peer, ensure, dialog, text, p
   }
 
   function render() {
-    const available = SOURCES.filter((source) => [source.capability].flat().some(can));
+    const available = SOURCES.filter((source) => [source.capability].flat().some(sees));
     active = available.find((source) => source === active) ?? available[0];
     renderNavButtons(sourcesEl, available, { activeId: active?.id, onSelect: (id) => { active = available.find((source) => source.id === id); for (const el of [viewEl, actorEl, nodeEl]) el.value = ""; render(); } });
     if (!active) return;

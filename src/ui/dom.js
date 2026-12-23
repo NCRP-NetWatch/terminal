@@ -198,6 +198,12 @@ export function blockHeading(label, ...actions) {
   return shown.length ? compose("div", "stat-row", head, ...shown.map(([text, onClick, className]) => button(text, onClick, className))) : head;
 }
 
+export function checkItem({ id, text, done, disabled, note, tone, onToggle, action }) {
+  const input = Object.assign(element("input"), { id, type: "checkbox", checked: done, disabled });
+  input.addEventListener("change", () => onToggle(input.checked).catch(() => { input.checked = !input.checked; }));
+  return compose("div", "objective", compose("label", "", input, ` ${text}`, toned(element("small", "data-label", note), tone)), action && button(...action));
+}
+
 export const actionBar = (actions) => actions.length ? [compose("div", "action-bar", ...actions.map(([text, onClick]) => button(text, onClick)))] : [];
 
 export function card({ label, title, description, action, onClick, visual }) {

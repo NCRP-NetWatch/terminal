@@ -2,6 +2,7 @@ import { NODES, NO_ACCESS, hostOf, loadAccess } from "./access.js";
 import { createTerminalClient, reloaded, unwrap } from "./db.js";
 import { createAnnouncements } from "./announcements.js";
 import { createHome } from "./home.js";
+import { createMaintenance } from "./maintenance.js";
 import { createPersonnel } from "./personnel.js";
 import { createRoster } from "./roster.js";
 import { createPaperwork } from "./ui/paperwork.js";
@@ -67,7 +68,7 @@ const table = (name) => {
   track(name);
   return supabaseClient.from(name);
 };
-const parameterizedReads = new Set(["my_access", "roster", "access_history", "armory_log", "config_rows", "datafort_log", "paper_read", "personnel_file", "record_history"]);
+const parameterizedReads = new Set(["my_access", "roster", "access_history", "armory_log", "config_rows", "datafort_log", "paper_read", "personnel_file", "record_history", "warren_record", "warren_linkable"]);
 const shared = (name, key, run) => {
   track(name);
   const hit = reads.get(key);
@@ -121,6 +122,7 @@ const nodeContext = {
   getAccess: () => access,
   refreshAccess: () => activateSession({ user: { id: activeUserId } }),
   can: (capability) => access.can(capability),
+  sees: (capability) => access.sees(capability),
   clearance: (capability) => access.clearance(capability),
   text: (key, values) => access.text(key, values),
   peer: (id) => nodes[id]?.controller,
@@ -154,6 +156,7 @@ const home = createHome({ viewEl: homeViewEl, getAccess: nodeContext.getAccess, 
 const announcements = createAnnouncements({ ...nodeContext, rootEl: part(homeViewEl, "announcements") });
 const roster = createRoster(nodeContext);
 const rosterButton = part(homeViewEl, "roster");
+const maintenance = createMaintenance({ screenEl: $("maintenance"), stripEl: $("maintenanceStrip"), buttonEl: part(homeViewEl, "maintenance"), dialog, rpc });
 let pendingCounts = {};
 let activeUserId;
 let activeNodeId = "home";
@@ -286,10 +289,16 @@ async function reloadAfterChange(list) {
 
 function refreshIfStale() {
   const editing = document.activeElement?.matches("input:not([type=search]), select, textarea, [contenteditable=true]");
-  if (editing || document.hidden || terminalAppEl.hidden) return;
+  if (editing || document.hidden || terminalAppEl.hidden || maintenance.locked) return;
   if (activeNodeId === "home") return refreshHome();
   const key = pageKey(activeNodeId);
   if (loadedAt.has(key) && !isFresh(key)) loadPage(activeNodeId).catch(console.error);
+}
+
+function refreshAll() {
+  reads.clear();
+  for (const page of loadedAt.keys()) loadedAt.set(page, 0);
+  refreshIfStale();
 }
 
 async function openPage() {
@@ -334,6 +343,7 @@ async function activateSession(session) {
   if (!session?.user) {
     clearTerminalData();
     activeUserId = undefined;
+    maintenance.update(null);
     return showAuthGate("Authenticate with Discord to access the NetWatch Terminal.", { signIn: true });
   }
 
@@ -345,16 +355,20 @@ async function activateSession(session) {
   const verified = access.userId === session.user.id;
   if (!verified) showAuthGate("Verifying personnel record…");
 
-  let sessionAccess;
+  let loaded;
   try {
-    sessionAccess = await loadAccess(rpc, verified ? access : null);
+    loaded = await loadAccess(rpc, verified ? access : null);
   } catch (error) {
     if (requestId !== sessionRequestId) return;
     console.error(error);
     const message = "Could not verify your personnel record. Try again or contact an administrator.";
     return verified ? say(message) : showAuthGate(message);
   }
-  if (requestId !== sessionRequestId || (verified && sessionAccess?.signature === access.signature)) return;
+  if (requestId !== sessionRequestId) return;
+  const { access: sessionAccess, maintenance: since } = loaded;
+  const reopened = maintenance.locked;
+  if (maintenance.update(since, sessionAccess?.can("maintenance.control"))) return verified || showAuthGate("The Terminal is under maintenance.");
+  if (verified && sessionAccess?.signature === access.signature) return reopened && refreshAll();
   if (verified) clearTerminalData();
 
   if (!sessionAccess) return showAuthGate("Your personnel record was not found. Contact an administrator.");
@@ -477,7 +491,7 @@ async function init() {
   document.addEventListener("sop-ref", (event) => void openSop(event.detail));
   installRails();
   signInBtn.addEventListener("click", () => void signInWithDiscord());
-  for (const signOutButton of [authSignOutBtn, ...terminalAppEl.querySelectorAll(".disconnect")]) signOutButton.addEventListener("click", () => void signOut());
+  for (const signOutButton of [authSignOutBtn, ...document.querySelectorAll(".disconnect")]) signOutButton.addEventListener("click", () => void signOut());
   for (const fullscreenButton of fullscreenButtons) fullscreenButton.addEventListener("click", toggleFullscreen);
   rosterButton.addEventListener("click", () => void roster.open(rosterButton));
   document.addEventListener("fullscreenchange", syncFullscreen);

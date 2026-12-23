@@ -24,7 +24,7 @@ export function createRequestsSection(context) {
   function requestRow(request) {
     const item = data.items.find((entry) => entry.id === request.item_id);
     const order = data.orders.find((entry) => entry.id === request.order_id);
-    const actions = !isPending(request) ? [] : canManage() && request.requested_by !== getAccess().userId ? [["Approve", approve], ["Reject", openReject]] : [["Withdraw", openWithdraw]];
+    const actions = !isPending(request) ? [] : canManage() && request.requested_by !== getAccess().userId ? [["Approve", approve], ["Reject", openReject]] : request.requested_by === getAccess().userId ? [["Withdraw", openWithdraw]] : [];
     const requester = cell(requesterName(request));
     requester.append(element("small", "", request.requester_rank ?? "No rank assigned"));
     const decision = decisionCell(request.status, ...actions.map(([text, act]) => button(text, () => act(request, item))));

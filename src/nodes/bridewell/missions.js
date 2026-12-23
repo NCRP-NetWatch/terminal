@@ -161,7 +161,7 @@ export function createMissions({ rootEl, dialog, can, text, write, wt, data, cod
 
   function render() {
     part(rootEl, "intro").textContent = text("bridewell.missions");
-    addEl.hidden = !can("bridewell.view");
+    addEl.hidden = !can("bridewell.view") || can("oversight");
     const all = data().missions;
     const matches = textMatcher(searchEl.value);
     const shown = all.filter((mission) => matches([mission.code, mission.title, mission.objective, mission.briefing, mission.district, mission.location, mission.lead_name, ...mission.targets.map((target) => target.name), ...mission.groups.map((group) => group.name)]));

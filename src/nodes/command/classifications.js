@@ -4,17 +4,19 @@ import { plural } from "../../rules/format.js";
 const LISTS = ["classifications", "classified"];
 const usageOf = (row) => Object.values(row.usage).reduce((sum, count) => sum + count, 0);
 
-export function createClassifications({ rootEl, rpc, lists }) {
+export function createClassifications({ rootEl, rpc, can, lists }) {
   const catalogEl = part(rootEl, "catalog");
   const typesEl = part(rootEl, "types");
   const addEl = part(rootEl, "add");
   let data = null;
   let notice = "Loading classifications…";
 
-  const editTag = (list, row, label = row.label, tone = row.tone) => tag({ label, tone, onClick: () => void lists.edit(list, row.key), ariaLabel: `Edit ${label}` });
+  const canEdit = () => can("classifications.manage");
+  const editTag = (list, row, label = row.label, tone = row.tone) => tag({ label, tone, ...(canEdit() && { onClick: () => void lists.edit(list, row.key), ariaLabel: `Edit ${label}` }) });
   const typeLabel = (key) => data.record_types.find(({ value }) => value === key)?.label ?? key;
 
   function render() {
+    addEl.hidden = !canEdit();
     const classes = data?.classifications ?? [];
     const markingOf = (key) => classes.find((row) => row.key === key);
     countStrip([["Classifications", classes.filter((row) => !row.retired).length], ["Retired", classes.filter((row) => row.retired).length], ["Records classified", classes.reduce((sum, row) => sum + usageOf(row), 0)]], part(rootEl, "stats"));
@@ -26,7 +28,7 @@ export function createClassifications({ rootEl, rpc, lists }) {
     )), notice || "No classifications on file.");
     fillRows(typesEl, (data?.classified ?? []).map((row) => compose("tr", "",
       cell(element("strong", "", row.label)),
-      cell(markingOf(row.default) ? editTag("classified", row, markingOf(row.default).label, markingOf(row.default).tone) : button("Unclassified", () => void lists.edit("classified", row.key))),
+      cell(markingOf(row.default) ? editTag("classified", row, markingOf(row.default).label, markingOf(row.default).tone) : canEdit() ? button("Unclassified", () => void lists.edit("classified", row.key)) : "Unclassified"),
       cell(row.optional ? "Optional" : "Required", "ledger-fit")
     )), notice || "No record types on file.");
   }

@@ -241,6 +241,7 @@ export function createPaperwork({ dialog, rpc, getAccess, editTemplate }) {
     const filter = compose("div", "filter-bar", search, library && workspace, library && availability, compose("label", "", mine, " My filings"));
     const create = button("Create form", () => edit(), "button-primary");
     const draw = () => {
+      const oversees = library && getAccess().sees("documents.manage");
       const admin = library && getAccess().can("documents.manage");
       if (library) {
         const nodes = [...new Set([...data.templates, ...data.records.filter((r) => !restricted(r.workflow))].map((r) => r.node))].sort();
@@ -249,8 +250,8 @@ export function createPaperwork({ dialog, rpc, getAccess, editTemplate }) {
       const matches = (row) => (!workspace.value || workspace.value === row.node) &&
         [row.title, row.context, row.node, row.author?.name, contextName(row.workflow), row.author && paperCode(row.id),
           markings(row.classification, row.parent_mark)].filter(Boolean).join(" ").toLowerCase().includes(search.value.trim().toLowerCase());
-      availability.hidden = !admin;
-      const forms = data.templates.filter((t) => (!admin || !availability.value || t.state === availability.value) && (library || (t.node === node && workspaceFlow(t.workflow) && t.can_use)) && matches(t));
+      availability.hidden = !oversees;
+      const forms = data.templates.filter((t) => (!oversees || !availability.value || t.state === availability.value) && (library || (t.node === node && workspaceFlow(t.workflow) && t.can_use)) && matches(t));
       const records = data.records.filter((r) => !restricted(r.workflow) && (!mine.checked || r.is_mine) && (library || (r.node === node && workspaceFlow(r.workflow))) && matches(r));
       const list = index(forms, (t) => {
         const detail = workspaceFlow(t.workflow) ? t.node.toUpperCase() : contextName(t.workflow);
@@ -259,7 +260,7 @@ export function createPaperwork({ dialog, rpc, getAccess, editTemplate }) {
         const destination = t.can_use && links.get(t.workflow)?.destination?.();
         if (destination) actions.push([destination.label, destination.open]);
         if (admin) actions.push(["Edit", () => edit(t)], ["Duplicate", () => edit({ ...t, id: null, version: null, title: t.title + " (copy)", state: "disabled" })]);
-        return compose("div", "paper-item", compose("div", "stack", element("strong", "", t.title), element("span", "data-label", [detail, admin && `v${t.version} · ${t.state}`].filter(Boolean).join(" · "))), marked(t.classification), ...actionBar(actions));
+        return compose("div", "paper-item", compose("div", "stack", element("strong", "", t.title), element("span", "data-label", [detail, oversees && `v${t.version} · ${t.state}`].filter(Boolean).join(" · "))), marked(t.classification), ...actionBar(actions));
       }, notice || "No matching forms.");
       if (admin) filter.append(create);
       else create.remove();

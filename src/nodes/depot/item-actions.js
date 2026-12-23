@@ -5,7 +5,7 @@ import { assignItem, openIssueForm } from "./issue-form.js";
 import { createKnownFill, itemArgs, itemFields, orderLink, placeOf } from "./item-fields.js";
 import { openOrderForm } from "./order-form.js";
 
-export function createItemActions({ groups, data, rpc, text, canManage, canRequest, getAccess, section, openOrder, openRequest, onSaved }) {
+export function createItemActions({ groups, data, rpc, text, canManage, canTrace, canRequest, getAccess, section, openOrder, openRequest, onSaved }) {
   const openChange = (item, change) => section.openChange(withSerial(item.name, item.serial), change);
 
   function openAdd(noun, last) {
@@ -101,7 +101,7 @@ export function createItemActions({ groups, data, rpc, text, canManage, canReque
       ...item.requests.map((request) => ({ term: "Request", description: linkButton(describeRequest(request), "Open depot requests", () => openRequest(request)), tone: "warning" })),
       ...item.orders.map((order) => ({ term: "Work order", description: orderLink(order, openOrder), tone: "warning" })),
       ...(item.service ? [{ term: "Last service", description: orderLink(item.service, openOrder) }] : []),
-      ...(canManage() ? [{ term: "History", description: linkButton("View", `History of ${withSerial(item.name, item.serial)}`, () => void section.openHistory(withSerial(item.name, item.serial), item.id)) }] : [])
+      ...(canTrace() ? [{ term: "History", description: linkButton("View", `History of ${withSerial(item.name, item.serial)}`, () => void section.openHistory(withSerial(item.name, item.serial), item.id)) }] : [])
     ]),
     actionsFor: (item) => canManage() ? [
       ...(item.assigned_to ? [["Return", () => openReturn(item)], ["Reassign", () => openIssue(item)]] : [["Issue", () => openIssue(item)]]),

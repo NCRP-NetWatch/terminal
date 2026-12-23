@@ -17,7 +17,7 @@ const inStock = ({ quantity }) => `${formatCount(quantity)} in stock`;
 const moved = (name, quantity, action) => `${name} ×${formatCount(quantity)} ${action}.`;
 
 export function createPartsSection(context) {
-  const { rootEl, data, rpc, canManage } = context;
+  const { rootEl, data, rpc, canManage, canTrace } = context;
   const findPart = (name) => data.parts.find((entry) => foldText(entry.name) === foldText(name));
   const receive = (values) => rpc("armory_part_receive", { p_category: values.category, p_name: values.name, p_quantity: wholeNumber(values.quantity), p_reason: values.reason, p_notes: values.notes, p_purchase_id: values.purchase_id });
 
@@ -70,7 +70,7 @@ export function createPartsSection(context) {
   function ledgerRow(entry) {
     const need = shortfall(entry);
     const row = toned(element("tr"), need || !entry.quantity ? "warning" : undefined);
-    const name = canManage() ? linkButton(entry.name, `History of ${entry.name}`, () => void section.openHistory(entry.name, entry.id)) : entry.name;
+    const name = canTrace() ? linkButton(entry.name, `History of ${entry.name}`, () => void section.openHistory(entry.name, entry.id)) : entry.name;
     const stock = cell(element("b", "", formatCount(entry.quantity)), "ledger-count");
     if (entry.minimum) stock.append(element("small", "", need ? `Need ${formatCount(need)}` : `Minimum ${formatCount(entry.minimum)}`));
     row.append(ledgerItem(entry.name, entry.category, name, entry.notes), cell(gauge(entry.quantity, entry.quantity + entry.on_orders)), stock, cell(element("span", "", formatCount(entry.on_orders)), "ledger-count"), cell(getWorldDateLabel(entry.updated_at, "—")));

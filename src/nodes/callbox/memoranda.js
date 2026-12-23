@@ -30,6 +30,7 @@ export function createMemoranda({ linkedCase, rootEl, dialog, can, getAccess, ge
   let notice = LOADING;
 
   const canEdit = (memo) => memo.filed_by === getAccess().userId || can("callbox.manage");
+  const canReply = () => can("callbox.view") && !can("oversight");
   const statusTag = (code) => tag(statusOf(code));
 
   const fields = (memo, kind) => [
@@ -92,7 +93,7 @@ export function createMemoranda({ linkedCase, rootEl, dialog, can, getAccess, ge
           { term: "Filed", description: getWorldDateLabel(memo.created_at) }
         ],
         main: [documentBlock({ label: "MEMORANDUM", title: memo.subject, text: memo.body })],
-        side: [blockHeading(`REPLIES (${formatCount(memo.notes.length)})`, ["Reply", () => openReply(memo)]), timeline(memo.notes.map(replyNote), "No replies recorded.")]
+        side: [blockHeading(`REPLIES (${formatCount(memo.notes.length)})`, canReply() && ["Reply", () => openReply(memo)]), timeline(memo.notes.map(replyNote), "No replies recorded.")]
       })
     );
   }
@@ -101,7 +102,7 @@ export function createMemoranda({ linkedCase, rootEl, dialog, can, getAccess, ge
 
   function render() {
     addEl.hidden = !can("callbox.file");
-    tipEl.hidden = !can("callbox.view");
+    tipEl.hidden = !canReply();
     const matches = textMatcher(searchEl.value);
     const shown = memos.filter((memo) => matches([memoCode(memo), memo.subject, memo.body, memo.filer_name, statusOf(memo.status).label, kindOf(memo.kind).label, memo.case && caseCode(memo.case.id)]));
     picker.drawList(listEl, {

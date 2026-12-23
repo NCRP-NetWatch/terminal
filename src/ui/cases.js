@@ -1,5 +1,5 @@
 import { classificationField, reclassifyForm } from "./classification.js";
-import { actionBar, blockHeading as heading, button, card, cell, codedPick, compose, countStrip, element, fillRows, gauge, kickerOf, linkButton, listOr, marking, part, readout, sheetHead, tableWrap, tag, timeTag, toned, writeTo } from "./dom.js";
+import { actionBar, blockHeading as heading, button, card, cell, checkItem, codedPick, compose, countStrip, element, fillRows, gauge, kickerOf, linkButton, listOr, marking, part, readout, sheetHead, tableWrap, tag, timeTag, toned, writeTo } from "./dom.js";
 import { createPicker, focusPressed } from "./navigation.js";
 import { editTabs, historyBlock, notesList } from "./dialog.js";
 import { describe } from "./tips.js";
@@ -18,7 +18,7 @@ const ENTRY_ONLY = ["subject", "reliability", "source", "occurred", "disciplines
 const keyOf = (row) => row.code ?? memoCode(row.id);
 const ids = (members) => members.map((member) => member.user_id);
 
-export function createCases({ paperwork, rootEl, dialog, images, can, clearance, text, getAccess, write, joint = false, linkedMemo, findTargetById = () => null, findGroupById = () => null, openTarget, openGroup }) {
+export function createCases({ paperwork, rootEl, dialog, images, can, sees, clearance, text, getAccess, write, joint = false, linkedMemo, findTargetById = () => null, findGroupById = () => null, openTarget, openGroup }) {
   const searchEl = part(rootEl, "search");
   const addEl = part(rootEl, "add");
   const referEl = button("Refer report", () => openReport());
@@ -195,14 +195,20 @@ export function createCases({ paperwork, rootEl, dialog, images, can, clearance,
   }
 
   function objectiveRow(item, objective) {
-    const input = Object.assign(element("input"), { id: `objective-${objective.id}`, type: "checkbox", checked: objective.done, disabled: !item.can_log });
-    input.addEventListener("change", () => objectiveCall(item, { p_id: objective.id, p_done: input.checked }).then((result) => result && say(result), (error) => {
-      input.checked = !input.checked;
-      say(`Could not save the objective. ${error.message || "Try again."}`);
-    }));
     const due = [objective.dueOn && `Due ${getWorldDateLabel(objective.dueOn)}`, objective.done && objective.doneBy && `Done by ${objective.doneBy}`].filter(Boolean).join(" · ");
-    const label = compose("label", "", input, ` ${objective.text}`, toned(element("small", "data-label", objective.overdue ? `Overdue · ${due}` : due), objective.overdue ? "danger" : undefined));
-    return compose("div", "objective", label, item.can_manage && button("Edit", () => openObjective(item, objective)));
+    return checkItem({
+      id: `objective-${objective.id}`,
+      text: objective.text,
+      done: objective.done,
+      disabled: !item.can_log,
+      note: objective.overdue ? `Overdue · ${due}` : due,
+      tone: objective.overdue ? "danger" : undefined,
+      onToggle: (done) => objectiveCall(item, { p_id: objective.id, p_done: done }).then((result) => result && say(result), (error) => {
+        say(`Could not save the objective. ${error.message || "Try again."}`);
+        throw error;
+      }),
+      action: item.can_manage && ["Edit", () => openObjective(item, objective)]
+    });
   }
 
   function openEntry(item, kind) {
@@ -336,7 +342,7 @@ export function createCases({ paperwork, rootEl, dialog, images, can, clearance,
       const date = getWorldStampPresentation(reviewer.addedAt);
       return compose("tr", "", cell(reviewer.author || "Unknown agent"), compose("td", "", timeTag(date?.label ?? reviewer.addedAt, date?.iso ?? reviewer.addedAt), !reviewer.current && element("small", "", "Earlier version")));
     });
-    return [heading(`CASE REVIEWERS (${formatCount(item.reviewers.length)})`), markRead, ledgerTable(["Reviewer", "Reviewed at"], rows, "No reviews acknowledged.")];
+    return [heading(`CASE REVIEWERS (${formatCount(item.reviewers.length)})`), ...(can("oversight") ? [] : [markRead]), ledgerTable(["Reviewer", "Reviewed at"], rows, "No reviews acknowledged.")];
   }
 
   const evidenceTable = (item) => ledgerTable(["Item", "Qty", "Logged"], item.evidence.map((note) => compose("tr", "",
@@ -347,7 +353,7 @@ export function createCases({ paperwork, rootEl, dialog, images, can, clearance,
   const purchaseTable = (item) => ledgerTable(["Purchase ID", "Reason", "Held", "Spent"], item.purchases.map((row) => compose("tr", "", cell(row.purchase_id, "ledger-fit"), cell(compose("span", "", row.memo ?? "—", element("small", "", [row.division, row.object_code].filter(Boolean).join(" · ")))), cell(formatEddies(row.held), "ledger-end"), cell(formatEddies(row.spent), "ledger-end"))), "No purchases linked.");
 
   function budgetBlock(item) {
-    if (!can("watchtower.note")) return [];
+    if (!sees("watchtower.note")) return [];
     const committed = item.spent + item.held;
     const budget = Number(item.budget) || 0;
     return [
@@ -452,7 +458,7 @@ export function createCases({ paperwork, rootEl, dialog, images, can, clearance,
     detailEl.hidden = !row;
     if (!row) return detailEl.replaceChildren();
     (row.code ? renderCase : renderTip)(row);
-    if (origin?.key === row.code) detailEl.prepend(compose("div", "trail", linkButton(`‹ Back to ${origin.label}`, `Back to ${origin.label}`, origin.open)));
+    if (origin && origin.key === row.code) detailEl.prepend(compose("div", "trail", linkButton(`‹ Back to ${origin.label}`, `Back to ${origin.label}`, origin.open)));
   }
 
   const caseEntry = (item) => codedPick({
@@ -465,7 +471,7 @@ export function createCases({ paperwork, rootEl, dialog, images, can, clearance,
 
   function render() {
     const opens = can("watchtower.investigate");
-    const listTips = opens && !joint;
+    const listTips = sees("watchtower.investigate") && !joint;
     part(rootEl, "intro").textContent = text(joint ? "callbox.cases" : can("watchtower.lead") ? "watchtower.cases.manage" : "watchtower.cases");
     referEl.hidden = joint || !can("watchtower.refer");
     addEl.hidden = !opens || joint;

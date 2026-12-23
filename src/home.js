@@ -1,3 +1,4 @@
+import { NODES } from "./access.js";
 import { getRankTone, loadGatehouseSvg, loadOwnBadge, titled } from "./badges/badges.js";
 import { tag, card, compose, element, flagTags, linkButton, part, toned } from "./ui/dom.js";
 import { shortCode } from "./ui/navigation.js";
@@ -114,10 +115,13 @@ export function createHome({ viewEl, getAccess, getController, openNode, reload,
     });
   }
 
+  const reachable = (node) => getAccess().nodes.includes(node);
+  const plate = (node, label) => Object.assign(card({ label, title: node.title, onClick: () => openNode(node.id) }), { disabled: !reachable(node) });
+
   function entry(node, hostEl) {
-    const el = node.parent ? card({ label: shortCode(node.code), title: node.title, onClick: () => openNode(node.id) }) : hostEl;
-    if (node.parent) el.dataset.node = node.id;
-    markers.set(node.id, { el, hostEl, host: node.parent ?? node.id });
+    const el = node.parent ? plate(node, shortCode(node.code)) : hostEl;
+    el.dataset.node = node.id;
+    if (reachable(node)) markers.set(node.id, { el, hostEl, host: node.parent ?? node.id });
     return el;
   }
 
@@ -126,8 +130,7 @@ export function createHome({ viewEl, getAccess, getController, openNode, reload,
     const noticeEl = Object.assign(tag({}, "button"), { hidden: true });
     entry(node, markerEl);
     const rows = subnodes.map((sub) => entry(sub, markerEl));
-    markerEl.append(card({ label: node.code, title: node.title, onClick: () => openNode(node.id) }), ...(rows.length ? [compose("div", "marker-subs", ...rows)] : []), noticeEl);
-    markerEl.dataset.node = node.id;
+    markerEl.append(plate(node, node.code), ...(rows.length ? [compose("div", "marker-subs", ...rows)] : []), noticeEl);
     notices.set(node.id, noticeEl);
     resized.observe(markerEl);
     return markerEl;
@@ -161,7 +164,7 @@ export function createHome({ viewEl, getAccess, getController, openNode, reload,
       resized.observe(gatehouseEl);
       resized.observe(badgeEl.parentElement);
       notices.clear();
-      markersEl.replaceChildren(...access.nodes.filter((node) => !node.parent).map((node) => renderMarker(node, access.nodes.filter((sub) => sub.parent === node.id))));
+      markersEl.replaceChildren(...NODES.filter((node) => !node.parent).map((node) => renderMarker(node, NODES.filter((sub) => sub.parent === node.id))));
       viewEl.hidden = false;
       Promise.all([renderBadge(access), renderGatehouse()]).catch((error) => console.error("Could not load the home badge or projection", error));
     },

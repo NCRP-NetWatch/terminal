@@ -17,7 +17,7 @@ const SECTIONS = [
 ];
 const EMPTY = { wanted: [], arrests: [], missions: [], agents: [], charge_counts: {} };
 
-export function createBridewellNode({ viewEl, subNavEl, dialog, files, rpc, can, clearance, text, peer, ensure, open, lists, images, history }) {
+export function createBridewellNode({ viewEl, subNavEl, dialog, files, rpc, can, sees, clearance, text, peer, ensure, open, lists, images, history }) {
   const sections = sectionsOf(viewEl);
   const wt = () => peer("watchtower").intel;
   let raw = EMPTY;
@@ -38,7 +38,7 @@ export function createBridewellNode({ viewEl, subNavEl, dialog, files, rpc, can,
   }
 
   async function refresh() {
-    if (!can("watchtower.record") && !can("bridewell.view")) return;
+    if (!sees("watchtower.record") && !can("bridewell.view")) return;
     const id = ++loadId;
     const next = await rpc("bridewell");
     if (id === loadId) raw = { ...EMPTY, ...next };
@@ -61,7 +61,7 @@ export function createBridewellNode({ viewEl, subNavEl, dialog, files, rpc, can,
     subs[section].focus();
   }
 
-  const context = { dialog, files, images, history, can, clearance, text, lists, write, wt, data: () => data, raw: () => raw, codeOf, options, choicesOf, caseOptions, missionOptions, agentOptions, caseLink, openCase, openGroup, goTo: reveal };
+  const context = { dialog, files, images, history, can, sees, clearance, text, lists, write, wt, data: () => data, raw: () => raw, codeOf, options, choicesOf, caseOptions, missionOptions, agentOptions, caseLink, openCase, openGroup, goTo: reveal };
   const subs = {
     wanted: createMostWanted({ ...context, rootEl: sections.wanted }),
     arrests: createArrestReports({ ...context, rootEl: sections.arrests }),
@@ -71,7 +71,7 @@ export function createBridewellNode({ viewEl, subNavEl, dialog, files, rpc, can,
   const switcher = createSectionSwitcher({
     sections,
     items: SECTIONS,
-    can, clearance,
+    can: sees, clearance,
     getCount: (id) => id === "missions" ? data.missions.filter((mission) => mission.review).length : id === "wanted" && can("bridewell.wanted") ? data.wanted.filter(reviewLapsed).length : undefined,
     onShow: (id) => subs[id]?.render()
   });

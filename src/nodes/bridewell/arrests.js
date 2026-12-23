@@ -26,6 +26,8 @@ export function createArrestReports({ rootEl, dialog, can, text, write, wt, data
   const prisonTime = (arrest) => arrest.minutes ? plural(arrest.minutes, "minute") : "—";
   const markOf = (arrest) => arrest.report ? { label: "Report filed", tone: "case" } : { label: "Trace only", tone: "neutral" };
 
+  const canFile = () => can("bridewell.view") && !can("oversight");
+
   function openReport(arrest) {
     const { report } = arrest;
     const wanted = data().wanted.find((entry) => entry.target_id === arrest.target_id && entry.status === ACTIVE);
@@ -64,7 +66,7 @@ export function createArrestReports({ rootEl, dialog, can, text, write, wt, data
     const reason = sanctionReason(arrest.text);
     detailEl.replaceChildren(
       recordHead({ icon: "bridewell", kicker: "NETWATCH // BRIDEWELL // ARREST REPORT", title: nameOf(arrest), code: report && arrest.code, meta: getWorldDateLabel(arrest.trace_at), mark: markOf(arrest) }),
-      ...actionBar([...(target ? [["Open target file", () => wt().openTarget(target)]] : []), ...(!report && can("bridewell.view") ? [["File report", () => openReport(arrest)]] : []), ...(report?.can_edit ? [["Edit report", () => openReport(arrest)], ["Remove report", () => openRemove(arrest)]] : [])]),
+      ...actionBar([...(target ? [["Open target file", () => wt().openTarget(target)]] : []), ...(!report && canFile() ? [["File report", () => openReport(arrest)]] : []), ...(report?.can_edit ? [["Edit report", () => openReport(arrest)], ["Remove report", () => openRemove(arrest)]] : [])]),
       documentSheet({
         key: "arrest-record",
         label: "RECORD",
@@ -83,7 +85,7 @@ export function createArrestReports({ rootEl, dialog, can, text, write, wt, data
         more: [
           ...(report ? passage("SEIZED", report.seized || "Nothing recorded.") : [])
         ],
-        main: [report ? documentBlock({ label: "NARRATIVE", title: `${arrest.code} narrative`, text: report.narrative }) : compose("div", "callout", element("p", "", "The trace is the record of this arrest."), can("bridewell.view") && button("File report", () => openReport(arrest), "button-primary"))],
+        main: [report ? documentBlock({ label: "NARRATIVE", title: `${arrest.code} narrative`, text: report.narrative }) : compose("div", "callout", element("p", "", "The trace is the record of this arrest."), canFile() && button("File report", () => openReport(arrest), "button-primary"))],
         side: [
           ...passage("TRACE", trace ? traceBody(trace) : "—"),
           ...(reason && reason !== traceText(trace ?? { text: "" }) ? passage("SANCTION", reason) : []),

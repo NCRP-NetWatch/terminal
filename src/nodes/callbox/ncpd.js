@@ -16,7 +16,7 @@ const PAGES = [
   { id: "badge", icon: "badges", label: "BADGE", capability: "callbox.view" }
 ];
 
-export function createNcpd({ rootEl, dialog, images, rpc, getAccess, can, clearance, text, paperwork }) {
+export function createNcpd({ rootEl, dialog, images, rpc, getAccess, can, sees, clearance, text, paperwork }) {
   const sections = sectionsOf(rootEl);
   const nav = rootEl.querySelector("nav");
   let codes = createCodeBook();
@@ -40,14 +40,14 @@ export function createNcpd({ rootEl, dialog, images, rpc, getAccess, can, cleara
   }
 
   const write = writer(rpc, refresh);
-  const context = { dialog, can, clearance, text, getAccess, getCodes, write };
+  const context = { dialog, can, sees, clearance, text, getAccess, getCodes, write };
   const memoranda = createMemoranda({ ...context, rootEl: sections.memoranda, linkedCase: (id) => cases.all().some((row) => row.joint && row.id === id) && (() => { cases.reveal(id); show("cases"); }) });
   const cases = createCases({ ...context, paperwork, rootEl: sections.cases, images, joint: true, linkedMemo: (id) => memos?.some((m) => m.id === id) && (() => { memoranda.reveal(id); show("memoranda"); }) });
   const training = createTraining({ ...context, rootEl: sections.training });
   const roster = createPersonnelRoster({ rootEl: sections.roster, dialog, rpc, getAccess, args: { p_ncpd: true }, ranks: () => getAccess().assignableRanks.filter((rank) => getAccess().ncpdRanks.includes(rank)), titles, kicker: "CALLBOX // NCPD ROSTER" });
   const badge = createBadge({ rootEl: sections.badge, getAccess });
   const pages = createSectionSwitcher({
-    sections, items: PAGES, can, clearance, allowPlacement: false,
+    sections, items: PAGES, can: sees, clearance, allowPlacement: false,
     getCount: (id) => id === "memoranda" ? awaiting() : undefined,
     onShow: (id) => ({ training: training.render, badge: badge.render, cases: cases.render })[id]?.()
   });
@@ -56,7 +56,7 @@ export function createNcpd({ rootEl, dialog, images, rpc, getAccess, can, cleara
   return {
     show, awaiting, pending: pages.pending,
     includes: (id) => PAGES.some((page) => page.id === id),
-    load: () => Promise.all([can("callbox.view") && refresh(), can("callbox.manage") && roster.load()]),
+    load: () => Promise.all([can("callbox.view") && refresh(), sees("callbox.manage") && roster.load()]),
     reset() {
       loadId++;
       codes = createCodeBook();

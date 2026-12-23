@@ -406,6 +406,24 @@ def wellhouse(b, w=4):
     )
 
 
+def warren(b):
+    base, vault = tier(b, 27, 0, 13, BLUSH, 0), tier(b, 18, 13, 26, BLUSH, 0)
+    vent = b.box(-6, 6, -6, 6, 26, 38)
+    hatch = b.box(-36, -28, 13, 21, 0, 7)
+    west, south = b.facing(dark, bright)
+    return (
+        outline("".join(hull for hull, _ in (base, vault))),
+        *(markup + scan(hull) for hull, markup in (base, vault)),
+        cage(b, 18, 17, 23, 4),
+        bright(route(*octagon(b, 27, 10.5)[3:7])),
+        solid(vent), scan(vent["hull"]),
+        west("".join(b.line((-6, 4, z), (-6, -4, z)) for z in (30, 34)), 1.8),
+        south("".join(b.line((-4, -6, z), (4, -6, z)) for z in (30, 34)), 1.6),
+        entrance(b, -32, -20, 9, 0, 15, 5.5, 11),
+        solid(hatch, edge=5, top=LEDGE),
+    )
+
+
 def abyss(b):
     x, y = b.p(0, 0, CURB_TOP)
     pit = f'<clipPath id="wellMouth"><path d="{mouth(b)}"/></clipPath>'
@@ -649,6 +667,7 @@ CAMPUS = (
 )
 ANNEXES = (
     ("wellhouse", wellhouse, "watchtower", 24),
+    ("warren", warren, "watchtower", 27),
     ("callbox", callbox, "command", 11),
     ("collator", collator, "command", 18),
 )

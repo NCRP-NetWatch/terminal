@@ -12,6 +12,7 @@ import { groupTag } from "./groups.js";
 import { createCyberintel } from "./cyberintel.js";
 import { createCases } from "../../ui/cases.js";
 import { createWellhouse } from "../wellhouse/index.js";
+import { createWarren } from "../warren/index.js";
 
 const SECTIONS = [
   { id: "recorder", icon: "recorder", label: "TRACE RECORDER", capability: "watchtower.record" },
@@ -22,7 +23,7 @@ const SECTIONS = [
 const STATUS_COLUMNS = "code, tone, description, notice, is_default, requires_agreement, sort_order, retired_at";
 const CHARGE_COLUMNS = "code, label, tone, description, method, value_key, value_min, value_max, reason_required, sort_order, retired_at";
 
-export function createWatchtowerNode({ paperwork, viewEl, subNavEl, subnodeNavEl, subnodes, dialog, files, readRows, rpc, getAccess, can, clearance, text, open, ensure, lists, images, personnel }) {
+export function createWatchtowerNode({ paperwork, viewEl, subNavEl, subnodeNavEl, subnodes, dialog, files, readRows, rpc, getAccess, can, sees, clearance, text, open, ensure, lists, images, history, personnel }) {
   const sections = sectionsOf(viewEl);
   const suggestionLists = {
     name: part(viewEl, "name-suggestions"),
@@ -46,7 +47,7 @@ export function createWatchtowerNode({ paperwork, viewEl, subNavEl, subnodeNavEl
   const agreements = () => protective;
   const renderStatusKey = (list) => keyList(list, statuses.active.map((status) => ({ term: tag({ label: status.code, tone: status.tone, ...(lists.can("statuses") && { onClick: () => void lists.edit("statuses", status.code), ariaLabel: `Edit ${status.code}` }) }), description: status.description })));
 
-  const section = () => switcher.active === "wellhouse" ? "wellhouse" : "main";
+  const section = () => hosted[switcher.active] ? switcher.active : "main";
 
   async function loadIntel() {
     const id = ++loadId;
@@ -55,7 +56,7 @@ export function createWatchtowerNode({ paperwork, viewEl, subNavEl, subnodeNavEl
         .map(([name, columns]) => rowsIf(can("watchtower.view") || can("watchtower.record"), () => readRows(name, columns))),
       ...["watchtower_targets", "watchtower_groups"].map((name) => rowsIf(can("watchtower.view"), () => rpc(name))),
       loadCodex(rpc, can("codex.view")),
-      can("watchtower.refer") ? rpc("watchtower_cases") : null
+      sees("watchtower.refer") ? rpc("watchtower_cases") : null
     ]), images.load().catch(console.error), ...Object.values(extensions).flat().map((extension) => extension.load?.().catch(console.error))]);
     if (id !== loadId) return;
     codes = createCodeBook(codeRows);
@@ -76,7 +77,7 @@ export function createWatchtowerNode({ paperwork, viewEl, subNavEl, subnodeNavEl
     await caseLoad;
   }
 
-  const load = () => Promise.all([loadIntel(), section() === "wellhouse" && wellhouse.load()]);
+  const load = () => Promise.all([loadIntel(), hosted[section()]?.load()]);
   const write = (name, ...args) => writer(rpc, () => can("forms.use") && ["reclassify", "watchtower_merge_targets", "watchtower_case_status", "watchtower_case_save", "watchtower_case_remove"].includes(name)
     ? Promise.all([load(), paperwork.load()]) : load())(name, ...args);
 
@@ -118,7 +119,7 @@ export function createWatchtowerNode({ paperwork, viewEl, subNavEl, subnodeNavEl
     personnel,
     extraBlocks: (row) => [
       ...extraBlocks("target")(row),
-      ...(row.traceNotes.length && can("watchtower.note") ? [{ type: "content", content: paperwork.contextBar("trace", row.id, row.name, { traces: traceOptions(row) }) }] : [])
+      ...(row.traceNotes.length && sees("watchtower.note") ? [{ type: "content", content: paperwork.contextBar("trace", row.id, row.name, { traces: traceOptions(row) }) }] : [])
     ],
     agreements,
     findGroup: (affiliation) => intel.groupFor(affiliation),
@@ -160,6 +161,7 @@ export function createWatchtowerNode({ paperwork, viewEl, subNavEl, subnodeNavEl
     dialog,
     images,
     can,
+    sees,
     clearance,
     text,
     getAccess,
@@ -174,15 +176,22 @@ export function createWatchtowerNode({ paperwork, viewEl, subNavEl, subnodeNavEl
     return arrests && can("bridewell.view") ? [`${plural(arrests, "arrest")} recorded. File an arrest report in BRIDEWELL as well if lethal force was used, someone was hurt or a case depends on it.`] : [];
   };
   const recorder = createTraceRecorder({ rootEl: sections.recorder, intro: "watchtower.recorder", submitLabel: "Submit traces", followUp, text, images, getCodes, getCharges, renderStatusKey, findRecord: database.findByName, recentTraces: database.traces, linkOf: (record) => can("watchtower.file") ? { onOpen: () => intel.openPerson(record), openLabel: `Open target file for ${record.name}` } : {}, getStatuses, getCodex, canLookup: () => can("watchtower.view"), canReview: () => can("watchtower.file"), onSubmitTraceBatch: submitTraceBatch });
-  const wellhouse = createWellhouse({ rootEl: sections.wellhouse, navEl: subnodeNavEl, dialog, rpc, getAccess, can, clearance, text, getCodes, getCodex, getCases: () => cases.all(), openCase, write });
+  const wellhouse = createWellhouse({ rootEl: sections.wellhouse, navEl: subnodeNavEl, dialog, rpc, getAccess, can, sees, clearance, text, getCodes, getCodex, getCases: () => cases.all(), openCase, write });
+  const fromFiles = (run) => (id) => void ensure("watchtower", "main").then(() => run(id)).catch(console.error);
+  const warren = createWarren({
+    rootEl: sections.warren, navEl: subnodeNavEl, dialog, rpc, getAccess, can, text, images, history, open, openCase: fromFiles(openCase),
+    openTarget: fromFiles((id) => intel.openPerson(database.findById(id))),
+    openGroup: fromFiles((id) => intel.openGroup(intel.byId(id)))
+  });
+  const hosted = { wellhouse, warren };
   const switcher = createSectionSwitcher({
     sections,
     items: [...SECTIONS, ...subnodes],
-    can, clearance,
+    can: (capability) => (capability === "watchtower.record" ? can : sees)(capability), clearance,
     getCount: (id) => id === "cases" && can("watchtower.investigate") ? cases.awaiting() : undefined,
     onShow: (id) => {
-      if (id === "wellhouse") return wellhouse.show(inner);
-      wellhouse.hide();
+      if (hosted[id]) return hosted[id].show(inner);
+      subnodeNavEl.replaceChildren();
       ({ cases: cases.render, groups: intel.render, recorder: recorder.ensureRows })[id]?.();
     }
   });
@@ -193,7 +202,7 @@ export function createWatchtowerNode({ paperwork, viewEl, subNavEl, subnodeNavEl
 
   return {
     get section() { return section(); },
-    load: (id) => id === "wellhouse" ? Promise.all([ensure("watchtower", "main"), wellhouse.load()]) : loadIntel(),
+    load: (id) => ({ wellhouse: () => Promise.all([ensure("watchtower", "main"), wellhouse.load()]), warren: warren.load })[id]?.() ?? loadIntel(),
     reset() {
       loadId += 1;
       statuses = createStatusRegistry();
@@ -207,12 +216,13 @@ export function createWatchtowerNode({ paperwork, viewEl, subNavEl, subnodeNavEl
       cases.reset();
       recorder.clear();
       wellhouse.reset();
+      warren.reset();
       switcher.reset();
     },
     pending: switcher.pending,
-    subnodes: { wellhouse: { pending: wellhouse.pending } },
+    subnodes: hosted,
     show,
-    hide: wellhouse.hide,
+    hide: () => subnodeNavEl.replaceChildren(),
     intel: {
       getStatuses,
       getCodes,

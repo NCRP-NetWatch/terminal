@@ -27,7 +27,7 @@ const SECTIONS = [
 ];
 const BUDGET_READERS = SECTIONS.find((section) => section.id === "budget").capability;
 
-export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, dialog, activeNodeNames, table, readRows, rpc, getAccess, can, clearance, text, peer, ensure, open, lists, documents, paperwork, images, pendingIn, personnel: files }) {
+export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, dialog, activeNodeNames, table, readRows, rpc, getAccess, can, sees, clearance, text, peer, ensure, open, lists, documents, paperwork, images, pendingIn, personnel: files }) {
   const sections = sectionsOf(viewEl);
   const budgetEl = sections.budget;
   const fundsEl = part(budgetEl, "funds");
@@ -48,9 +48,9 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
     back: (id) => { open("callbox", callbox.returnPage()); if (callbox.returnPage() === "agreements") affairs.reveal(id); },
     backLabel: () => callbox.returnPage() === "relationships" ? "Return to relationship" : "Return to agreement"
   });
-  const callbox = createCallbox({ affairs, letters, pendingIn, paperwork, rootEl: sections.callbox, navEl: subnodeNavEl, dialog, images, rpc, getAccess, can, clearance, text });
-  const classifications = createClassifications({ rootEl: sections.classifications, rpc, lists });
-  const datafort = createDatafort({ rootEl: sections.datafort, rpc, can, peer, ensure, dialog, text, personnel: files });
+  const callbox = createCallbox({ affairs, letters, pendingIn, paperwork, rootEl: sections.callbox, navEl: subnodeNavEl, dialog, images, rpc, getAccess, can, sees, clearance, text });
+  const classifications = createClassifications({ rootEl: sections.classifications, rpc, can, lists });
+  const datafort = createDatafort({ rootEl: sections.datafort, rpc, can, sees, peer, ensure, dialog, text, personnel: files });
   const openCase = async (id) => {
     await ensure("watchtower");
     const intel = peer("watchtower").intel;
@@ -74,7 +74,7 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
   const switcher = createSectionSwitcher({
     sections,
     items: [...SECTIONS, ...subnodes],
-    can, clearance,
+    can: sees, clearance,
     pendingIn: () => pendingIn("command"),
     getCount: (id) => id === "budget" ? purchaseRequests.getPending() : id === "personnel" && roster.loaded() ? roster.awaiting() + submissions().length : undefined,
     onShow: (id, section) => {
@@ -117,6 +117,7 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
   }
 
   function renderBudget() {
+    part(budgetEl, "budget-form").closest("aside").hidden = !can("budget.request") && !canPostBudget();
     fundsEl.hidden = !can("budget.view");
     if (fundsEl.hidden) part(budgetEl, "budget-totals").replaceChildren();
     else budgetView.render();
@@ -138,7 +139,7 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
     register: () => register.load(),
     async budget() {
       await Promise.all([can("budget.view") && loadAgentNames(), loadBudget(), loadCodes()]);
-      if (can("budget.request") || canPostBudget()) await purchaseRequests.load();
+      if (can("budget.request") || sees("budget.manage")) await purchaseRequests.load();
     },
     datafort: () => datafort.reload(),
     affairs: () => affairs.load(),
@@ -226,7 +227,7 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
     },
     connect() {
       affairs.connect();
-      const route = (label, node, section, capability) => () => can(capability) && { label, open: () => open(node, section) };
+      const route = (label, node, section, capability) => () => sees(capability) && { label, open: () => open(node, section) };
       paperwork.connect("agreement", {
         destination: route("Choose agreement", "callbox", "agreements", "affairs.view"),
         source: (row) => can("affairs.view") && {
@@ -240,7 +241,7 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
       });
       for (const flow of ["intake", "review", "decision"]) paperwork.connect(flow, {
         destination: route("Internal Affairs", "command", "oversight", "affairs.internal"),
-        source: (row) => can("affairs.internal") && {
+        source: (row) => sees("affairs.internal") && {
           label: "Open review",
           open() {
             dialog.close();
@@ -251,11 +252,11 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
       });
       paperwork.connect("case", {
         destination: route("Choose case", "watchtower", "cases", "watchtower.refer"),
-        source: (row) => can("watchtower.refer") && { label: "Open case", open: () => openCase(row.case_id) }
+        source: (row) => sees("watchtower.refer") && { label: "Open case", open: () => openCase(row.case_id) }
       });
       paperwork.connect("trace", {
         destination: route("Choose trace", "watchtower", "database", "watchtower.view"),
-        source: (row) => can("watchtower.note") && {
+        source: (row) => sees("watchtower.note") && {
           label: "Open target file",
           async open() {
             await ensure("watchtower");

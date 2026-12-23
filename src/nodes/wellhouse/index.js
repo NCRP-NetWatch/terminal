@@ -13,7 +13,7 @@ const SECTIONS = [
 ];
 const EMPTY = { items: [], daemons: [], control: false, notice: "Loading daemons…" };
 
-export function createWellhouse({ rootEl, navEl, dialog, rpc, getAccess, can, clearance, text, getCodes, getCodex, getCases, openCase, write }) {
+export function createWellhouse({ rootEl, navEl, dialog, rpc, getAccess, can, sees, clearance, text, getCodes, getCodex, getCases, openCase, write }) {
   const sections = sectionsOf(rootEl);
   const data = { ...EMPTY, codex: getCodex() };
   let log;
@@ -24,14 +24,14 @@ export function createWellhouse({ rootEl, navEl, dialog, rpc, getAccess, can, cl
   const switcher = createSectionSwitcher({
     sections,
     items: SECTIONS,
-    can, clearance,
+    can: sees, clearance,
     onShow: (id) => ({ daemons: daemons.render, codex: codex.render })[id]?.()
   });
 
   async function load() {
     const id = ++loadId;
     const [breachRows, agentRows, items, daemonRows] = await Promise.all([
-      ...["watchtower_breaches", "watchtower_agents"].map((name) => rowsIf(can("watchtower.record"), () => rpc(name))),
+      ...["watchtower_breaches", "watchtower_agents"].map((name) => rowsIf(sees("watchtower.record"), () => rpc(name))),
       ...["armory_items", "armory_daemons"].map((name) => rowsIf(can("armory.view"), () => rpc(name)))
     ]);
     if (id !== loadId) return;
@@ -60,7 +60,6 @@ export function createWellhouse({ rootEl, navEl, dialog, rpc, getAccess, can, cl
       switcher.reset();
     },
     pending: switcher.pending,
-    show: (id) => switcher.show(navEl, id),
-    hide: () => navEl.replaceChildren()
+    show: (id) => switcher.show(navEl, id)
   };
 }

@@ -19,6 +19,7 @@ export const NO_ACCESS = createAccess({});
 function createAccess(record) {
   const capabilities = new Set(record.capabilities);
   const can = (capability) => capabilities.has(capability);
+  const sees = (capability) => can(capability) || can("oversight");
   const classifications = record.classifications ?? [];
   return Object.freeze({
     signature: record.signature ?? JSON.stringify(record),
@@ -45,6 +46,7 @@ function createAccess(record) {
     leadershipPosts: record.leadership_posts ?? [],
     lists: record.lists ?? [],
     can,
+    sees,
     clearance: (capability) => record.clearances?.[capability] ?? null,
     classifications,
     classified: record.classified ?? {},
@@ -56,6 +58,5 @@ function createAccess(record) {
 
 export async function loadAccess(rpc, known) {
   const data = await rpc("my_access", { p_known: known?.signature ?? null });
-  if (data?.unchanged) return known;
-  return data ? createAccess(data) : null;
+  return { access: data?.unchanged ? known : data && createAccess(data), maintenance: data?.maintenance ?? null };
 }

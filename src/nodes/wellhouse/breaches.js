@@ -17,6 +17,7 @@ export function createBreachLog({ rootEl, dialog, can, text, getCodes, getCodex,
   const searchEl = part(rootEl, "search");
   const viewEl = part(rootEl, "view");
   const tableEl = part(rootEl, "list");
+  const addEl = part(rootEl, "add");
   const kicker = kickerOf(rootEl);
   const outcome = (code) => getCodes().of("breach", code);
   let breaches = [];
@@ -77,13 +78,14 @@ export function createBreachLog({ rootEl, dialog, can, text, getCodes, getCodex,
   }
 
   function render() {
+    addEl.hidden = !can("watchtower.record");
     const matches = textMatcher(searchEl.value);
     const shown = breaches.filter((breach) => (!viewEl.value || breach.outcome === viewEl.value) && matches([breach.relay, breach.notes, breachCode(breach), outcome(breach.outcome).label, breach.recorder_name, breach.case_code, ...agentNames(breach)]));
     countStrip([["Breaches", shown.length], ["Hostile runners", sumOf(shown, (breach) => breach.hostiles ?? 0)], ["Agents on the wall", sumOf(shown, (breach) => breach.agents.length)],...getCodes().list("breach").map(({ value, label }) => [label, shown.filter((breach) => breach.outcome === value).length])], part(rootEl, "stats"));
     fillDays(tableEl, shown, (day) => day.map(breachRow), noneShown("breaches", breaches.length, notice), ["breach", "breaches"], openedAt);
   }
 
-  part(rootEl, "add").addEventListener("click", () => openBreach());
+  addEl.addEventListener("click", () => openBreach());
   for (const control of [searchEl, viewEl]) control.addEventListener("input", render);
 
   return {

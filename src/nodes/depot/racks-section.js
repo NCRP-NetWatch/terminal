@@ -3,8 +3,7 @@ import { createRosterView } from "../../ui/roster.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
 import { compareText, plural, titleCase } from "../../rules/format.js";
 import { createPicker } from "../../ui/navigation.js";
-import { setOptions } from "../../ui/fields.js";
-import { DAEMON_CATEGORY, holderLabel, isDutyWeapon, orderCode, rankGroups, serialLabel, stockModels, stockTone, typeGroups } from "../../rules/armory.js";
+import { DAEMON_CATEGORY, holderLabel, isDutyWeapon, orderCode, rankGroups, serialLabel, stockModels, stockTone } from "../../rules/armory.js";
 import { createDaemonDetails } from "../../ui/daemons.js";
 import { createItemActions } from "./item-actions.js";
 import { pip, thumbnail } from "./item-fields.js";
@@ -12,14 +11,11 @@ import { createModelActions } from "./models.js";
 import { createStockSection } from "../../ui/stock-section.js";
 import { createTuning } from "./tuning.js";
 
-const GROUPINGS = [{ value: "type", label: "Type" }, { value: "rank", label: "Rank limit" }];
-
 export function createRacksSection(context) {
   const { rootEl, getRows, data, images } = context;
   const listEl = part(rootEl, "list");
   const detailEl = part(rootEl, "detail");
   const unitEl = element("div", "stack");
-  const groupingEl = part(rootEl, "grouping");
   const models = createPicker({ keyOf: (model) => model.id, onPick: renderModel });
   const units = createPicker({ keyOf: (item) => item.id, onPick: renderUnit });
   const issued = context.views.find((view) => view.value === "issued");
@@ -46,9 +42,7 @@ export function createRacksSection(context) {
     searchFields: (item) => [...context.searchFields(item), data.daemonById.get(item.id)?.nickname],
     draw(shown, emptyText) {
       part(rootEl, "add").textContent = section.getGroup() === DAEMON_CATEGORY.id ? "Add daemon" : "Add item";
-      const racks = stockModels(data.models, getRows(), shown);
-      const groups = groupingEl.value === "rank" ? rankGroups(racks, data.ranks, data.codes) : typeGroups(racks, data.codes);
-      models.drawList(listEl, { groups, entry: modelSlot, emptyText });
+      models.drawList(listEl, { groups: rankGroups(stockModels(data.models, getRows(), shown), data.ranks, data.codes), entry: modelSlot, emptyText });
     },
     onAdd: () => section.getGroup() === DAEMON_CATEGORY.id ? daemonActions.openAdd("daemon") : actions.openAdd("item")
   });
@@ -56,8 +50,6 @@ export function createRacksSection(context) {
     models.select(modelId);
     units.select(id);
   };
-  setOptions(groupingEl, GROUPINGS);
-  groupingEl.addEventListener("input", section.render);
   const actions = createItemActions({ ...context, groups: context.groups.filter((group) => group !== DAEMON_CATEGORY), section, onSaved: select });
   const daemonActions = createItemActions({ ...context, groups: [DAEMON_CATEGORY], section, onSaved: select });
   const daemon = createDaemonDetails(context, section, units.select);

@@ -32,7 +32,7 @@ export function createGroupForms({ kicker, dialog, text, getCodes, write, say, f
     let id;
     openForm(group?.name ?? "Add organization", {
       submitLabel: group ? "Save organization" : "Add organization",
-      note: group ? "Every change is logged to this file. A renamed organization keeps its old name as another name, so its members stay linked." : "Individuals whose affiliation matches the name or another name are listed as members.",
+      note: group ? "Every change is logged to this file. A renamed organization keeps its former name as another name, and its members stay linked." : "An individual whose affiliation matches this name, or another name on file, is listed as a member.",
       fields: [
         { name: "name", label: "Name", maxLength: 60, list: "watchtowerAffiliationSuggestions", required: true },
         { name: "aliases", label: "Other names, comma-separated", maxLength: 400, wide: true },
@@ -57,7 +57,7 @@ export function createGroupForms({ kicker, dialog, text, getCodes, write, say, f
 
   const assess = (group) => openForm(group.name, { done: "Assessment saved.", ...revisionForm({
     submitLabel: "Save assessment",
-    note: "Who they are, how they operate, leadership, territory and history, organized with headings. Intel entries record later developments.",
+    note: "The organization’s identity, methods, leadership, territory and history, under headings. Later developments are entered as intel.",
     field: documentField("text", "Assessment"),
     base: group.overview ?? "",
     save: (text, base) => write("watchtower_group_document", { p_id: group.id, p_text: text, p_base: base })
@@ -65,7 +65,7 @@ export function createGroupForms({ kicker, dialog, text, getCodes, write, say, f
 
   const intel = (group) => openForm(group.name, {
     submitLabel: "Log intel",
-    note: `Leave Individual empty for intel on ${group.name} as a whole. Name one and the entry is filed on their record; it still shows here while they are affiliated with ${group.name}.`,
+    note: `Intel on ${group.name} as a whole names no individual. An entry that names one is filed on their record, and is shown here while they are affiliated with ${group.name}.`,
     fields: [
       { ...TARGET_FIELDS.name, name: "about", label: "Individual (optional)", wide: true },
       { name: "kind", label: "Entry type", type: "select", options: listOf("intel") },
@@ -83,7 +83,7 @@ export function createGroupForms({ kicker, dialog, text, getCodes, write, say, f
 
   const member = (group, role = MEMBER_ROLE) => openForm(group.name, {
     submitLabel: "Record member",
-    note: `Choose an individual on file; a file opens when a trace is recorded. Their affiliation is set to ${group.name} and the change is logged to their file.`,
+    note: `Select an individual on file. A file is opened when a trace is recorded. Their affiliation is set to ${group.name}, and the change is logged to their file.`,
     fields: [{ ...TARGET_FIELDS.name, required: true }, { ...TARGET_FIELDS.role, value: role, options: listOf("role") }],
     done: ({ name }) => `${findTarget(name)?.name ?? name} recorded with ${group.name}.`,
     run: ({ name, role: chosen }) => {

@@ -207,16 +207,15 @@ def wellhouse():
 
 
 def warren():
-    b = I(24, 33, 0.31)
+    b = I(24, 33.5, 0.38)
     seg = b.pts
-    vent = b.box(-7, 7, -7, 7, 34, 52)
-    body = occlude(b.prism(50, 0, 17), b.prism(32, 17, 34), vent)
-    base, upper = b.ring(50, 0), b.ring(32, 17)
-    between = lambda ring, i, t: tuple(p + (q - p) * t for p, q in zip(ring[i], ring[i + 1]))[:2]
-    for ring, i, height, z in ((base, 3, 12, 0), (base, 4, 12, 0), (base, 5, 12, 0), (upper, 4, 11, 17)):
-        body += b.door(between(ring, i, 0.28), between(ring, i, 0.72), height, z)
-    body += lines('stroke-width="0.9" opacity="0.75"', seg((-7, 4, 47), (-7, -4, 47)), seg((-7, 4, 43), (-7, -4, 43)))
-    body += lines('stroke-width="0.7" stroke-dasharray="1.4 1.2" opacity="0.6"', *(seg((*between(base, i, 0.5), 0), (*(1.32 * c for c in between(base, i, 0.5)), 0)) for i in (3, 4, 5)))
+    base = b.box(-29, 27, -27, 27, -6, 0)
+    body = occlude(base, b.box(0, 24, -21, 21, 0, 21), b.box(-2, 26, -23, 23, 21, 26), b.box(5, 20, -14, 14, 26, 33), b.box(-7, 2, -16, 16, 0, 34))
+    body += b.door((-7, 10), (-7, -10), 23)
+    body += lines('stroke-width="1.1"', seg((-7, 7, 28.5), (-7, -7, 28.5)))
+    body += face(seg((-7, 10, 0), (-26, 10, 0), (-26, -10, 0), (-7, -10, 0)), 0.15, 1)
+    body += lines('stroke-width="1" opacity="0.8"', *(seg((u, 10, 0), (u, -10, 0)) for u in (-21, -16, -11)))
+    body += "".join(poly(b.wall((u, -21), (u + 4, -21), z, z + 6), 'fill="#000" fill-opacity="0.85" stroke="none"') for u in (6, 12, 18) for z in (3, 12))
     body += lines('stroke-width="0.6" opacity="0.5"', "3,8 8,8", "3,11 6,11", "40,8 45,8")
     return svg(body)
 

@@ -53,9 +53,9 @@ export function createPersonnelRoster({ submissions = () => [], files, register,
 
   function statusBlock(person) {
     const access = getAccess();
-    if (dismissed(person) && !person.active) return { type: "facts", items: [{ label: "Status", value: "Dismissed. Access returns only if the dismissal entry is closed.", wide: true }] };
+    if (dismissed(person) && !person.active) return { type: "facts", items: [{ label: "Status", value: "Dismissed. Access is restored only if the dismissal is set aside and its register entry closed (SOP F.5.3).", wide: true }] };
     const fields = person.active && !dismissed(person) && access.ncfoRanks.includes(person.rank) ? [{ name: "reason", label: "Reason and when last on duty", type: "textarea", rows: 2, maxLength: 500, required: true }] : [];
-    return { type: "form", heading: "Status", submitLabel: person.active ? "Set inactive" : "Reactivate", note: person.active ? `Set ${displayName(person)} inactive? ${access.text("command.personnel.dismiss")}` : `Reactivate ${displayName(person)}? ${resigned(person) ? "They return as a Probationary Agent in ACADEMY (SOP F.5)." : "Their rank and flags apply again."}`, fields, onSubmit: (values) => saveStatus(person, values) };
+    return { type: "form", heading: "Status", submitLabel: person.active ? "Set inactive" : "Reactivate", note: person.active ? `Set ${displayName(person)} inactive? ${access.text("command.personnel.dismiss")}` : `Reactivate ${displayName(person)}? ${resigned(person) ? "The agent returns as a Probationary Agent in ACADEMY (SOP F.5.3)." : "The agent’s rank and flags apply again (SOP F.4.3)."}`, fields, onSubmit: (values) => saveStatus(person, values) };
   }
 
   const statusTags = (person) => [...(!person.active ? [dismissed(person) ? { label: "DISMISSED", tone: "danger" } : { label: resigned(person) ? "RESIGNED" : "INACTIVE", tone: "neutral" }] : []), ...(person.restriction ? [restrictionTag(person.restriction)] : []), ...(submissions().some((row) => row.subject === person.user_id) ? [{ label: "SUBMISSION TO REVIEW", tone: "warning" }] : [])];

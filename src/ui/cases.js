@@ -71,7 +71,7 @@ export function createCases({ paperwork, rootEl, dialog, images, can, sees, clea
 
   const caseForm = (item, tip) => ({
     submitLabel: item ? "Save case" : "Open case",
-    note: item ? "The case history records each change. Edit the case document from the case file." : tip ? "This case will inherit the tip’s classification and link to the original report." : text("watchtower.cases.open"),
+    note: item ? "Every change is entered in the case history. The case document is edited from the case file." : tip ? "The case takes the tip’s classification and is linked to the original report." : text("watchtower.cases.open"),
     fields: [
       { name: "title", label: "Title", maxLength: 120, required: true, wide: true, value: item?.title ?? tip?.subject ?? "" },
       { name: "grounds", label: "Grounds", type: "checkboxes", options: options("case_ground", item?.grounds), value: item?.grounds ?? [], required: true },
@@ -172,7 +172,7 @@ export function createCases({ paperwork, rootEl, dialog, images, can, sees, clea
     const linked = linkedCases(item);
     const open = shared().filter((other) => other !== item && !linked.some(({ id }) => id === other.id));
     linkDialog(item, "Linked cases", "case-links",
-      { submitLabel: "Link case", note: "The link shows on both cases, to agents who can read both.", fields: [{ name: "id", label: "Case", type: "select", options: caseOptions(open), wide: true }, { name: "reason", label: "Connection", maxLength: 240, wide: true }], run: ({ id, reason }) => write("watchtower_case_link", { p_case: item.id, p_linked: Number(id), p_reason: reason || null }) },
+      { submitLabel: "Link case", note: "The link is shown on both cases, to agents who may read both.", fields: [{ name: "id", label: "Case", type: "select", options: caseOptions(open), wide: true }, { name: "reason", label: "Connection", maxLength: 240, wide: true }], run: ({ id, reason }) => write("watchtower_case_link", { p_case: item.id, p_linked: Number(id), p_reason: reason || null }) },
       linked.length && { submitLabel: "Unlink case", fields: [{ name: "id", label: "Case", type: "select", options: caseOptions(linked), wide: true }], run: ({ id }) => write("watchtower_case_link", { p_case: item.id, p_linked: Number(id), p_remove: true }) });
   }
 
@@ -265,7 +265,7 @@ export function createCases({ paperwork, rootEl, dialog, images, can, sees, clea
         dialog.form({
           heading: `Reassess ${entryCode(note.no)}`,
           submitLabel: "Save assessment",
-          note: "The case history keeps the earlier assessment and your reason.",
+          note: "The case history keeps the earlier assessment and your reason (SOP C.1.3).",
           fields: [{ name: "reliability", label: "Reliability", type: "select", value: note.details.reliability, options: options("reliability", note.details.reliability) }, noteField("Reason", { required: true })],
           run: ({ reliability, text: reason }) => write("watchtower_case_assess", { p_case: item.id, p_entry: note.id, p_reliability: reliability, p_text: reason })
         })
@@ -288,7 +288,7 @@ export function createCases({ paperwork, rootEl, dialog, images, can, sees, clea
     const linked = item.purchases.map(({ purchase_id: id, memo }) => ({ value: id, label: `${id} · ${clipText(memo ?? "", 60)}` }));
     const open = purchases.filter(({ purchase_id: id }) => !item.purchases.some((row) => row.purchase_id === id)).map(({ purchase_id: id, division, memo }) => ({ value: id, label: `${id} · ${division} · ${clipText(memo ?? "", 60)}` }));
     linkDialog(item, "Budget", "case-budget",
-      { submitLabel: "Link purchase", note: "Link a purchase on the budget ledger so its held and spent funds count toward this case.", fields: [{ name: "id", label: "Purchase ID", type: "select", options: open, wide: true }], run: ({ id }) => write("watchtower_case_purchase", { p_case: item.id, p_purchase_id: id, p_remove: false }) },
+      { submitLabel: "Link purchase", note: "A purchase linked from the budget ledger counts its held and spent funds toward this case.", fields: [{ name: "id", label: "Purchase ID", type: "select", options: open, wide: true }], run: ({ id }) => write("watchtower_case_purchase", { p_case: item.id, p_purchase_id: id, p_remove: false }) },
       linked.length && { submitLabel: "Unlink purchase", fields: [{ name: "id", label: "Purchase ID", type: "select", options: linked, wide: true }], run: ({ id }) => write("watchtower_case_purchase", { p_case: item.id, p_purchase_id: id, p_remove: true }) });
   }
 
@@ -423,7 +423,7 @@ export function createCases({ paperwork, rootEl, dialog, images, can, sees, clea
         side: [
           ...(item.conclusion ? [heading("CONCLUSION"), notesList([{ ...item.conclusion, tone: "case" }], "")] : []),
           heading("CURRENT SITUATION", item.can_log && ["Update", () => openEntry(item, SITREP)]),
-          item.situation ? notesList([logEntry(item, item.situation)], "") : element("p", "form-note", "No situation report yet. Say where the case stands so the next agent can pick it up."),
+          item.situation ? notesList([logEntry(item, item.situation)], "") : element("p", "form-note", "No situation report recorded. An open case requires an entry or a situation report at least every 14 days (SOP D.6.2)."),
           ...(item.evidence.length ? [heading("EVIDENCE LOCKER"), evidenceTable(item)] : []),
           ...reviewerBlock(item),
           historyBlock("CASE HISTORY", item.history)

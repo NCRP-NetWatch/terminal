@@ -89,7 +89,7 @@ export function createOrdersSection(context) {
     openChange(order, {
       submitLabel: "Save parts",
       blocks: [{ type: "facts", heading: "Parts on this order", items: order.parts.length ? order.parts.map((line) => ({ label: line.name, value: `×${formatCount(line.quantity)}` })) : [{ label: "None", value: "No parts added.", wide: true }] }],
-      note: "Set the total on this order. Raising it takes parts from stock; lowering it puts them back.",
+      note: "Enter the total on this order. An increase draws parts from stock, and a reduction returns them.",
       reasonLabel: null,
       focus: selected && "part",
       fields: [
@@ -140,7 +140,7 @@ export function createOrdersSection(context) {
   function openCancel(order) {
     openChange(order, {
       submitLabel: "Cancel order",
-      note: "Cancel this work order? It stays on record as cancelled.",
+      note: "Cancel this work order? It stays on record, marked as cancelled.",
       fields: order.parts.length ? [{ name: "parts", label: "Parts on this order", type: "select", options: [{ value: "return", label: "Return to stock" }, { value: "used", label: "Already used up" }] }] : [],
       run: ({ reason, parts }) => rpc("armory_order_cancel", { p_order_id: order.id, p_reason: reason, p_return_parts: parts !== "used" }),
       done: () => `${orderCode(order)} cancelled.`

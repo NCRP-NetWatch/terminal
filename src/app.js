@@ -36,8 +36,8 @@ const NODE_FACTORIES = {
 
 const STALE_AFTER = 60_000;
 const SHARED_FOR = 30_000;
-const READ_ONLY_RECORD = "Your personnel record is read-only. Ask an administrator to set your agent name.";
-const restrictionNotice = ({ scope, review_due: due, grounds }) => `Your ${scope.toLowerCase()} is restricted pending review by ${getWorldDateTimeLabel(due)}. ${grounds ? `Grounds: ${grounds}` : "COMMAND will give you the grounds when it is safe to do so."} You may respond, or ask for reconsideration, through COMMAND on a secure channel outside the Terminal. Your rank, flags, and post are unchanged.`;
+const READ_ONLY_RECORD = "Your personnel record is read-only. COMMAND must set your agent name.";
+const restrictionNotice = ({ scope, review_due: due, grounds }) => `Your ${scope.toLowerCase()} is restricted pending review by ${getWorldDateTimeLabel(due)}. ${grounds ? `Grounds: ${grounds}` : "The grounds are withheld and will be given when the risk has passed (SOP F.4.1)."} You may answer, or request reconsideration, through COMMAND on a secure channel outside the Terminal. The suspension decides nothing about guilt, and you keep your rank, flags and post (SOP F.4.1).`;
 
 const $ = (id) => document.getElementById(id);
 const authGateEl = $("authGate");
@@ -376,7 +376,7 @@ async function activateSession(session) {
   access = sessionAccess;
   applyAccess();
 
-  if (!access.active) return showAuthGate("Your profile is inactive. Contact COMMAND to restore access.");
+  if (!access.active) return showAuthGate("Your profile is inactive. Only COMMAND may restore access (SOP F.4.3).");
   if (access.restriction) return showAuthGate(restrictionNotice(access.restriction));
   if (!access.agentName) {
     if (!access.can("profile.rename")) return showAuthGate(READ_ONLY_RECORD);
@@ -386,7 +386,7 @@ async function activateSession(session) {
     return;
   }
 
-  if (!access.rank) return showAuthGate("Your name is on file. Personnel will assign your rank. This screen refreshes automatically.");
+  if (!access.rank) return showAuthGate("Your name is on file and awaits a rank from COMMAND. This screen refreshes automatically.");
   if (!access.nodes.length) return showAuthGate("Your rank does not grant Terminal access. Contact an administrator.");
 
   authGateEl.hidden = true;

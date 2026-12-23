@@ -118,8 +118,8 @@ export function createForms({ dialog, kicker, rpc, can, text, images, program, w
     const reason = noteField("Reason", { required: true });
     const removable = entry.own || can("warren.manage");
     const tabs = [
-      ...(entry.certainty ? [{ id: "certainty", label: "Reassess", block: dialog.form({ submitLabel: "Save", note: "The history keeps the earlier assessment and your reason.", fields: [{ name: "certainty", label: "How certain is it", type: "select", options: options("certainty", entry.details.certainty), value: entry.details.certainty }, reason], run: ({ certainty, text: why }) => change({ p_certainty: certainty, p_reason: why }) }) }] : []),
-      ...(removable ? [{ id: "remove", label: "Remove", block: dialog.form({ submitLabel: "Remove entry", note: "The history keeps that the entry was removed, and your reason.", fields: [noteField("Reason")], run: ({ text: why }) => change({ p_remove: true, p_reason: why || null }) }) }] : [])
+      ...(entry.certainty ? [{ id: "certainty", label: "Reassess", block: dialog.form({ submitLabel: "Save", note: "The history keeps the earlier assessment and your reason (SOP C.1.3).", fields: [{ name: "certainty", label: "How certain is it", type: "select", options: options("certainty", entry.details.certainty), value: entry.details.certainty }, reason], run: ({ certainty, text: why }) => change({ p_certainty: certainty, p_reason: why }) }) }] : []),
+      ...(removable ? [{ id: "remove", label: "Remove", block: dialog.form({ submitLabel: "Remove entry", note: "The history keeps the removal and your reason (SOP C.1.3).", fields: [noteField("Reason")], run: ({ text: why }) => change({ p_remove: true, p_reason: why || null }) }) }] : [])
     ];
     dialog.open({ kicker, title: entry.label, blocks: [{ type: "notes", notes: [note] }, tabs.length > 0 && { type: "tabs", id: "warren-entry", heading: "Entry", tabs }] });
   }
@@ -138,13 +138,11 @@ export function createForms({ dialog, kicker, rpc, can, text, images, program, w
   });
 
   function actions(record) {
-    const spec = specOf(record.kind);
-    const command = record.compartment === COMPARTMENT.COMMAND || spec.control;
-    const manages = command ? can("warren.control") : record.can_manage;
+    const manages = record.compartment === COMPARTMENT.COMMAND ? can("warren.control") : record.can_manage;
     return [
       ...(record.can_edit ? [["Edit", () => openRecord(record.kind, record)], ["Change status", () => openStatus(record)]] : []),
       ...(record.attention && manages ? [["Answer for leadership", () => openAttention(record, true)]] : []),
-      ...(!record.attention && !spec.control && can("warren.write") ? [["Raise to leadership", () => openAttention(record, false)]] : []),
+      ...(!record.attention && can("warren.write") ? [["Raise to leadership", () => openAttention(record, false)]] : []),
       ...(manages ? [["Remove", () => open(record.code, `Remove ${program().kinds.get(record.kind).noun}`, { ...removalForm("record", "WARREN", ({ text: reason }) => write("warren_remove", { p_id: record.id, p_reason: reason })), fields: [noteField("Reason", { required: true })] })]] : [])
     ];
   }
@@ -162,7 +160,7 @@ export function createForms({ dialog, kicker, rpc, can, text, images, program, w
     };
     const title = record?.code ?? "Program assignment";
     if (!task) return open(title, "Add assignment", edit);
-    dialog.open({ kicker, title, blocks: [{ type: "tabs", id: "warren-task", heading: "Assignment", tabs: [{ id: "edit", label: "Edit", block: dialog.form(edit) }, { id: "remove", label: "Remove", block: dialog.form(removalForm("assignment", "WARREN", () => save({ p_remove: true }), "Remove this assignment? The history keeps the record.")) }] }] });
+    dialog.open({ kicker, title, blocks: [{ type: "tabs", id: "warren-task", heading: "Assignment", tabs: [{ id: "edit", label: "Edit", block: dialog.form(edit) }, { id: "remove", label: "Remove", block: dialog.form(removalForm("assignment", "WARREN", () => save({ p_remove: true }), "Remove this assignment? The history keeps it on record.")) }] }] });
   }
 
   async function openLinks(record) {

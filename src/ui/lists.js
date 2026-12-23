@@ -7,8 +7,8 @@ import { editTabs } from "./dialog.js";
 import { blockHeading, button, compose, element, keyList, kickerOf, tag } from "./dom.js";
 import { showField } from "./forms.js";
 
-const RETIRE_NOTE = "Retired entries stay on every record that already uses them but are no longer offered.";
-const RESTORE_NOTE = "Restored entries are offered again everywhere this list is used.";
+const RETIRE_NOTE = "A retired entry stays on every record that already uses it and is no longer offered.";
+const RESTORE_NOTE = "A restored entry is offered again wherever this list is used.";
 const NODE_OPTIONS = OPEN_NODES.filter((n) => n.id !== "collator").map(({ id, title }) => ({ value: id, label: title }));
 const nodeTitle = (id) => NODES.find((node) => node.id === id)?.title ?? id;
 const toneField = (value, blank) => ({ name: "tone", label: "Color", type: "select", value: value ?? "", options: blank ? [{ value: "", label: "None" }, ...TONES] : TONES });
@@ -52,7 +52,7 @@ const KINDS = {
       { name: "node", label: "NODE", type: "select", value: row?.node, options: NODE_OPTIONS },
       { name: "seats", label: "Seats (blank for any number)", type: "number", min: 1, max: 20, step: 1, value: row?.seats ?? "" }
     ],
-    retireNote: "Retiring a post clears everyone who holds it. Their access history records the change.",
+    retireNote: "Retiring a post relieves everyone who holds it. The change is entered in their access history.",
     describe: (row) => element("span", "data-label", [nodeTitle(row.node), row.seats ? plural(row.seats, "seat") : "Any number", plural(row.holders, "holder")].join(" · "))
   },
   classification: {
@@ -65,7 +65,7 @@ const KINDS = {
       { name: "capabilities", label: "Readers hold any of", type: "checkboxes", value: row?.capabilities ?? [], options: extra.capability_options.map((name) => ({ value: name, label: name })) },
       { name: "applies_to", label: "Offered for", type: "checkboxes", value: row?.applies_to ?? [], options: extra.record_types }
     ],
-    retireNote: "Retired classifications stay on records that already carry them and keep protecting them, but are no longer offered.",
+    retireNote: "A retired classification stays on every record that carries it, continues to protect it and is no longer offered.",
     describe: (row, extra) => compose("span", "", row.audience, element("small", "", [`Level ${row.level}`, row.applies_to.length ? `Offered for ${row.applies_to.map((key) => extra.record_types.find(({ value }) => value === key)?.label ?? key).join(", ")}` : "Not offered for records", `${plural(Object.values(row.usage).reduce((sum, count) => sum + count, 0), "record")} classified`].join(" · ")))
   },
   text: {

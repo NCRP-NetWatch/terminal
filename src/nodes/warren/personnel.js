@@ -81,8 +81,8 @@ export function createPersonnelSection({ rootEl, dialog, kicker, can, text, prog
       blockHeading("OVERSIGHT"),
       listOr(command, (rows) => compose("div", "card-grid", ...rows.map((person) => compose("div", "node-card", element("span", "node-card-label", person.office), element("strong", "node-card-title", person.agent_name), element("span", "node-card-description", person.rank)))), "No oversight office is filled."),
       blockHeading(`MEMBERS (${formatCount(serving.length)})`),
-      table(["Agent", "Rank", "Responsibilities", "Working on", "Assignments"], serving.map(memberRow), "Program members", "No members."),
-      ...(program().members ? [blockHeading(`CANDIDATES AND FORMER MEMBERS (${formatCount(others.length)})`), table(["Agent", "Rank", "Standing", "Assessment"], others.map(fileRow), "Candidates and former members", "Nobody is under consideration.")] : [])
+      table(["Agent", "Rank", "Responsibilities", "Working on", "Assignments"], serving.map(memberRow), "Program members", "No members recorded."),
+      ...(program().members ? [blockHeading(`CANDIDATES AND FORMER MEMBERS (${formatCount(others.length)})`), table(["Agent", "Rank", "Standing", "Assessment"], others.map(fileRow), "Candidates and former members", "No candidates or former members recorded.")] : [])
     );
   }
 

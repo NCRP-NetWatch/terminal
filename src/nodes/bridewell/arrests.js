@@ -33,7 +33,7 @@ export function createArrestReports({ rootEl, dialog, can, text, write, wt, data
     const wanted = data().wanted.find((entry) => entry.target_id === arrest.target_id && entry.status === ACTIVE);
     openForm(`${report ? arrest.code : "File arrest report"} · ${nameOf(arrest)}`, {
       submitLabel: report ? "Save report" : "File report",
-      note: `Arrest recorded ${getWorldDateLabel(arrest.trace_at)} by ${agentLabel(arrest.author)}${arrest.minutes ? ` for ${plural(arrest.minutes, "minute")}` : ""}. The report adds what the trace could not hold.`,
+      note: `Arrest recorded ${getWorldDateLabel(arrest.trace_at)} by ${agentLabel(arrest.author)}${arrest.minutes ? ` for ${plural(arrest.minutes, "minute")}` : ""}. The report states the officers present, the force used, what was seized and what happened in order (SOP D.5.4).`,
       fields: [
         { name: "occurred", label: "Arrest made (Pacific)", type: "datetime-local", value: toWorldInput(report?.occurred_at ?? arrest.trace_at) },
         { name: "force", label: "Force used", type: "select", value: report?.force, options: options("force", report?.force) },

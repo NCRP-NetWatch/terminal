@@ -56,8 +56,8 @@ export function createRequestsSection(context) {
     run: ({ reason }) => rpc("armory_request_close", { p_request_id: request.id, p_note: reason ?? null }),
     ...change
   });
-  const openReject = (request) => openClose(request, { submitLabel: "Reject request", note: `${requesterName(request)} sees the reason.`, done: () => `Request from ${requesterName(request)} rejected.` });
-  const openWithdraw = (request) => openClose(request, { submitLabel: "Withdraw request", note: "Withdraw this request? It stays on record as withdrawn.", reasonLabel: null, done: () => `Request for ${request.item_name} withdrawn.` });
+  const openReject = (request) => openClose(request, { submitLabel: "Reject request", note: `The reason is given to ${requesterName(request)} (SOP G.1.1).`, done: () => `Request from ${requesterName(request)} rejected.` });
+  const openWithdraw = (request) => openClose(request, { submitLabel: "Withdraw request", note: "Withdraw this request? It stays on record, marked as withdrawn.", reasonLabel: null, done: () => `Request for ${request.item_name} withdrawn.` });
 
   return {
     ...section,

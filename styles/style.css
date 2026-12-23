@@ -93,6 +93,7 @@
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
 
+:root:has(#subnodeNav:not(:empty)) { --header-h: 148px; }
 html { min-width: 1024px; background: var(--black); scroll-behavior: smooth; scroll-padding-top: var(--header-h); scrollbar-color: var(--line) var(--black); }
 
 body { min-height: 100vh; margin: 0; padding: var(--page-pad); color: var(--text); font: var(--type-body)/var(--lh-body) var(--font-ui); }

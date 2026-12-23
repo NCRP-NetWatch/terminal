@@ -26,7 +26,7 @@ export function createMaintenance({ screenEl, stripEl, buttonEl, dialog, rpc }) 
     const active = Boolean(since);
     dialog.open({ kicker: "NCFO // TERMINAL", title: "Maintenance mode", blocks: [dialog.form({
       submitLabel: active ? "End maintenance" : "Begin maintenance",
-      note: active ? "Reopen the Terminal to everyone?" : "Close the Terminal to everyone except you? They see a maintenance notice, and no change of theirs is saved until you end it. Work they have open stays on their screen.",
+      note: active ? "Reopen the Terminal to everyone?" : "Close the Terminal to everyone except you? Every other user is shown a maintenance notice, and no change of theirs is saved until you end it. Work already open stays on their screen.",
       fields: [],
       run: async () => { update(await rpc("maintenance_set", { p_active: !active }), true); }
     })] });

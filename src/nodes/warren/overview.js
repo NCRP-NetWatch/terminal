@@ -60,12 +60,12 @@ export function createOverview({ rootEl, can, text, getAccess, program, discussi
           blockHeading(`${waiting.length ? "OTHER OPEN" : "OPEN"} OPERATIONS (${formatCount(operations.length)})`, writes && ["Add operation", () => forms.openRecord("operation")]),
           listOr(operations, (rows) => compose("div", "card-grid", ...rows.map(recordCard)), `No ${waiting.length ? "other " : ""}operation is open.`),
           blockHeading("RECENT DEVELOPMENTS"),
-          timeline(recent.filter((entry) => entry.kind !== MESSAGE).slice(0, RECENT).map(development), "Nothing logged yet.")),
+          timeline(recent.filter((entry) => entry.kind !== MESSAGE).slice(0, RECENT).map(development), "No developments recorded.")),
         compose("div", "stack",
-          ...(writes ? [blockHeading(`YOUR ASSIGNMENTS (${formatCount(mine.length)})`, ["Add", () => forms.openTask(null)]), listOr(mine, checklist, "Nothing is assigned to you.")] : []),
+          ...(writes ? [blockHeading(`YOUR ASSIGNMENTS (${formatCount(mine.length)})`, ["Add", () => forms.openTask(null)]), listOr(mine, checklist, "No assignments recorded for you.")] : []),
           ...(open.length || !writes ? [blockHeading(`${writes ? "OTHER OPEN" : "OPEN"} ASSIGNMENTS (${formatCount(open.length)})`), listOr(open, checklist, "No assignment is open.")] : []),
           blockHeading("BOARD"),
-          ...discussion.draw({ entries: board, placeholder: "Write to everyone in the program", emptyText: "Nothing posted yet.", canNotify: can("warren.manage") })))
+          ...discussion.draw({ entries: board, placeholder: "Write to everyone in the program", emptyText: "No posts recorded.", canNotify: can("warren.manage") })))
     );
   }
 

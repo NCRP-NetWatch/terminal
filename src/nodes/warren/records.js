@@ -85,16 +85,14 @@ export function createRecordSection({ rootEl, kind, rpc, can, text, history, get
         label: `${noun} FILE`.toUpperCase(),
         facts: facts(record),
         more: [
-          ...(spec.control ? [] : [
-            blockHeading("ASSIGNMENTS", writes && ["Add", () => forms.openTask(null, record)]),
-            listOr(record.tasks, (rows) => compose("div", "field-checks objective-list", ...rows.map((task) => checkItem({ id: `warren-task-${task.id}`, text: task.text, done: task.done, note: taskNote(task), tone: isLate(task) ? "danger" : undefined, disabled: !writes, onToggle: (done) => saveTask(task, done, say), action: writes && ["Edit", () => forms.openTask(task, record)] }))), "No assignments recorded.")
-          ]),
+          blockHeading("ASSIGNMENTS", writes && ["Add", () => forms.openTask(null, record)]),
+          listOr(record.tasks, (rows) => compose("div", "field-checks objective-list", ...rows.map((task) => checkItem({ id: `warren-task-${task.id}`, text: task.text, done: task.done, note: taskNote(task), tone: isLate(task) ? "danger" : undefined, disabled: !writes, onToggle: (done) => saveTask(task, done, say), action: writes && ["Edit", () => forms.openTask(task, record)] }))), "No assignments recorded."),
           blockHeading(`LINKS (${formatCount(record.links.length)})`, writes && ["Link", () => void forms.openLinks(record)]),
           listOr(record.links, (rows) => compose("div", "card-grid", ...rows.map((link) => linkCard(record, link))), "Nothing linked."),
           ...(record.disciplines.includes(SYNTHESIS) && !record.links.some((link) => link.kind === "record") ? [element("p", "form-note", text("warren.synthesis"))] : [])
         ],
         main: [
-          documentBlock({ label: spec.body.toUpperCase(), title: `${record.code} ${spec.body.toLowerCase()}`, text: record.body, empty: "Nothing written yet.", actions: [record.can_edit && [record.body ? "Edit" : "Write", () => forms.openDocument(record)]] }),
+          documentBlock({ label: spec.body.toUpperCase(), title: `${record.code} ${spec.body.toLowerCase()}`, text: record.body, empty: "No text recorded.", actions: [record.can_edit && [record.body ? "Edit" : "Write", () => forms.openDocument(record)]] }),
           ...passages(record),
           ...(record.withheld ? [element("p", "form-note", text("warren.withheld"))] : []),
           ...findings(entries),
@@ -103,7 +101,7 @@ export function createRecordSection({ rootEl, kind, rpc, can, text, history, get
         ],
         side: [
           blockHeading(`DISCUSSION (${formatCount(messages.length)})`),
-          ...discussion.draw({ record: record.id, entries: messages.toReversed(), placeholder: `Write to everyone who can open ${record.code}`, emptyText: "No messages yet." }),
+          ...discussion.draw({ record: record.id, entries: messages.toReversed(), placeholder: `Write to everyone who can open ${record.code}`, emptyText: "No messages recorded." }),
           log && historyBlock("HISTORY", log.notes.toReversed())
         ]
       })
@@ -143,7 +141,7 @@ export function createRecordSection({ rootEl, kind, rpc, can, text, history, get
     const { codes, records } = program();
     const spec = kindOf()?.spec;
     const rows = records.filter((record) => record.kind === kind);
-    addEl.hidden = !spec || !can(spec.control ? "warren.control" : "warren.write");
+    addEl.hidden = !spec || !can("warren.write");
     addEl.textContent = `Add ${kindOf()?.noun ?? "record"}`;
     searchEl.placeholder = "Search title, code, people, or details…";
     setOptions(viewEl, [

@@ -30,7 +30,7 @@ export function createPurchaseForm({ rootEl, activeNodeNames, rpc, canPostBudget
   const exceedsNote = (exceeds) => exceeds ? " · Amount exceeds balance" : "";
 
   function summaryText() {
-    if (!canPostBudget()) return "This budget request will be sent to a COMMAND reviewer for approval.";
+    if (!canPostBudget()) return "This budget request goes to COMMAND for a decision.";
     const action = actionInput.value;
     const amount = Number(amountInput.value);
     if (action === "openFund") return getFund(fundInput.value) ? `Fund ${normalizeCode(fundInput.value)} is already open.` : "";

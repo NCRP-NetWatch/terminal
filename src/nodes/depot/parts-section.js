@@ -106,7 +106,7 @@ export function createPartsSection(context) {
     const recounted = ({ quantity }) => quantity !== String(entry.quantity);
     section.openChange(entry.name, {
       submitLabel: "Save part",
-      note: "Correct the part's details. Changing the stock count needs a reason. Changes are recorded in the depot log.",
+      note: "Correct the details of the part. A change to the stock count must state its reason. Every change is entered in the depot log.",
       reasonLabel: null,
       fields: [...[CATEGORY_FIELD, NAME_FIELD, { ...QUANTITY_FIELD, label: "Stock count", min: 0 }, MINIMUM_FIELD, NOTES_FIELD].map((field) => ({ ...field, value: entry[field.name] ?? "" })), RECOUNT_FIELD],
       onChange: (values, form) => showField(form, "reason", recounted(values)),

@@ -1,14 +1,15 @@
 import { createSectionSwitcher } from "../../ui/navigation.js";
 import { classify, compose, element } from "../../ui/dom.js";
 import { writer } from "../../db.js";
-import { MESSAGE, NOTICE, createVisitLog, prepareProgram } from "../../rules/warren.js";
+import { CHARTER, MESSAGE, NOTICE, createVisitLog, prepareProgram } from "../../rules/warren.js";
+import { createCharter } from "./charter.js";
 import { createDiscussion } from "./messages.js";
 import { createForms } from "./forms.js";
 import { createOverview } from "./overview.js";
 import { createPersonnelSection } from "./personnel.js";
 import { createRecordSection } from "./records.js";
 
-const RECORD_SECTIONS = [["operation", "recorder"], ["intel", "documents"], ["contact", "groups"], ["asset", "equipment"], ["document", "instruction"]];
+const RECORD_SECTIONS = [["operation", "recorder"], ["intel", "documents"], ["contact", "groups"], ["asset", "equipment"]];
 
 function named(tagName, name, className, props = {}) {
   const node = Object.assign(element(tagName, className), props);
@@ -18,9 +19,9 @@ function named(tagName, name, className, props = {}) {
 
 function sectionEl(id, ...children) {
   const title = Object.assign(element("h2", "node-title"), { id: `warren-${id}-title` });
-  const intro = element("p", "intro");
+  const intro = id !== CHARTER && element("p", "intro");
   title.dataset.text = `warren.nav.${id}`;
-  intro.dataset.text = `warren.${id}`;
+  if (intro) intro.dataset.text = `warren.${id}`;
   const node = compose("section", "", compose("div", "section-head", compose("div", "section-head-title", title), intro, ...children.splice(0, 1)), ...children);
   node.dataset.section = id;
   node.hidden = true;
@@ -46,6 +47,7 @@ export function createWarren({ rootEl, navEl, dialog, rpc, getAccess, can, text,
   const sections = {
     overview: sectionEl("overview", null, statusRow(), named("div", "body", "stack program-page")),
     ...Object.fromEntries(RECORD_SECTIONS.map(([id]) => [id, recordSectionEl(id)])),
+    [CHARTER]: sectionEl(CHARTER, null, named("div", "manual")),
     personnel: sectionEl("personnel", null, compose("div", "stat-row", named("p", "status", "status-line", { role: "status" }), addButton("Add agent")), named("div", "body", "stack program-page"))
   };
   rootEl.append(...Object.values(sections));
@@ -89,10 +91,16 @@ export function createWarren({ rootEl, navEl, dialog, rpc, getAccess, can, text,
     return can("warren.write") && (entry.own || entry.certainty || can("warren.manage")) ? { ...note, onOpen: () => forms.openChange(entry, note), openLabel: `Open ${entry.label}` } : note;
   }
 
+  function markOf() {
+    const marking = text("warren.marking");
+    return marking && { marking, audience: text("warren.audience"), tone: "warning" };
+  }
+
   const discussion = createDiscussion({ can, write, noteOf });
   const forms = createForms({ dialog, kicker, rpc, can, text, images, program, write, reveal });
   const shared = { dialog, kicker, rpc, can, text, history, getAccess, program, write, forms, discussion, noteOf, saveTask, reveal, visits };
-  const records = Object.fromEntries(RECORD_SECTIONS.map(([kind]) => [kind, createRecordSection({ ...shared, rootEl: sections[kind], kind, openLink: (link, from) => OPENERS[link.kind](link, from) })]));
+  const charter = createCharter({ rootEl: sections[CHARTER], rpc, getAccess, program, forms, open, markOf });
+  const records = { [CHARTER]: charter, ...Object.fromEntries(RECORD_SECTIONS.map(([kind]) => [kind, createRecordSection({ ...shared, rootEl: sections[kind], kind, openLink: (link, from) => OPENERS[link.kind](link, from) })])) };
   const overview = createOverview({ ...shared, rootEl: sections.overview });
   const personnel = createPersonnelSection({ ...shared, rootEl: sections.personnel });
   const pages = { overview, ...records, personnel };
@@ -100,15 +108,15 @@ export function createWarren({ rootEl, navEl, dialog, rpc, getAccess, can, text,
   const waiting = () => data.tasks.filter((task) => task.assignee === getAccess().userId).length + (can("warren.manage") ? data.records.filter((record) => record.attention).length : 0);
   const switcher = createSectionSwitcher({
     sections,
-    items: [["overview", "warren"], ...RECORD_SECTIONS, ["personnel", "personnel"]].map(([id, icon]) => ({ id, icon, capability: "node.warren", get label() { return text(`warren.nav.${id}`); } })),
+    items: [["overview", "warren"], ...RECORD_SECTIONS, [CHARTER, "codex"], ["personnel", "personnel"]].map(([id, icon]) => ({ id, icon, capability: "node.warren", get label() { return text(`warren.nav.${id}`); } })),
     can,
     clearance: () => null,
     getCount: (id) => id === "overview" && data.kinds.size ? waiting() : undefined,
     allowPlacement: false,
     onShow: (id) => {
+      charter.hide();
       if (!id) return;
-      const marking = text("warren.marking");
-      classify(sections[id], marking && { marking, audience: text("warren.audience"), tone: "warning" });
+      classify(sections[id], markOf());
       pages[id].render();
     }
   });
@@ -133,6 +141,7 @@ export function createWarren({ rootEl, navEl, dialog, rpc, getAccess, can, text,
       switcher.reset();
     },
     pending: switcher.pending,
+    hide: charter.hide,
     show: (id) => switcher.show(navEl, id)
   };
 }

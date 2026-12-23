@@ -50,7 +50,7 @@ function fileTabs(row, { can, statuses, roles, charges, agreements, actions }) {
   const keys = VALUE_FIELDS.filter((name) => valued.some(({ value_key: key }) => key === name));
   return [
     formTab("sanction", "Sanction", "Record sanction", {
-      note: "For sanctions not recorded with a trace. Fines are deposited the same way as fines recorded with a trace.",
+      note: "For a sanction not recorded with its trace. A fine entered here is deposited in the same way as one recorded with a trace (SOP D.5.2).",
       fields: [
         { name: "sanction", label: "Sanction", type: "select", options: charges.options() },
         ...keys.map((name) => valued.find(({ value_key: key }) => key === name).field),
@@ -68,7 +68,7 @@ function fileTabs(row, { can, statuses, roles, charges, agreements, actions }) {
       }
     }),
     ...(can("watchtower.investigate") && !row.serving ? [formTab("record", "Edit record", "Save record", {
-      note: canControl ? "Every change is logged. Change times traced only to correct a miscount." : "Every change is logged to this file.",
+      note: canControl ? "Every change is logged. Times traced may be changed only to correct a miscount (SOP C.1.3)." : "Every change is logged to this file.",
       fields: [
         { ...TARGET_FIELDS.name, value: row.name, required: true },
         { ...TARGET_FIELDS.affiliation, value: row.affiliation },
@@ -85,7 +85,7 @@ function fileTabs(row, { can, statuses, roles, charges, agreements, actions }) {
       onSubmit: actions.onUpdateTarget
     })] : []),
     ...(canControl ? [formTab("merge", "Merge", "Merge files", {
-      note: "Moves a duplicate target file's traces and notes into this file, then deletes the duplicate. This file keeps its name and status, and cases naming the duplicate now name this target.",
+      note: "The traces and notes of the duplicate file are moved into this one, and the duplicate is deleted. This file keeps its name and status. Every case that named the duplicate names this target instead.",
       fields: [{ ...TARGET_FIELDS.name, name: "duplicate", label: "Duplicate target", required: true }],
       onSubmit: ({ duplicate }) => actions.onMerge(duplicate)
     })] : [])

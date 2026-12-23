@@ -52,7 +52,7 @@ export function editTemplate({ dialog, access, template, save, preview }) {
   const sample = element("div", "stack");
   const form = renderForm({
     fields, submitLabel: "Save form",
-    note: "Separate choices with |. Later fields can depend on an earlier choice. In document wording, place {value} where the answer belongs. Leave it blank to use the label as a heading.",
+    note: "Separate choices with |. A later field may depend on an earlier choice. In the document wording, {value} marks the place of the answer. Where the wording is blank, the label serves as the heading.",
     onChange: ({ workflow }, form) => {
       const { node: fixed, internal, releasable } = workflowOf(workflow);
       showField(form, "shared", Boolean(releasable));

@@ -113,11 +113,11 @@ export function createWatchtowerDatabase({
     const focused = totalsEl.contains(document.activeElement) ? document.activeElement.dataset.value : null;
     totalsEl.replaceChildren(
       chip("", "All targets", records.length),
-      chip(RECENT_FILTER, `Traced in ${RECENT_DAYS} days`, countOf(RECENT_FILTER), "case", "Targets with a trace in the last week."),
-      chip(WANTED_FILTER, "Most Wanted", countOf(WANTED_FILTER), "danger", "Targets on NODE-04-BRIDEWELL's Most Wanted list."),
+      chip(RECENT_FILTER, `Traced in ${RECENT_DAYS} days`, countOf(RECENT_FILTER), "case", "Targets traced within the last week."),
+      chip(WANTED_FILTER, "Most Wanted", countOf(WANTED_FILTER), "danger", "Targets under an open Most Wanted notice (SOP D.3.4)."),
       chip(PERSONNEL_FILTER, "Personnel", countOf(PERSONNEL_FILTER), "case", "One record for each NetWatch agent, serving or former."),
       ...statuses.map(([status, count]) => chip(status.code, status.code, count, status.tone, status.description)),
-      chip(CASE_FILTER, "Under investigation", countOf(CASE_FILTER), "case", "Targets named in an open case you can read.")
+      chip(CASE_FILTER, "Under investigation", countOf(CASE_FILTER), "case", "Targets named in an open case you may read.")
     );
     if (focused !== null) [...totalsEl.children].find((node) => node.dataset.value === focused)?.focus();
   }

@@ -190,6 +190,7 @@ export function createWatchtowerNode({ paperwork, viewEl, subNavEl, subnodeNavEl
     can: (capability) => (capability === "watchtower.record" ? can : sees)(capability), clearance,
     getCount: (id) => id === "cases" && can("watchtower.investigate") ? cases.awaiting() : undefined,
     onShow: (id) => {
+      warren.hide();
       if (hosted[id]) return hosted[id].show(inner);
       subnodeNavEl.replaceChildren();
       ({ cases: cases.render, groups: intel.render, recorder: recorder.ensureRows })[id]?.();
@@ -222,7 +223,7 @@ export function createWatchtowerNode({ paperwork, viewEl, subNavEl, subnodeNavEl
     pending: switcher.pending,
     subnodes: hosted,
     show,
-    hide: () => subnodeNavEl.replaceChildren(),
+    hide: () => { warren.hide(); subnodeNavEl.replaceChildren(); },
     intel: {
       getStatuses,
       getCodes,

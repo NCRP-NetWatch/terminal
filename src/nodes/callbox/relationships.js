@@ -50,7 +50,7 @@ export function createRelationships({ rootEl, getData, getAccess, paperwork, agr
     picker.drawList(part(rootEl, "list"), {
       groups: ["Review due", "Needs liaison", "Assigned", "Ended"].filter((label) => groups.has(label)).map((label) => ({ label, rows: groups.get(label) })),
       entry: (p) => codedPick({ title: p.name, detail: p.contacts.join(" · ") || p.leads.join(" · ") || "No contact", code: plural(p.rows.length, "agreement"), tone: p.due.length ? "warning" : undefined }),
-      emptyText: notice || (parties.length ? "No matching parties." : "File an agreement to start a relationship record.")
+      emptyText: notice || (parties.length ? "No matching parties." : "No relationships recorded. Filing an agreement opens one.")
     });
   }
 

@@ -27,6 +27,7 @@ const CHANGES = {
   submit_command_purchase_request: LEDGER,
   review_command_purchase_request: LEDGER,
   withdraw_command_purchase_request: LEDGER,
+  warren_member: null,
   warren_: ["warren", "terminal_images"],
   discord_: [],
   maintenance_: []

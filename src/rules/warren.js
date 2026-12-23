@@ -3,6 +3,7 @@ import { textMatcher } from "./format.js";
 import { createCodeBook, disciplineLabels, provenanceOf } from "./watchtower.js";
 
 export const BOARD = "board";
+export const CHARTER = "document";
 export const MESSAGE = "MESSAGE";
 export const NOTICE = "NOTICE";
 export const MEMBER = "MEMBER";
@@ -15,6 +16,9 @@ const EMPTY = Object.freeze({ kinds: [], codes: [], records: [], board: [], rece
 
 export const isNamed = (record, userId) => record.lead === userId || record.team.some((member) => member.user_id === userId);
 export const isLate = (task) => !task.done && Boolean(task.due) && task.due < getTodayIso();
+
+const tableCell = (value) => String(value).replaceAll("|", "\\|");
+export const charterSource = ({ title, body }, facts) => [`# ${title}`, ["| Document control | |", "| --- | --- |", ...facts.map(([term, value]) => `| ${term} | ${tableCell(value)} |`)].join("\n"), body].filter(Boolean).join("\n\n");
 
 export function prepareEntry(entry, codes) {
   const { label, tone } = codes.of("entry", entry.kind);

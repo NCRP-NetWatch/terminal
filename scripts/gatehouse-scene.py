@@ -406,21 +406,36 @@ def wellhouse(b, w=4):
     )
 
 
+def descent(b, u0, u1, half, depth, steps=4):
+    pit = b.poly((u0, half, 0), (u0, -half, 0), (u1, -half, 0), (u1, half, 0))
+    run, drop = (u1 - u0) / steps, depth / steps
+    tread = lambda k: b.poly(*((u0 + e * run, v, -k * drop) for e, v in ((k, half), (k, -half), (k + 1, -half), (k + 1, half))))
+    treads = "".join(path(tread(k), f'fill="{CYAN}" fill-opacity="{n(0.9 - 0.2 * k)}" stroke="{OUT}" stroke-width="1"') for k in reversed(range(steps)))
+    return f'<clipPath id="descent"><path d="{pit}"/></clipPath>' + path(pit, f'fill="{OUT}" stroke="{OUT}" stroke-width="4"') + g('clip-path="url(#descent)"', treads) + stroke(b.line((u1, half, 0), (u0, half, 0), (u0, -half, 0), (u1, -half, 0)), GLINT, 1.8)
+
+
 def warren(b):
-    base, vault = tier(b, 27, 0, 13, BLUSH, 0), tier(b, 18, 13, 26, BLUSH, 0)
-    vent = b.box(-6, 6, -6, 6, 26, 38)
-    hatch = b.box(-36, -28, 13, 21, 0, 7)
-    west, south = b.facing(dark, bright)
+    hall = b.box(0, 24, -21, 21, 0, 21)
+    slab, upper, light = b.box(-2, 26, -23, 23, 21, 25), b.box(4, 21, -15, 15, 25, 31), b.box(8, 17, -9, 9, 31, 37)
+    portal = b.box(-6, 1, -15, 15, 0, 32)
+    niches = [((u, -21), (u + 4, -21), z, z + 6) for u in (5.5, 11.5, 17.5) for z in (3, 12)]
+    tree = lambda u, v: "".join(cypress(b.spot(u, v), 21, 4.5)[1])
     return (
-        outline("".join(hull for hull, _ in (base, vault))),
-        *(markup + scan(hull) for hull, markup in (base, vault)),
-        cage(b, 18, 17, 23, 4),
-        bright(route(*octagon(b, 27, 10.5)[3:7])),
-        solid(vent), scan(vent["hull"]),
-        west("".join(b.line((-6, 4, z), (-6, -4, z)) for z in (30, 34)), 1.8),
-        south("".join(b.line((-4, -6, z), (4, -6, z)) for z in (30, 34)), 1.6),
-        entrance(b, -32, -20, 9, 0, 15, 5.5, 11),
-        solid(hatch, edge=5, top=LEDGE),
+        footing(b, 27, 27),
+        solid(hall),
+        fill("".join(b.wall(*niche) for niche in niches)),
+        bright("".join(b.line((*toward(a, c, 0.9), z0 + 3), (*toward(c, a, 0.9), z0 + 3)) for a, c, z0, _ in niches), 1.6),
+        scan(hall["hull"]),
+        solid(slab, edge=6), scan(slab["hull"]),
+        solid(upper, edge=5), scan(upper["hull"]),
+        solid(light, edge=5), windows(b, *strip(8, 17, -9, 9, 32, 36, 1)),
+        tree(-14, 20),
+        descent(b, -25, -6, 10, 6),
+        solid(portal), scan(portal["hull"]),
+        fill(b.wall((-6, 10), (-6, -10), 0, 22)),
+        stroke(b.line((-6, 10, 0), (-6, 10, 22), (-6, -10, 22), (-6, -10, 0)), GLINT, 1.8),
+        path(b.wall((-6, 7), (-6, -7), 25.5, 28.5), f'fill="{CYAN}" stroke="{OUT}" stroke-width="1.6"'),
+        tree(-6, -21.5),
     )
 
 

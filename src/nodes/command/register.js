@@ -152,7 +152,7 @@ export function createRegister({ rootEl, dialog, rpc, can, text, getAccess, open
   const openCorrect = (entry) => openForm(`Correct ${entryCode(entry)}`, { submitLabel: "Save correction", note: text("command.register.correct"), ...entryForm(entry) });
   const openEnd = (entry) => openForm(`End ${entryCode(entry)}`, {
     submitLabel: "End entry",
-    note: entry.kind === RELEASE ? "Ending a release closes access for the recipient unless another applicable release is in effect." : "The entry stays in the register as ended.",
+    note: entry.kind === RELEASE ? "The recipient loses access to the case unless another release covers it (SOP C.3)." : "The entry stays in the register, marked as ended.",
     fields: [{ name: "reason", label: "Reason", maxLength: 1000, required: true, wide: true }],
     run: ({ reason }) => write("command_register_end", { p_id: entry.id, p_reason: reason, p_seen: entry.updated_at })
   });
@@ -236,7 +236,7 @@ export function createRegister({ rootEl, dialog, rpc, can, text, getAccess, open
       render();
     },
     appointment: (person) => data.filing_kinds.includes("APPOINTMENT") && data.agents.some((p) => p.user_id === person.user_id && !p.ncpd && p.user_id !== getAccess().userId)
-      && ["File appointment", () => openForm("Appoint " + person.agent_name, { note: "Choose an office and record your decision. Filing alone leaves the current officeholder in place.", submitLabel: "File entry", ...entryForm(null, { kind: "APPOINTMENT", subject: person.user_id }) })],
+      && ["File appointment", () => openForm("Appoint " + person.agent_name, { note: "Name the office and record the decision (SOP B.5.2). Filing alone leaves the present officeholder in place.", submitLabel: "File entry", ...entryForm(null, { kind: "APPOINTMENT", subject: person.user_id }) })],
     load,
     render,
     focus: () => focusPressed(listEl),

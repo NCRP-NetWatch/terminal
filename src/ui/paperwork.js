@@ -85,7 +85,7 @@ export function createPaperwork({ dialog, rpc, getAccess, editTemplate }) {
     ];
     const form = renderForm({
       fields, submitLabel: "File document",
-      note: ia ? "Only COMMAND agents cleared for this record can read it." : template.audience,
+      note: ia ? "This record may be read only by COMMAND agents cleared for it (SOP C.2.1)." : template.audience,
       onSubmit: async (values) => {
         if (sample) return;
         const args = { p_template: template.id, p_version: template.version, p_answers: answersFor(template.fields, values),

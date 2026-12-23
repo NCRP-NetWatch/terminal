@@ -43,8 +43,8 @@ export function createItemActions({ groups, data, rpc, text, canManage, canTrace
     openChange(item, {
       submitLabel: "Save item",
       note: [
-        data.control && item.category === "WEAPON" ? "Choose None for the rank limit to make this a duty weapon available to all agents." : "",
-        count > 1 && data.control ? "To change the rank limit, apply your edits to all units. Each keeps its serial." : "Changes are recorded in the depot log."
+        data.control && item.category === "WEAPON" ? "A rank limit of None makes this a duty weapon, which an agent of any rank may request (SOP G.1.2)." : "",
+        count > 1 && data.control ? "A change to the rank limit must be applied to all units. Each keeps its serial." : "Changes are recorded in the depot log."
       ].filter(Boolean).join(" "),
       reasonLabel: null,
       fields: [...itemFields(data, item), ...(count > 1 ? [{ name: "scope", label: "Apply to", type: "select", options: [{ value: "one", label: "This item only" }, { value: "all", label: `All ${count} on record, each keeping its serial` }] }] : [])],
@@ -62,7 +62,7 @@ export function createItemActions({ groups, data, rpc, text, canManage, canTrace
       submitLabel: "Remove item",
       note: [
         item.assigned_to ? `Currently issued to ${holderLabel(item)}.` : "",
-        "Remove this item from the record? Its history stays in the depot log.",
+        "Remove this item from the record? Its history is kept in the depot log.",
         ...item.orders.map((order) => order.units.length > 1 ? `${describeOrder(order)} continues without it.` : `This cancels ${describeOrder(order)} and returns its parts to stock.`)
       ].filter(Boolean).join(" "),
       run: ({ reason }) => rpc("armory_remove", { p_item_id: item.id, p_reason: reason }),

@@ -144,7 +144,7 @@ export function createDocumentsSection({ afterSave, back, backLabel, rootEl, dia
     if (doc?.letterhead) return openComposer(doc);
     openForm(doc ? doc.title : "Add document", {
       submitLabel: doc ? "Save document" : "Add document",
-      note: "The version it replaces is kept in the database.",
+      note: "The version it replaces is kept on record.",
       fields: [
         { name: "title", label: "Title", maxLength: 120, value: doc?.title ?? "", required: true, wide: true },
         { name: "description", label: "Card description", maxLength: 200, value: doc?.description ?? "", wide: true },
@@ -171,7 +171,7 @@ export function createDocumentsSection({ afterSave, back, backLabel, rootEl, dia
     let drawId = 0;
     const form = renderForm({
       submitLabel: doc ? "Save letter" : "File letter",
-      note: "Your personnel record supplies your name, rank and badge. Linking an agreement limits the letter to cleared external affairs readers.",
+      note: "Your name, rank and badge are taken from your personnel record. A letter linked to an agreement may be read only by those cleared for external affairs.",
       fields: [
         { name: "title", label: "Subject", maxLength: 120, value: start.title ?? "", required: true, wide: true },
         ...(doc ? [] : [classificationField(getAccess(), type, start.classification)]),
@@ -205,7 +205,7 @@ export function createDocumentsSection({ afterSave, back, backLabel, rootEl, dia
     contentEl.replaceChildren(compose("div", "document-toolbar", indexButton(), returnButton(start.agreement_id)), compose("div", "split-layout badge-layout", previewEl, editor));
   }
 
-  const openAssign = (doc) => openForm(doc.title, { submitLabel: "Save assignments", note: "Each place shows this one document. A place with no readable documents hides its DOCUMENTS tab.", fields: [{ name: "places", label: "Shown in", type: "checkboxes", value: doc.places ?? [], options: places }], run: (values) => change("document_assign", { p_id: doc.id, p_places: values.places, p_seen: doc.updated_at }, doc.id) });
+  const openAssign = (doc) => openForm(doc.title, { submitLabel: "Save assignments", note: "The same document is shown in every place selected. A place with no document its reader may open hides its DOCUMENTS tab.", fields: [{ name: "places", label: "Shown in", type: "checkboxes", value: doc.places ?? [], options: places }], run: (values) => change("document_assign", { p_id: doc.id, p_places: values.places, p_seen: doc.updated_at }, doc.id) });
   const openReclassify = (doc) => openForm(doc.title, reclassifyForm(getAccess(), type, doc, (args) => change("reclassify", args, doc.id)));
   const openRemove = (doc) => openForm(doc.title, removalForm(letters ? "letter" : "document", place, () => change("schoolhouse_document_remove", { p_id: doc.id, p_seen: doc.updated_at })));
 

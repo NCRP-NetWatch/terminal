@@ -20,7 +20,7 @@ export function createBadgeSection({ rootEl, canExport, text, getAccess }) {
 
   function renderFields(item) {
     const tokens = getBadgeFields(item.svgText);
-    if (!tokens.length) return placeholderFieldsEl.replaceChildren(element("p", "form-note", "This badge has no bracketed fields to fill in."));
+    if (!tokens.length) return placeholderFieldsEl.replaceChildren(element("p", "form-note", "This badge has no fields to complete."));
 
     item.fieldValues ??= {};
     placeholderFieldsEl.replaceChildren(...tokens.map((token) => {

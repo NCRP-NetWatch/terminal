@@ -71,7 +71,7 @@ export function createMissions({ rootEl, dialog, can, text, write, wt, data, cod
 
   const openStatus = (mission) => openForm(codedTitle(mission), {
     submitLabel: "Change status",
-    note: "Completing or aborting a mission needs a debrief: what happened and what the next team should know.",
+    note: "A mission completed or aborted requires a debrief: what was achieved, what went wrong and what remains to be done (SOP D.7.3).",
     fields: [{ name: "status", label: "Status", type: "select", value: mission.status, options: options("mission_status").filter(({ value }) => ![mission.status, HELD].includes(value) && (mission.status !== HELD || mission.can_hold || value === "ABORTED")) }, entryField("Debrief or reason")],
     run: ({ status, text: entry }) => write("bridewell_mission_status", { p_id: mission.id, p_status: status, p_text: entry, p_seen: mission.updated_at })
   });
@@ -142,7 +142,7 @@ export function createMissions({ rootEl, dialog, can, text, write, wt, data, cod
           listOr(mission.groups, (rows) => compose("div", "card-grid", ...rows.map(groupBlock)), "No groups named.")
         ],
         main: [
-          documentBlock({ label: "BRIEFING", title: `${mission.code} briefing`, text: mission.briefing, empty: "No briefing written yet." }),
+          documentBlock({ label: "BRIEFING", title: `${mission.code} briefing`, text: mission.briefing, empty: "No briefing recorded." }),
           ...passage("OBJECTIVE", mission.objective),
           mission.debrief && documentBlock({ label: "DEBRIEF", title: `${mission.code} debrief`, text: mission.debrief })
         ],

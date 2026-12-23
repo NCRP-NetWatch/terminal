@@ -296,7 +296,7 @@ export function createCyberintel({ rootEl, dialog, files, images, can, clearance
       facts: [fact("Turf", group.turf || "Not recorded"), fact("Individuals on file", formatCount(group.members.length)), fact("Last traced", getWorldDateLabel(group.traced[0]?.note.addedAt, "—"))],
       actions: canEdit() ? [["Edit file", () => forms.edit(group)], ...(can("watchtower.control") ? [["Remove", () => forms.remove(group)]] : [])] : [],
       main: [
-        documentBlock({ label: "ASSESSMENT", title: `${group.name} assessment`, text: group.overview, empty: "No assessment written. File history below shows what is on record.", stamp: revisionOf(group.notes), actions: [canEdit() && ["Edit assessment", () => forms.assess(group)]] }),
+        documentBlock({ label: "ASSESSMENT", title: `${group.name} assessment`, text: group.overview, empty: "No assessment recorded. The file history below states what is on record.", stamp: revisionOf(group.notes), actions: [canEdit() && ["Edit assessment", () => forms.assess(group)]] }),
         tabs(view, [
           { id: "developments", label: "Developments", count: events.length, draw: () => [feed(view, events, { since: view.since, action: can("watchtower.note") && ["Log intel", () => forms.intel(group)], emptyText: `No intel, traces or case activity in the last ${RECENT_DAYS} days.` })] },
           { id: "members", label: "Individuals", count: group.members.length, draw: () => [canEdit() && compose("div", "button-row", button(...recordMember)), table(MEMBER_COLUMNS, group.members.map(memberRow), `${group.name} individuals on file`, "No target files name this organization.")] },
@@ -318,7 +318,7 @@ export function createCyberintel({ rootEl, dialog, files, images, can, clearance
 
   function fieldNotes(record, add) {
     const written = record.notes.filter(({ kind }) => kind === NOTE_KINDS.NOTE).toReversed();
-    const page = written.length ? compose("article", "document-page note-page", ...written.map((entry) => compose("section", "", element("p", "data-label", [entry.provenance.reliability?.label, getWorldStampPresentation(entry.addedAt)?.label, entry.author, ...entry.provenance.meta].filter(Boolean).join(" · ")), prose(entry.text, "document")))) : documentPage("", `${record.name} assessment`, "No assessment written. Traces and cases below show what is on record.");
+    const page = written.length ? compose("article", "document-page note-page", ...written.map((entry) => compose("section", "", element("p", "data-label", [entry.provenance.reliability?.label, getWorldStampPresentation(entry.addedAt)?.label, entry.author, ...entry.provenance.meta].filter(Boolean).join(" · ")), prose(entry.text, "document")))) : documentPage("", `${record.name} assessment`, "No assessment recorded. The traces and cases below state what is on record.");
     page.setAttribute("aria-label", `${record.name} assessment`);
     return compose("section", "document-block", heading("ASSESSMENT", add, Boolean(add)), page);
   }
@@ -344,7 +344,7 @@ export function createCyberintel({ rootEl, dialog, files, images, can, clearance
       code: `${recordCode("TGT", record.id)} // ${[group?.name ?? record.affiliation ?? "Individual", record.role && record.roleLabel].filter(Boolean).join(" // ")}`,
       name: record.name,
       tags: statusTags(record, context),
-      note: compose("div", "", toned(element("p", "engagement", getStatuses().get(record.status)?.description), getStatuses().toneOf(record.status)), needsAgreement(getStatuses().get(record.status), record.affiliation) && !record.agreement_id && toned(element("p", "engagement", "No protective agreement in force. Link an approved agreement or change the status."), "warning"), aliases.length > 0 && none(`Previously filed as ${formatList(aliases)}.`)),
+      note: compose("div", "", toned(element("p", "engagement", getStatuses().get(record.status)?.description), getStatuses().toneOf(record.status)), needsAgreement(getStatuses().get(record.status), record.affiliation) && !record.agreement_id && toned(element("p", "engagement", "No protective agreement in force. SUCCUBUS status requires one. Link the agreement or change the status (SOP D.4.4)."), "warning"), aliases.length > 0 && none(`Previously filed as ${formatList(aliases)}.`)),
       facts: [fact("Affiliation", affiliationTag(record)), ...(group ? [fact("Position", record.roleLabel || label("role", "MEMBER"))] : []), fact("Times traced", formatCount(record.traces)), fact("First trace", getWorldDateLabel(record.traceNotes[0]?.addedAt, "—")), fact("Last trace", getWorldDateLabel(record.lastTrace?.addedAt, "—"))],
       actions: [operation("record"), operation("sanction", "Record sanction"), operation("merge", "Merge duplicate"), personnel.canOpen(record.personnel) && ["Open personnel file", () => void personnel.open(record.personnel)]].filter(Boolean),
       main: [

@@ -1,4 +1,4 @@
-import { button, compose, element, toned } from "./dom.js";
+import { button, compose, element, itemVisual, toned } from "./dom.js";
 
 const MB = 1048576;
 const INPUT_LIMIT = 100 * MB;
@@ -6,10 +6,12 @@ const UNREADABLE = "This file is not an image the browser can read. Choose a PNG
 const THUMB = { edge: 320, quality: 0.78 };
 const PROFILES = {
   portrait: { edge: 1024, quality: 0.82, budget: 0.4 * MB },
+  item: { edge: 640, quality: 0.86, budget: 0.2 * MB, trim: true },
   attachment: { edge: 2560, quality: 0.86, budget: 1.5 * MB },
   evidence: { edge: 2560, quality: 0.86, budget: 1.5 * MB, full: { edge: 8192, quality: 0.92, budget: 8 * MB } }
 };
-const profileFor = (kind, purpose) => purpose === "portrait" ? "portrait" : kind === "evidence" ? "evidence" : "attachment";
+const BLANK = "data:image/gif;base64,R0lGODlhAQABAAAAACw=";
+const profileFor = (kind, purpose) => ["model", "part"].includes(kind) ? "item" : purpose === "portrait" ? "portrait" : kind === "evidence" ? "evidence" : "attachment";
 const SIGNED_FOR = 3600;
 const CACHE_FOR = "31536000";
 const isImage = (file) => file && (!file.type || file.type.startsWith("image/")) && file.type !== "image/svg+xml";
@@ -33,16 +35,35 @@ async function fit(bitmap, { edge, quality, budget }) {
   }
 }
 
+async function trim(bitmap) {
+  const scale = Math.min(1, THUMB.edge / Math.max(bitmap.width, bitmap.height));
+  const width = Math.max(1, Math.round(bitmap.width * scale));
+  const height = Math.max(1, Math.round(bitmap.height * scale));
+  const context = new OffscreenCanvas(width, height).getContext("2d");
+  context.drawImage(bitmap, 0, 0, width, height);
+  const { data } = context.getImageData(0, 0, width, height);
+  let [left, top, right, bottom] = [width, height, 0, 0];
+  for (let y = 0; y < height; y += 1) for (let x = 0; x < width; x += 1) {
+    if (data[(y * width + x) * 4 + 3] < 8) continue;
+    [left, top, right, bottom] = [Math.min(left, x), Math.min(top, y), Math.max(right, x + 1), Math.max(bottom, y + 1)];
+  }
+  if (right <= left || right - left === width && bottom - top === height) return bitmap;
+  const [x, y] = [Math.floor(left / scale), Math.floor(top / scale)];
+  return createImageBitmap(bitmap, x, y, Math.min(bitmap.width - x, Math.ceil((right - left) / scale)), Math.min(bitmap.height - y, Math.ceil((bottom - top) / scale)));
+}
+
 async function process(file, name) {
   const profile = PROFILES[name];
   if (!isImage(file)) throw new Error(UNREADABLE);
   if (file.size > INPUT_LIMIT) throw new Error("This image is over 100 MB. Choose a smaller one.");
-  const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" }).catch(() => { throw new Error(UNREADABLE); });
+  const source = await createImageBitmap(file, { imageOrientation: "from-image" }).catch(() => { throw new Error(UNREADABLE); });
+  const bitmap = profile.trim ? await trim(source) : source;
   try {
     const display = await fit(bitmap, profile);
     const full = profile.full && Math.max(bitmap.width, bitmap.height) > Math.max(display.width, display.height) ? await fit(bitmap, profile.full) : null;
     return { display, thumb: await encode(bitmap, THUMB.edge, THUMB.quality), full, format: display.blob.type === "image/webp" ? "webp" : "jpeg" };
   } finally {
+    source.close();
     bitmap.close();
   }
 }
@@ -197,6 +218,13 @@ export function createImages({ getSupabaseClient, rpc }) {
     return node;
   }
 
+  function visual(image, icon, large) {
+    if (!image) return itemVisual({ icon });
+    const node = itemVisual({ image: BLANK });
+    urlOf(image.bucket, large || !image.thumb ? image.path : image.thumb).then((url) => { node.src = url; }, () => node.replaceWith(itemVisual({ icon })));
+    return node;
+  }
+
   async function upload({ kind, id, purpose = "attachment", file, caption = null }) {
     let slot = null;
     const put = (path, blob) => bucketOf(slot.bucket).upload(path, blob, { contentType: blob.type, cacheControl: CACHE_FOR }).then(({ error }) => { if (error) throw new Error(`Could not upload the image. ${error.message}`); });
@@ -248,6 +276,7 @@ export function createImages({ getSupabaseClient, rpc }) {
     portraitOf,
     byId,
     frame,
+    visual,
     gallery,
     upload,
     each,

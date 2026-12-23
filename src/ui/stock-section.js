@@ -42,12 +42,12 @@ export function createStockSection({ rootEl, dialog, data, rpc, canManage, canAd
     return fresh;
   }
 
-  function openChange(title, { code, submitLabel, note, fields = [], reasonLabel = REASON_FIELD.label, reason, focus, onChange, run, done, after }) {
+  function openChange(title, { code, blocks = [], submitLabel, note, fields = [], reasonLabel = REASON_FIELD.label, reason, focus, onChange, run, done, after }) {
     dialog.open({
       kicker: [kicker, code].filter(Boolean).join(" // "),
       title,
       focus,
-      blocks: [{
+      blocks: [...blocks, {
         type: "form",
         note,
         fields: reasonLabel ? [...fields, { ...REASON_FIELD, label: reasonLabel, value: reason }] : fields,

@@ -51,8 +51,7 @@ export function createGroupForms({ kicker, dialog, text, getCodes, write, say, f
         p_kind: entered.kind,
         p_turf: entered.turf,
         p_threat: entered.threat,
-        p_net_threat: entered.net_threat,
-        p_overview: null
+        p_net_threat: entered.net_threat
       }, (saved) => { id = saved; })
     });
   }

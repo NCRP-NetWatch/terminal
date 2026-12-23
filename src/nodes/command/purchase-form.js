@@ -10,7 +10,7 @@ const REQUEST_ACTIONS = ["commit", "payNow"];
 const OPEN_PURCHASE_ACTIONS = ["pay", "cancel"];
 const DETAIL_ACTIONS = ["commit", "payNow", "credit"];
 const BALANCE_ACTIONS = ["openFund", "setCash"];
-const ACTION_ENTRY_TYPES = { commit: "ENCUMBRANCE", payNow: "PURCHASE", pay: "PURCHASE", cancel: "LIQUIDATION", credit: "CREDIT", addMoney: "DEPOSIT", openFund: "INITIAL_DEPOSIT", setCash: "ACTUAL" };
+const ACTION_ENTRY_TYPES = { commit: "ENCUMBRANCE", payNow: "PURCHASE", pay: "PURCHASE", cancel: "LIQUIDATION", credit: "CREDIT", addMoney: "DEPOSIT", openFund: "APPROPRIATION", setCash: "ACTUAL" };
 const NO_DEPOSIT_MESSAGE = "Choose a fund with an initial deposit.";
 const NO_HOLD_MESSAGE = "Choose an open hold.";
 
@@ -61,7 +61,6 @@ export function createPurchaseForm({ rootEl, activeNodeNames, rpc, canPostBudget
     showField(form, "open_purchase", usesOpenPurchase);
     showField(form, "division", DETAIL_ACTIONS.includes(action) || action === "openFund");
     showField(form, "object_code", DETAIL_ACTIONS.includes(action));
-    reasonInput.maxLength = action === "openFund" ? 480 : 500;
     amountInput.min = BALANCE_ACTIONS.includes(action) ? "0" : "0.01";
     const chosen = actionInput.options[actionInput.selectedIndex];
     actionNote.textContent = chosen.dataset.note;

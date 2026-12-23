@@ -1,6 +1,6 @@
 import { getWorldDateTimePresentation } from "../../../src/rules/dates.js";
 import { agentLabel, clipText, formatCents, personLabel, plural, recordCode } from "../../../src/rules/format.js";
-import { getEntryLabel, getReferenceLabel, ledgerMemo } from "../../../src/rules/budget.js";
+import { getEntryLabel, getReferenceLabel } from "../../../src/rules/budget.js";
 import { describeSanction } from "../../../src/rules/watchtower.js";
 import { CASE_STATUS, caseCode, memoCode } from "../../../src/rules/cases.js";
 import { plainText } from "../../../src/rules/markdown.js";
@@ -78,19 +78,16 @@ function requestEmbed(title, row, subject, fields) {
   return embed(title, `${requester} requested ${subject}.`, { fields });
 }
 
-const ledgerField = (reasonLength) => (entry) => {
-  const memo = ledgerMemo(entry);
-  return {
-    name: `${text(entry.fund_code, 24)} // ${text(getEntryLabel(entry), 28)} // FY ${text(entry.fiscal_year, 8)}`,
-    value: [
-      `Amount: ${formatCents(entry.amount)}`,
-      entry.division ? `NODE: ${text(entry.division, 70)}` : "",
-      entry.object_code ? `OBJCODE: ${text(entry.object_code, 60)}` : "",
-      entry.ref_id ? `${getReferenceLabel(entry.entry_type)}: ${text(entry.ref_id, 60)}` : "",
-      memo ? `Reason: ${text(memo, reasonLength)}` : ""
-    ].filter(Boolean).join("\n")
-  };
-};
+const ledgerField = (reasonLength) => (entry) => ({
+  name: `${text(entry.fund_code, 24)} // ${text(getEntryLabel(entry), 28)} // FY ${text(entry.fiscal_year, 8)}`,
+  value: [
+    `Amount: ${formatCents(entry.amount)}`,
+    entry.division ? `NODE: ${text(entry.division, 70)}` : "",
+    entry.object_code ? `OBJCODE: ${text(entry.object_code, 60)}` : "",
+    entry.ref_id ? `${getReferenceLabel(entry.entry_type)}: ${text(entry.ref_id, 60)}` : "",
+    entry.memo ? `Reason: ${text(entry.memo, reasonLength)}` : ""
+  ].filter(Boolean).join("\n")
+});
 
 function budgetEmbeds(entries, at) {
   return batchEmbeds("COMMAND // BUDGET", entries, `posted ${plural(entries.length, "ledger entry", "ledger entries")}`, ledgerField(Math.min(150, Math.floor(2200 / entries.length))), at);

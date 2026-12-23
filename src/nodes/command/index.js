@@ -2,7 +2,7 @@ import { createSectionSwitcher } from "../../ui/navigation.js";
 import { fillDatalist, part, sectionsOf, writeTo } from "../../ui/dom.js";
 import { attempt } from "../../ui/forms.js";
 import { RELOAD_FAILED, readHistory, reloadIfRefused, reloaded, rowsIf, unwrap } from "../../db.js";
-import { aggregateBudgetRows, getOpenCommitments, toLedgerEntry, validateLedgerBatch } from "../../rules/budget.js";
+import { aggregateBudgetRows, getOpenCommitments, validateLedgerBatch } from "../../rules/budget.js";
 import { createCodeBook } from "../../rules/watchtower.js";
 import { createBudgetView } from "./budget-view.js";
 import { DATAFORT_READERS, createDatafort } from "./datafort.js";
@@ -155,7 +155,7 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
     const validation = validateLedgerBatch(entries, ledgerRows, activeNodeNames);
     if (!validation.valid) return say(validation.errors.join(" "));
 
-    const batch = validation.entries.map((entry) => ({ ...toLedgerEntry(entry), recorded_by: getAccess().userId }));
+    const batch = validation.entries.map((entry) => ({ ...entry, recorded_by: getAccess().userId }));
     if (!await attempt([submitButton], say, "Posting…", "Could not post to the budget ledger.", () => unwrap(table("command_budget_ledger").insert(batch)).catch(reloadIfRefused(loadLedger)))) return;
     rpc.changed("command_budget_ledger");
     const fresh = await reloaded(loadLedger);

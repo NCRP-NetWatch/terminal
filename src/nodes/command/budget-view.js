@@ -1,6 +1,6 @@
 import { cell, countStrip, element, fillRows, linkButton, part, statusCell, toned } from "../../ui/dom.js";
 import { agentLabel, formatCents, formatList, sortByControl, textMatcher } from "../../rules/format.js";
-import { filterBudgetSummary, getAuditTrail, getEntryLabel, getReferenceLabel, ledgerMemo } from "../../rules/budget.js";
+import { filterBudgetSummary, getAuditTrail, getEntryLabel, getReferenceLabel } from "../../rules/budget.js";
 
 const BUDGET_TONES = {
   "OVER COMMITTED": "danger",
@@ -23,7 +23,7 @@ export function createBudgetView({ rootEl, dialog, getLedgerRows, getBudgetSumma
     const records = getPurchaseRecords(row.ref_id);
     return {
       title: `${getEntryLabel(row)} — ${formatCents(row.amount)}`,
-      text: ledgerMemo(row) || "No reason recorded.",
+      text: row.memo || "No reason recorded.",
       addedAt: row.created_at,
       author: row.recorded_by ? agentLabel(getAgentName(row.recorded_by)) : "SYSTEM",
       meta: [`FY ${row.fiscal_year}`, location, reference, records.length && `Paid for ${formatList(records)}`].filter(Boolean).join(" · ")

@@ -1,26 +1,20 @@
 import { asOptions, compareText, normalizeCode, sumOf } from "./format.js";
 
-const ENTRY_TYPES = new Set(["INITIAL_DEPOSIT", "ACTUAL", "DEPOSIT", "ENCUMBRANCE", "LIQUIDATION", "PURCHASE", "CREDIT"]);
+const INITIAL_DEPOSIT = "APPROPRIATION";
+const ENTRY_TYPES = new Set([INITIAL_DEPOSIT, "ACTUAL", "DEPOSIT", "ENCUMBRANCE", "LIQUIDATION", "PURCHASE", "CREDIT"]);
 const PURCHASE_ACTIONS = new Set(["ENCUMBRANCE", "LIQUIDATION", "PURCHASE", "CREDIT"]);
 const cents = (amount) => Math.round(Number(amount) * 100) || 0;
 const dollars = (amount) => amount / 100;
-const INITIAL_DEPOSIT_MARKER = "[INITIAL DEPOSIT]";
 export const nodeOptions = (names) => [{ value: "", label: "Choose NODE" }, ...asOptions(names)];
 
-function isInitialDeposit(row) {
-  return row.entry_type === "APPROPRIATION" && normalizeCode(row.memo).startsWith(INITIAL_DEPOSIT_MARKER);
-}
-
-export const ledgerMemo = (row) => String(row.memo ?? "").replace(/^\[INITIAL DEPOSIT\]\s*/i, "");
-export const toLedgerEntry = (entry) => entry.entry_type === "INITIAL_DEPOSIT" ? { ...entry, entry_type: "APPROPRIATION", memo: `${INITIAL_DEPOSIT_MARKER} ${entry.memo}` } : entry;
+const isInitialDeposit = (row) => row.entry_type === INITIAL_DEPOSIT;
 
 export function getReferenceLabel(entryType) {
   return entryType === "CREDIT" ? "Withdrawal ID" : "Purchase ID";
 }
 
 export function getEntryLabel(row) {
-  if (isInitialDeposit(row)) return "INITIAL DEPOSIT";
-  return { ACTUAL: "CASH BALANCE", CREDIT: "WITHDRAWAL", ENCUMBRANCE: "HOLD", LIQUIDATION: "HOLD RELEASED" }[row.entry_type] ?? row.entry_type;
+  return { [INITIAL_DEPOSIT]: "INITIAL DEPOSIT", ACTUAL: "CASH BALANCE", CREDIT: "WITHDRAWAL", ENCUMBRANCE: "HOLD", LIQUIDATION: "HOLD RELEASED" }[row.entry_type] ?? row.entry_type;
 }
 
 const commitmentMapKey = (row) => JSON.stringify([
@@ -125,12 +119,12 @@ export function validateLedgerBatch(entries, existing, activeNodeNames) {
     if (!Number.isInteger(entry.fiscal_year) || entry.fiscal_year < 1900 || entry.fiscal_year > 9999) fail("enter a valid fiscal year.");
     if (!fund) fail("enter a fund.");
     if (!ENTRY_TYPES.has(type)) fail("choose a valid budget action.");
-    if (!Number.isFinite(amount) || amount < 0 || (amount === 0 && !["ACTUAL", "INITIAL_DEPOSIT"].includes(type))) fail("enter a valid non-negative amount.");
+    if (!Number.isFinite(amount) || amount < 0 || (amount === 0 && !["ACTUAL", INITIAL_DEPOSIT].includes(type))) fail("enter a valid non-negative amount.");
     if (Number.isFinite(amount) && dollars(cents(amount)) !== amount) fail("amounts must use no more than two decimal places.");
     if (!entry.memo) fail("enter a reason for the audit log.");
 
-    if (PURCHASE_ACTIONS.has(type) || type === "INITIAL_DEPOSIT") {
-      if (!entry.division) fail(type === "INITIAL_DEPOSIT" ? "choose the NODE this fund belongs to." : "NODE is required for a purchase action.");
+    if (PURCHASE_ACTIONS.has(type) || type === INITIAL_DEPOSIT) {
+      if (!entry.division) fail(type === INITIAL_DEPOSIT ? "choose the NODE this fund belongs to." : "NODE is required for a purchase action.");
       else if (!activeNodeNames.includes(entry.division)) fail("choose an active NODE.");
     }
     if (PURCHASE_ACTIONS.has(type)) {
@@ -138,7 +132,7 @@ export function validateLedgerBatch(entries, existing, activeNodeNames) {
       if (!entry.ref_id) fail("a Purchase ID is required for a purchase action.");
     }
 
-    if (type === "INITIAL_DEPOSIT") {
+    if (type === INITIAL_DEPOSIT) {
       if (initialFunds.has(fund)) {
         fail(`an initial deposit already exists for fund ${fund}. It cannot be changed or replaced.`);
       } else if (existingFunds.has(fund)) {
@@ -162,7 +156,7 @@ export function validateLedgerBatch(entries, existing, activeNodeNames) {
     const fail = failAt(index);
     const { fund_code: fund, entry_type: type } = entry;
     const state = openingFunds.get(fund);
-    if (!state || type === "INITIAL_DEPOSIT") return;
+    if (!state || type === INITIAL_DEPOSIT) return;
     const key = commitmentMapKey(entry);
     const amount = cents(entry.amount);
 

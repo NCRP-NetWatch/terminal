@@ -21,7 +21,7 @@ const parseChanges = (text) => (text ? text.split("; ") : []).map((line) => {
 const counts = (pairs) => (shown) => pairs.map(([label, action]) => [label, shown.filter((row) => row.action === action).length]);
 const valuesOf = (rows, keyOf, labelOf = (value) => value) => [ALL, ...[...new Set(rows.map(keyOf))].sort(compareText).map((value) => ({ value, label: labelOf(value), match: (row) => keyOf(row) === value }))];
 
-export function createDatafort({ rootEl, rpc, can, peer, ensure, dialog, text }) {
+export function createDatafort({ rootEl, rpc, can, peer, ensure, dialog, text, personnel }) {
   const sourcesEl = part(rootEl, "sources");
   const searchEl = part(rootEl, "search");
   const viewEl = part(rootEl, "view");
@@ -54,7 +54,7 @@ export function createDatafort({ rootEl, rpc, can, peer, ensure, dialog, text })
     if (!intel.cases().some((row) => row.id === id)) return say("That case is not open to you.");
     intel.openCase(id);
   }
-  const OPENERS = { case: (entry) => openCase(Number(entry.record)), target: (entry) => openTarget(entry.subject), item: (entry) => openDepot(entry.record) };
+  const OPENERS = { agent: (entry) => personnel.open(entry.record), case: (entry) => openCase(Number(entry.record)), target: (entry) => openTarget(entry.subject), item: (entry) => openDepot(entry.record) };
   const subjectOf = (entry) => OPENERS[entry.entity] && entry.action !== "REMOVED" ? opener(entry.subject, () => OPENERS[entry.entity](entry)) : entry.subject;
 
   async function act(run, done) {
@@ -96,7 +96,7 @@ export function createDatafort({ rootEl, rpc, can, peer, ensure, dialog, text })
       id: "access", label: "Personnel", capability: "personnel.view", at: "at",
       stats: counts([["Rank", "RANK"], ["Post", "POST"], ["NODE", "NODE"], ["Status", "STATUS"]]),
       views: (rows) => valuesOf(rows, (row) => row.action, titleCase),
-      row: (entry) => ({ at: entry.at, action: entry.action, node: entry.node, record: recordCell(entry.subject), changes: parseChanges(entry.changes), reason: entry.reason, actor: authorOf(entry), search: [entry.subject, entry.changes, entry.reason] })
+      row: (entry) => ({ at: entry.at, action: entry.action, node: entry.node, record: recordCell(subjectOf(entry)), changes: parseChanges(entry.changes), reason: entry.reason, actor: authorOf(entry), search: [entry.subject, entry.changes, entry.reason] })
     },
     {
       id: "traces", label: "Traces", capability: "watchtower.control", at: "at",

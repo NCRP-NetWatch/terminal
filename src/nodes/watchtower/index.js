@@ -20,7 +20,7 @@ const SECTIONS = [
 ];
 const CHARGE_COLUMNS = "code, label, tone, description, method, value_key, value_min, value_max, reason_required, sort_order, retired_at";
 
-export function createWatchtowerNode({ paperwork, viewEl, subNavEl, subnodeNavEl, subnodes, dialog, getSupabaseClient, rpc, getAccess, can, clearance, text, open, lists, images }) {
+export function createWatchtowerNode({ paperwork, viewEl, subNavEl, subnodeNavEl, subnodes, dialog, getSupabaseClient, rpc, getAccess, can, clearance, text, open, lists, images, personnel }) {
   const sections = sectionsOf(viewEl);
   const suggestionLists = {
     name: part(viewEl, "name-suggestions"),
@@ -113,7 +113,9 @@ export function createWatchtowerNode({ paperwork, viewEl, subNavEl, subnodeNavEl
     getCharges,
     can,
     clearance,
+    personnel,
     extraBlocks: (row) => [
+      ...(personnel.canOpen(row.personnel) ? [{ type: "actions", actions: [["Open personnel file", () => void personnel.open(row.personnel)]] }] : []),
       ...extraBlocks("target")(row),
       ...(row.traceNotes.length && can("watchtower.note") ? [{ type: "content", content: paperwork.contextBar("trace", row.id, row.name, { traces: traceOptions(row) }) }] : [])
     ],

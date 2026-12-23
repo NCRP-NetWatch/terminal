@@ -28,7 +28,7 @@ export function createHome({ viewEl, getAccess, getController, openNode, loadNod
   function renderCredential(access) {
     write("rank", access.actingSac?.in_effect ? "Acting Special Agent in Charge" : access.rank);
     const nameEl = part(viewEl, "name");
-    nameEl.replaceChildren((access.canAssumeActingSac && !access.actingSac) || access.actingSac?.emergency ? linkButton(titled(access), "Open your personnel profile", openProfile) : titled(access));
+    nameEl.replaceChildren(access.ncfoRanks.includes(access.rank) ? linkButton(titled(access), "Open your personnel file", openProfile) : titled(access));
     toned(part(viewEl, "title"), getRankTone(access.actingSac?.in_effect ? "sac" : access.rankKey));
     const assignments = [access.homeNode, access.subnodeAssignment].filter(Boolean);
     const flags = [...assignments.map(nodeAssignmentLabel), ...access.flags];

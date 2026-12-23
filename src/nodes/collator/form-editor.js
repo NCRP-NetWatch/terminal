@@ -4,7 +4,7 @@ import { choicesFor, fieldTypes, validateTemplate, workflowOf, workflows } from 
 import { classificationField } from "../../ui/classification.js";
 import { button, compose, element } from "../../ui/dom.js";
 import { setOptions } from "../../ui/fields.js";
-import { renderForm } from "../../ui/forms.js";
+import { renderForm, showField } from "../../ui/forms.js";
 
 const columns = [
   { label: "Field", fields: [{ name: "key", label: "Key", hidden: true }, { name: "label", label: "Label", placeholder: "Label", maxLength: 100 }, { name: "hint", label: "Instructions", placeholder: "Instructions", maxLength: 240 }] },
@@ -45,6 +45,7 @@ export function editTemplate({ dialog, access, template, save, preview }) {
     { name: "node", label: "Workspace", type: "select", value: values.node, options: NODES.map(({ id, title }) => ({ value: id, label: title })) },
     { name: "state", label: "Availability", type: "select", value: values.state ?? "disabled", options: asOptions(["enabled", "disabled", "archived"]) },
     { ...classification, label: "Default classification" },
+    { name: "shared", label: "The agent concerned", type: "select", value: values.shared ? "yes" : "", options: [{ value: "", label: "Reads it once COMMAND or ACADEMY releases it" }, { value: "yes", label: "Reads it as soon as it is filed" }] },
     { name: "fields", label: "Fields in document order", type: "rows", reorder: true, columns, onRowsChange: conditions, value: values.fields, addLabel: "Add field" }
   ];
   let previousClass = classification.value ?? "";
@@ -53,7 +54,8 @@ export function editTemplate({ dialog, access, template, save, preview }) {
     fields, submitLabel: "Save form",
     note: "Separate choices with |. Later fields can depend on an earlier choice. In document wording, place {value} where the answer belongs. Leave it blank to use the label as a heading.",
     onChange: ({ workflow }, form) => {
-      const { node: fixed, internal } = workflowOf(workflow);
+      const { node: fixed, internal, releasable } = workflowOf(workflow);
+      showField(form, "shared", Boolean(releasable));
       form.elements.node.disabled = Boolean(fixed);
       if (fixed) form.elements.node.value = fixed;
       const mark = form.elements.classification;
@@ -66,7 +68,7 @@ export function editTemplate({ dialog, access, template, save, preview }) {
       for (const field of values.fields) if (field.type !== "choice") delete field.choices;
       const issue = validateTemplate(values.fields);
       if (issue) throw new Error(issue);
-      const definition = { ...values, classification: values.classification || null };
+      const definition = { ...values, classification: values.classification || null, shared: values.shared === "yes" };
       if (form.dataset.preview) {
         sample.replaceChildren(preview(definition));
         sample.scrollIntoView({ block: "nearest" });

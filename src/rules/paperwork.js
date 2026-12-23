@@ -2,16 +2,24 @@ import { getTodayIso, getWorldDateTimeLabel, toWorldDateInput } from "./dates.js
 import { recordCode } from "./format.js";
 
 export const workflows = [
-  { value: "general", label: "NODE workspace" },
+  { value: "general", label: "NODE workspace", workspace: true },
   { value: "case", label: "Case", node: "watchtower", link: "case_id" },
   { value: "trace", label: "Trace", node: "watchtower", link: "target_id" },
   { value: "agreement", label: "Agreement", node: "callbox", link: "agreement_id" },
-  { value: "personnel", label: "Personnel", node: "command", link: "subject" },
+  { value: "personnel", label: "Personnel", node: "command", link: "subject", releasable: true },
+  { value: "service", label: "Agent submission", node: "command", link: "subject" },
+  { value: "training", label: "Training", node: "academy", link: "subject", workspace: true, releasable: true },
   { value: "intake", label: "Allegation", node: "command", internal: true },
   { value: "review", label: "Findings", node: "command", link: "parent_id", internal: true },
-  { value: "decision", label: "Decision", node: "command", link: "parent_id", internal: true }
+  { value: "decision", label: "Decision", node: "command", link: "parent_id", internal: true, releasable: true }
 ].map((flow) => ({ ...flow, label: flow.node ? flow.node.toUpperCase() + " · " + flow.label : flow.label }));
 export const workflowOf = (key) => workflows.find((flow) => flow.value === key);
+export const paperDecisions = [{ value: "ACCEPTED", label: "Accepted", action: "Accept", tone: "case" }, { value: "DECLINED", label: "Declined", action: "Decline", tone: "warning" }];
+export function paperStanding(row) {
+  if (row.workflow === "service") return paperDecisions.find(({ value }) => value === row.decision) ?? { label: "Awaiting review", tone: "warning" };
+  if (row.can_release) return row.shared_at ? { label: "Released to the agent", tone: "case" } : { label: "Not released", tone: "neutral" };
+  return null;
+}
 export const fieldTypes = ["text", "narrative", "date", "choice"];
 export const answersFor = (fields, values) => {
   const answers = {};

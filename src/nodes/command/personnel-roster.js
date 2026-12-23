@@ -7,7 +7,6 @@ import { postLabel } from "../../access.js";
 import { agentLabel, asOptions, formatList, personLabel, plural, titleCase } from "../../rules/format.js";
 import { getRelativeLabel, getWorldDateTimeLabel } from "../../rules/dates.js";
 import { nodeAssignmentOptions, subnodeAssignmentOptions } from "../../rules/roster.js";
-import { emergencySacBlock } from "./emergency-sac.js";
 import { AUTOMATED } from "../../ui/history.js";
 
 const EMPTY_FLAG = "—";
@@ -25,7 +24,7 @@ const reviewClock = (restriction) => {
   ), restriction.expired ? "warning" : "danger");
 };
 
-export function createPersonnelRoster({ paperwork, register, openEntry, rootEl, dialog, rpc, getAccess, refreshAccess, args, ranks = () => getAccess().assignableRanks, titles, kicker = "COMMAND // ACCESS LOG" }) {
+export function createPersonnelRoster({ submissions = () => [], files, register, rootEl, dialog, rpc, getAccess, args, ranks = () => getAccess().assignableRanks, titles, kicker = "COMMAND // ACCESS LOG" }) {
   const statusEl = part(rootEl, "roster-status");
   const legendEl = part(rootEl, "flag-legend");
   let roster = [];
@@ -49,14 +48,17 @@ export function createPersonnelRoster({ paperwork, register, openEntry, rootEl, 
 
   const dismissed = (person) => Boolean(register?.forMember(person.user_id).some((entry) => entry.kind === "DISMISSAL" && entry.in_effect));
 
+  const resigned = (person) => Boolean(register?.forMember(person.user_id).some((entry) => entry.kind === "RESIGNATION" && entry.in_effect));
+  const ranked = (person) => getAccess().ncfoRanks.includes(person.rank);
+
   function statusBlock(person) {
     const access = getAccess();
     if (dismissed(person) && !person.active) return { type: "facts", items: [{ label: "Status", value: "Dismissed. Access returns only if the dismissal entry is closed.", wide: true }] };
     const fields = person.active && !dismissed(person) && access.ncfoRanks.includes(person.rank) ? [{ name: "reason", label: "Reason and when last on duty", type: "textarea", rows: 2, maxLength: 500, required: true }] : [];
-    return { type: "form", heading: "Status", submitLabel: person.active ? "Set inactive" : "Reactivate", note: person.active ? `Set ${displayName(person)} inactive? ${access.text("command.personnel.dismiss")}` : `Reactivate ${displayName(person)}? Their rank and flags apply again.`, fields, onSubmit: (values) => saveStatus(person, values) };
+    return { type: "form", heading: "Status", submitLabel: person.active ? "Set inactive" : "Reactivate", note: person.active ? `Set ${displayName(person)} inactive? ${access.text("command.personnel.dismiss")}` : `Reactivate ${displayName(person)}? ${resigned(person) ? "They return as a Probationary Agent in ACADEMY (SOP F.5)." : "Their rank and flags apply again."}`, fields, onSubmit: (values) => saveStatus(person, values) };
   }
 
-  const statusTags = (person) => [...(!person.active ? [dismissed(person) ? { label: "DISMISSED", tone: "danger" } : { label: "INACTIVE", tone: "neutral" }] : []), ...(person.restriction ? [restrictionTag(person.restriction)] : [])];
+  const statusTags = (person) => [...(!person.active ? [dismissed(person) ? { label: "DISMISSED", tone: "danger" } : { label: resigned(person) ? "RESIGNED" : "INACTIVE", tone: "neutral" }] : []), ...(person.restriction ? [restrictionTag(person.restriction)] : []), ...(submissions().some((row) => row.subject === person.user_id) ? [{ label: "SUBMISSION TO REVIEW", tone: "warning" }] : [])];
   function controlsOf(person) {
     if (!person.can_change_rank) return null;
     if (controls.has(person)) return controls.get(person);
@@ -72,7 +74,7 @@ export function createPersonnelRoster({ paperwork, register, openEntry, rootEl, 
     ...(titles ? [{ key: "title", label: "Title", cell: selectCell(1, (person) => person.title || EMPTY_FLAG) }] : ["node", "subnode", "flags"]),
     { key: "action", label: "Action", cell: (person) => cell(controlsOf(person)?.save ?? "") }
   ];
-  const view = createRosterView({ label: titles ? "NCPD roster" : "Personnel roster", columns, filters: titles ? [] : ["node"], search: !titles, onOpen: (person) => void openHistory(person), badges: statusTags });
+  const view = createRosterView({ label: titles ? "NCPD roster" : "Personnel roster", columns, filters: titles ? [] : ["node"], search: !titles, onOpen: (person) => void openPerson(person), badges: statusTags });
   part(rootEl, "roster").replaceWith(view.el);
   const render = () => { controls = new WeakMap(); view.setRows(roster); };
 
@@ -87,9 +89,11 @@ export function createPersonnelRoster({ paperwork, register, openEntry, rootEl, 
     setStatus("");
   }
 
-  async function openHistory(person) {
+  const openPerson = (person) => files && ranked(person) ? files.open(person.user_id) : manage(person);
+
+  async function manage(person) {
     const access = getAccess();
-    const data = await rpc("access_history", { p_target: person.user_id }).catch((error) => {
+    const data = files && ranked(person) ? [] : await rpc("access_history", { p_target: person.user_id }).catch((error) => {
       if (access === getAccess()) setStatus(`Could not load access history. ${error.message}`);
     });
     if (!data || access !== getAccess() || !rootEl.checkVisibility()) return;
@@ -112,21 +116,15 @@ export function createPersonnelRoster({ paperwork, register, openEntry, rootEl, 
       }))
     };
     const appoint = register?.appointment(person);
-    const entries = register?.forMember(person.user_id) ?? [];
     const blocks = [
       appoint && { type: "actions", actions: [appoint] },
-      paperwork && access.ncfoRanks.includes(person.rank) && { type: "content", content: paperwork.contextBar("personnel", person.user_id, displayName(person)) },
-      entries.length && { type: "notes", heading: "Register entries", notes: entries.map((entry) => ({
-        title: entry.title, addedAt: entry.effective_at, author: entry.filer_name, meta: entry.authority,
-        onOpen: () => openEntry(entry), openLabel: "Open " + entry.title
-      })) },
-      person.user_id === access.userId && refreshAccess && emergencySacBlock(access, { rpc, refreshAccess, dialog }),
+      files && ranked(person) && { type: "actions", actions: [["Open personnel file", () => void files.open(person.user_id)]] },
       person.duty_flags?.length && { type: "facts", items: [{ label: "Inherited from current duties", value: person.duty_flags.join(", ") }] },
       fields.length && { type: "form", heading: "Personnel record", note: person.can_set_post ? access.text("command.personnel.post") : "", submitLabel: "Save record", fields, onSubmit: (values) => saveRecord(person, values) },
       person.can_set_status && statusBlock(person),
       ...restrictionBlocks(person)
     ].filter(Boolean);
-    dialog.open({ kicker, title: displayName(person), blocks: [...blocks, { ...history, ...(blocks.length && { heading: "Access history" }) }] });
+    dialog.open({ kicker, title: displayName(person), blocks: files && ranked(person) ? blocks : [...blocks, { ...history, ...(blocks.length && { heading: "Access history" }) }] });
   }
 
   function restrictionBlocks(person) {
@@ -220,11 +218,11 @@ export function createPersonnelRoster({ paperwork, register, openEntry, rootEl, 
   return {
     load,
     awaiting: () => roster.filter(({ restriction }) => restriction?.can_review && !restriction.expired).length,
-    has: (id) => roster.some((person) => person.user_id === id),
-    open(id) {
+    manage(id) {
       const person = roster.find((row) => row.user_id === id);
-      if (person) return openHistory(person);
+      if (person) return manage(person);
     },
+    refresh: () => view.setRows(roster),
     reset() {
       loadId += 1;
       roster = [];

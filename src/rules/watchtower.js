@@ -28,7 +28,7 @@ export const prepareTargets = (rows, codes) => rows.map((row) => {
   const notes = normalizeNotes(row.notes).map((note) => ({ ...note, route: traceRoute(codes, note.details) }));
   const traceNotes = notes.filter((note) => note.kind === NOTE_KINDS.TRACE);
   const lastTrace = traceNotes.at(-1) ?? (row.last_trace && { kind: NOTE_KINDS.TRACE, text: "", addedAt: row.last_trace.addedAt, details: row.last_trace, route: traceRoute(codes, row.last_trace) });
-  return { ...row, notes, roleLabel: codes.label("role", row.role) ?? "", traceNotes, lastTrace, openCases: row.cases ?? [], written: notes.filter((note) => note.kind !== NOTE_KINDS.SANCTION && !isLogNote(note)) };
+  return { ...row, notes, serving: Boolean(row.personnel) && foldText(row.affiliation) === "netwatch", roleLabel: codes.label("role", row.role) ?? "", traceNotes, lastTrace, openCases: row.cases ?? [], written: notes.filter((note) => note.kind !== NOTE_KINDS.SANCTION && !isLogNote(note)) };
 });
 
 const bySortOrder = (a, b) => a.sort_order - b.sort_order;

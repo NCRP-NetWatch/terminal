@@ -21,6 +21,7 @@ const VIEWS = [
 ];
 const RELEASE = "RELEASE";
 const SAC_RESULTS = ["ELECTION", "VACANCY"];
+const ROSTER_RESULTS = [...SAC_RESULTS, "DISMISSAL", "RESIGNATION"];
 const entryCode = (entry) => recordCode("REG", entry.id);
 const when = (value) => getWorldDateTimeLabel(value, "—");
 const needsEnd = (kind) => ["ACTING", "DELEGATION", RELEASE].includes(kind);
@@ -141,7 +142,7 @@ export function createRegister({ rootEl, dialog, rpc, can, text, getAccess, open
     } };
   }
 
-  const save = (entry) => (values) => (SAC_RESULTS.includes(values.kind) && !entry ? appoint : write)("command_register_save", {
+  const save = (entry) => (values) => (ROSTER_RESULTS.includes(values.kind) && !entry ? appoint : write)("command_register_save", {
     p_id: entry?.id ?? null, p_kind: values.kind, p_title: values.title, p_body: values.body,
     p_subject: values.subject || null, p_case: values.kind === RELEASE ? Number(values.case) || null : null,
     p_ends: needsEnd(values.kind) ? fromWorldInputKeeping(values.ends, entry?.ends_at) : null,
@@ -228,6 +229,7 @@ export function createRegister({ rootEl, dialog, rpc, can, text, getAccess, open
   addEl.addEventListener("click", openNew);
 
   return {
+    find: (id) => data.entries.find((entry) => entry.id === Number(id)),
     forMember: (id) => data.entries.filter((entry) => entry.subject === id),
     reveal(entry) {
       viewEl.value = "all";

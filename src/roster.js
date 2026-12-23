@@ -2,13 +2,13 @@ import { createRosterView } from "./ui/roster.js";
 import { postLabel } from "./access.js";
 import { formatList } from "./rules/format.js";
 
-export function createRoster({ dialog, rpc, getAccess }) {
+export function createRoster({ dialog, rpc, getAccess, personnel }) {
   const show = (blocks, stats) => dialog.open({ kicker: "NCFO // ROSTER", title: "Night City Field Office", stats, blocks });
 
   function render(rows) {
     const people = rows.filter((person) => person.kind === "ncfo" && person.active);
     const vacant = getAccess().leadershipPosts.filter((post) => post.seats).flatMap((post) => Array.from({ length: Math.max(0, post.seats - people.filter((person) => person.post === post.key).length) }, () => postLabel(post)));
-    const view = createRosterView({ label: "Field office roster", columns: ["agent", "rank", "node", "subnode", "flags"], rows: people, filters: ["node"], search: true });
+    const view = createRosterView({ label: "Field office roster", columns: ["agent", "rank", "node", "subnode", "flags"], rows: people, filters: ["node"], search: true, onOpen: (person) => void personnel.open(person.user_id), canOpen: (person) => personnel.canOpen(person.user_id) });
     show([{ type: "content", content: view.el }, ...(vacant.length ? [{ type: "facts", items: [{ label: "Vacant posts", value: formatList(vacant), wide: true }] }] : [])], [{ label: "Agents", value: String(people.length) }]);
   }
 

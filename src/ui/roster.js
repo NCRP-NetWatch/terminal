@@ -11,7 +11,7 @@ export const rosterFlags = (flags) => flags?.length ? compose("span", "roster-fl
 
 export const ROSTER_COLUMNS = {
   agent: { label: "Agent", sort: (a, b) => compareText(personLabel(a.agent_name), personLabel(b.agent_name)), cell: (person, view) => {
-    const name = view.onOpen ? linkButton(personLabel(person.agent_name), `Open ${personLabel(person.agent_name)}`, () => view.onOpen(person)) : element("strong", "", personLabel(person.agent_name));
+    const name = view.onOpen && view.canOpen(person) ? linkButton(personLabel(person.agent_name), `Open ${personLabel(person.agent_name)}`, () => view.onOpen(person)) : element("strong", "", personLabel(person.agent_name));
     return compose("td", "", compose("span", "ledger-name", name), ...view.badges(person).map((spec) => compose("span", "", " ", tag(spec))));
   } },
   rank: { label: "Rank", sort: (a, b) => (b.level ?? -1) - (a.level ?? -1), cell: (person) => cell(person.rank || "Unassigned") },
@@ -20,9 +20,9 @@ export const ROSTER_COLUMNS = {
   flags: { label: "Flags", className: "roster-wrap", cell: (person) => cell(rosterFlags(person.flags)) }
 };
 
-export function createRosterView({ label, columns, rows: initial = [], filters = [], search = false, sort = "rank", onOpen, badges = () => [], emptyText = "No agents recorded.", searchFields = (person) => [person.agent_name, person.rank, ...(person.flags ?? [])] }) {
+export function createRosterView({ label, columns, rows: initial = [], filters = [], search = false, sort = "rank", onOpen, canOpen = () => true, badges = () => [], emptyText = "No agents recorded.", searchFields = (person) => [person.agent_name, person.rank, ...(person.flags ?? [])] }) {
   const specs = columns.map((column) => typeof column === "string" ? { key: column, ...ROSTER_COLUMNS[column] } : column);
-  const view = { onOpen, badges };
+  const view = { onOpen, canOpen, badges };
   const bodyEl = element("tbody");
   const headEl = element("tr");
   const chipsEl = element("div", "chip-row");

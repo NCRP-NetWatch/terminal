@@ -11,6 +11,7 @@ import { groupTag } from "./groups.js";
 const CASE_FILTER = "under-investigation";
 const WANTED_FILTER = "most-wanted";
 const RECENT_FILTER = "recent";
+const PERSONNEL_FILTER = "personnel";
 const RECENT_DAYS = 7;
 const LATEST_LENGTH = 140;
 
@@ -33,7 +34,8 @@ export function createWatchtowerDatabase({
   onRefer,
   images,
   casesFor,
-  onOpenCase
+  onOpenCase,
+  personnel
 }) {
   const totalsEl = part(rootEl, "totals");
   const searchEl = part(rootEl, "search");
@@ -86,7 +88,7 @@ export function createWatchtowerDatabase({
     }));
   }
 
-  const targetLink = (row) => can("watchtower.file") ? linkButton(row.name, `Open target file for ${row.name}`, () => openTarget(row)) : element("span", "", row.name);
+  const targetLink = (row) => personnel.canOpen(row.personnel) ? linkButton(row.name, `Open personnel file for ${row.name}`, () => void personnel.open(row.personnel)) : can("watchtower.file") ? linkButton(row.name, `Open target file for ${row.name}`, () => openTarget(row)) : element("span", "", row.name);
 
   const latest = (row) => row.lastTrace;
   const since = () => Date.now() - RECENT_DAYS * 86_400_000;
@@ -94,6 +96,7 @@ export function createWatchtowerDatabase({
     "": () => true,
     [CASE_FILTER]: (row) => row.openCases.length > 0,
     [WANTED_FILTER]: (row) => Boolean(row.wanted),
+    [PERSONNEL_FILTER]: (row) => Boolean(row.personnel),
     [RECENT_FILTER]: (row) => Date.parse(latest(row)?.addedAt) >= since()
   };
   const inFilter = (row) => (FILTERS[shown] ?? ((record) => record.status === shown))(row);
@@ -118,6 +121,7 @@ export function createWatchtowerDatabase({
       chip("", "All targets", records.length),
       chip(RECENT_FILTER, `Traced in ${RECENT_DAYS} days`, countOf(RECENT_FILTER), "case", "Targets with a trace in the last week."),
       chip(WANTED_FILTER, "Most Wanted", countOf(WANTED_FILTER), "danger", "Targets on NODE-04-BRIDEWELL's Most Wanted list."),
+      chip(PERSONNEL_FILTER, "Personnel", countOf(PERSONNEL_FILTER), "case", "One record for each NetWatch agent, serving or former."),
       ...statuses.map(([status, count]) => chip(status.code, status.code, count, status.tone, status.description)),
       chip(CASE_FILTER, "Under investigation", countOf(CASE_FILTER), "case", "Targets named in an open case you can read.")
     );
@@ -133,7 +137,7 @@ export function createWatchtowerDatabase({
 
   function renderRows() {
     const matches = textMatcher(searchEl.value);
-    const rows = sortByControl(records.filter((row) => inFilter(row) && matches([row.name, row.affiliation, row.roleLabel, row.traces, row.status, wantedOf(row)?.label, ...underInvestigation(row.openCases), ...row.written.map((note) => note.text)])), sortEl.value, {
+    const rows = sortByControl(records.filter((row) => inFilter(row) && matches([row.name, row.affiliation, row.roleLabel, row.traces, row.status, row.personnel && "Personnel", wantedOf(row)?.label, ...underInvestigation(row.openCases), ...row.written.map((note) => note.text)])), sortEl.value, {
       numericFields: ["traces", "status", "last"],
       valueOf: { status: (row) => getStatuses().get(row.status)?.sort_order, last: (row) => Date.parse(latest(row)?.addedAt) },
       tiebreak: (a, b) => compareText(a.name, b.name)
@@ -150,7 +154,7 @@ export function createWatchtowerDatabase({
       }
       const status = statusCell(row.status, tone);
       describe(status.firstChild, getStatuses().get(row.status)?.description);
-      const flags = [...(row.wanted ? [toned(element("small", "data-label", `MOST WANTED · ${wantedOf(row).label}`), "danger")] : []), ...underInvestigation(row.openCases).map((label) => toned(element("small", "data-label", label), "case"))];
+      const flags = [...(row.personnel ? [toned(element("small", "data-label", "PERSONNEL"), "case")] : []), ...(row.wanted ? [toned(element("small", "data-label", `MOST WANTED · ${wantedOf(row).label}`), "danger")] : []), ...underInvestigation(row.openCases).map((label) => toned(element("small", "data-label", label), "case"))];
       return toned(compose("tr", "", compose("td", "", nameButton, ...flags), compose("td", "", groupLink(row.affiliation ?? ""), row.role && element("small", "", row.roleLabel)), status, cell(formatCount(row.traces), "ledger-count"), latestCell(row)), tone);
     }), "No targets match.");
   }

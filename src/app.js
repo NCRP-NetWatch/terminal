@@ -2,6 +2,7 @@ import { NODES, NO_ACCESS, hostOf, loadAccess } from "./access.js";
 import { createTerminalClient, reloaded, unwrap } from "./db.js";
 import { createAnnouncements } from "./announcements.js";
 import { createHome } from "./home.js";
+import { createPersonnel } from "./personnel.js";
 import { createRoster } from "./roster.js";
 import { createPaperwork } from "./ui/paperwork.js";
 import { createDialog } from "./ui/dialog.js";
@@ -18,7 +19,6 @@ import { getWorldDateTimeLabel } from "./rules/dates.js";
 import { createAcademyNode } from "./nodes/academy/index.js";
 import { createBridewellNode } from "./nodes/bridewell/index.js";
 import { createCommandNode } from "./nodes/command/index.js";
-import { emergencySacBlock } from "./nodes/command/emergency-sac.js";
 import { createDepotNode } from "./nodes/depot/index.js";
 import { createWatchtowerNode } from "./nodes/watchtower/index.js";
 
@@ -56,7 +56,7 @@ let supabaseClient;
 
 const reads = new Map();
 const summaries = new Map();
-const parameterizedReads = new Set(["my_access", "roster", "access_history", "armory_log", "config_rows", "datafort_log", "paper_read", "record_history"]);
+const parameterizedReads = new Set(["my_access", "roster", "access_history", "armory_log", "config_rows", "datafort_log", "paper_read", "personnel_file", "record_history"]);
 const rpc = (name, args) => {
   if (args && !parameterizedReads.has(name)) {
     reads.clear();
@@ -108,6 +108,7 @@ const nodeContext = {
   ensure: (id) => isFresh(id) && !loading.has(id) ? Promise.resolve() : loadData(id),
   open: (nodeId, sectionId) => void renderNode(nodeId, sectionId)
 };
+nodeContext.personnel = createPersonnel({ ...nodeContext, prepare: () => Promise.all([!isFresh("paperwork") && loadData("paperwork", paperwork), images.load()].filter(Boolean)) });
 function applyAccess() {
   document.querySelectorAll("[data-text]").forEach((el) => { el.textContent = access.text(el.dataset.text); });
   lists.sync();
@@ -125,10 +126,7 @@ for (const node of HOSTS) {
 }
 for (const { controller } of Object.values(nodes)) controller.connect?.();
 const controllerOf = (nodeId) => nodeId === hostOf(nodeId) ? nodes[nodeId].controller : nodes[hostOf(nodeId)].controller.subnodes[nodeId];
-const home = createHome({ viewEl: homeViewEl, getAccess: nodeContext.getAccess, getController: controllerOf, openNode: (...target) => void renderNode(...target), loadNode: (nodeId) => void loadHomeNode(nodeId), openProfile: () => {
-  const block = emergencySacBlock(access, { rpc, refreshAccess: nodeContext.refreshAccess, dialog });
-  if (block) dialog.open({ kicker: "COMMAND // PERSONNEL RECORD", title: access.agentName, blocks: [block] });
-} });
+const home = createHome({ viewEl: homeViewEl, getAccess: nodeContext.getAccess, getController: controllerOf, openNode: (...target) => void renderNode(...target), loadNode: (nodeId) => void loadHomeNode(nodeId), openProfile: () => void nodeContext.personnel.open() });
 const announcements = createAnnouncements({ ...nodeContext, rootEl: part(homeViewEl, "announcements") });
 const roster = createRoster(nodeContext);
 const rosterButton = part(homeViewEl, "roster");

@@ -1,3 +1,4 @@
+import { formTab, galleryBlock, imageTab, portraitBlock } from "../../ui/dossier.js";
 import { showField } from "../../ui/forms.js";
 import { getWorldDateLabel as dateLabel, getWorldStampPresentation } from "../../rules/dates.js";
 import { titleCase } from "../../rules/format.js";
@@ -6,7 +7,6 @@ import { MEMBER_ROLE, NOTE_KINDS, TARGET_FIELDS, VALUE_FIELDS, entryField, isLog
 import { caseNote, underInvestigation } from "../../rules/cases.js";
 
 const kindLabel = (kind) => kind === NOTE_KINDS.EDIT ? "Record edit" : titleCase(kind);
-const formTab = (id, label, submitLabel, block) => ({ id, label, block: { type: "form", submitLabel, ...block } });
 
 function traceLog(notes, charges) {
   const sanctionAt = new Map(notes.filter((note) => note.kind === NOTE_KINDS.SANCTION).map((note) => [note.addedAt, note]));
@@ -20,15 +20,6 @@ function traceLog(notes, charges) {
 }
 
 export const fileLink = (record, onOpen, kind = "target file") => record ? { onOpen: () => onOpen(record), openLabel: `Open ${kind} for ${record.name}` } : {};
-
-const imageTab = (images, actions) => formTab("image", "Add image", "Upload image", {
-  fields: [
-    { name: "purpose", label: "Use as", type: "select", options: [{ value: "attachment", label: "Attachment" }, { value: "portrait", label: "File photo (replaces the current one)" }] },
-    { name: "caption", label: "Caption", maxLength: 200, wide: true },
-    images.field("Image", { required: true })
-  ],
-  onSubmit: actions.onAddImage
-});
 
 const noteTab = (actions) => formTab("note", "Add note", "Add note", { fields: [entryField("Note", { required: true })], onSubmit: ({ text }) => actions.onAddEntry(NOTE_KINDS.NOTE, text, null) });
 
@@ -79,7 +70,7 @@ function fileTabs(row, { can, statuses, roles, charges, agreements, actions }) {
         return actions.onAddEntry(NOTE_KINDS.SANCTION, text, { sanction: values.sanction, ...charges.read(values) });
       }
     }),
-    ...(can("watchtower.investigate") ? [formTab("record", "Edit record", "Save record", {
+    ...(can("watchtower.investigate") && !row.serving ? [formTab("record", "Edit record", "Save record", {
       note: canControl ? "Every change is logged. Change times traced only to correct a miscount." : "Every change is logged to this file.",
       fields: [
         { ...TARGET_FIELDS.name, value: row.name, required: true },
@@ -118,21 +109,20 @@ export function buildTargetFileView(row, { can, clearance, text, images, statuse
     { label: "First trace", value: dateLabel(traceNotes[0]?.addedAt, "—") },
     { label: "Last trace", value: dateLabel(row.lastTrace?.addedAt, "—") }
   ];
-  const tags = [...(wanted ? [{ label: `MOST WANTED · ${wanted.label}`, tone: "danger" }] : []), { label: row.status, tone: statusTone ?? "neutral" }, ...underInvestigation(openCases).map((label) => ({ label, tone: "case" }))];
+  const tags = [...(row.personnel ? [{ label: "PERSONNEL", tone: "case" }] : []), ...(wanted ? [{ label: `MOST WANTED · ${wanted.label}`, tone: "danger" }] : []), { label: row.status, tone: statusTone ?? "neutral" }, ...underInvestigation(openCases).map((label) => ({ label, tone: "case" }))];
   const stats = [
     { label: "Times traced", value: String(row.traces) },
     { label: "Notes", value: String(notes.filter((note) => note.kind === NOTE_KINDS.NOTE).length) }
   ];
-  const attachments = images.of("target", row.id, "attachment");
   const blocks = [
-    { type: "content", area: "aside", content: images.frame(images.portraitOf("target", row.id), { size: "portrait", label: `File photo of ${row.name}`, onRemove: actions.onRemoveImage }) },
+    portraitBlock(images, row.id, row.name, actions.onRemoveImage),
     { type: "facts", area: "aside", heading: "Target profile", items: profile },
-    ...(attachments.length ? [{ type: "content", area: "aside", heading: "Images", content: images.gallery(attachments, { label: row.name, onRemove: actions.onRemoveImage }) }] : [])
-  ];
+    galleryBlock(images, "target", row.id, row.name, actions.onRemoveImage)
+  ].filter(Boolean);
   const linked = caseNotes(row, cases, actions.onOpenCase);
   if (linked.length) blocks.push({ type: "notes", area: "aside", heading: "Cases", notes: linked });
   blocks.push(...extraBlocks.map((block) => ({ area: "aside", ...block })));
-  const tabs = can("watchtower.note") ? [noteTab(actions), ...(openCases.length ? [] : [referTab(row, grounds, actions, text)]), imageTab(images, actions), ...fileTabs(row, { can, statuses, roles, charges, agreements, actions })] : [];
+  const tabs = can("watchtower.note") ? [noteTab(actions), ...(openCases.length || row.serving ? [] : [referTab(row, grounds, actions, text)]), imageTab(images, actions.onAddImage), ...fileTabs(row, { can, statuses, roles, charges, agreements, actions })] : [];
   const sanctions = notes.filter((note) => note.kind === NOTE_KINDS.SANCTION);
   stats.push(...charges.totals(sanctions));
   blocks.push({

@@ -1,19 +1,20 @@
 import { writer } from "../db.js";
 import { getWorldDateTimeLabel } from "../rules/dates.js";
 import { asOptions, NONE, personOptions, toOptions } from "../rules/format.js";
-import { answersFor, choicesFor, initialAnswer, paperCode, paperText, workflowOf } from "../rules/paperwork.js";
+import { answersFor, choicesFor, initialAnswer, paperCode, paperDecisions, paperStanding, paperText, workflowOf } from "../rules/paperwork.js";
 import { editTemplate } from "../nodes/collator/form-editor.js";
 import { classificationField, combinedMark, reclassifyForm } from "./classification.js";
-import { actionBar, blockHeading, button, codedPick, compose, element, marking, orEmpty, part, statusLine } from "./dom.js";
+import { actionBar, blockHeading, button, codedPick, compose, element, marking, orEmpty, part, statusLine, tag } from "./dom.js";
 import { setOptions } from "./fields.js";
 import { renderForm, showField } from "./forms.js";
 import { documentPage, markdownDownload } from "./markdown.js";
 
 const EMPTY = { templates: [], records: [], people: [], cases: [] };
 const content = (node) => ({ type: "content", content: node });
-const index = (rows, draw, empty) => compose("div", "pick-list", ...orEmpty(rows.map(draw), empty));
+const index = (rows, draw, empty) => compose("div", "pick-list", ...orEmpty(rows.map((row) => draw(row)), empty));
 const recordLabel = (row) => [paperCode(row.id), row.context, getWorldDateTimeLabel(row.created_at)].filter(Boolean).join(" · ");
 const restricted = (flow) => workflowOf(flow)?.internal;
+const workspaceFlow = (flow) => workflowOf(flow)?.workspace;
 const contextName = (flow) => workflowOf(flow)?.label;
 const fieldOf = (field, draft) => ({
   name: "answer_" + field.key, label: field.label + (field.required === "yes" ? "" : " (optional)"), required: field.required === "yes",
@@ -75,7 +76,7 @@ export function createPaperwork({ dialog, rpc, getAccess }) {
     const draft = sample ? {} : drafts.get(key) ?? {};
     const preview = element("div", "stack paper-preview");
     const ia = restricted(template.workflow);
-    const subject = template.workflow === "intake" && !ctx.subject;
+    const subject = ["intake", "training"].includes(template.workflow) && !ctx.subject;
     const fields = [
       ...(ctx.traces ? [{ name: "trace", label: "Trace", type: "select", searchable: true, required: true, wide: true, value: draft.trace, options: ctx.traces }] : []),
       ...(subject ? [{ name: "subject", label: "Agent concerned", type: "select", searchable: true, value: draft.subject, required: true, options: [{ value: "", label: "Choose an agent" }, ...personOptions(data.people)] }] : []),
@@ -172,7 +173,12 @@ export function createPaperwork({ dialog, rpc, getAccess }) {
       }));
       if (record.can_classify) actions.append(button("Reclassify", () => dialog.formIn(paperCode(row.id))(record.template.title,
         reclassifyForm(getAccess(), "papers", record, (args) => write("reclassify", args)))));
-      status.textContent = "";
+      const deciding = (title, fields, name, args) => dialog.formIn(paperCode(row.id))(title, { submitLabel: title, fields, run: (values) => write(name, { p_id: row.id, ...args(values) }) });
+      if (record.can_release) actions.append(button(record.shared_at ? "Withdraw release" : "Release to the agent", () => dialog.formIn(paperCode(row.id))(record.template.title, {
+        submitLabel: record.shared_at ? "Withdraw release" : "Release to the agent", note: getAccess().text("personnel.release"), fields: [], run: () => write("paper_release", { p_id: row.id, p_shared: !record.shared_at })
+      })));
+      if (record.can_decide) for (const { value, action } of paperDecisions) actions.append(button(action, () => deciding(action, [{ name: "note", label: value === "DECLINED" ? "Reason, shown to the agent" : "Note to the agent (optional)", type: "textarea", rows: 3, maxLength: 1000, required: value === "DECLINED" }], "paper_decide", ({ note }) => ({ p_decision: value, p_note: note || null }))));
+      status.textContent = record.decision ? [paperStanding(row).label, record.decided_by, getWorldDateTimeLabel(record.decided_at), record.decision_note].filter(Boolean).join(" · ") : "";
       body.replaceChildren(actions, status, documentPage(bodyOf(record), row.title), element("small", "data-label", `${record.template.title} · Version ${record.template.version} · ${getWorldDateTimeLabel(record.created_at)}`));
     } catch (error) {
       status.textContent = `Could not open this document. ${error.message}`;
@@ -185,30 +191,17 @@ export function createPaperwork({ dialog, rpc, getAccess }) {
     return display(row, body);
   }
 
-  function recordPick(row) {
-    const pick = codedPick({ title: row.title, code: paperCode(row.id), detail: [row.context, row.author.name, getWorldDateTimeLabel(row.created_at)].filter(Boolean).join(" · ") });
+  function recordPick(row, context = row.context) {
+    const pick = codedPick({ title: row.title, code: paperCode(row.id), detail: [context, row.author.name, getWorldDateTimeLabel(row.created_at)].filter(Boolean).join(" · ") });
     const badge = marked(row.classification, row.parent_mark);
+    const standing = paperStanding(row);
     if (badge) pick.prepend(badge);
+    if (standing) pick.append(tag(standing));
     pick.addEventListener("click", () => read(row));
     return pick;
   }
 
-  function contextBar(flow, id, label, options = {}) {
-    const el = element("div", "paper-actions");
-    const ctx = { id, label, ...options, [flow === "personnel" ? "subject" : flow]: id };
-    const draw = () => {
-      const actions = options.readOnly ? [] : formActions(flow, ctx);
-      if (flow === "personnel" || flow === "case") {
-        actions.push(...formActions("intake", ctx));
-      }
-      const records = data.records.filter((r) => r.workflow === flow && r[workflowOf(flow).link] === id);
-      if (records.length && !options.actionsOnly) {
-        actions.push([`Documents (${records.length})`, () => dialog.open({ kicker: label, title: "Filed documents", blocks: [content(index(records, recordPick, ""))] })]);
-      }
-      const reviews = data.records.filter((r) => r.workflow === "intake" && ((flow === "personnel" && r.subject === id) || (flow === "case" && r.case_id === id)));
-      if (reviews.length) actions.push([`Internal Affairs (${reviews.length})`, () => dialog.open({ kicker: label, title: "Internal Affairs", blocks: [content(index(reviews, recordPick, ""))] })]);
-      el.replaceChildren(...actionBar(actions));
-    };
+  function live(el, draw) {
     if (!pruning) {
       pruning = true;
       queueMicrotask(pruneContexts);
@@ -216,6 +209,23 @@ export function createPaperwork({ dialog, rpc, getAccess }) {
     draw();
     contexts.set(el, draw);
     return el;
+  }
+
+  function contextBar(flow, id, label, options = {}) {
+    const el = element("div", "paper-actions");
+    const ctx = { id, label, ...options, [flow]: id };
+    const draw = () => {
+      const actions = options.readOnly ? [] : formActions(flow, ctx);
+      if (flow === "case") actions.push(...formActions("intake", ctx));
+      const records = data.records.filter((r) => r.workflow === flow && r[workflowOf(flow).link] === id);
+      if (records.length && !options.actionsOnly) {
+        actions.push([`Documents (${records.length})`, () => dialog.open({ kicker: label, title: "Filed documents", blocks: [content(index(records, recordPick, ""))] })]);
+      }
+      const reviews = data.records.filter((r) => r.workflow === "intake" && flow === "case" && r.case_id === id);
+      if (reviews.length) actions.push([`Internal Affairs (${reviews.length})`, () => dialog.open({ kicker: label, title: "Internal Affairs", blocks: [content(index(reviews, recordPick, ""))] })]);
+      el.replaceChildren(...actionBar(actions));
+    };
+    return live(el, draw);
   }
 
   function mount(root, node, library = false) {
@@ -241,12 +251,12 @@ export function createPaperwork({ dialog, rpc, getAccess }) {
         [row.title, row.context, row.node, row.author?.name, contextName(row.workflow), row.author && paperCode(row.id),
           markings(row.classification, row.parent_mark)].filter(Boolean).join(" ").toLowerCase().includes(search.value.trim().toLowerCase());
       availability.hidden = !admin;
-      const forms = data.templates.filter((t) => (!admin || !availability.value || t.state === availability.value) && (library || (t.node === node && t.workflow === "general" && t.can_use)) && matches(t));
-      const records = data.records.filter((r) => !restricted(r.workflow) && (!mine.checked || r.is_mine) && (library || (r.node === node && r.workflow === "general")) && matches(r));
+      const forms = data.templates.filter((t) => (!admin || !availability.value || t.state === availability.value) && (library || (t.node === node && workspaceFlow(t.workflow) && t.can_use)) && matches(t));
+      const records = data.records.filter((r) => !restricted(r.workflow) && (!mine.checked || r.is_mine) && (library || (r.node === node && workspaceFlow(r.workflow))) && matches(r));
       const list = index(forms, (t) => {
-        const detail = t.workflow === "general" ? t.node.toUpperCase() : contextName(t.workflow);
+        const detail = workspaceFlow(t.workflow) ? t.node.toUpperCase() : contextName(t.workflow);
         const actions = [];
-        if (t.workflow === "general" && t.can_use) actions.push([drafts.has(draftKey(t, {})) ? "Resume draft" : "Compose", () => start(t)]);
+        if (workspaceFlow(t.workflow) && t.can_use) actions.push([drafts.has(draftKey(t, {})) ? "Resume draft" : "Compose", () => start(t)]);
         const destination = t.can_use && links.get(t.workflow)?.destination?.();
         if (destination) actions.push([destination.label, destination.open]);
         if (admin) actions.push(["Edit", () => edit(t)], ["Duplicate", () => edit({ ...t, id: null, version: null, title: t.title + " (copy)", state: "disabled" })]);
@@ -270,10 +280,10 @@ export function createPaperwork({ dialog, rpc, getAccess }) {
     el.hidden = true;
     root.append(el);
     return { ...mount(el, node), el, item: { id: "forms", icon: "requests", label: "FORMS", capability: "forms.use" },
-      placed: () => allowed("general").some((t) => t.node === node) || data.records.some((r) => r.workflow === "general" && r.node === node) };
+      placed: () => data.templates.some((t) => t.can_use && workspaceFlow(t.workflow) && t.node === node) || data.records.some((r) => workspaceFlow(r.workflow) && r.node === node) };
   }
 
-  return { load, placement, mount, contextBar, overview, marked, formActions, read, display,
+  return { load, placement, mount, contextBar, live, pick: recordPick, overview, marked, formActions, read, display,
     connect: (flow, options) => links.set(flow, options), listen: (draw) => listeners.add(draw),
     records: () => data.records, notice: () => notice,
     reset() { generation++; contexts.clear(); drafts.clear(); data = EMPTY; notice = "Loading forms…"; dialog.close(); redraw(); } };

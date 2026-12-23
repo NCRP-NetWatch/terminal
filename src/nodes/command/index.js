@@ -27,7 +27,7 @@ const SECTIONS = [
 ];
 const BUDGET_READERS = SECTIONS.find((section) => section.id === "budget").capability;
 
-export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, dialog, activeNodeNames, getSupabaseClient, rpc, getAccess, refreshAccess, can, clearance, text, peer, ensure, open, lists, documents, paperwork, images }) {
+export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, dialog, activeNodeNames, getSupabaseClient, rpc, getAccess, can, clearance, text, peer, ensure, open, lists, documents, paperwork, images, personnel: files }) {
   const sections = sectionsOf(viewEl);
   const budgetEl = sections.budget;
   const fundsEl = part(budgetEl, "funds");
@@ -50,17 +50,18 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
   });
   const callbox = createCallbox({ affairs, letters, paperwork, rootEl: sections.callbox, navEl: subnodeNavEl, dialog, images, rpc, getAccess, can, clearance, text });
   const classifications = createClassifications({ rootEl: sections.classifications, rpc, lists });
-  const datafort = createDatafort({ rootEl: sections.datafort, rpc, can, peer, ensure, dialog, text });
+  const datafort = createDatafort({ rootEl: sections.datafort, rpc, can, peer, ensure, dialog, text, personnel: files });
   const openCase = async (id) => {
     await ensure("watchtower");
     const intel = peer("watchtower").intel;
     if (!intel.cases().some((row) => row.id === id)) throw new Error("This case is no longer available.");
     intel.openCase(id);
   };
-  const personnel = (id) => can("personnel.view") && roster.has(id) && {
-    label: "Open personnel record",
-    open() { open("command", "personnel"); return roster.open(id); }
+  const personnel = (id) => files.canOpen(id) && {
+    label: "Open personnel file",
+    open: () => files.open(id)
   };
+  const submissions = () => paperwork.records().filter((row) => row.can_decide);
   const openEntry = (entry) => { dialog.close(); open("command", "register"); register.reveal(entry); };
   const oversight = createOversight({ rootEl: sections.oversight, paperwork, openCase, personnel,
     entries: (id) => can("register.view") && id ? register.forMember(id) : [],
@@ -74,7 +75,7 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
     sections,
     items: [...SECTIONS, ...subnodes],
     can, clearance,
-    getCount: (id) => id === "budget" && canPostBudget() ? purchaseRequests.getPending() : id === "personnel" ? roster.awaiting() : 0,
+    getCount: (id) => id === "budget" && canPostBudget() ? purchaseRequests.getPending() : id === "personnel" ? roster.awaiting() + submissions().length : 0,
     onShow: (id, section) => {
       for (const [name, controller] of Object.entries(inners)) if (name !== id) controller.hide();
       if (inners[id]) return inners[id].show(section);
@@ -154,7 +155,8 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
     say(fresh ? successText : RELOAD_FAILED);
   }
 
-  const roster = createPersonnelRoster({ paperwork, register, openEntry, rootEl: sections.personnel, dialog, rpc, getAccess, refreshAccess });
+  const roster = createPersonnelRoster({ submissions, files, register, rootEl: sections.personnel, dialog, rpc, getAccess });
+  paperwork.listen(roster.refresh);
   const budgetView = createBudgetView({
     rootEl: budgetEl,
     dialog,
@@ -257,6 +259,13 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
           }
         }
       });
+    },
+    registerEntry: (id) => can("register.view") && register.find(id),
+    openEntry,
+    async manage(id) {
+      await ensure("command");
+      open("command", "personnel");
+      return roster.manage(id);
     },
     pending: switcher.pending,
     subnodes: { callbox: { pending: callbox.pending }, collator: { pending: collator.pending } },

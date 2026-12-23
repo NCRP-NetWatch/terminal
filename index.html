@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700;800&family=Rajdhani:wght@400;600;700&display=swap" />
   <link rel="stylesheet" href="./styles/style.css" />
   <link rel="stylesheet" href="./styles/nodes/command.css" />
-  <link rel="stylesheet" href="./styles/nodes/callbox.css" />
+  <link rel="stylesheet" href="./styles/nodes/commission.css" />
   <link rel="stylesheet" href="./styles/nodes/collator.css" />
   <link rel="stylesheet" href="./styles/nodes/watchtower.css" />
   <link rel="stylesheet" href="./styles/nodes/wellhouse.css" />
@@ -79,6 +79,7 @@
             <p class="kicker">NCRP // NETWATCH NCFO</p>
             <h1 id="homeTitle" data-part="title"><small data-part="rank"></small> <span data-part="name"></span></h1>
             <div data-part="flags"></div>
+            <p class="status-line" data-part="own" hidden></p>
           </div>
         </div>
         <div class="item-visual" data-part="gatehouse" aria-hidden="true"></div>
@@ -239,9 +240,6 @@
     <section id="commandView" hidden>
       <h1 class="node-title"></h1>
 
-      <section data-section="oversight" data-heading="INTERNAL AFFAIRS" data-stats data-search="Search by agent, case, filer or reference…" data-show data-journal="reviews" hidden>
-        <div data-bar data-part="actions"></div>
-      </section>
       <section data-section="personnel" data-heading="PERSONNEL ROSTER" data-intro="command.personnel" hidden>
         <p class="status-line" data-part="roster-status" role="status"></p>
         <div class="split-layout">
@@ -356,32 +354,41 @@
         <div class="form-actions"><button type="button" data-part="more" hidden>Load older entries</button></div>
       </section>
 
-      <section id="callboxView" data-section="callbox" data-subnode hidden>
+      <section id="commissionView" data-section="commission" data-subnode hidden>
         <h1 class="node-title"></h1>
-        <section data-section="relationships" data-heading="EXTERNAL AFFAIRS" data-stats data-search="Search parties, contacts or agreements…" data-add="File agreement" data-journal="parties" hidden></section>
+        <section data-section="docket" data-heading="DOCKET" data-intro="commission.docket" data-stats data-search="Search reference, agent, party or action…" data-show hidden>
+          <div class="table-wrap">
+            <table class="ledger docket" aria-label="Work awaiting action" data-part="list">
+              <thead><tr><th class="ledger-fit" scope="col">Due</th><th class="ledger-main" scope="col">Record</th><th scope="col">Action Required</th><th scope="col">Assigned To</th><th class="ledger-fit" scope="col">Opened</th></tr></thead>
+            </table>
+          </div>
+        </section>
+        <section data-section="internal" data-heading="INTERNAL AFFAIRS" data-intro="commission.internal" data-stats data-search="Search by agent, officer, reporter or reference…" data-show data-journal="matters" hidden>
+          <div data-bar data-part="actions"></div>
+        </section>
+        <section data-section="external" data-heading="EXTERNAL AFFAIRS" data-intro="commission.agreements" data-stats data-search="Search party, agreement, contact or terms…" data-show data-add="File agreement" data-status data-journal="parties" hidden></section>
         <section data-section="correspondence" data-heading="EXTERNAL CORRESPONDENCE" hidden></section>
-        <section data-section="agreements" data-heading="AGREEMENTS" data-intro="callbox.agreements" data-stats data-search="Search agreement, party, contact, or terms…" data-show data-add="File agreement" data-status data-journal="agreements" hidden></section>
         <section data-section="ncpd" aria-label="NCPD" hidden>
           <div class="ncpd-pages">
             <h2 class="node-title" id="ncpdTitle">NCPD</h2>
             <nav class="sub-nav" aria-labelledby="ncpdTitle"></nav>
           </div>
-          <section data-section="memoranda" data-heading="MEMORANDA" data-intro="callbox.memoranda" data-search="Search reference, subject, author, or text…" data-add="File memo" data-status data-journal="memo list" hidden>
+          <section data-section="memoranda" data-heading="MEMORANDA" data-intro="commission.memoranda" data-search="Search reference, subject, author, or text…" data-add="File memo" data-status data-journal="memo list" hidden>
             <button data-bar type="button" data-part="tip" hidden>File tip</button>
           </section>
           <section data-section="cases" data-heading="JOINT CASES" data-intro data-stats data-search="Search case, subject, lead, or entry…" data-add="Open case" data-status data-journal="case list" hidden></section>
-          <section data-section="training" data-heading="TRAINING SCHEDULE" data-intro="callbox.training" data-stats data-show data-add="Schedule shift" data-status hidden>
+          <section data-section="training" data-heading="TRAINING SCHEDULE" data-intro="commission.training" data-stats data-show data-add="Schedule shift" data-status hidden>
             <div class="table-wrap">
               <table class="ledger" aria-label="Training schedule" data-part="list">
                 <thead><tr><th class="ledger-fit" scope="col">Time</th><th scope="col">Training</th><th class="ledger-fit" scope="col">Length</th><th class="ledger-fit" scope="col">Supervisor</th><th scope="col">Signed Up</th><th class="ledger-note" scope="col">Details</th></tr></thead>
               </table>
             </div>
           </section>
-          <section data-section="roster" data-heading="NCPD ROSTER" data-intro="callbox.roster" hidden>
+          <section data-section="roster" data-heading="NCPD ROSTER" data-intro="commission.roster" hidden>
             <p class="status-line" data-part="roster-status" role="status"></p>
             <div data-part="roster"></div>
           </section>
-          <section data-section="badge" data-heading="BADGE" data-intro="callbox.badge" hidden>
+          <section data-section="badge" data-heading="BADGE" data-intro="commission.badge" hidden>
             <div class="stat-row">
               <h3 class="block-heading">YOUR BADGE</h3>
               <button class="button-primary" type="button" data-part="download" data-icon="download" hidden>Download badge</button>
@@ -392,8 +399,8 @@
         </section>
       </section>
 
-      <section id="collatorView" data-section="collator" data-subnode hidden>
-        <h1 class="node-title"></h1>
+      <section id="collatorView" data-section="collator" data-title="COLLATOR" data-subnode hidden>
+        <h1 class="node-title">COLLATOR</h1>
         <section data-section="forms" data-heading="FORMS" hidden>
           <div class="stack" data-part="catalog"></div>
         </section>

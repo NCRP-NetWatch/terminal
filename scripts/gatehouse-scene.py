@@ -448,23 +448,20 @@ def abyss(b):
     )
 
 
-def callbox(b):
-    body, roof, lantern, cap = b.box(-6, 6, -6, 6, 0, 34), b.box(-8, 8, -8, 8, 34, 38), b.box(-3, 3, -3, 3, 38, 45), b.box(-4, 4, -4, 4, 45, 47)
+def commission(b):
+    chamber = b.box(-9, 9, -8, 8, 0, 17)
     west, south = b.facing(dark, bright)
-    x, y = b.p(0, 0, 41.5)
+    wing = lambda v: (b.box(-12, 12, v - 5.5, v + 5.5, 0, 30), b.box(-13.5, 13.5, v - 7, v + 7, 30, 33), windows(b, *(q for z in (6, 13, 20) for q in strip(-12, 12, v - 5.5, v + 5.5, z, z + 4, 1))))
+    far, near = wing(13), wing(-13)
+    draw = lambda body, roof, glass: (solid(body), glass, scan(body["hull"]), solid(roof, edge=5), scan(roof["hull"]))
     return (
-        footing(b, 11, 11),
-        solid(body),
-        door(b, -6, 4, 23, 1.4, 1),
-        fill(b.wall((-4, -6), (4, -6), 11, 22)),
-        south("".join(b.line((-2.5, -6, z), (2.5, -6, z)) for z in (14, 16.5, 19)), 1.4),
-        windows(b, *strip(-6, 6, -6, 6, 27, 32, 1)),
-        scan(body["hull"]),
-        solid(roof, edge=5), scan(roof["hull"]),
-        circle(x, y, 13, 'fill="url(#lampGlow)"'),
-        solid(lantern, edge=4),
-        windows(b, *strip(-3, 3, -3, 3, 39.5, 43.5, 0.6)),
-        solid(cap, edge=4),
+        footing(b, 17, 23),
+        *draw(*far),
+        solid(chamber),
+        door(b, -9, 3, 11, 1.4, 1),
+        west(b.line((-9, 7.5, 14), (-9, -7.5, 14)), 1.8),
+        scan(chamber["hull"]),
+        *draw(*near),
     )
 
 
@@ -501,30 +498,6 @@ def bridewell(b):
         antenna(mast, tip),
         *(solid(step, edge=6, top=LEDGE) for step in steps),
         entrance(b, -79, -60, 15, 0, 26, 9, 17),
-    )
-
-
-def collator(b, levels=((16, -2), (28, 2), (40, -2), (52, 2))):
-    base = b.box(-14, 14, -14, 14, 0, 16)
-    stack = [part for z, o in levels for part in ((b.box(-16, 16, o - 16, o + 16, z, z + 3), ""), (b.box(-11, 11, -11, 11, z + 3, z + 12), windows(b, *strip(-11, 11, -11, 11, z + 5, z + 10))))][:-1]
-    feed = b.box(-3, 3, -8, 8, 55, 58)
-    sheet = b.wall((0, 7), (0, -7), 57, 75)
-    west, south = b.facing(dark, bright)
-    return (
-        footing(b, 18, 18),
-        solid(base),
-        door(b, -14, 6, 12, 1.4, 1),
-        scan(base["hull"]),
-        outline("".join(box["hull"] for box, _ in stack)),
-        *(inked(faces(box)) + glass + scan(box["hull"]) for box, glass in stack),
-        west("".join(b.line((-16, o + 16, z + 1.5), (-16, o - 16, z + 1.5)) for z, o in levels), 1.6),
-        south("".join(b.line((-16, o - 16, z + 1.5), (16, o - 16, z + 1.5)) for z, o in levels), 1.4),
-        solid(feed, edge=4),
-        fill(b.poly((-1, -6.5, 58), (-1, 6.5, 58), (1, 6.5, 58), (1, -6.5, 58))),
-        path(sheet, f'fill="{CYAN}" fill-opacity="0.16" stroke="{OUT}" stroke-width="3.4"'),
-        path(sheet, f'fill="url(#nodeScan)" stroke="{GLINT}" stroke-width="1.6"'),
-        stroke(b.line((0, 5, 71), (0, 0, 71)), GLINT, 2.4),
-        stroke("".join(b.line((0, 5, z), (0, -5 + 4 * (z < 63), z)) for z in (61, 64, 67)), GLINT, 1.2, ' opacity="0.8"'),
     )
 
 
@@ -683,8 +656,7 @@ CAMPUS = (
 ANNEXES = (
     ("wellhouse", wellhouse, "watchtower", 24),
     ("warren", warren, "watchtower", 27),
-    ("callbox", callbox, "command", 11),
-    ("collator", collator, "command", 18),
+    ("commission", commission, "command", 24),
 )
 NODES = [(node, draw, side, t, reach * s, B(*on(side, t), s, bool(side) == broadside)) for node, draw, side, t, s, reach, broadside in CAMPUS]
 HOST = {node: (side, t, reach) for node, _, side, t, reach, _ in NODES}

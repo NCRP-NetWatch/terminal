@@ -220,14 +220,14 @@ def warren():
     return svg(body)
 
 
-def callbox():
-    b = I(24, 42.5, 0.74)
+def commission():
+    b = I(24, 34.5, 0.62)
     seg = b.pts
-    body = occlude(b.box(-6, 6, -6, 6, 0, 34), b.box(-8, 8, -8, 8, 34, 38), b.box(-3, 3, -3, 3, 38, 45), b.box(-4, 4, -4, 4, 45, 47))
-    body += b.door((-6, 4), (-6, -4), 23)
-    body += poly(b.wall((-4, -6), (4, -6), 11, 22), 'fill="#000" fill-opacity="0.85" stroke="none"')
-    body += lines('stroke-width="0.9" opacity="0.75"', seg((-6, 5, 29.5), (-6, -5, 29.5)))
-    body += lines('stroke-width="0.8" opacity="0.6"', seg((-5, -6, 29.5), (5, -6, 29.5)))
+    wings = [(v - 5.5, v + 5.5) for v in (13, -13)]
+    body = occlude(b.box(-12, 12, *wings[0], 0, 30), b.box(-13.5, 13.5, wings[0][0] - 1.5, wings[0][1] + 1.5, 30, 33), b.box(-9, 9, -7.5, 7.5, 0, 17), b.box(-12, 12, *wings[1], 0, 30), b.box(-13.5, 13.5, wings[1][0] - 1.5, wings[1][1] + 1.5, 30, 33))
+    body += b.door((-9, 3.5), (-9, -3), 11)
+    body += lines('stroke-width="1.2"', *(seg((-12, hi - 1.5, z), (-12, lo + 1.5, z)) for lo, hi in wings for z in (9, 16, 23)))
+    body += lines('stroke-width="0.9" opacity="0.7"', *(seg((-9, wings[1][0], z), (9, wings[1][0], z)) for z in (9, 16, 23)))
     body += lines('stroke-width="0.6" opacity="0.5"', "3,8 8,8", "3,11 6,11", "40,40 45,40")
     return svg(body)
 
@@ -265,7 +265,7 @@ def drawing(text):
     return "".join(re.sub(r'<metadata>.*?</metadata>|\sxmlns:c2pa="[^"]*"', "", text, flags=re.S).split())
 
 
-for name, build in (("watchtower", watchtower), ("command", command), ("logistics", depot), ("academy", academy), ("gatehouse", gatehouse), ("wellhouse", wellhouse), ("warren", warren), ("callbox", callbox), ("bridewell", bridewell), ("collator", collator)):
+for name, build in (("watchtower", watchtower), ("command", command), ("logistics", depot), ("academy", academy), ("gatehouse", gatehouse), ("wellhouse", wellhouse), ("warren", warren), ("commission", commission), ("bridewell", bridewell), ("collator", collator)):
     path, art = OUT / f"{name}.svg", build()
     if not path.exists() or drawing(path.read_text(encoding="utf-8")) != drawing(art):
         path.write_text(art, encoding="utf-8", newline="\n")

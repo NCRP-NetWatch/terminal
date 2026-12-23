@@ -87,7 +87,7 @@ export function createCases({ paperwork, rootEl, dialog, images, can, sees, clea
       { name: "due", label: "Deadline", type: "date", value: toWorldDateInput(item?.due_on) },
       { name: "budget", label: "Budget (€$)", type: "number", min: 1, step: 0.01, value: item?.budget ?? "" },
       { name: "team", label: "Case team", type: "checkboxes", options: memberOptions(false), value: ids(item?.agents ?? []) },
-      ...(item && can("callbox.manage") ? [{ name: "ncpd", label: "NCPD team", type: "checkboxes", options: memberOptions(true), value: ids(item?.ncpd ?? []) }] : []),
+      ...(item && can("ncpd.manage") ? [{ name: "ncpd", label: "NCPD team", type: "checkboxes", options: memberOptions(true), value: ids(item?.ncpd ?? []) }] : []),
       ...(!item && !tip && can("classify.watchtower") ? [classificationField(getAccess(), "cases")] : []),
       ...(item ? [] : [documentField("summary", "Source report and case document", { required: true, value: tip?.body ?? "" })])
     ],
@@ -209,7 +209,7 @@ export function createCases({ paperwork, rootEl, dialog, images, can, sees, clea
     openForm(item.code, kind === SITREP ? "Update situation" : "Log entry", {
       submitLabel: "Add entry",
       again: kind !== SITREP && ["text", "seized", "cites", "image"],
-      note: text(`${joint ? "callbox" : "watchtower"}.cases.${kind === SITREP ? "sitrep" : "entry"}`),
+      note: text(`${joint ? "commission" : "watchtower"}.cases.${kind === SITREP ? "sitrep" : "entry"}`),
       fields: [
         { name: "kind", label: "Entry type", type: "select", value: kind, options: options("case_entry") },
         { name: "subject", label: "Subject", type: "select", options: [NONE, ...toOptions(item.subjects, (subject) => subject.name)] },
@@ -377,7 +377,7 @@ export function createCases({ paperwork, rootEl, dialog, images, can, sees, clea
   function renderCase(item) {
     const linked = linkedCases(item);
     detailEl.replaceChildren(
-      sheetHead(item.code, item.title, compose("div", "tag-list", tag({ label: item.statusOf.label, tone: item.statusOf.tone }), marking(getAccess().classification(item.classification) ?? clearance(item.joint ? "callbox.view" : "watchtower.note")))),
+      sheetHead(item.code, item.title, compose("div", "tag-list", tag({ label: item.statusOf.label, tone: item.statusOf.tone }), marking(getAccess().classification(item.classification) ?? clearance(item.joint ? "ncpd.view" : "watchtower.note")))),
       ...actionBar([...caseActions(item), ...(item.can_classify ? [["Reclassify", () => openForm(item.code, "Classification", reclassifyForm(getAccess(), "cases", item, (args) => write("reclassify", args)))]] : [])]),
       paperwork.contextBar("case", item.id, item.code + " · " + item.title, { readOnly: !item.can_log, parentMark: item.classification }),
       documentSheet({
@@ -401,7 +401,7 @@ export function createCases({ paperwork, rootEl, dialog, images, can, sees, clea
           heading(`OBJECTIVES (${item.done}/${item.objectives.length})`),
           ...objectives.draw(item.objectives, { owner: item, title: item.code, say, canTick: item.can_log, canEdit: item.can_manage, canAdd: item.can_manage, emptyText: "No objectives recorded." }),
           ...budgetBlock(item),
-          heading("CALLBOX", item.can_manage && ["Link", () => openMemo(item)]),
+          heading("COMMISSION", item.can_manage && ["Link", () => openMemo(item)]),
           notesList(item.memos.map(memoEntry), "No memos or tips linked."),
           ...(item.origin ? [heading("ORIGIN"), notesList([originEntry(item)], "")] : [])
         ],
@@ -462,7 +462,7 @@ export function createCases({ paperwork, rootEl, dialog, images, can, sees, clea
   function render() {
     const opens = can("watchtower.investigate");
     const listTips = sees("watchtower.investigate") && !joint;
-    part(rootEl, "intro").textContent = text(joint ? "callbox.cases" : can("watchtower.lead") ? "watchtower.cases.manage" : "watchtower.cases");
+    part(rootEl, "intro").textContent = text(joint ? "commission.cases" : can("watchtower.lead") ? "watchtower.cases.manage" : "watchtower.cases");
     referEl.hidden = joint || !can("watchtower.refer");
     addEl.hidden = !opens || joint;
     const matches = textMatcher(searchEl.value);

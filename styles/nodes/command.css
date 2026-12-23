@@ -5,14 +5,3 @@
 .review-clock > .gauge { --rest: var(--rule); flex: 1; min-width: 96px; }
 .superseded { padding-left: var(--sp-3); border-left: var(--bar-thin) solid var(--rule); }
 .superseded .key-item:first-child dd { color: var(--muted); text-decoration: line-through; }
-
-#commandView .review-head { border-block: 1px solid var(--line); padding-block: var(--sp-4); }
-#commandView .review-head strong { color: var(--blue-hi); text-transform: uppercase; letter-spacing: var(--track); }
-#commandView [data-section="oversight"] .record { background: var(--inset-fill); border-left: var(--bar) double var(--blue-dim); }
-
-.review-file { display: grid; grid-template-columns: minmax(225px, 30%) minmax(0, 1fr); gap: var(--sp-4); align-items: start; }
-.review-file .review-index .link-button { text-align: left; }
-.review-file .paper-record { min-width: 0; background: var(--inset-fill); padding: var(--sp-3); border-top: var(--bar-thin) solid var(--blue-dim); }
-@container (max-width: 790px) {
-  .review-file { grid-template-columns: minmax(0, 1fr); }
-}

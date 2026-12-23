@@ -255,6 +255,7 @@ async function loadHome() {
     pendingCounts = counts;
     loadedAt.set("home", Date.now());
     for (const { id } of hosts) home.update(id, counts);
+    home.summon(counts.own);
   } catch (error) {
     if (generation !== sessionGeneration) return;
     console.error(error);

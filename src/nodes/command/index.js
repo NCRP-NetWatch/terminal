@@ -7,27 +7,26 @@ import { createCodeBook } from "../../rules/watchtower.js";
 import { createBudgetView } from "./budget-view.js";
 import { DATAFORT_READERS, createDatafort } from "./datafort.js";
 import { createPersonnelRoster } from "../../ui/personnel-roster.js";
-import { createOversight } from "./oversight.js";
 import { createClassifications } from "./classifications.js";
 import { createRegister } from "./register.js";
 import { createPurchaseForm } from "./purchase-form.js";
 import { createPurchaseRequests } from "./purchase-requests.js";
-import { createAffairs } from "../callbox/affairs.js";
-import { createCallbox } from "../callbox/index.js";
+import { createAffairs } from "../commission/affairs.js";
+import { createCommission } from "../commission/index.js";
 import { createCorrespondence } from "../collator/documents.js";
 import { createCollator } from "../collator/index.js";
 
 const SECTIONS = [
-  { id: "oversight", icon: "command", label: "INTERNAL AFFAIRS", capability: "affairs.internal" },
   { id: "personnel", icon: "personnel", label: "PERSONNEL ROSTER", capability: "personnel.view" },
   { id: "register", icon: "documents", label: "REGISTER", capability: "register.view" },
   { id: "budget", icon: "budget-ledger", label: "BUDGET", capability: ["budget.view", "budget.request", "budget.manage"] },
   { id: "classifications", icon: "maintenance", label: "CLASSIFICATIONS", capability: "classifications.manage" },
-  { id: "datafort", icon: "depot-log", label: "DATAFORT LOGS", capability: DATAFORT_READERS }
+  { id: "datafort", icon: "depot-log", label: "DATAFORT LOGS", capability: DATAFORT_READERS },
+  { id: "collator", icon: "collator", label: "COLLATOR", capability: "node.collator", group: true }
 ];
 const BUDGET_READERS = SECTIONS.find((section) => section.id === "budget").capability;
 
-export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, dialog, activeNodeNames, table, readRows, rpc, getAccess, can, sees, clearance, text, peer, ensure, open, openCase, openTarget, openGroup, lists, documents, paperwork, images, pendingIn, personnel: files }) {
+export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, dialog, activeNodeNames, table, readRows, rpc, getAccess, can, sees, clearance, text, peer, ensure, open, openCase, openTarget, openGroup, lists, documents, paperwork, images, history, pendingIn, personnel: files }) {
   const sections = sectionsOf(viewEl);
   const budgetEl = sections.budget;
   const fundsEl = part(budgetEl, "funds");
@@ -43,27 +42,24 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
   const canPostBudget = () => can("budget.manage");
   const getFunds = () => can("budget.view") ? budgetSummary.rows.filter((row) => row.status !== "NO INITIAL DEPOSIT") : fundDirectory;
   const getAgentName = (userId) => agentNames.get(userId) || (userId === getAccess().userId ? getAccess().agentName : undefined);
-  const affairs = createAffairs({ documents, paperwork, getAccess, sections: sectionsOf(sections.callbox), openAgreement: (id) => callbox.revealAgreement(id), dialog, rpc, can, text, peer, openGroup, openTarget, open, openLetter: (id) => callbox.openLetter(id), composeLetter: (id) => callbox.composeLetter(id) });
+  const affairs = createAffairs({ documents, paperwork, getAccess, rootEl: sectionsOf(sections.commission).external, dialog, rpc, can, peer, openGroup, openTarget, open, openLetter: (id) => commission.openLetter(id), composeLetter: (id) => commission.composeLetter(id) });
   const letters = createCorrespondence({ rootEl: sectionsOf(sections.collator).correspondence, dialog, feed: documents, rpc, getAccess, can, affairs,
-    back: (id) => { open("callbox", callbox.returnPage()); if (callbox.returnPage() === "agreements") affairs.reveal(id); },
-    backLabel: () => callbox.returnPage() === "relationships" ? "Return to relationship" : "Return to agreement"
+    back: (id) => { open("commission", "external"); affairs.reveal(id); },
+    backLabel: () => "Return to agreement"
   });
-  const callbox = createCallbox({ affairs, letters, pendingIn, paperwork, rootEl: sections.callbox, navEl: subnodeNavEl, dialog, images, rpc, getAccess, can, sees, clearance, text, personnel: files });
   const classifications = createClassifications({ rootEl: sections.classifications, rpc, can, lists });
-  const datafort = createDatafort({ rootEl: sections.datafort, rpc, can, sees, peer, ensure, openCase, openTarget, dialog, text, personnel: files });
+  const datafort = createDatafort({ rootEl: sections.datafort, rpc, can, sees, peer, ensure, openCase, openTarget, dialog, text, personnel: files, openMatter: (id) => openMatter(id) });
   const personnel = (id) => files.canOpen(id) && {
     label: "Open personnel file",
     open: () => files.open(id)
   };
   const submissions = () => paperwork.records().filter((row) => row.can_decide);
   const openEntry = (entry) => { dialog.close(); open("command", "register"); register.reveal(entry); };
-  const oversight = createOversight({ rootEl: sections.oversight, paperwork, openCase, personnel,
-    entries: (id) => can("register.view") && id ? register.forMember(id) : [],
-    openEntry
-  });
+  const openMatter = (id, documentId) => { dialog.close(); commission.openMatter(id, documentId); };
   const register = createRegister({ rootEl: sections.register, dialog, rpc, can, text, getAccess, openCase, reloadRoster: () => roster.load() });
+  const commission = createCommission({ affairs, letters, register, pendingIn, paperwork, open, openEntry, openCase, personnel: files, rootEl: sections.commission, navEl: subnodeNavEl, dialog, images, history, rpc, getAccess, can, sees, clearance, text });
   const collator = createCollator({ paperwork, letters, rootEl: sections.collator, navEl: subnodeNavEl, dialog, rpc, getAccess, can, clearance, text, documents });
-  const inners = { callbox, collator };
+  const inners = { commission, collator };
   const hideInners = () => Object.values(inners).forEach((controller) => controller.hide());
   const switcher = createSectionSwitcher({
     sections,
@@ -74,7 +70,6 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
     onShow: (id, section) => {
       for (const [name, controller] of Object.entries(inners)) if (name !== id) controller.hide();
       if (inners[id]) return inners[id].show(section);
-      if (id === "oversight") oversight.render();
       if (id === "budget") renderBudget();
       if (id === "classifications") classifications.render();
       if (id === "datafort") datafort.render();
@@ -128,7 +123,6 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
 
   const loadBudget = () => can("budget.view") ? loadLedger() : loadFunds();
   const loads = {
-    oversight: () => register.load(),
     personnel: () => Promise.all([register.load(), roster.load()]).then(roster.refresh),
     register: () => register.load(),
     async budget() {
@@ -136,8 +130,10 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
       if (can("budget.request") || sees("budget.manage")) await purchaseRequests.load();
     },
     datafort: () => datafort.reload(),
+    docket: () => commission.loadDocket(),
+    internal: () => commission.loadInternal(),
     affairs: () => affairs.load(),
-    ncpd: () => callbox.loadNcpd(),
+    ncpd: () => commission.loadNcpd(),
     collator: () => affairs.load()
   };
 
@@ -200,12 +196,11 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
   });
 
   return {
-    get section() { return switcher.active === "callbox" ? callbox.section : switcher.active; },
+    get section() { return switcher.active === "commission" ? commission.section : switcher.active; },
     load: (section) => loads[section]?.(),
     reset() {
       roster.reset();
       register.reset();
-      oversight.reset();
       datafort.reset();
       classifications.reset();
       codes = createCodeBook();
@@ -215,7 +210,7 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
       purchaseRecords = new Map();
       purchaseRequests.clear();
       letters.reset();
-      callbox.reset();
+      commission.reset();
       collator.reset();
       switcher.reset();
     },
@@ -223,25 +218,21 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
       affairs.connect();
       const route = (label, node, section, capability) => () => sees(capability) && { label, open: () => open(node, section) };
       paperwork.connect("agreement", {
-        destination: route("Choose agreement", "callbox", "agreements", "affairs.view"),
+        destination: route("Choose agreement", "commission", "external", "affairs.view"),
         source: (row) => can("affairs.view") && {
           label: "Open agreement",
-          open() { open("callbox", "agreements"); affairs.reveal(row.agreement_id); }
+          open() { open("commission", "external"); affairs.reveal(row.agreement_id); }
         }
       });
       paperwork.connect("personnel", {
         destination: route("Choose agent", "command", "personnel", "personnel.view"),
         source: (row) => personnel(row.subject)
       });
-      for (const flow of ["intake", "review", "decision"]) paperwork.connect(flow, {
-        destination: route("Internal Affairs", "command", "oversight", "affairs.internal"),
-        source: (row) => sees("affairs.internal") && {
-          label: "Open review",
-          open() {
-            dialog.close();
-            open("command", "oversight");
-            oversight.reveal(row.workflow === "intake" ? row.id : row.parent_id, row.id);
-          }
+      for (const flow of ["intake", "notice", "answer", "review", "decision", "appeal"]) paperwork.connect(flow, {
+        destination: () => (sees("affairs.internal") || can("affairs.officer")) && flow !== "intake" && { label: "Internal Affairs", open: () => open("commission", "internal") },
+        source: (row) => row.subject !== getAccess().userId && (sees("affairs.internal") || (can("affairs.officer") && !(flow === "intake" && row.is_mine))) && {
+          label: "Open matter",
+          open: () => openMatter(row.parent_id ?? row.id, row.id)
         }
       });
       paperwork.connect("case", {
@@ -264,7 +255,8 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
     registerEntries: register.forMember,
     appointment: register.appointment,
     pending: switcher.pending,
-    subnodes: { callbox: { pending: callbox.pending }, collator: { pending: collator.pending } },
+    subnodes: { commission: { pending: commission.pending } },
+    openMatter,
     show: (id, section) => switcher.show(subNavEl, id, section),
     hide: hideInners
   };

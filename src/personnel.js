@@ -12,7 +12,7 @@ import { createPersonnelRecord, reviewClock, standingTags } from "./ui/personnel
 const KICKER = "NETWATCH // PERSONNEL FILE";
 const CHANGE_LABELS = { RANK: "Rank", TITLE: "Title", FLAGS: "Permissions", NAME: "Agent name", STATUS: "Status", POST: "Leadership post", SUBNODE_POST: "SUBNODE post", NODE: "Home NODE", SUBNODE: "SUBNODE" };
 const KIND_LABELS = { external: "NCPD", staff: "NCRP STAFF" };
-const PAPER_GROUPS = [["service", "Submissions"], ["training", "Training"], ["personnel", "Personnel records"], ["decision", "Decisions"], ["intake", "Allegations"], ["review", "Findings"]].map(([value, label]) => ({ value, label }));
+const PAPER_GROUPS = [["service", "Submissions"], ["training", "Training"], ["personnel", "Personnel records"], ["notice", "Notices of allegation"], ["answer", "Answers"], ["decision", "Decisions"], ["appeal", "Requests for reconsideration"], ["intake", "Allegations"], ["review", "Findings"]].map(([value, label]) => ({ value, label }));
 
 export function createPersonnel({ dialog, files, rpc, images, paperwork, getAccess, refreshAccess, can, clearance, text, peer, openTarget, prepare }) {
   const canOpen = (id) => Boolean(id) && (id === getAccess().userId || can("personnel.view"));

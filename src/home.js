@@ -2,7 +2,7 @@ import { NODES } from "./access.js";
 import { getRankTone, loadGatehouseSvg, loadOwnBadge, titled } from "./badges/badges.js";
 import { tag, card, compose, element, flagTags, linkButton, part, toned } from "./ui/dom.js";
 import { shortCode } from "./ui/navigation.js";
-import { getWorldDateLabel, getWorldTimeLabel } from "./rules/dates.js";
+import { getRelativeLabel, getWorldDateLabel, getWorldDateTimeLabel, getWorldTimeLabel } from "./rules/dates.js";
 import { sumOf } from "./rules/format.js";
 import { nodeAssignmentLabel } from "./rules/roster.js";
 
@@ -159,6 +159,7 @@ export function createHome({ viewEl, getAccess, getController, openNode, reload,
       const access = getAccess();
       tick();
       renderCredential(access);
+      part(viewEl, "own").hidden = true;
       markers.clear();
       resized.disconnect();
       resized.observe(gatehouseEl);
@@ -178,6 +179,11 @@ export function createHome({ viewEl, getAccess, getController, openNode, reload,
       });
       const waiting = sumOf(pending, ({ count }) => count);
       settle(nodeId, waiting ? `${waiting} pending` : "", "warning", () => openNode(pending[0].node, pending[0].id));
+    },
+    summon(own) {
+      const noticeEl = part(viewEl, "own");
+      noticeEl.hidden = !own?.count;
+      if (own?.count) noticeEl.replaceChildren(linkButton("Notice of allegation", "Open your personnel file", openProfile), own.due ? ` · Answer due ${getRelativeLabel(own.due)}, ${getWorldDateTimeLabel(own.due)}` : " · Awaiting your answer");
     },
     fail(nodeId) {
       for (const [, member] of group(nodeId)) member.tone = "danger";

@@ -1,0 +1,155 @@
+import { setOptions } from "../../ui/fields.js";
+import { classificationField, reclassifyForm } from "../../ui/classification.js";
+import { actionBar, blockHeading as heading, codedPick, compose, countStrip, element, kickerOf, linkButton, marking, part, recordHead, writeTo } from "../../ui/dom.js";
+import { documentBlock, documentSheet, passage } from "../../ui/markdown.js";
+import { documentField } from "../../rules/markdown.js";
+import { createPicker } from "../../ui/navigation.js";
+import { historyBlock, notesList, timeline } from "../../ui/dialog.js";
+import { removalForm } from "../../ui/forms.js";
+import { fromWorldDateInput, fromWorldInput, getRelativeLabel, getWorldDateLabel, toWorldDateInput } from "../../rules/dates.js";
+import { NONE, agentLabel, compareText, formatCount, noneShown, personOptions, plural, textMatcher, toOptions } from "../../rules/format.js";
+import { entryField, noteField } from "../../rules/watchtower.js";
+import { paperCode } from "../../rules/paperwork.js";
+import { IN_FORCE, agreementCode, isActive, partyKey, relationships, reviewDue } from "../../rules/agreements.js";
+import { facing } from "./facing.js";
+
+const GROUPS = ["Review due", "Needs a liaison", "Assigned", "Ended"];
+const groupLabel = (party) => party.due.length ? GROUPS[0] : !party.active.length ? GROUPS[3] : party.active.some((row) => !row.lead) ? GROUPS[1] : GROUPS[2];
+
+export function createExternal({ paperwork, getAccess, rootEl, dialog, can, write, getData, openLetter, composeLetter, openGroup, openTarget }) {
+  const searchEl = part(rootEl, "search");
+  const viewEl = part(rootEl, "view");
+  const inScope = (row) => [true, row.lead === getAccess().userId, reviewDue(row), row.status === IN_FORCE, !row.lead && isActive(row)][Number(viewEl.value)];
+  const addEl = part(rootEl, "add");
+  const listEl = part(rootEl, "list");
+  const detailEl = part(rootEl, "detail");
+  const say = writeTo(part(rootEl, "status"));
+  const openForm = dialog.formIn(kickerOf(rootEl));
+  const picker = createPicker({ keyOf: (party) => party.key, onPick: showParty });
+  let selected;
+  const canManage = () => can("affairs.manage");
+  const codeOf = (category, code) => getData().codes.of(category, code);
+  const groupOf = (row) => getData().groups.find((group) => group.id === row.group_id);
+  const dateLabel = (value) => getWorldDateLabel(value, "—");
+
+  const fields = (row) => [
+    { name: "title", label: "Agreement", value: row?.title ?? "", maxLength: 120, required: true, wide: true },
+    { name: "party", label: "Other party", value: row?.party ?? "", maxLength: 120, required: true },
+    { name: "group", label: "Group on file", type: "select", searchable: true, value: row?.group_id ? String(row.group_id) : "", options: [NONE, ...toOptions(getData().groups, (group) => group.name)] },
+    { name: "status", label: "Standing", type: "select", value: row?.status, options: getData().codes.list("agreement_status").filter(({ value }) => value !== IN_FORCE || can("command.override") || row?.status === IN_FORCE) },
+    { name: "lead", label: "NetWatch lead", type: "select", searchable: true, value: row?.lead ?? "", options: [{ value: "", label: "Unassigned" }, ...personOptions(getData().agents)] },
+    { name: "contact", label: "Their point of contact", value: row?.contact ?? "", maxLength: 200 },
+    { name: "effective", label: "In force from", type: "date", value: toWorldDateInput(row?.effective_on) },
+    { name: "review", label: "Review by", type: "date", value: toWorldDateInput(row?.review_on) },
+    ...(!row?.id && can("classify.commission") ? [classificationField(getAccess(), "agreements")] : []),
+    noteField("Purpose", { name: "purpose", value: row?.purpose ?? "", maxLength: 2000, rich: true }),
+    documentField("terms", "Terms, scope, period of authority and any named protected runners", { value: row?.terms ?? "" })
+  ];
+
+  const saveArgs = (row, values) => ({ p_id: row?.id ?? null, p_title: values.title, p_party: values.party, p_classification: values.classification, p_group: values.group ? Number(values.group) : null, p_status: values.status, p_purpose: values.purpose, p_terms: values.terms, p_contact: values.contact, p_lead: values.lead || null, p_effective: fromWorldDateInput(values.effective), p_review: fromWorldDateInput(values.review), p_seen: row?.updated_at ?? null });
+  const openEdit = (row, party) => openForm(row ? agreementCode(row.id) : "File agreement", { submitLabel: row ? "Save agreement" : "File agreement", note: row ? [row.status === IN_FORCE ? "Only the SAC may change an agreement in force, or the COMMAND Chief in the SAC’s place (SOP B.3.3)." : "Changes are logged on the agreement.", row.protects?.length && `Moving it out of ${codeOf("agreement_status", IN_FORCE).label} returns ${plural(row.protects.length, "protected target")} to the default status.`].filter(Boolean).join(" ") : "The SAC may put the agreement in force here, stating its effective and review dates (SOP H.3.2).", fields: fields(row ?? { party }), run: (values) => write("commission_agreement_save", saveArgs(row, values), (id) => { selected = id; picker.select(partyKey(values)); }) });
+  const openContact = (row) => openForm(agreementCode(row.id), { submitLabel: "Log contact", fields: [{ name: "with", label: "Spoke with", maxLength: 120, value: row.contact ?? "" }, { name: "occurred", label: "When (Pacific)", type: "datetime-local" }, entryField("What was said or agreed", { required: true })], run: (values) => write("commission_agreement_contact", { p_id: row.id, p_text: values.text, p_with: values.with, p_occurred: values.occurred ? fromWorldInput(values.occurred) : null }) });
+  const openRemove = (row) => openForm(agreementCode(row.id), removalForm("agreement", "the register", () => write("commission_agreement_remove", { p_id: row.id, p_seen: row.updated_at })));
+
+  const actions = (row) => [
+    ...actionBar([
+      ...(canManage() ? [["Log contact", () => openContact(row)], [row.lead ? "Edit agreement" : "Assign liaison", () => openEdit(row)]] : []),
+      ...(can("letters.write") ? [["Write letter", () => composeLetter(row.id)]] : []),
+      ...(row.can_classify ? [["Reclassify", () => openForm(agreementCode(row.id), reclassifyForm(getAccess(), "agreements", row, (args) => write("reclassify", args)))]] : []),
+      ...(canManage() ? [["Remove", () => openRemove(row)]] : [])
+    ]),
+    paperwork.contextBar("agreement", row.id, `${agreementCode(row.id)} · ${row.party}`, { parentMark: row.classification, actionsOnly: true })
+  ];
+
+  const history = (events, several) => timeline(events.map(({ row, at, note, letter, report }) => {
+    const title = letter?.title ?? report?.title ?? codeOf("agreement_log", note.kind).label;
+    const meta = [several && agreementCode(row.id), letter && "Letter", report && paperCode(report.id), note?.details?.with].filter(Boolean).join(" · ");
+    return { title, addedAt: at, meta, text: note?.text, author: note?.author ?? report?.author.name,
+      visual: paperwork.marked(report?.classification ?? letter?.classification, row.classification), openLabel: `Open ${title}`,
+      onOpen: letter ? () => openLetter(letter.id) : report && (() => paperwork.read(report)) };
+  }), "No contacts, letters or reports on file.");
+
+  function agreementRecord(row, party) {
+    const group = groupOf(row);
+    const due = reviewDue(row);
+    const spec = getAccess().classification(row.classification);
+    const edits = (row.notes ?? []).filter((note) => note.kind === "EDIT").map((note) => ({ ...note, title: codeOf("agreement_log", note.kind).label, tone: "log" }));
+    return [
+      recordHead({ icon: "commission", kicker: "NETWATCH // COMMISSION // INTERCOOPERATION AGREEMENT", title: row.title, code: agreementCode(row.id), meta: `Filed ${dateLabel(row.created_at)}`, mark: codeOf("agreement_status", row.status) }),
+      facing({ role: "NetWatch", name: row.lead_name ?? "No liaison assigned" }, { role: row.party, name: row.contact || "No point of contact" }),
+      ...actions(row),
+      documentSheet({
+        key: "agreement-record",
+        label: "AGREEMENT",
+        facts: [
+          ...(spec ? [{ term: "Classification", description: marking(spec) }] : []),
+          { term: "In force from", description: dateLabel(row.effective_on) },
+          { term: "Review by", description: row.review_on ? compose("span", "", dateLabel(row.review_on), element("small", "", due ? "Review due" : getRelativeLabel(row.review_on))) : "—", tone: due ? "warning" : undefined },
+          { term: "Group on file", description: group ? linkButton(group.name, `Open intelligence file for ${group.name}`, () => void openGroup(group.id).catch((error) => say(error.message))) : "—" },
+          { term: "Filed by", description: agentLabel(row.filer_name) }
+        ],
+        more: [
+          ...passage("PURPOSE", row.purpose || "No purpose recorded.")
+        ],
+        main: [documentBlock({ label: "TERMS", title: `${agreementCode(row.id)} terms`, text: row.terms, empty: "No terms recorded." })],
+        side: [
+          heading(`ACTIVITY (${formatCount(party.events.length)})`), history(party.events, party.rows.length > 1),
+          ...(row.protects ? [heading(`PROTECTS (${formatCount(row.protects.length)})`), notesList(row.protects.map((target) => ({ title: target.name, meta: target.status, onOpen: () => void openTarget(target.id).catch((error) => say(error.message)), openLabel: `Open target file for ${target.name}` })), "No target file names this agreement as its protection.")] : []),
+          historyBlock("RECORD HISTORY", edits)
+        ]
+      })
+    ];
+  }
+
+  function agreementPick(row, party) {
+    const pick = codedPick({ title: row.title, code: agreementCode(row.id), tone: reviewDue(row) ? "warning" : codeOf("agreement_status", row.status).tone, detail: [codeOf("agreement_status", row.status).label, row.lead_name || "No liaison"].join(" · ") });
+    pick.setAttribute("aria-pressed", String(row.id === selected));
+    pick.addEventListener("click", () => { selected = row.id; showParty(party); });
+    return pick;
+  }
+
+  function showParty(party) {
+    detailEl.hidden = !party;
+    if (!party) return detailEl.replaceChildren();
+    const row = party.rows.find(({ id }) => id === selected) ?? party.rows.find(inScope) ?? party.rows[0];
+    selected = row.id;
+    detailEl.replaceChildren(
+      heading(party.name, ...(canManage() ? [["New agreement", () => openEdit(null, party.name)]] : [])),
+      ...(party.rows.length > 1 ? [compose("div", "pick-list party-agreements", ...party.rows.map((other) => agreementPick(other, party)))] : []),
+      ...agreementRecord(row, party)
+    );
+  }
+
+  function render() {
+    addEl.hidden = !canManage();
+    const { agreements, notice } = getData();
+    const parties = relationships(agreements, paperwork.records()).sort((a, b) => compareText(a.name, b.name));
+    const matches = textMatcher(searchEl.value);
+    const shown = parties.filter((party) => party.rows.some((row) => inScope(row) && matches([agreementCode(row.id), ...row.letters.map((letter) => letter.title), row.title, row.party, row.contact, row.purpose, row.terms, row.lead_name, groupOf(row)?.name])));
+    countStrip([["Parties", parties.length], ["In force", agreements.filter((row) => row.status === IN_FORCE).length], ["Review due", agreements.filter(reviewDue).length], ["No liaison", agreements.filter((row) => isActive(row) && !row.lead).length]], part(rootEl, "stats"));
+    picker.drawList(listEl, {
+      groups: GROUPS.map((label) => ({ label, rows: shown.filter((party) => groupLabel(party) === label) })).filter(({ rows }) => rows.length),
+      entry: (party) => codedPick({ title: party.name, detail: party.contacts.join(" · ") || party.leads.join(" · ") || "No point of contact", code: party.rows.length > 1 ? plural(party.rows.length, "agreement") : agreementCode(party.rows[0].id), tone: party.due.length ? "warning" : undefined }),
+      emptyText: noneShown("agreements", agreements.length, notice)
+    });
+  }
+
+  function reveal(id) {
+    const row = getData().agreements.find((agreement) => agreement.id === id);
+    if (!row) return say("This agreement is no longer available.");
+    if (!inScope(row)) viewEl.value = "0";
+    searchEl.value = "";
+    say("");
+    selected = id;
+    picker.select(partyKey(row));
+    render();
+  }
+
+  setOptions(viewEl, ["All agreements", "My agreements", "Review due", "In force", "No liaison"].map((label, i) => ({ label, value: String(i) })));
+  viewEl.addEventListener("input", render);
+  searchEl.addEventListener("input", render);
+  addEl.addEventListener("click", () => openEdit());
+
+  paperwork.listen(() => { if (!rootEl.hidden) render(); });
+  return { render, reveal, reset() { selected = undefined; viewEl.value = "0"; searchEl.value = ""; say(""); picker.select(null); render(); } };
+}

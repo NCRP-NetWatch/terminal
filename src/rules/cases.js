@@ -3,7 +3,7 @@ import { recordCode, sumOf } from "./format.js";
 import { UNSETTLED, provenanceOf } from "./watchtower.js";
 
 export const caseCode = (id) => recordCode("CASE", id);
-export const memoCode = (id) => recordCode("CBX", id);
+export const memoCode = (id) => recordCode("MEMO", id);
 export const CASE_STATUS = Object.freeze({ REFERRED: "REFERRED", OPEN: "OPEN", CLOSED: "CLOSED" });
 export const EVIDENCE = "EVIDENCE";
 export const SITREP = "SITREP";

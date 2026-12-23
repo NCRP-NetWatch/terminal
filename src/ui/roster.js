@@ -14,7 +14,7 @@ const GROUPS = [
   ...NODES.filter((node) => !node.parent).map(({ id, icon, code, title }) => ({ id, icon, code: shortCode(code), label: title })),
   { id: "unsorted", icon: "personnel", label: "Unsorted" },
   { id: "staff", icon: "personnel", label: "NCRP Staff" },
-  { id: "external", icon: "callbox", label: "NCPD" },
+  { id: "external", icon: "commission", label: "NCPD" },
   { id: "unranked", icon: "personnel", label: "Unassigned" },
   { id: "inactive", icon: "disconnect", label: "Inactive" }
 ];

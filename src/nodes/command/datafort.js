@@ -6,7 +6,7 @@ import { getWorldDateTimeLabel } from "../../rules/dates.js";
 import { authorOf } from "../../ui/history.js";
 import { ACTION_TONES, LOG_VIEWS, categoryName, logChanges, logReason, mergeLog, withCount, withSerial } from "../../rules/armory.js";
 
-export const DATAFORT_READERS = ["personnel.view", "armory.manage", "watchtower.control", "bridewell.control", "affairs.manage", "callbox.manage", "budget.manage", "codex.manage", "documents.manage", "announcements.manage", "classifications.manage", "command.override"];
+export const DATAFORT_READERS = ["personnel.view", "armory.manage", "watchtower.control", "bridewell.control", "affairs.manage", "ncpd.manage", "affairs.internal", "affairs.officer", "budget.manage", "codex.manage", "documents.manage", "announcements.manage", "classifications.manage", "command.override"];
 
 const TONES = { ...ACTION_TONES, RETIRED: "warning", RESTORED: "case", RECLASSIFIED: "danger", ENDED: "warning", CLOSED: "warning", SANCTION: "warning", RANK: "case", FLAGS: "case", POST: "case", NODE: "case", SUBNODE: "case", STATUS: "warning", TRACE: "neutral", SENT: "case", FAILED: "danger", PENDING: "warning", SENDING: "neutral" };
 const ALL = { value: "", label: "All", match: () => true };
@@ -42,7 +42,7 @@ export function createDatafort({ rootEl, rpc, can, sees, peer, ensure, openCase,
     await ensure("depot", "workshop");
     if (!peer("depot").openEntry(id)) say("That depot record is no longer on file.");
   }
-  const OPENERS = { agent: (entry) => personnel.open(entry.record), case: (entry) => openCase(entry.record), target: (entry) => openTarget(entry.record), trace: (entry) => openTarget(entry.record), item: (entry) => openDepot(entry.record) };
+  const OPENERS = { agent: (entry) => personnel.open(entry.record), case: (entry) => openCase(entry.record), target: (entry) => openTarget(entry.record), trace: (entry) => openTarget(entry.record), item: (entry) => openDepot(entry.record), matter: (entry) => openMatter(Number(entry.record)) };
   const subjectOf = (entry) => OPENERS[entry.entity] && entry.action !== "REMOVED" ? opener(entry.subject, () => OPENERS[entry.entity](entry)) : entry.subject;
 
   async function act(run, done) {

@@ -111,7 +111,7 @@ function documentEmbed(row) {
   return [embed(`COLLATOR // DOCUMENT ${DOCUMENT_EVENTS[verb]}`, `${actor(row)} ${verb} ${bold(visible.title)}.`, isPublic(after) && after.description ? { fields: [field("Summary", text(after.description, 300))] } : {})];
 }
 
-const memoEmbed = (row, at) => embed(row.kind === "TIP" ? "CALLBOX // NCPD TIP" : "CALLBOX // MEMORANDUM", `${bold(memoCode(row.id))} filed${stamp(at)}.`, { fields: [field("Distribution", text(row.marking, 100)), field("Status", text(row.status_label, 80))] });
+const memoEmbed = (row, at) => embed(row.kind === "TIP" ? "COMMISSION // NCPD TIP" : "COMMISSION // MEMORANDUM", `${bold(memoCode(row.id))} filed${stamp(at)}.`, { fields: [field("Distribution", text(row.marking, 100)), field("Status", text(row.status_label, 80))] });
 
 function caseEmbed(row, at) {
   const action = row.status === CASE_STATUS.REFERRED ? "REFERRED" : row.status === CASE_STATUS.CLOSED ? "CLOSED" : row.reassigned ? "LEAD CHANGED" : row.reopened ? "REOPENED" : "OPENED";

@@ -24,7 +24,7 @@ export function agreementActivity(rows, records) {
   return events.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
 }
 
-const partyKey = (row) => row.party.trim().replace(/\s+/g, " ").toLowerCase();
+export const partyKey = (row) => row.party.trim().replace(/\s+/g, " ").toLowerCase();
 export function relationships(agreements, records) {
   const activity = Map.groupBy(agreementActivity(agreements, records), ({ row }) => partyKey(row));
   const parties = Map.groupBy(agreements, partyKey);

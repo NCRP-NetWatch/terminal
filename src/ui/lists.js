@@ -9,7 +9,7 @@ import { showField } from "./forms.js";
 
 const RETIRE_NOTE = "A retired entry stays on every record that already uses it and is no longer offered.";
 const RESTORE_NOTE = "A restored entry is offered again wherever this list is used.";
-const NODE_OPTIONS = OPEN_NODES.filter((n) => n.id !== "collator").map(({ id, title }) => ({ value: id, label: title }));
+const NODE_OPTIONS = OPEN_NODES.map(({ id, title }) => ({ value: id, label: title }));
 const nodeTitle = (id) => NODES.find((node) => node.id === id)?.title ?? id;
 const toneField = (value, blank) => ({ name: "tone", label: "Color", type: "select", value: value ?? "", options: blank ? [{ value: "", label: "None" }, ...TONES] : TONES });
 const yesNo = (name, label, value, [yes, no]) => ({ name, label, type: "select", value: String(Boolean(value)), options: [{ value: "true", label: yes }, { value: "false", label: no }] });

@@ -226,7 +226,7 @@ export function createDocumentsSection({ afterSave, back, backLabel, rootEl, dia
     if (!doc.letterhead) classify(rootEl, markOf(doc));
     const toolbar = element("div", "document-toolbar");
     const access = getAccess();
-    const owner = doc.letterhead ? doc.agreement_id && "callbox" : doc.places?.length === 1 && doc.places[0];
+    const owner = doc.letterhead ? doc.agreement_id && "commission" : doc.places?.length === 1 && doc.places[0];
     const allowClass = doc.id !== SOP_ID && (canEdit(doc) || access.can("documents.manage") || (owner && access.can("classify." + owner)));
     if (letters && markOf(doc)) toolbar.append(marking(markOf(doc)));
     if (allowClass) toolbar.append(button("Reclassify", () => openReclassify(doc)));

@@ -1,7 +1,6 @@
 export const NODES = [
   { id: "command", icon: "command", code: "NODE-0X", title: "COMMAND" },
-  { id: "callbox", icon: "callbox", code: "NODE-0X1", title: "CALLBOX", parent: "command" },
-  { id: "collator", icon: "collator", code: "NODE-0X2", title: "COLLATOR", parent: "command" },
+  { id: "commission", icon: "commission", code: "NODE-0X1", title: "COMMISSION", parent: "command" },
   { id: "watchtower", icon: "watchtower", code: "NODE-01", title: "WATCHTOWER" },
   { id: "wellhouse", icon: "wellhouse", code: "NODE-01A", title: "WELLHOUSE", parent: "watchtower" },
   { id: "warren", icon: "warren", code: "NODE-01B", title: "WARREN", parent: "watchtower", restricted: true },

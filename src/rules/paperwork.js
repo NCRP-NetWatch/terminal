@@ -5,13 +5,16 @@ export const workflows = [
   { value: "general", label: "NODE workspace", workspace: true },
   { value: "case", label: "Case", node: "watchtower", link: "case_id" },
   { value: "trace", label: "Trace", node: "watchtower", link: "target_id" },
-  { value: "agreement", label: "Agreement", node: "callbox", link: "agreement_id" },
+  { value: "agreement", label: "Agreement", node: "commission", link: "agreement_id" },
   { value: "personnel", label: "Personnel", node: "command", link: "subject", releasable: true },
   { value: "service", label: "Agent submission", node: "command", link: "subject" },
   { value: "training", label: "Training", node: "academy", link: "subject", workspace: true, releasable: true },
-  { value: "intake", label: "Allegation", node: "command", internal: true },
-  { value: "review", label: "Findings", node: "command", link: "parent_id", internal: true },
-  { value: "decision", label: "Decision", node: "command", link: "parent_id", internal: true, releasable: true }
+  { value: "intake", label: "Allegation", node: "commission", internal: true },
+  { value: "notice", label: "Notice of allegation", node: "commission", link: "parent_id", internal: true, shared: true },
+  { value: "answer", label: "Answer", node: "commission", link: "parent_id", internal: true, response: true },
+  { value: "review", label: "Findings", node: "commission", link: "parent_id", internal: true },
+  { value: "decision", label: "Decision", node: "commission", link: "parent_id", internal: true, releasable: true },
+  { value: "appeal", label: "Request for reconsideration", node: "commission", link: "parent_id", internal: true, response: true }
 ].map((flow) => ({ ...flow, label: flow.node ? flow.node.toUpperCase() + " · " + flow.label : flow.label }));
 export const workflowOf = (key) => workflows.find((flow) => flow.value === key);
 export const paperDecisions = [{ value: "ACCEPTED", label: "Accepted", action: "Accept", tone: "case" }, { value: "DECLINED", label: "Declined", action: "Decline", tone: "warning" }];

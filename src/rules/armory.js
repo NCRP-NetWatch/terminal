@@ -1,46 +1,13 @@
 import { olderThan } from "./dates.js";
-import { agentLabel, compareText, foldText, personLabel, recordCode, slugOf, textMatcher, titleCase } from "./format.js";
-import { codexImageOf } from "./codex.js";
+import { agentLabel, compareText, personLabel, recordCode, textMatcher, titleCase } from "./format.js";
 
 export const ARMORY_CATEGORIES = [
+  { id: "WEAPON", icon: "weapon", label: "WEAPONS", section: "armory" },
   { id: "ARMOR", icon: "armor", label: "ARMOR", section: "armory" },
-  { id: "DAEMON", icon: "daemon", label: "DAEMONS", section: "armory", codex: "daemon" },
   { id: "EQUIPMENT", icon: "equipment", label: "EQUIPMENT", section: "armory" },
-  { id: "VEHICLE", icon: "vehicle", label: "VEHICLES", section: "garage" },
-  { id: "WEAPON", icon: "weapon", label: "WEAPONS", section: "armory" }
+  { id: "DAEMON", icon: "daemon", label: "DAEMONS", section: "armory", codex: "daemon" },
+  { id: "VEHICLE", icon: "vehicle", label: "VEHICLES", section: "garage" }
 ];
-
-const ARMORY_IMAGES = new Set([
-  "amnesty",
-  "archer-quartz-nomad-ii",
-  "dying-night",
-  "kang-tao-g-58-dian",
-  "kang-tao-l-69-ba-xing-chong",
-  "mahir-supron-kurtz",
-  "militech-hercules-3ax",
-  "militech-m-76e-omaha",
-  "militech-m-179-widowmaker",
-  "militech-m221-saratoga",
-  "ndi-osprey-prototype",
-  "psalm-11-6",
-  "quadra-type-66",
-  "quadra-type-66-javelina",
-  "raiju",
-  "salvaged-pre-krash-os",
-  "techtronika-vst-37-pozhar",
-  "tier-1-item-component",
-  "tier-2-item-component",
-  "tier-3-item-component",
-  "tsunami-kappa",
-  "tsunami-rasetsu"
-]);
-
-export function itemImageOf(name, category) {
-  const codex = CATEGORIES.get(category)?.codex;
-  if (codex) return codexImageOf(codex, name);
-  const file = slugOf(name);
-  return ARMORY_IMAGES.has(file) ? `./assets/armory/${file}.webp` : undefined;
-}
 
 export const PART_CATEGORIES = [
   { id: "PART", icon: "parts", label: "COMPONENTS", name: "COMPONENT" },
@@ -54,6 +21,9 @@ export const categoryName = (id) => CATEGORIES.get(id)?.name ?? id;
 export const categoryIcon = (id) => CATEGORIES.get(id)?.icon ?? "armory";
 export const sectionOf = (category) => CATEGORIES.get(category)?.section ?? "armory";
 export const categoriesOf = (section) => ARMORY_CATEGORIES.filter((category) => category.section === section);
+export const MODEL_CATEGORIES = ARMORY_CATEGORIES.filter((category) => category !== DAEMON_CATEGORY);
+export const typeList = (category) => `${category.toLowerCase()}_type`;
+export const typeLabel = (codes, { category, type }) => type ? codes.of(typeList(category), type).label : titleCase(CATEGORIES.get(category)?.label);
 
 export const ORDER_KINDS = [
   { id: "BUILD", icon: "build", label: "BUILD" },
@@ -115,24 +85,13 @@ export function filterStock(rows, { group, groupOf = (row) => row.category, quer
 
 export const unitState = (item) => item.orders.length ? "workshop" : item.assigned_to ? "issued" : "available";
 export const unitTone = (item) => ({ workshop: "warning", issued: "case" })[unitState(item)];
-export const modelKey = foldText;
-export const modelUnits = (items, name) => items.filter((item) => modelKey(item.name) === modelKey(name));
+export const modelUnits = (items, modelId) => items.filter((item) => item.model_id === modelId);
 export const stockTone = ({ available, units }) => available === units.length ? undefined : available ? "case" : "warning";
 
-export function groupModels(items, shown) {
-  const models = new Map();
-  for (const item of items) {
-    const key = modelKey(item.name);
-    if (!models.has(key)) models.set(key, { key, name: item.name, category: item.category, units: [] });
-    models.get(key).units.push(item);
-  }
-  return [...models.values()].map((model) => ({
-    ...model,
-    shown: model.units.filter((item) => shown.includes(item)),
-    available: model.units.filter((item) => !item.assigned_to).length,
-    notes: model.units.every((item) => item.notes === model.units[0].notes) ? model.units[0].notes : null
-  })).filter((model) => model.shown.length);
-}
+export const stockModels = (models, items, shown) => models.map((model) => {
+  const units = modelUnits(items, model.id);
+  return { ...model, units, shown: units.filter((item) => shown.includes(item)), available: units.filter((item) => !item.assigned_to).length };
+}).filter((model) => model.shown.length);
 
 const DAEMON_VIEW = {
   issued: { value: "issued", label: "Issued", match: (row) => Boolean(row.item && row.holder) },
@@ -169,7 +128,7 @@ export const LOG_VIEWS = [
 
 export const ACTION_TONES = { ADDED: "case", EDITED: "neutral", ISSUED: "case", RETURNED: "neutral", REASSIGNED: "warning", REMOVED: "danger", RECEIVED: "case", USED: "neutral", OPENED: "warning", COMPLETED: "case", CANCELLED: "neutral", REOPENED: "warning" };
 
-const SHIFT = /^(Assigned|Category|Designation|Keep at least|Name|Purchase ID|Quantity|Rank limit|Serial|Stock|.+ tuning) (.*) → (.*)$/;
+const SHIFT = /^(Assigned|Category|Designation|Keep at least|Model|Name|Purchase ID|Quantity|Rank limit|Serial|Stock|.+ tuning) (.*) → (.*)$/;
 
 function toChange(text) {
   const [, label, from, to] = text.match(SHIFT) ?? [];
@@ -236,7 +195,7 @@ export const orderTitle = ({ item_name: name, units }) => withCount(name, units.
 export const describeOrder = (order) => `${orderCode(order)} · ${titleCase(order.kind)}`;
 export const requesterName = (request) => personLabel(request.requester_name);
 export const describeRequest = (request) => `${titleCase(request.kind)} · ${requesterName(request)}`;
-export const itemSearchFields = (item) => [item.name, item.serial, item.notes, item.minimum_rank, item.assignee_name, item.purchase_id, ...item.orders.map(describeOrder)];
+export const itemSearchFields = (item) => [item.name, item.model.type_label, item.serial, item.notes, item.minimum_rank, item.assignee_name, item.purchase_id, ...item.orders.map(describeOrder)];
 
 export const holderLabel = (item) => item.assigned_to ? agentLabel(item.assignee_name) : IN_DEPOT;
 
@@ -245,41 +204,33 @@ export const unitLabel = (item) => [serialLabel(item), ...item.orders.map(orderC
 
 export const rankLimitLabel = (ranks, limit) => limit === ranks.at(-1) ? limit : `${limit} and above`;
 
-function weaponOrder(model, types) {
-  if (model.category !== "WEAPON") return types.length + 1;
-  const notes = model.units.map((unit) => `-${slugOf(unit.notes)}-`);
-  const index = types.findIndex((aliases) => aliases.some((type) => notes.some((note) => note.includes(type))));
-  return index < 0 ? types.length : index;
-}
-
 export const isWeapon = (item) => item.category === "WEAPON";
 export const isDutyWeapon = (item) => isWeapon(item) && !item.minimum_rank;
 const signed = new Intl.NumberFormat("en-US", { signDisplay: "always", maximumFractionDigits: 1 });
 export const tuneEffect = ({ percent, rounds, effect }, pips) => effect.replace("{percent}", `${signed.format(percent * pips)}%`).replace("{rounds}", signed.format(rounds * pips));
 export const tunesOf = ({ tunes, items }, itemId) => tunes.flatMap((tune) => items.filter((row) => row.item_id === itemId && row.tune === tune.key).map((row) => ({ ...row, tune })));
 
-export function armoryGroups(models, ranks, order) {
-  const types = order.split("\n").filter(Boolean).map((line) => line.split("|").map((alias) => `-${slugOf(alias)}-`));
-  const groups = rankGroups(models, ranks, (model) => model.units[0]);
-  for (const group of groups) group.rows.sort((a, b) => weaponOrder(a, types) - weaponOrder(b, types));
-  return groups;
+const categoryRank = ({ category }) => ARMORY_CATEGORIES.findIndex(({ id }) => id === category);
+const typeRank = (codes, { category, type }) => codes.get(typeList(category), type)?.order ?? Infinity;
+const byType = (codes) => (a, b) => categoryRank(a) - categoryRank(b) || (typeRank(codes, a) > typeRank(codes, b)) - (typeRank(codes, a) < typeRank(codes, b)) || compareText(typeLabel(codes, a), typeLabel(codes, b));
+
+export function typeGroups(rows, codes, modelOf = (row) => row) {
+  const order = byType(codes);
+  const sorted = rows.toSorted((a, b) => order(modelOf(a), modelOf(b)));
+  return [...Map.groupBy(sorted, (row) => typeLabel(codes, modelOf(row)))].map(([label, members]) => ({ label, rows: members }));
 }
 
-export function rankGroups(rows, ranks, itemOf = (row) => row) {
+export function rankGroups(models, ranks, codes) {
   const duty = Symbol("Duty Weapons");
-  const groups = Map.groupBy(rows, (row) => {
-    const item = itemOf(row);
-    return isDutyWeapon(item) ? duty : item.minimum_rank || "";
-  });
-  const order = new Set([duty, "", ...ranks, ...groups.keys()]);
-  return [...order].filter((rank) => groups.has(rank)).map((rank) => ({
+  const groups = Map.groupBy(models.toSorted(byType(codes)), (model) => isDutyWeapon(model) ? duty : model.minimum_rank || "");
+  return [...new Set([duty, "", ...ranks, ...groups.keys()])].filter((rank) => groups.has(rank)).map((rank) => ({
     label: rank === duty ? "Duty Weapons" : rank ? rankLimitLabel(ranks, rank) : "No rank restriction",
-    rows: groups.get(rank).sort((a, b) => compareText(a.name, b.name) || compareText(itemOf(a).serial, itemOf(b).serial))
+    rows: groups.get(rank)
   }));
 }
 export const mayHold = (ranks, rank, { minimum_rank: limit }) => !limit || (ranks.includes(limit) && ranks.indexOf(rank) >= ranks.indexOf(limit));
 
-const isRequestFor = (item) => (request) => request.status === "PENDING" && (request.kind === "ISSUE" ? modelKey(request.item_name) === modelKey(item.name) : request.item_id === item.id);
+const isRequestFor = (item) => (request) => request.status === "PENDING" && (request.kind === "ISSUE" ? request.model_id === item.model_id : request.item_id === item.id);
 
 export const prepareItems = (items, orders, requests) => items.map((item) => {
   const own = orders.filter((order) => order.units.some((unit) => unit.item_id === item.id));

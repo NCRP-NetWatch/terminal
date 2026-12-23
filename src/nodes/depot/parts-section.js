@@ -5,7 +5,8 @@ import { getWorldDateLabel } from "../../rules/dates.js";
 import { foldText, formatCount, formatList, plural, toOptions } from "../../rules/format.js";
 import { PART_CATEGORIES, PART_VIEWS, shortfall, viewStats } from "../../rules/armory.js";
 import { setOptions } from "../../ui/fields.js";
-import { NOTES_FIELD, ledgerItem, purchaseField } from "./item-fields.js";
+import { NOTES_FIELD, ledgerItem, partThumbnail, purchaseField } from "./item-fields.js";
+import { savePicture } from "./models.js";
 import { createStockSection, wholeNumber } from "../../ui/stock-section.js";
 
 const CATEGORY_FIELD = { name: "category", label: "Category", type: "select", options: toOptions(PART_CATEGORIES) };
@@ -18,7 +19,7 @@ const inStock = ({ quantity }) => `${formatCount(quantity)} in stock`;
 const moved = (name, quantity, action) => `${name} ×${formatCount(quantity)} ${action}.`;
 
 export function createPartsSection(context) {
-  const { rootEl, data, rpc, canManage, canTrace } = context;
+  const { rootEl, data, rpc, images, canManage, canTrace } = context;
   const findPart = (name) => data.parts.find((entry) => foldText(entry.name) === foldText(name));
   const receiveArgs = (values) => ({ p_category: values.category, p_name: values.name, p_quantity: wholeNumber(values.quantity), p_reason: values.reason, p_notes: values.notes, p_purchase_id: values.purchase_id });
 
@@ -72,7 +73,7 @@ export function createPartsSection(context) {
     const name = canTrace() ? linkButton(entry.name, `History of ${entry.name}`, () => void section.openHistory(entry.name, entry.id)) : entry.name;
     const stock = cell(element("b", "", formatCount(entry.quantity)), "ledger-count");
     if (entry.minimum) stock.append(element("small", "", need ? `Need ${formatCount(need)}` : `Minimum ${formatCount(entry.minimum)}`));
-    row.append(ledgerItem(entry.name, entry.category, name, entry.notes), cell(gauge(entry.quantity, entry.quantity + entry.on_orders)), stock, cell(element("span", "", formatCount(entry.on_orders)), "ledger-count"), cell(getWorldDateLabel(entry.updated_at, "—")));
+    row.append(ledgerItem(partThumbnail(images, entry), name, entry.notes), cell(gauge(entry.quantity, entry.quantity + entry.on_orders)), stock, cell(element("span", "", formatCount(entry.on_orders)), "ledger-count"), cell(getWorldDateLabel(entry.updated_at, "—")));
     if (canManage()) {
       const choices = [["Receive", openReceive], ...(entry.quantity ? [["Use", openUse]] : []), ["Edit", openEdit], ...(data.control ? [["Remove", openRemove]] : [])];
       row.append(cell(compose("div", "button-row", ...choices.map(([text, open]) => button(text, () => open(entry))))));
@@ -107,17 +108,21 @@ export function createPartsSection(context) {
       submitLabel: "Save part",
       note: "Correct the details of the part. A change to the stock count must state its reason. Every change is entered in the depot log.",
       reasonLabel: null,
-      fields: [...[CATEGORY_FIELD, NAME_FIELD, { ...QUANTITY_FIELD, label: "Stock count", min: 0 }, MINIMUM_FIELD, NOTES_FIELD].map((field) => ({ ...field, value: entry[field.name] ?? "" })), RECOUNT_FIELD],
+      fields: [...[CATEGORY_FIELD, NAME_FIELD, { ...QUANTITY_FIELD, label: "Stock count", min: 0 }, MINIMUM_FIELD, NOTES_FIELD].map((field) => ({ ...field, value: entry[field.name] ?? "" })), images.field("Picture", { profile: "item" }), RECOUNT_FIELD],
       onChange: (values, form) => showField(form, "reason", recounted(values)),
-      run: (values) => rpc("armory_part_update", {
-        p_part_id: entry.id,
-        p_category: values.category,
-        p_name: values.name,
-        p_notes: values.notes,
-        p_minimum: wholeNumber(values.minimum || 0, 0),
-        ...(recounted(values) ? { p_quantity: wholeNumber(values.quantity, 0), p_reason: values.reason } : {})
-      }),
-      done: ({ name }) => `${name} updated.`
+      async run(values) {
+        const changed = recounted(values) || ["category", "name", "notes", "minimum"].some((key) => values[key] !== String(entry[key] ?? ""));
+        if (changed || !values.image) await rpc("armory_part_update", {
+          p_part_id: entry.id,
+          p_category: values.category,
+          p_name: values.name,
+          p_notes: values.notes,
+          p_minimum: wholeNumber(values.minimum || 0, 0),
+          ...(recounted(values) ? { p_quantity: wholeNumber(values.quantity, 0), p_reason: values.reason } : {})
+        });
+        return savePicture(images, "part", entry.number, values.image);
+      },
+      done: ({ name }, missed) => `${name} updated.${missed}`
     });
   }
 

@@ -260,7 +260,7 @@
 
     <section id="depotView" hidden>
       <h1 class="node-title"></h1>
-      <datalist id="depotItemSuggestions" data-part="item-suggestions"></datalist>
+      <datalist id="depotMakerSuggestions" data-part="maker-suggestions"></datalist>
       <datalist id="depotPartSuggestions" data-part="part-suggestions"></datalist>
       <datalist id="depotEvidenceSources" data-part="evidence-sources"></datalist>
       <section data-section="armory" hidden aria-labelledby="armoryTitle">
@@ -275,6 +275,7 @@
           <nav class="sub-nav" data-part="groups" aria-label="Filter armory items"></nav>
           <input class="field-search" data-part="search" type="search" autocomplete="off" />
           <label>Show <select class="field-compact" data-part="view" autocomplete="off"></select></label>
+          <label>Group by <select class="field-compact" name="armory_grouping" data-part="grouping" autocomplete="off"></select></label>
           <button class="button-primary" type="button" data-part="add" hidden>Add item</button>
         </div>
         <div class="stat-row">

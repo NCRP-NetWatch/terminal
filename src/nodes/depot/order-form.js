@@ -1,7 +1,8 @@
-import { ARMORY_CATEGORIES, ORDER_KINDS, describeOrder, groupModels, isBuild, modelKey, modelUnits, requesterName, unitLabel, withCount, withSerial } from "../../rules/armory.js";
+import { ARMORY_CATEGORIES, MODEL_CATEGORIES, ORDER_KINDS, describeOrder, isBuild, modelUnits, requesterName, unitLabel, withCount, withSerial } from "../../rules/armory.js";
 import { agentLabel, formatList, personOptions, toOptions } from "../../rules/format.js";
 import { showField } from "../../ui/forms.js";
-import { createKnownFill, purchaseField } from "./item-fields.js";
+import { purchaseField } from "./item-fields.js";
+import { chosenModel, isNewModel, modelFields, modelLabel, modelPick, showModelFields } from "./models.js";
 import { wholeNumber } from "../../ui/stock-section.js";
 
 const WORK_LENGTH = 500;
@@ -31,7 +32,7 @@ export function orderArgs(build, values, fallback) {
 function showUnits(form, items, model) {
   const group = form.querySelector(".field-checks");
   const inputs = [...group.querySelectorAll("input")];
-  const shown = inputs.filter((input) => modelKey(items.find(({ id }) => id === input.value).name) === model);
+  const shown = inputs.filter((input) => String(items.find(({ id }) => id === input.value).model_id) === model);
   for (const input of inputs) {
     input.closest("label").hidden = !shown.includes(input);
     input.checked = shown.includes(input) && (input.checked || shown.length === 1);
@@ -40,10 +41,10 @@ function showUnits(form, items, model) {
 }
 
 export function openOrderForm({ section, data, rpc, item, onOpened }) {
-  const fillKnown = createKnownFill(data);
-  const units = item ? modelUnits(data.items, item.name) : data.items;
+  const units = item ? modelUnits(data.items, item.model_id) : data.items;
   const repairs = item?.requests.filter(({ kind }) => kind === "REPAIR") ?? [];
   const kinds = item ? ORDER_KINDS.filter(({ id }) => id !== "BUILD").reverse() : ORDER_KINDS;
+  const stocked = data.models.filter(({ id }) => modelUnits(units, id).length);
   const draft = { units: item ? [{ item_id: item.id }] : [], details: repairs.map(({ reason }) => reason).join("\n").slice(0, WORK_LENGTH) };
   section.openChange(item ? withSerial(item.name, item.serial) : "Open work order", {
     code: item && "WORK ORDER",
@@ -56,9 +57,9 @@ export function openOrderForm({ section, data, rpc, item, onOpened }) {
     fields: [
       { name: "kind", label: "Type", type: "select", options: toOptions(kinds) },
       ...(item ? [] : [
-        { name: "model", label: "Item", type: "select", options: [{ value: "", label: "Choose item" }, ...groupModels(units, units).map((model) => ({ value: model.key, label: withCount(model.name, model.units.length) }))], required: true },
-        { name: "category", label: "Category", type: "select", options: toOptions(ARMORY_CATEGORIES) },
-        { name: "name", label: "Item to build", list: "depotItemSuggestions", maxLength: 80, required: true },
+        { name: "stocked", label: "Item", type: "select", wide: true, searchable: true, options: [{ value: "", label: "Choose item" }, ...stocked.map(({ id, label }) => ({ value: String(id), label: withCount(label, modelUnits(units, id).length) }))], required: true },
+        modelPick(data, ARMORY_CATEGORIES, { label: "Model to build" }),
+        ...modelFields(data, MODEL_CATEGORIES),
         quantityField(1)
       ]),
       ...orderFields(data, draft, units)
@@ -66,16 +67,16 @@ export function openOrderForm({ section, data, rpc, item, onOpened }) {
     onChange: (values, form) => {
       if (item) return;
       const build = isBuild(values);
-      for (const name of ["category", "name", "quantity"]) showField(form, name, build);
-      showField(form, "model", !build);
-      if (units.length > 1) showUnits(form, units, build ? undefined : values.model);
-      fillKnown(values, form);
+      for (const name of ["model", "quantity"]) showField(form, name, build);
+      showField(form, "stocked", !build);
+      showModelFields(values, form, MODEL_CATEGORIES, build && isNewModel(values));
+      if (units.length > 1) showUnits(form, units, build ? undefined : values.stocked);
     },
     run: async (values) => {
       const build = isBuild(values);
-      const id = await rpc("armory_order_open", { p_kind: values.kind, ...orderArgs(build, values, units.map((unit) => unit.id)), ...(build ? { p_category: values.category, p_name: values.name } : {}) });
+      const id = await rpc("armory_order_open", { p_kind: values.kind, ...orderArgs(build, values, units.map((unit) => unit.id)), p_model: build ? chosenModel(values, MODEL_CATEGORIES) : null });
       onOpened?.(id);
     },
-    done: (values) => `Work order opened for ${isBuild(values) ? withCount(values.name, Number(values.quantity)) : withCount((item ?? units.find((unit) => modelKey(unit.name) === values.model)).name, values.units?.length)}.`
+    done: (values) => `Work order opened for ${isBuild(values) ? withCount(modelLabel(data, values), Number(values.quantity)) : withCount(item?.name ?? stocked.find(({ id }) => String(id) === values.stocked).label, values.units?.length)}.`
   });
 }

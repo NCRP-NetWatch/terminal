@@ -3,20 +3,24 @@ import { createRosterView } from "../../ui/roster.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
 import { compareText, plural, titleCase } from "../../rules/format.js";
 import { createPicker } from "../../ui/navigation.js";
-import { DAEMON_CATEGORY, armoryGroups, groupModels, holderLabel, isDutyWeapon, modelKey, orderCode, serialLabel, stockTone } from "../../rules/armory.js";
+import { setOptions } from "../../ui/fields.js";
+import { DAEMON_CATEGORY, holderLabel, isDutyWeapon, orderCode, rankGroups, serialLabel, stockModels, stockTone, typeGroups } from "../../rules/armory.js";
 import { createDaemonDetails } from "../../ui/daemons.js";
 import { createItemActions } from "./item-actions.js";
 import { pip, thumbnail } from "./item-fields.js";
+import { createModelActions } from "./models.js";
 import { createStockSection } from "../../ui/stock-section.js";
 import { createTuning } from "./tuning.js";
 
+const GROUPINGS = [{ value: "type", label: "Type" }, { value: "rank", label: "Rank limit" }];
+
 export function createRacksSection(context) {
-  const { rootEl, getRows, data } = context;
+  const { rootEl, getRows, data, images } = context;
   const listEl = part(rootEl, "list");
   const detailEl = part(rootEl, "detail");
   const unitEl = element("div", "stack");
-  let sharedNotes;
-  const models = createPicker({ keyOf: (model) => model.key, onPick: renderModel });
+  const groupingEl = part(rootEl, "grouping");
+  const models = createPicker({ keyOf: (model) => model.id, onPick: renderModel });
   const units = createPicker({ keyOf: (item) => item.id, onPick: renderUnit });
   const issued = context.views.find((view) => view.value === "issued");
 
@@ -36,32 +40,36 @@ export function createRacksSection(context) {
     noun: "armory items",
     stats: (items) => [...context.stats(items).map(([label, count]) => [
       label, label === issued.label ? linkButton(String(count), `View issued roster, ${plural(count, "item")}`, () => void openIssued(items)) : count
-    ]), tuning.stat()],
+    ]), modelActions.stat(), tuning.stat()],
     all: { icon: "armory", label: "ALL" },
     search: "Search item, nickname, serial, or agent…",
     searchFields: (item) => [...context.searchFields(item), data.daemonById.get(item.id)?.nickname],
     draw(shown, emptyText) {
       part(rootEl, "add").textContent = section.getGroup() === DAEMON_CATEGORY.id ? "Add daemon" : "Add item";
-      const racks = groupModels(getRows(), shown);
-      const groups = armoryGroups(racks, data.ranks, context.text("depot.weapon-order"));
+      const racks = stockModels(data.models, getRows(), shown);
+      const groups = groupingEl.value === "rank" ? rankGroups(racks, data.ranks, data.codes) : typeGroups(racks, data.codes);
       models.drawList(listEl, { groups, entry: modelSlot, emptyText });
     },
     onAdd: () => section.getGroup() === DAEMON_CATEGORY.id ? daemonActions.openAdd("daemon") : actions.openAdd("item")
   });
-  const select = (id, name) => {
-    models.select(modelKey(name));
+  const select = (id, modelId) => {
+    models.select(modelId);
     units.select(id);
   };
+  setOptions(groupingEl, GROUPINGS);
+  groupingEl.addEventListener("input", section.render);
   const actions = createItemActions({ ...context, groups: context.groups.filter((group) => group !== DAEMON_CATEGORY), section, onSaved: select });
   const daemonActions = createItemActions({ ...context, groups: [DAEMON_CATEGORY], section, onSaved: select });
   const daemon = createDaemonDetails(context, section, units.select);
   const tuning = createTuning(context, section);
+  const modelActions = createModelActions(context, section);
 
   const modelSlot = (model) => slot({
     title: model.name,
-    label: `${model.name}, ${model.available} of ${model.units.length} in depot`,
+    meta: model.maker ?? "",
+    label: `${model.label}, ${model.available} of ${model.units.length} in depot`,
     tone: stockTone(model),
-    visual: thumbnail(model.name, model.category),
+    visual: thumbnail(images, model),
     detail: compose("span", "pips", ...model.units.map(pip)),
     count: model.available,
     total: ` of ${model.units.length} in depot`
@@ -72,10 +80,10 @@ export function createRacksSection(context) {
   function renderModel(model) {
     detailEl.hidden = !model;
     if (!model) return;
-    sharedNotes = model.notes;
     detailEl.replaceChildren(
-      sheetHead(isDutyWeapon(model.units[0]) ? "Duty weapon · All agents" : model.category, model.name, model.notes && element("p", "form-note", model.notes)),
+      sheetHead([model.type_label, isDutyWeapon(model) && "Duty weapon"].filter(Boolean).join(" · "), model.label, model.notes && element("p", "form-note", model.notes)),
       compose("p", "count-line", element("b", "", model.available), element("span", "", "in depot"), element("span", "data-label", `${model.units.length} on record`)),
+      ...actionBar(modelActions.actionsFor(model)),
       blockHeading(model.shown.length === model.units.length ? "Serials" : `Matching serials (${model.shown.length})`),
       compose("div", "pick-list", ...units.draw(model.shown, unitEntry)),
       unitEl
@@ -91,7 +99,7 @@ export function createRacksSection(context) {
       ...(row ? daemon.details(row) : []),
       controls.readoutFor(item),
       ...tuning.details(item),
-      ...(item.notes && !sharedNotes ? [element("p", "note-text", item.notes)] : [])
+      ...(item.notes ? [element("p", "note-text", item.notes)] : [])
     );
   }
 
@@ -99,7 +107,7 @@ export function createRacksSection(context) {
     ...section,
     reveal(item) {
       section.showAll("all", item.category === DAEMON_CATEGORY.id ? item.category : "");
-      select(item.id, item.name);
+      select(item.id, item.model_id);
     }
   };
 }

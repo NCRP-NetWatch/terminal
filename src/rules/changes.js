@@ -1,5 +1,5 @@
 const ALWAYS = ["home_pending", "my_access", "datafort_log", "config_rows", "access_history", "armory_log", "record_history", "personnel_file", "paper_read", "warren_record", "warren_linkable"];
-const ARMORY = ["armory_items", "armory_parts", "armory_orders", "armory_requests", "armory_purchases", "armory_assignees", "armory_daemons", "armory_tuning"];
+const ARMORY = ["armory_models", "armory_items", "armory_parts", "armory_orders", "armory_requests", "armory_purchases", "armory_assignees", "armory_daemons", "armory_tuning"];
 const TRACES = ["watchtower_targets", "watchtower_cases", "bridewell", "external_affairs", "depot_evidence_records", "terminal_images"];
 const LEDGER = ["command_budget_ledger", "command_budget_purchase_requests", "budget_funds", "armory_purchases", "watchtower_cases"];
 

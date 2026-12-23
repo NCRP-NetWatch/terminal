@@ -148,7 +148,7 @@ export function createPaperwork({ dialog, rpc, getAccess, editTemplate }) {
     } });
   }
 
-  const formActions = (flow, ctx) => allowed(flow).map((t) => [draftLabel(t, ctx), () => start(t, ctx)]);
+  const formActions = (flow, ctx = {}) => allowed(flow).map((t) => [draftLabel(t, ctx), () => start(t, ctx)]);
   const links = new Map();
   const sourceOf = (row) => links.get(row.workflow)?.source?.(row);
   const bodyOf = (copy) => paperText({ ...copy, marking: markings(copy.classification, copy.parent_mark) });

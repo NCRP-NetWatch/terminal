@@ -162,10 +162,10 @@ export const portrait = (image) => image ? [stage({ visual: itemVisual({ image }
 export const orEmpty = (nodes, text) => nodes.length ? nodes : [stage({ visual: element("p", "intro", text), variant: "plan" })];
 export const listOr = (rows, draw, emptyText) => rows.length ? draw(rows) : element("p", "form-note", emptyText);
 
-export function slot({ title, label, tone, visual, detail, count, total }) {
+export function slot({ title, meta, label, tone, visual, detail, count, total }) {
   const node = toned(button("", null, "slot"), tone);
   node.setAttribute("aria-label", label);
-  node.append(element("strong", "", title), visual, detail, compose("span", "slot-count", element("b", "", count), total));
+  node.append(compose("span", "slot-title", element("small", "data-label", meta), element("strong", "", title)), visual, detail, compose("span", "slot-count", element("b", "", count), total));
   return node;
 }
 

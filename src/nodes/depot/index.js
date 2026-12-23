@@ -2,7 +2,7 @@ import { createSectionSwitcher } from "../../ui/navigation.js";
 import { fillDatalist, part, sectionsOf } from "../../ui/dom.js";
 import { isPending } from "../../ui/requests.js";
 import { rowsIf } from "../../db.js";
-import { CUSTODY, DAEMON_CATEGORY, ITEM_VIEWS, categoriesOf, daemonRows, itemSearchFields, prepareItems, sectionOf, viewStats } from "../../rules/armory.js";
+import { CUSTODY, ITEM_VIEWS, categoriesOf, daemonRows, itemSearchFields, prepareItems, sectionOf, typeLabel, viewStats } from "../../rules/armory.js";
 import { createCodex, loadCodex } from "../../rules/codex.js";
 import { createCodeBook } from "../../rules/watchtower.js";
 import { createEvidenceSection } from "./evidence-section.js";
@@ -20,24 +20,25 @@ const SECTIONS = [
   { id: "workshop", icon: "workshop", label: "WORKSHOP", capability: "armory.view" },
   { id: "parts", icon: "parts", label: "PARTS", capability: "armory.view" }
 ];
-const EMPTY = { items: [], parts: [], orders: [], requests: [], purchases: [], ranks: [], control: false, assignees: [], daemons: [], tuning: { tunes: [], specialists: [], items: [] }, evidence: { rows: [], cases: [], agents: [], targets: [], codes: createCodeBook() }, codex: createCodex() };
+const CODE_COLUMNS = "category, code, label, tone, sort_order, retired_at";
+const EMPTY = { items: [], models: [], codes: createCodeBook(), parts: [], orders: [], requests: [], purchases: [], ranks: [], control: false, assignees: [], daemons: [], tuning: { tunes: [], specialists: [], items: [] }, evidence: { rows: [], cases: [], agents: [], targets: [], codes: createCodeBook() }, codex: createCodex() };
 const LOADING = "Loading the depot…";
-const STOCK = ["items", "orders", "requests", "purchases", "assignees"];
+const STOCK = ["items", "models", "codes", "pictures", "orders", "requests", "purchases", "assignees"];
 const NEEDS = {
   armory: [...STOCK, "daemons", "tuning", "codex"],
   garage: STOCK,
-  requests: ["items", "orders", "requests", "assignees"],
+  requests: ["items", "models", "codes", "pictures", "orders", "requests", "assignees"],
   evidence: ["evidence"],
-  workshop: [...STOCK, "parts"],
-  parts: ["parts", "purchases"]
+  workshop: [...STOCK, "parts", "codex"],
+  parts: ["parts", "pictures", "purchases"]
 };
 
-export function createDepotNode({ viewEl, subNavEl, dialog, rpc, getAccess, can, sees, clearance, text, open, openCase, openTarget, images, pendingIn }) {
+export function createDepotNode({ viewEl, subNavEl, dialog, rpc, readRows, getAccess, can, sees, clearance, text, open, openCase, openTarget, images, pendingIn }) {
   const sections = sectionsOf(viewEl);
   const data = { ...EMPTY };
   const stocked = new Set();
   const latest = new Map();
-  const suggestions = { items: part(viewEl, "item-suggestions"), parts: part(viewEl, "part-suggestions") };
+  const suggestions = { makers: part(viewEl, "maker-suggestions"), parts: part(viewEl, "part-suggestions") };
   const sourcesEl = part(viewEl, "evidence-sources");
   const canManage = () => can("armory.manage");
   let loadId = 0;
@@ -46,13 +47,16 @@ export function createDepotNode({ viewEl, subNavEl, dialog, rpc, getAccess, can,
     Object.assign(data, next);
     fillDatalist(sourcesEl, data.evidence.targets);
     data.daemonById = new Map(daemonRows(data.items, data.daemons).filter((row) => row.item).map((row) => [row.key, row]));
-    const codexNames = data.codex.entries(DAEMON_CATEGORY.codex).filter((entry) => entry.origin !== "FORGED");
-    for (const [key, listEl] of Object.entries(suggestions)) fillDatalist(listEl, [...new Set([...data[key], ...(key === "items" ? codexNames : [])].map((row) => row.name))]);
+    fillDatalist(suggestions.makers, [...new Set(data.models.map(({ maker }) => maker).filter(Boolean))].sort());
+    fillDatalist(suggestions.parts, data.parts.map((row) => row.name));
   }
 
   const list = (name, allowed = true) => () => rowsIf(allowed, () => rpc(name));
   const reads = {
     items: list("armory_items"),
+    models: list("armory_models"),
+    codes: async () => createCodeBook(await readRows("watchtower_codes", CODE_COLUMNS)),
+    pictures: () => images.load().catch(console.error),
     parts: list("armory_parts"),
     orders: list("armory_orders"),
     requests: () => list("armory_requests", sees("armory.manage") || can("armory.request"))(),
@@ -75,7 +79,11 @@ export function createDepotNode({ viewEl, subNavEl, dialog, rpc, getAccess, can,
     const next = Object.fromEntries(loaded.filter(([name]) => latest.get(name) === id));
     if (!Object.keys(next).length) return;
     stocked.add(section);
-    if (next.items) next.items = prepareItems(next.items, next.orders, next.requests);
+    if (next.models) next.models = next.models.map((model) => ({ ...model, type_label: typeLabel(next.codes ?? data.codes, model) }));
+    if (next.items) {
+      const models = new Map((next.models ?? data.models).map((model) => [model.id, model]));
+      next.items = prepareItems(next.items, next.orders, next.requests).map((item) => ({ ...item, model: models.get(item.model_id) ?? { ...item, id: item.model_id } }));
+    }
     setData({ ...next, ranks: getAccess().ncfoRanks, control: can("armory.control") });
   }
 

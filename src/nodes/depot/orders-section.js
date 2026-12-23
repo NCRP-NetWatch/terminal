@@ -4,8 +4,8 @@ import { createPicker } from "../../ui/navigation.js";
 import { documentSheet, passage } from "../../ui/markdown.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
 import { agentLabel, formatCount } from "../../rules/format.js";
-import { ORDER_KINDS, ORDER_VIEWS, holderLabel, isBuild, isOpen, modelKey, modelUnits, orderCode, orderTitle, serialLabel, viewCounts, withCount, withSerial } from "../../rules/armory.js";
-import { itemArgs, itemFields, itemLink, pip, serialsField, serialsOf, placeOf, thumbnail } from "./item-fields.js";
+import { ORDER_KINDS, ORDER_VIEWS, holderLabel, isBuild, isOpen, orderCode, orderTitle, serialLabel, viewCounts, withCount, withSerial } from "../../rules/armory.js";
+import { SERIAL_FIELD, itemLink, partThumbnail, pip, serialsField, serialsOf, placeOf, thumbnail } from "./item-fields.js";
 import { openOrderForm, orderArgs, orderFields } from "./order-form.js";
 import { createStockSection, wholeNumber } from "../../ui/stock-section.js";
 
@@ -16,7 +16,7 @@ const STATUS = {
 };
 
 export function createOrdersSection(context) {
-  const { rootEl, data, rpc, canManage, getAccess, openItem } = context;
+  const { rootEl, data, rpc, images, canManage, getAccess, openItem } = context;
   const listEl = part(rootEl, "list");
   const detailEl = part(rootEl, "detail");
   const orders = createPicker({ keyOf: (order) => order.id, onPick: renderOrder });
@@ -45,7 +45,7 @@ export function createOrdersSection(context) {
   }
 
   function component(line) {
-    return compose("li", "", thumbnail(line.name, data.parts.find((entry) => entry.id === line.part_id)?.category ?? "PART"), element("span", "", line.name), element("b", "", `×${formatCount(line.quantity)}`));
+    return compose("li", "", partThumbnail(images, data.parts.find((entry) => entry.id === line.part_id)), element("span", "", line.name), element("b", "", `×${formatCount(line.quantity)}`));
   }
 
   function renderOrder(order) {
@@ -70,7 +70,7 @@ export function createOrdersSection(context) {
           { term: "Opened by", description: agentLabel(order.opened_name) },
           ...(open ? [] : [{ term: "Closed", description: getWorldDateLabel(order.closed_at) }, { term: "Closed by", description: agentLabel(order.closed_name) }])
         ],
-        more: [stage({ visual: thumbnail(order.item_name, order.item_category), variant: isBuild(order) && order.status !== "COMPLETED" ? "planned" : "plan" })],
+        more: [stage({ visual: thumbnail(images, { id: order.model_id, category: order.item_category, name: order.item_name }), variant: isBuild(order) && order.status !== "COMPLETED" ? "planned" : "plan" })],
         main: [
           ...passage("WORK", order.details),
           ...(several && item ? [blockHeading("UNITS"), compose("ul", "component-list", ...order.units.map(unit))] : []),
@@ -112,20 +112,17 @@ export function createOrdersSection(context) {
   function openComplete(order) {
     const build = isBuild(order);
     const count = order.units.length;
-    const known = modelUnits(data.items, order.item_name)[0];
-    const toField = (field) => field.name === "serial" && count > 1 ? serialsField(field, `up to ${count}`) : field;
     openChange(order, {
       submitLabel: "Complete order",
       note: [build ? `Adds the finished ${count > 1 ? "items" : "item"} to Armory or Garage.` : "", order.parts.length ? "The parts on this order are used up." : ""].filter(Boolean).join(" "),
-      fields: build ? itemFields(data, { category: order.item_category, name: order.item_name, notes: known?.notes, minimum_rank: known?.minimum_rank }).filter(({ name }) => name !== "purchase_id").map(toField) : [],
+      fields: build ? [count > 1 ? serialsField(`up to ${count}`) : SERIAL_FIELD] : [],
       reasonLabel: "Outcome",
       run: (values) => rpc("armory_order_complete", {
         p_order_id: order.id,
         p_reason: values.reason,
-        p_serials: build ? serialsOf(values.serial) : [],
-        ...(build ? itemArgs(data, values) : {})
+        p_serials: build ? serialsOf(values.serial) : []
       }),
-      done: ({ name, category }) => `${orderCode(order)} completed.${build ? ` ${withCount(name, count)} added to ${placeOf(category)}.` : ""}`
+      done: () => `${orderCode(order)} completed.${build ? ` ${withCount(order.item_name, count)} added to ${placeOf(order.item_category)}.` : ""}`
     });
   }
 
@@ -133,7 +130,7 @@ export function createOrdersSection(context) {
     openChange(order, {
       submitLabel: "Save order",
       reasonLabel: null,
-      fields: orderFields(data, order, data.items.filter((item) => modelKey(item.name) === modelKey(order.item_name) || order.units.some((entry) => entry.item_id === item.id))),
+      fields: orderFields(data, order, data.items.filter((item) => item.model_id === order.model_id || order.units.some((entry) => entry.item_id === item.id))),
       run: (values) => rpc("armory_order_update", { p_order_id: order.id, ...orderArgs(isBuild(order), values, order.units.map((entry) => entry.item_id)) }),
       done: () => `${orderCode(order)} updated.`
     });

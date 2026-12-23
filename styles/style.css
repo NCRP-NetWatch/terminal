@@ -473,7 +473,9 @@ fieldset.field > legend { margin-bottom: var(--sp-1); padding: 0; }
 :is(.slot, .bay, .pick)[aria-pressed="true"] strong { color: var(--blue-hi); }
 
 .slot { display: grid; grid-template: auto 1fr auto / minmax(0, 1fr) auto; align-items: center; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3) var(--sp-2) var(--sp-4); }
-.slot > :is(strong, .item-visual) { grid-column: 1 / -1; }
+.slot > :is(.slot-title, .item-visual) { grid-column: 1 / -1; }
+.slot-title { display: grid; }
+.slot-title > small:empty { display: none; }
 .slot-count { color: var(--text-soft); font-size: var(--type-meta); font-weight: 600; }
 .slot-count b { color: var(--tone-ink, var(--blue-hi)); font-size: var(--type-lead); }
 

@@ -2,12 +2,12 @@ import { button, cell, compose, element, fillRows, part } from "../../ui/dom.js"
 import { decisionCell, isPending, reviewCell, reviewNote, submittedCell } from "../../ui/requests.js";
 import { REQUEST_VIEWS, mayHold, modelUnits, requesterName, viewCounts } from "../../rules/armory.js";
 import { openIssueForm } from "./issue-form.js";
-import { itemLink, ledgerItem, orderLink } from "./item-fields.js";
+import { itemLink, ledgerItem, orderLink, thumbnail } from "./item-fields.js";
 import { openOrderForm } from "./order-form.js";
 import { createStockSection } from "../../ui/stock-section.js";
 
 export function createRequestsSection(context) {
-  const { rootEl, data, rpc, canManage, getAccess, openItem, openOrder } = context;
+  const { rootEl, data, rpc, images, canManage, getAccess, openItem, openOrder } = context;
   const listEl = part(rootEl, "list");
 
   const section = createStockSection({
@@ -35,7 +35,7 @@ export function createRequestsSection(context) {
     if (order) decision.append(compose("small", "", orderLink(order, openOrder)));
     const row = element("tr");
     row.append(
-      ledgerItem(request.item_name, request.item_category, itemLink(item, request.item_name, openItem), request.item_serial && `SN ${request.item_serial}`),
+      ledgerItem(thumbnail(images, { id: request.model_id, category: request.item_category, name: request.item_name }), itemLink(item, request.item_name, openItem), request.item_serial && `SN ${request.item_serial}`),
       cell(request.kind),
       requester,
       reviewCell(request.reason, request.reviewer_name, request.review_note, note),
@@ -47,7 +47,7 @@ export function createRequestsSection(context) {
 
   function approve(request, item) {
     if (request.kind === "REPAIR") return openOrderForm({ section, data, rpc, item });
-    const free = modelUnits(data.items, request.item_name).filter((unit) => !unit.assigned_to).sort((a, b) => (b.id === request.item_id) - (a.id === request.item_id) || a.orders.length - b.orders.length);
+    const free = modelUnits(data.items, request.model_id).filter((unit) => !unit.assigned_to).sort((a, b) => (b.id === request.item_id) - (a.id === request.item_id) || a.orders.length - b.orders.length);
     if (!free.length) return section.setStatus(`No ${request.item_name} in the depot. It can be issued once one is returned.`);
     const people = data.assignees.filter((person) => person.user_id === request.requested_by);
     const units = free.filter((unit) => people.some((person) => mayHold(data.ranks, person.rank, unit)));

@@ -56,7 +56,7 @@ export function createStockSection({ rootEl, dialog, data, rpc, canManage, canAd
         onSubmit: async (values, form) => {
           const result = await run(values, form).catch(reloadIfRefused(refresh));
           const fresh = await settle(done(values, result));
-          if (fresh && after) return after(values);
+          if (fresh && after) return after(values, result);
           dialog.close();
           focusSelected();
         }

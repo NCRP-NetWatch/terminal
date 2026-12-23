@@ -1,38 +1,43 @@
 import { linkButton, readout } from "../../ui/dom.js";
-import { sendEach } from "../../db.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
-import { describeOrder, describeRequest, holderLabel, mayHold, modelUnits, rankLimitLabel, withCount, withSerial } from "../../rules/armory.js";
+import { DAEMON_CATEGORY, MODEL_CATEGORIES, describeOrder, describeRequest, holderLabel, mayHold, rankLimitLabel, withCount, withSerial } from "../../rules/armory.js";
 import { assignItem, openIssueForm } from "./issue-form.js";
-import { createKnownFill, itemArgs, itemFields, orderLink, placeOf, serialsField, serialsOf } from "./item-fields.js";
+import { NOTES_FIELD, SERIAL_FIELD, orderLink, placeOf, purchaseField, serialsField, serialsOf } from "./item-fields.js";
+import { chosenModel, isNewModel, modelFields, modelLabel, modelPick, savePicture, showModelFields } from "./models.js";
 import { openOrderForm } from "./order-form.js";
 
-export function createItemActions({ groups, data, rpc, text, canManage, canTrace, canRequest, getAccess, section, openOrder, openRequest, onSaved }) {
+export function createItemActions({ groups, data, rpc, images, text, canManage, canTrace, canRequest, getAccess, section, openOrder, openRequest, onSaved }) {
   const openChange = (item, change) => section.openChange(withSerial(item.name, item.serial), change);
 
   function openAdd(noun, last) {
+    const daemons = groups.every(({ codex }) => codex);
+    const offered = groups.filter(({ codex }) => !codex);
+    const known = { category: section.getGroup(), ...last?.values, serial: "" };
     section.openChange(`Add ${noun}s`, {
       submitLabel: `Add ${noun}s`,
       note: [last && `${last.message} Add more, or close.`, "One unit is added for each serial. With no serial, one unit is added without one."].filter(Boolean).join(" "),
       reasonLabel: null,
-      focus: last && "name",
-      fields: itemFields(data, { ...(last?.values ?? { category: section.getGroup() }), serial: "" }, groups).map((field) => field.name === "serial" ? serialsField(field, "one unit each") : field),
-      onChange: createKnownFill(data, last?.values.name),
-      async run(values, form) {
+      focus: last && "serial",
+      fields: [
+        modelPick(data, groups, daemons ? { label: "Daemon" } : {}),
+        ...(daemons ? [] : modelFields(data, offered, images)),
+        serialsField("one unit each"),
+        { ...purchaseField(data.purchases), wide: true },
+        { ...NOTES_FIELD, label: "Notes on these units" }
+      ].map((field) => field.type === "file" ? field : { ...field, value: known[field.name] ?? "" }),
+      onChange: (values, form) => { if (!daemons) showModelFields(values, form, offered, isNewModel(values)); },
+      async run(values) {
         const serials = serialsOf(values.serial);
-        const args = itemArgs(data, { category: groups[0].id, ...values });
-        let id;
-        await sendEach(rpc, "armory_add", (serials.length ? serials : [""]).map((serial) => ({ p_serial: serial, ...args })), (added, { p_serial: serial }) => {
-          id = added;
-          form.elements.serial.value = serialsOf(form.elements.serial.value).filter((entry) => entry !== serial).join("\n");
-        });
-        onSaved(id, values.name);
-        return serials.length || 1;
+        const name = modelLabel(data, values);
+        const saved = await rpc("armory_add", { p_model: chosenModel(values, offered), p_serials: serials.length ? serials : [""], p_notes: values.notes, p_purchase_id: values.purchase_id });
+        const missed = isNewModel(values) ? await savePicture(images, "model", saved.model_id, values.image) : "";
+        onSaved(saved.item_ids.at(-1), saved.model_id);
+        return { model: String(saved.model_id), message: `${withCount(name, saved.item_ids.length)} added to ${placeOf(groups[0].id)}.${missed}` };
       },
-      done: ({ name }, count) => addedTo(name, count),
-      after: (values) => openAdd(noun, { values, message: addedTo(values.name, Math.max(1, serialsOf(values.serial).length)) })
+      done: (_, { message }) => message,
+      after: ({ purchase_id }, { model, message }) => openAdd(noun, { values: { model, purchase_id }, message })
     });
   }
-  const addedTo = (name, count) => `${withCount(name, count)} added to ${placeOf(groups[0].id)}.`;
 
   function openIssue(item) {
     const people = data.assignees.filter((person) => person.user_id !== item.assigned_to && mayHold(data.ranks, person.rank, item));
@@ -51,21 +56,19 @@ export function createItemActions({ groups, data, rpc, text, canManage, canTrace
   }
 
   function openEdit(item) {
-    const count = modelUnits(data.items, item.name).length;
+    const scope = item.category === DAEMON_CATEGORY.id ? [DAEMON_CATEGORY] : MODEL_CATEGORIES;
+    const field = modelPick(data, scope);
     openChange(item, {
       submitLabel: "Save item",
-      note: [
-        data.control && item.category === "WEAPON" ? "A rank limit of None makes this a duty weapon, which an agent of any rank may request (SOP G.1.2)." : "",
-        count > 1 && data.control ? "A change to the rank limit must be applied to all units. Each keeps its serial." : "Changes are recorded in the depot log."
-      ].filter(Boolean).join(" "),
+      note: "These details belong to this unit alone. The name, type, rank limit and picture belong to its model. Changes are recorded in the depot log.",
       reasonLabel: null,
-      fields: [...itemFields(data, item), ...(count > 1 ? [{ name: "scope", label: "Apply to", type: "select", options: [{ value: "one", label: "This item only" }, { value: "all", label: `All ${count} on record, each keeping its serial` }] }] : [])],
-      run: async (values) => {
-        const updated = await rpc("armory_update", { p_item_id: item.id, p_serial: values.serial, p_all: values.scope === "all", ...itemArgs(data, values, item) });
-        onSaved(item.id, values.name);
-        return updated;
+      fields: [{ ...field, options: field.options.filter(({ value }) => Number(value)) }, SERIAL_FIELD, purchaseField(data.purchases), NOTES_FIELD].map((entry) => ({ ...entry, value: entry.name === "model" ? String(item.model_id) : item[entry.name] ?? "" })),
+      async run(values) {
+        await rpc("armory_update", { p_item_id: item.id, p_model_id: Number(values.model), p_serial: values.serial, p_notes: values.notes, p_purchase_id: values.purchase_id });
+        onSaved(item.id, Number(values.model));
+        return data.models.find(({ id }) => id === Number(values.model));
       },
-      done: ({ name, category }, updated) => `${updated > 1 ? `${updated} × ` : ""}${name} updated${groups.some((entry) => entry.id === category) ? "" : ` and moved to ${placeOf(category)}`}.`
+      done: (_, { label, category }) => `${label} updated${groups.some((entry) => entry.id === category) ? "" : ` and moved to ${placeOf(category)}`}.`
     });
   }
 

@@ -48,7 +48,7 @@ export function createInternal({ rootEl, dialog, rpc, history, paperwork, getAcc
 
   function openAssign(matter) {
     const seat = seatOf(matter);
-    const eligible = officers.filter((person) => person.user_id !== matter.subject);
+    const eligible = officers.filter((person) => !matter.barred.includes(person.user_id));
     const people = paperwork.people().filter((person) => person.user_id !== matter.subject);
     openForm(matter)("Officer and recusals", {
       submitLabel: "Save assignment", note: text("commission.assign"),
@@ -66,10 +66,15 @@ export function createInternal({ rootEl, dialog, rpc, history, paperwork, getAcc
     run: ({ grounds }) => write("commission_matter_close", { p_id: matter.id, p_closed: closed, p_grounds: grounds })
   });
 
-  function nextStep(matter, ctx) {
+  const take = (matter) => write("commission_matter_assign", { p_id: matter.id, p_officer: getAccess().userId, p_recused: matter.recused, p_seen: matter.updated_at });
+
+  function nextStep(matter, ctx, attempt) {
     const { next, label, tone } = stageOf(matter);
     const forms = matter.may.includes(NEXT_FORM[matter.stage]) ? paperwork.formActions(NEXT_FORM[matter.stage], ctx) : [];
-    const assigning = matter.waits === "command" && matter.may.includes("assign") ? [["Assign officer", () => openAssign(matter)]] : [];
+    const assigning = matter.waits !== "command" ? [] : [
+      ...(matter.may.includes("take") ? [["Take the matter", attempt(() => take(matter))]] : []),
+      ...(matter.may.includes("assign") ? [["Assign officer", () => openAssign(matter)]] : [])
+    ];
     const due = matter.due && `${getRelativeLabel(matter.due)} · ${getWorldDateTimeLabel(matter.due)}`;
     const line = compose("div", "next-step", compose("div", "stack", element("strong", "", next ?? label), element("span", "data-label", due ? `Due ${due}` : matter.closed_at ? `${getWorldDateLabel(matter.closed_at)} · ${matter.closed_by ?? "—"}` : "No deadline")), ...[...assigning, ...forms].map(([title, open]) => button(title, open, "button-primary")));
     if (tone) line.dataset.tone = tone;
@@ -128,9 +133,9 @@ export function createInternal({ rootEl, dialog, rpc, history, paperwork, getAcc
 
     detailEl.append(
       recordHead({ icon: "commission", kicker: "NETWATCH // COMMISSION // INTERNAL AFFAIRS", title: agent || "Former agent", code, meta: `Reported ${getWorldDateLabel(matter.reported_at)}`, mark: { label: stage.label, tone: stage.tone } }),
-      facing({ role: matter.appealed_at ? "Officer reconsidering" : "Officer", name: seat.name ?? "Not assigned", detail: seat.id ? undefined : "The COMMAND Chief or the SAC assigns one" }, { role: "Agent concerned", name: agent || "Former agent", detail: matter.answered_at ? `Answered ${getWorldDateLabel(matter.answered_at)}` : matter.notified_at ? `Notified ${getWorldDateLabel(matter.notified_at)}` : "Not yet notified" }),
+      facing({ role: matter.appealed_at ? "Officer reconsidering" : "Officer", name: seat.name ?? "Not assigned", detail: seat.id ? undefined : matter.appealed_at ? "The COMMAND Chief or the SAC names one" : "COMMISSION takes the matter, or the COMMAND Chief names an officer" }, { role: "Agent concerned", name: agent || "Former agent", detail: matter.answered_at ? `Answered ${getWorldDateLabel(matter.answered_at)}` : matter.notified_at ? `Notified ${getWorldDateLabel(matter.notified_at)}` : "Not yet notified" }),
       ...(stage.step ? [phases(PROCEEDING, stage.step)] : []),
-      nextStep(matter, ctx),
+      nextStep(matter, ctx, attempt),
       ...actionBar([
         ...(matter.may.includes("assign") && matter.waits !== "command" ? [["Officer and recusals", () => openAssign(matter)]] : []),
         ...(personnel.canOpen(matter.subject) ? [["Open personnel file", () => personnel.open(matter.subject)]] : []),

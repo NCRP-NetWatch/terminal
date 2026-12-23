@@ -1,4 +1,4 @@
-import { CLOSED_STANDINGS, agreementCode, reviewDue } from "./agreements.js";
+import { agreementCode, isActive, reviewDue } from "./agreements.js";
 import { TIP, memoCode } from "./cases.js";
 import { choices, recordCode } from "./format.js";
 
@@ -10,7 +10,7 @@ const deadline = (due) => Date.parse(due) + (due.length === 10 ? PACIFIC_DAY_END
 export const matterCode = (id) => recordCode("IA", id);
 export const PROCEEDING = choices([["report", "Report"], ["officer", "Officer", "warning"], ["notice", "Notice", "warning"], ["answer", "Answer"], ["decision", "Decision", "warning"], ["reconsideration", "Reconsideration"], ["final", "Final", "case"]]);
 const STAGES = {
-  ASSIGN: { step: "officer", label: "Awaiting an officer", next: "Assign the officer", tone: "warning" },
+  ASSIGN: { step: "officer", label: "Awaiting an officer", next: "Take or assign the matter", tone: "warning" },
   NOTICE: { step: "notice", label: "Awaiting notice", next: "Tell the agent in writing", tone: "warning" },
   ANSWER: { step: "answer", label: "Awaiting the agent’s answer", next: "Agent may answer", tone: "neutral" },
   DECIDE: { step: "decision", label: "Awaiting decision", next: "Decide the matter", tone: "warning" },
@@ -23,7 +23,7 @@ const STAGES = {
 export const stageOf = ({ stage, waits }) => stage === "RECONSIDER" && waits === "command" ? { ...STAGES.RECONSIDER, next: "Assign the next uninvolved officer" } : STAGES[stage];
 export const isOpen = ({ stage }) => stage !== "FINAL" && stage !== "CLOSED";
 export const seatOf = (matter) => matter.appealed_at ? { id: matter.reviewer, name: matter.reviewer_name } : { id: matter.officer, name: matter.officer_name };
-export const awaits = (matter, { userId, can }) => matter.waits === "command" ? can("affairs.internal") : ["officer", "reviewer"].includes(matter.waits) && matter[matter.waits] === userId;
+export const awaits = (matter, { userId }) => matter.waits === "command" ? matter.may.includes("assign") || matter.may.includes("take") : ["officer", "reviewer"].includes(matter.waits) && matter[matter.waits] === userId;
 
 export const DOCKET_VIEWS = [
   { label: "All work", match: () => true },
@@ -39,7 +39,7 @@ export function docketRows({ matters, agreements, memos }) {
       return { kind: "Internal Affairs", section: "internal", id: matter.id, code: matterCode(matter.id), title: matter.subject_name, next: stageOf(matter).next, tone: stageOf(matter).tone,
         due: matter.due, holder: matter.waits === "agent" ? undefined : seat.id, name: matter.waits === "agent" ? matter.subject_name : seat.name, since: matter.reported_at };
     }),
-    ...agreements.filter((row) => reviewDue(row) || (!row.lead && !CLOSED_STANDINGS.includes(row.status))).map((row) => ({
+    ...agreements.filter((row) => reviewDue(row) || (!row.lead && isActive(row))).map((row) => ({
       kind: "External Affairs", section: "external", id: row.id, code: agreementCode(row.id), title: `${row.party} · ${row.title}`, next: reviewDue(row) ? "Review the agreement" : "Assign a liaison", tone: "warning",
       due: reviewDue(row) ? row.review_on : null, holder: row.lead, name: row.lead_name, since: row.created_at })),
     ...memos.map((memo) => ({

@@ -3,12 +3,13 @@ import { codedTitle, recordCode } from "./format.js";
 
 export const agreementCode = (id) => recordCode("AGR", id);
 export const agreementTitle = (row) => codedTitle(row, agreementCode(row.id));
-export const CLOSED_STANDINGS = Object.freeze(["ENDED"]);
+const CLOSED_STANDINGS = ["ENDED"];
+export const isActive = (agreement) => !CLOSED_STANDINGS.includes(agreement.status);
 export const IN_FORCE = "IN_FORCE";
 const REVIEW_NOTICE = 7;
-export const reviewDue = (agreement) => Boolean(agreement.review_on) && !CLOSED_STANDINGS.includes(agreement.status) && daysUntil(agreement.review_on) <= REVIEW_NOTICE;
+export const reviewDue = (agreement) => Boolean(agreement.review_on) && isActive(agreement) && daysUntil(agreement.review_on) <= REVIEW_NOTICE;
 
-export function agreementActivity(rows, records) {
+function agreementActivity(rows, records) {
   const byId = new Map(rows.map((row) => [row.id, row]));
   const events = [];
   for (const row of rows) {
@@ -31,6 +32,6 @@ export function relationships(agreements, records) {
   return Array.from(parties, ([key, rows]) => {
     const values = (field) => [...new Set(rows.map((row) => row[field]).filter(Boolean))];
     return { key, name: rows[0].party, rows, contacts: values("contact"), leads: values("lead_name"), events: activity.get(key) ?? [],
-      due: rows.filter((row) => reviewDue(row)), active: rows.filter((row) => !CLOSED_STANDINGS.includes(row.status)) };
+      due: rows.filter((row) => reviewDue(row)), active: rows.filter(isActive) };
   });
 }

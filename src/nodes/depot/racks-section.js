@@ -1,9 +1,9 @@
-import { actionBar, kickerOf, blockHeading, compose, element, linkButton, part, pick, sheetHead, slot } from "../../ui/dom.js";
+import { actionBar, kickerOf, blockHeading, compose, element, linkButton, part, pick, sheetHead, slot, toned } from "../../ui/dom.js";
 import { createRosterView } from "../../ui/roster.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
-import { compareText, plural, titleCase } from "../../rules/format.js";
+import { plural } from "../../rules/format.js";
 import { createPicker } from "../../ui/navigation.js";
-import { DAEMON_CATEGORY, holderLabel, isDutyWeapon, orderCode, rankGroups, serialLabel, stockModels, stockTone } from "../../rules/armory.js";
+import { DAEMON_CATEGORY, holderLabel, isDutyWeapon, orderCode, rankGroups, serialLabel, stockModels, stockTone, typeGroups, unitLabel, unitTone } from "../../rules/armory.js";
 import { createDaemonDetails } from "../../ui/daemons.js";
 import { createItemActions } from "./item-actions.js";
 import { pip, thumbnail } from "./item-fields.js";
@@ -20,14 +20,23 @@ export function createRacksSection(context) {
   const units = createPicker({ keyOf: (item) => item.id, onPick: renderUnit });
   const issued = context.views.find((view) => view.value === "issued");
 
+  function issuedEntry(item) {
+    const entry = toned(pick(item.name, `${unitLabel(item)}\nSince ${getWorldDateLabel(item.holder_since, "—")}`, thumbnail(images, item.model)), unitTone(item));
+    entry.addEventListener("click", () => {
+      context.dialog.close();
+      context.openItem(item);
+    });
+    return entry;
+  }
+
   async function openIssued(items) {
     const people = new Map((await context.rpc("roster").catch(() => [])).map((person) => [person.user_id, person]));
     const rows = [...Map.groupBy(items.filter(issued.match), (item) => item.assigned_to)].map(([id, units]) => ({
       ...(people.get(id) ?? { user_id: id, agent_name: holderLabel(units[0]), rank: units[0].assignee_rank }),
-      units: units.sort((a, b) => compareText(a.name, b.name) || compareText(a.serial, b.serial))
+      units: typeGroups(units, data.codes, (item) => item.model).flatMap((group) => group.rows)
     }));
     const view = createRosterView({ label: "Issued items by agent", rows, search: "Search agent, rank, item, or serial…", emptyText: "No issued items recorded.", searchFields: (person) => [person.agent_name, person.rank, ...person.units.flatMap((item) => [item.name, item.serial])], columns: ["agent", "rank",
-      { key: "items", label: "Issued items", className: "roster-wrap roster-items", sort: (a, b) => b.units.length - a.units.length, cell: (person) => compose("td", "", ...person.units.map((item) => element("small", "", `${item.name} · ${serialLabel(item)} · ${titleCase(item.category)} · since ${getWorldDateLabel(item.holder_since, "—")}`))) }] });
+      { key: "items", label: "Issued items", className: "roster-wrap roster-items", sort: (a, b) => b.units.length - a.units.length, cell: (person) => compose("td", "", compose("div", "pick-list", ...person.units.map(issuedEntry))) }] });
     context.dialog.open({ kicker: kickerOf(rootEl), title: "Issued items by agent", blocks: [{ type: "content", content: view.el }] });
   }
 

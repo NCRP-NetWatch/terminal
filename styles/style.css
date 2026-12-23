@@ -309,7 +309,11 @@ td .tag { white-space: nowrap; }
 .agent-roster .roster :is(th, td):nth-child(n + 2) { width: 1%; white-space: nowrap; }
 .agent-roster .roster :is(th, td):first-child { width: 26%; min-width: 160px; }
 .agent-roster .roster :is(th, td).roster-wrap { width: auto; min-width: 180px; white-space: normal; }
-.roster-items > small { display: block; }
+.roster-items > .pick-list { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.roster-items .pick { --item-visual: 40px; display: grid; grid-template: auto auto / 84px minmax(0, 1fr); gap: 0 var(--sp-3); }
+.roster-items .pick > .item-visual { grid-row: span 2; }
+.roster-items .pick > strong { align-self: end; }
+.roster-items .pick > .data-label { align-self: start; white-space: pre-line; }
 .sort-button { min-height: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; clip-path: none; }
 .sort-button:hover { color: var(--blue-hi); background: none; }
 th[aria-sort="ascending"] > .sort-button::after { content: " ▲"; color: var(--blue); }
@@ -317,7 +321,7 @@ th[aria-sort="descending"] > .sort-button::after { content: " ▼"; color: var(-
 td > :is(input, select, textarea, small, .button-row) { display: block; width: 100%; min-width: var(--field-min); }
 td > :not(:first-child):is(input, select, textarea, small, .button-row), td > :first-child:is(small, .button-row) { margin-top: var(--sp-1); }
 td > .button-row { display: flex; }
-:is(td, .action-bar:not(.filter-bar *)) button:not(.link-button, .tag) { min-height: var(--control-h-sm); padding: var(--sp-1) var(--sp-2); font-size: var(--type-meta); white-space: nowrap; }
+:is(td, .action-bar:not(.filter-bar *)) button:not(.link-button, .tag, .pick) { min-height: var(--control-h-sm); padding: var(--sp-1) var(--sp-2); font-size: var(--type-meta); white-space: nowrap; }
 td textarea { min-height: calc(var(--control-h) + var(--sp-3)); }
 .tag + .button-row { flex-wrap: nowrap; }
 

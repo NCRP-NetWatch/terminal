@@ -9,7 +9,7 @@ import { createNcpd } from "./ncpd.js";
 
 const INTERNAL = ["affairs.internal", "affairs.officer"];
 const SECTIONS = [
-  { id: "docket", icon: "requests", label: "DOCKET", capability: ["affairs.view", ...INTERNAL] },
+  { id: "docket", lead: true, icon: "requests", label: "DOCKET", capability: ["affairs.view", ...INTERNAL] },
   { id: "internal", icon: "command", label: "INTERNAL AFFAIRS", capability: INTERNAL, starts: [["Open internal affairs case", "affairs.internal", "add"]] },
   { id: "external", icon: "commission", label: "EXTERNAL AFFAIRS", marked: true, capability: "affairs.view", starts: [["File agreement", "affairs.manage", "add"]] },
   { id: "correspondence", icon: "documents", label: "CORRESPONDENCE", capability: "affairs.view" },

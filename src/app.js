@@ -11,7 +11,7 @@ import { createDialog, noticeBlock } from "./ui/dialog.js";
 import { createFileViewer } from "./ui/dossier.js";
 import { createImages } from "./ui/images.js";
 import { createHistory } from "./ui/history.js";
-import { linkButton, part, writeTo } from "./ui/dom.js";
+import { linkButton, part, toTop, writeTo } from "./ui/dom.js";
 import { installClassification } from "./ui/classification.js";
 import { installPlacement, renderNavButtons } from "./ui/navigation.js";
 import { createDocumentFeed, createPlacedDocuments } from "./nodes/collator/documents.js";
@@ -246,6 +246,7 @@ function renderNodeNav(activeId) {
 function showHome() {
   if (!access.userId) return;
   nodeRenderRequestId += 1;
+  if (activeNodeId !== "home") toTop();
   activeNodeId = "home";
   hideNodes();
   for (const navEl of [subNavEl, subnodeNavEl, ncpdNavEl]) navEl.replaceChildren();
@@ -387,6 +388,7 @@ function renderNode(nodeId, ...target) {
   nodeRenderRequestId += 1;
   const hostId = hostOf(nodeId);
   const { viewEl, controller } = nodes[hostId];
+  if (activeNodeId !== hostId) toTop();
   activeNodeId = hostId;
   homeViewEl.hidden = true;
   renderNodeNav(hostId);
@@ -584,6 +586,7 @@ async function init() {
   document.addEventListener("fullscreenchange", syncFullscreen);
   syncFullscreen();
   for (const nav of [subNavEl, subnodeNavEl, ncpdNavEl]) nav.addEventListener("click", () => { recordPlace(); void openPage(); });
+  history.scrollRestoration = "manual";
   window.addEventListener("popstate", onHistory);
   for (const button of document.querySelectorAll(".locate-button")) button.addEventListener("click", locate.open);
   document.addEventListener("keydown", (event) => {

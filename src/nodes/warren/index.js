@@ -1,5 +1,5 @@
 import { createSectionSwitcher } from "../../ui/navigation.js";
-import { classify, compose, named } from "../../ui/dom.js";
+import { classify, compose, named, toTop } from "../../ui/dom.js";
 import { createSection } from "../../ui/sections.js";
 import { createChecklist } from "../../ui/checklist.js";
 import { writer } from "../../db.js";
@@ -43,7 +43,7 @@ export function createWarren({ rootEl, navEl, dialog, files, personnel, recordOf
     dialog.close();
     records[kind].reveal(id, from);
     open("warren", kind);
-    scrollTo({ top: 0, behavior: "instant" });
+    toTop();
     records[kind].focus();
   }
 
@@ -81,7 +81,7 @@ export function createWarren({ rootEl, navEl, dialog, files, personnel, recordOf
   const waiting = () => data.tasks.filter((task) => task.assignee === getAccess().userId).length + data.records.filter((record) => record.attention && record.can_answer).length;
   const switcher = createSectionSwitcher({
     sections,
-    items: [["overview", "warren"], ...RECORD_SECTIONS, [CHARTER, "codex"], ["personnel", "personnel"]].map(([id, icon]) => ({ id, icon, capability: "node.warren", get label() { return text(`warren.nav.${id}`); } })),
+    items: [["overview", "warren"], ...RECORD_SECTIONS, [CHARTER, "codex"], ["personnel", "personnel"]].map(([id, icon]) => ({ id, icon, lead: id === "overview", capability: "node.warren", get label() { return text(`warren.nav.${id}`); } })),
     can,
     clearance: () => null,
     getCount: (id) => id === "overview" && data.kinds.size ? waiting() : undefined,

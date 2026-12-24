@@ -137,7 +137,7 @@ export function createPersonnel({ dialog, files, rpc, images, paperwork, getAcce
       const forms = person ? record.draw(person, { entries: entries(), update, ...choices }) : { record: [], access: [] };
       const managed = [...forms.record, ...(file.can_manage ? [dateBlock()] : [])];
       const tabs = [
-        { id: "file", label: "File", draw: recordOf },
+        { id: "file", lead: true, label: "File", draw: recordOf },
         ...(file.record_id ? [{ id: "duties", label: "Assignments", draw: () => dutiesOf(id) }] : []),
         ...(managed.length ? [{ id: "manage", label: "Manage record", draw: () => [compose("div", "record-forms", ...managed)] }] : []),
         ...(forms.access.length ? [{ id: "access", label: person.restriction ? "Access restriction" : "Restrict access", draw: () => [compose("div", "record-forms", ...forms.access)] }] : [])

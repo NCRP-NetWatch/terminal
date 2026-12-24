@@ -32,7 +32,7 @@ export function compareText(a, b) {
   return collator.compare(String(a ?? ""), String(b ?? ""));
 }
 
-export const inTabOrder = (tabs) => tabs.toSorted((a, b) => Boolean(b.lead) - Boolean(a.lead) || Boolean(a.node) - Boolean(b.node) || (a.node ? 0 : compareText(a.label, b.label)));
+export const inTabOrder = (tabs) => tabs.toSorted((a, b) => (a.row ?? 0) - (b.row ?? 0) || Boolean(b.lead) - Boolean(a.lead) || Boolean(a.node) - Boolean(b.node) || (a.node ? 0 : compareText(a.label, b.label)));
 
 export function normalizeCode(value) {
   return String(value ?? "").trim().toUpperCase();

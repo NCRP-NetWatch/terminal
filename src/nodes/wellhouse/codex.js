@@ -4,7 +4,7 @@ import { editTabs } from "../../ui/dialog.js";
 import { removalForm } from "../../ui/forms.js";
 import { prose } from "../../ui/markdown.js";
 import { strictest } from "../../rules/classification.js";
-import { formatCount, textMatcher, titleCase } from "../../rules/format.js";
+import { formatCount, inTabOrder, textMatcher, titleCase } from "../../rules/format.js";
 import { codexFields, codexImageOf, codexSearchFields, groupsOf, headOf, scaleOf, specOf, valueLabel } from "../../rules/codex.js";
 
 const LOADING = "Loading the codex…";
@@ -23,7 +23,7 @@ export function createCodexSection({ rootEl, dialog, can, clearance, text, getCo
   let view = "";
   let notice = LOADING;
 
-  const views = () => codex.kinds.filter((kind) => kind.label);
+  const views = () => inTabOrder(codex.kinds.filter((kind) => kind.label));
   const current = () => views().find((kind) => kind.kind === view) ?? views()[0];
   const show = (kind, name) => {
     view = kind;

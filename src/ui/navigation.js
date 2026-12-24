@@ -1,4 +1,4 @@
-import { button, cell, classify, compose, element, fillGroups, groupHead, headRow, orEmpty, part, rowGroup, showOnly } from "./dom.js";
+import { button, cell, classify, compose, element, fillGroups, groupHead, headRow, orEmpty, part, rowGroup, showOnly, toTop } from "./dom.js";
 import { strictest } from "../rules/classification.js";
 import { formatCount, inTabOrder } from "../rules/format.js";
 
@@ -107,11 +107,12 @@ export function createSectionSwitcher({ sections, items, can, clearance, getCoun
   const own = items.filter((item) => !item.node);
   const listed = () => [...own, ...placed.filter((entry) => entry.placed()).map((entry) => entry.item), ...items.filter((item) => item.node)];
   const held = (item) => [item.capability].flat().filter(can);
-  const available = () => listed().filter((item) => held(item).length);
+  const available = () => inTabOrder(listed().filter((item) => held(item).length));
 
   function select(id, page) {
     const options = available();
     const item = options.find((option) => option.id === id) ?? options[0];
+    if (item?.id !== active) toTop();
     active = item?.id;
     showOnly(sections, active);
     if (item && !item.node && !item.group) classify(sections[active], item.marked ? null : strictest(held(item).map(clearance)));

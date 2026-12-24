@@ -82,7 +82,7 @@ export function createPersonnelSection({ rootEl, dialog, files, images, personne
         tags: [standing(member.standing), ...(member.lead ? [{ label: leadLabel(), tone: "case" }] : [])].map(({ label, tone }) => ({ label, tone })),
         facts: [fact("Rank", member.rank), fact("Open records", formatCount(recordsOf(id).length)), fact("Open assignments", formatCount(tasksOf(id).length))],
         actions: personnel.canOpen(id) ? [["Open personnel file", () => void personnel.open(id)]] : [],
-        main: can("warren.manage") ? [fileTabs(view, [{ id: "file", label: "File", draw: () => programFile(member) }, { id: "manage", label: "Manage record", draw: manage }])] : programFile(member)
+        main: can("warren.manage") ? [fileTabs(view, [{ id: "file", lead: true, label: "File", draw: () => programFile(member) }, { id: "manage", label: "Manage record", draw: manage }])] : programFile(member)
       });
     };
     files.open({ key: `program:${id}`, title: () => personLabel(memberOf(id)?.agent_name), kicker: `${kicker} // PROGRAM FILE`, clearance: markOf(), draw });

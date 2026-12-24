@@ -37,6 +37,7 @@ export function cell(content, className) {
   return element("td", className, content);
 }
 
+export const toTop = () => scrollTo({ top: 0, behavior: "instant" });
 export const writeTo = (node) => (text) => { node.textContent = text; };
 export function statusLine() {
   const node = element("p", "status-line");

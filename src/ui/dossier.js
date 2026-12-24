@@ -33,7 +33,7 @@ export function fileTabs(view, items) {
   const select = (id) => { view.tab = id; panel.replaceChildren(...items.find((item) => item.id === id).draw().filter(Boolean)); };
   if (!items.some(({ id }) => id === view.tab)) view.tab = undefined;
   const active = view.tab ?? (items.find(({ count }) => count !== 0) ?? items[0]).id;
-  renderNavButtons(nav, items.map(({ id, label, count }) => ({ id, label: count === undefined ? label : `${label} (${formatCount(count)})` })), { activeId: active, onSelect: select });
+  renderNavButtons(nav, items.map(({ id, lead, label, count }) => ({ id, lead, label: count === undefined ? label : `${label} (${formatCount(count)})` })), { activeId: active, onSelect: select });
   select(active);
   return compose("section", "stack", nav, panel);
 }

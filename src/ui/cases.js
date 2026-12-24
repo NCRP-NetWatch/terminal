@@ -1,5 +1,5 @@
 import { classificationField, isProtected, markTag, protectedField, readMark, recordMark } from "./classification.js";
-import { actionBar, blockHeading as heading, button, card, cell, codedPick, compose, countStrip, dataTable, element, gauge, kickerOf, linkButton, listOr, part, readout, recordHead, tag, timeTag, toned, writeTo } from "./dom.js";
+import { actionBar, blockHeading as heading, button, card, cell, codedPick, compose, countStrip, dataTable, element, gauge, kickerOf, linkButton, listOr, part, readout, recordHead, tag, timeTag, toned, toTop, writeTo } from "./dom.js";
 import { createPicker, focusPressed } from "./navigation.js";
 import { editTabs, historyBlock, notesList } from "./dialog.js";
 import { createChecklist } from "./checklist.js";
@@ -514,7 +514,7 @@ export function createCases({ paperwork, rootEl, dialog, images, can, sees, text
   function follow(id, from) {
     reveal(id, from);
     render();
-    scrollTo({ top: 0, behavior: "instant" });
+    toTop();
     focusPressed(listEl);
   }
 

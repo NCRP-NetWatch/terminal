@@ -24,7 +24,7 @@ function renderNote(note) {
   return item;
 }
 
-export const editTabs = (id, heading, edit, remove, removeLabel = "Remove", extra = []) => ({ type: "tabs", id, heading, tabs: [{ id: "edit", label: "Edit", block: edit }, ...extra, { id: "remove", label: removeLabel, block: remove }] });
+export const editTabs = (id, heading, edit, remove, removeLabel = "Remove", extra = []) => ({ type: "tabs", id, heading, tabs: [{ id: "edit", lead: true, label: "Edit", block: edit }, ...extra, { id: "remove", label: removeLabel, block: remove }] });
 
 export const notesList = (notes, emptyText, className = "notes-list") => compose("ol", className, ...(notes.length ? notes.map(renderNote) : [element("li", "", emptyText)]));
 export const timeline = (notes, emptyText) => notesList(notes, emptyText, "notes-list timeline");
@@ -51,7 +51,7 @@ const BLOCK_RENDERERS = {
     tablist.setAttribute("aria-label", block.heading);
     const tabs = inTabOrder(block.tabs);
     const remembered = state.tabs.get(block.id) ?? block.active;
-    const active = tabs.some((tab) => tab.id === remembered) ? remembered : block.tabs[0].id;
+    const active = tabs.some((tab) => tab.id === remembered) ? remembered : tabs[0].id;
     const buttons = [];
     const panels = [];
 

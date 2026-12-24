@@ -4,7 +4,7 @@ import { groupCode } from "../../rules/groups.js";
 import { CASE_STATUS } from "../../rules/cases.js";
 import { aliasesOf } from "../../rules/intel.js";
 import { createSectionSwitcher } from "../../ui/navigation.js";
-import { compose, element, fillDatalist, keyList, part, sectionsOf, tag } from "../../ui/dom.js";
+import { compose, element, fillDatalist, keyList, part, sectionsOf, tag, toTop } from "../../ui/dom.js";
 import { rowsIf, writer } from "../../db.js";
 import { ARREST, NOTE_KINDS, createChargeBook, createCodeBook, createStatusRegistry, prepareTargets } from "../../rules/watchtower.js";
 import { createCodex, loadCodex } from "../../rules/codex.js";
@@ -93,7 +93,7 @@ export function createWatchtowerNode({ paperwork, viewEl, subNavEl, subnodeNavEl
     const from = page ? { label: page, open: () => open("watchtower", "groups") } : files.bookmark();
     cases.reveal(id, from);
     open("watchtower", "cases");
-    scrollTo({ top: 0, behavior: "instant" });
+    toTop();
     cases.focus();
   }
 

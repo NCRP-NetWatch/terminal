@@ -45,7 +45,7 @@ export function createOverview({ rootEl, can, text, getAccess, program, discussi
     const waiting = records.filter((record) => record.attention);
     const operations = records.filter((record) => record.kind === "operation" && !record.closed && !record.attention);
     const mine = tasks.filter((task) => task.assignee === userId);
-    const open = tasks.filter((task) => task.assignee !== userId);
+    const open = writes ? tasks.filter((task) => task.assignee !== userId) : tasks;
     const checklist = (rows, options) => assignments.draw(rows, { title: "Program assignment", say, canTick: writes, canEdit: writes, lead: (task) => byId.get(task.record)?.code, action: (task) => byId.has(task.record) && ["Open", () => reveal(task.record)], ...options });
     bodyEl.replaceChildren(
       masthead(),
@@ -60,7 +60,7 @@ export function createOverview({ rootEl, can, text, getAccess, program, discussi
           ...(writes ? [blockHeading(`YOUR ASSIGNMENTS (${formatCount(mine.length)})`), ...checklist(mine, { canAdd: true, emptyText: "No assignments recorded for you." })] : []),
           ...(open.length || !writes ? [blockHeading(`${writes ? "OTHER OPEN" : "OPEN"} ASSIGNMENTS (${formatCount(open.length)})`), ...checklist(open, { emptyText: "No assignment is open." })] : []),
           blockHeading("BOARD"),
-          ...discussion.draw({ entries: board, placeholder: "Write to everyone in the program", emptyText: "No posts recorded.", canNotify: can("warren.manage") })))
+          ...discussion.draw({ entries: board, placeholder: "Write to everyone in the program", emptyText: "No posts recorded.", canPost: writes, canNotify: can("warren.manage") })))
     );
   }
 

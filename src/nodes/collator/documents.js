@@ -15,7 +15,7 @@ import { classificationField, combinedMark, reclassifyForm } from "../../ui/clas
 const LOADING = "Loading documents…";
 const updatedLabel = (doc) => `Updated ${getWorldDateLabel(doc.updated_at)}`;
 
-export function createDocumentFeed(getSupabaseClient) {
+export function createDocumentFeed(getSupabaseClient, manuals = false) {
   const listeners = new Set();
   let loadId = 0;
   let editor;
@@ -23,6 +23,7 @@ export function createDocumentFeed(getSupabaseClient) {
   const STAMP = "id, updated_at, agreement_id, agreement_mark, places";
   const stampOf = ({ updated_at, agreement_id, agreement_mark, places }) => JSON.stringify([updated_at, agreement_id, agreement_mark, places]);
   const query = (columns = "id, title, description, body, classification, letterhead, agreement_id, agreement_mark, places, created_at, updated_at") => getSupabaseClient().from("schoolhouse_documents").select(columns);
+  const listed = (request) => manuals ? request.contains("places", ["manuals"]) : request.not("places", "cs", "{manuals}");
   async function current(doc) {
     const row = await unwrap(query().eq("id", doc.id).maybeSingle());
     if (!row || row.updated_at !== doc.updated_at) throw new Error("Reopen the document to check your access and its current version.");
@@ -39,7 +40,7 @@ export function createDocumentFeed(getSupabaseClient) {
     setEditor: (open) => { editor = open; },
     async load() {
       const id = ++loadId;
-      const stamps = await unwrap(query(STAMP).order("title", { ascending: true }));
+      const stamps = await unwrap(listed(query(STAMP)).order("title", { ascending: true }));
       const changed = stamps.filter((row) => !held.has(row.id) || stampOf(held.get(row.id)) !== stampOf(row)).map((row) => row.id);
       const fresh = changed.length ? await unwrap(query().in("id", changed)) : [];
       if (id !== loadId) return;

@@ -39,9 +39,9 @@
 .sop-cover { display: grid; padding-bottom: var(--sp-5); border-bottom: 1px solid var(--line); }
 .sop-cover > [data-level="1"] { padding: 0; background: none; color: var(--blue-hi); font: 800 var(--type-title)/1.15 var(--font-deco); letter-spacing: var(--track-wide); text-transform: uppercase; }
 .sop-cover > [data-level]:not([data-level="1"]) { margin-top: var(--sp-4); color: var(--blue); font: 700 var(--type-micro)/1.4 var(--font-deco); letter-spacing: var(--track-wide); text-transform: uppercase; }
-.sop-manual > .sop-part { margin-top: calc(2 * var(--sp-6)); }
+.sop-manual > .sop-part:not(:first-child) { margin-top: calc(2 * var(--sp-6)); }
 .sop-part-head { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--sp-4); padding-bottom: var(--sp-3); border-bottom: 1px solid var(--line); }
-.sop-part-head > h3 { color: var(--blue-hi); font-size: var(--type-heading); text-transform: uppercase; }
+.sop-part-head > h3 { margin: 0; color: var(--blue-hi); font-size: var(--type-heading); text-transform: uppercase; }
 .sop-part > .sop-section { margin-top: var(--sp-6); }
 .sop-part > .sop-section[data-depth="2"] { margin-top: var(--sp-5); }
 .sop-section { margin-left: calc(-1 * var(--sp-3)); padding-left: var(--sp-3); }
@@ -54,6 +54,28 @@
 .sop-heading:focus-visible { box-shadow: var(--focus-outer); }
 .sop-section[data-flash], .sop-part[data-flash] > .sop-part-head { animation: sop-flash 1.6s ease-out; }
 @keyframes sop-flash { from { background-color: var(--tint); box-shadow: inset var(--bar) 0 var(--blue-hi); } }
+.manual-tools, .manual-next { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.manual-tools > .data-label { margin-right: auto; }
+.manual-tools > button { min-height: var(--control-h-sm); padding: var(--sp-1) var(--sp-3); font-size: var(--type-micro); }
+.sop-part > .manual-next { margin-top: var(--sp-6); padding-top: var(--sp-4); border-top: 1px solid var(--line); }
+.manual-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--sp-1) var(--sp-4); padding: var(--sp-2) var(--sp-3); border-left: var(--bar-thin) solid var(--blue); background: var(--tint); }
+.manual-facts > .key-item { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: baseline; margin: 0; padding: 0; border: 0; }
+.manual-facts > .key-item > dd { color: var(--text); font-size: var(--type-meta); font-weight: 600; text-align: left; }
+.manual-places { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-4); }
+.sop-manual { counter-reset: figure; }
+:is(.sop-manual, .guide-entry) .image-frame { justify-self: start; width: fit-content; max-width: 100%; margin-block: var(--sp-4); counter-increment: figure; }
+:is(.sop-manual, .guide-entry) .image-frame > figcaption { color: var(--muted); font-size: var(--type-meta); }
+.sop-manual .image-frame:not([data-empty]) > figcaption::before { color: var(--blue); font: 700 var(--type-micro)/1 var(--font-deco); letter-spacing: var(--track); content: "FIG. " counter(figure, decimal-leading-zero) "  "; }
+.notes-dialog:has(.guide-entry) { --dialog-w: 960px; }
+.guide-entry { border: 1px solid var(--rule); background: var(--inset-fill); }
+.guide-entry > summary { align-items: baseline; padding: var(--sp-3); cursor: pointer; list-style: none; color: var(--blue-hi); font-size: var(--type-lead); font-weight: 600; }
+.guide-entry > summary::-webkit-details-marker { display: none; }
+.guide-entry > summary::after { margin-left: auto; color: var(--blue-hi); content: "+"; }
+.guide-entry[open] > summary { border-bottom: 1px solid var(--rule); }
+.guide-entry[open] > summary::after { content: "−"; }
+.guide-entry > summary:hover { background: var(--tint); }
+.guide-entry > .prose { --flow-gap: 1em; padding: var(--sp-3); }
+.guide-entry > .prose > * + * { margin-top: var(--flow-gap); }
 ::highlight(sop-match) { background-color: color-mix(in srgb, var(--blue-hi) 30%, transparent); color: var(--white); }
 ::highlight(sop-current) { background-color: var(--blue-hi); color: var(--black); }
 @media print {

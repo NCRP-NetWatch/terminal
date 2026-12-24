@@ -15,7 +15,8 @@ import { installPlacement, renderNavButtons } from "./ui/navigation.js";
 import { createDocumentFeed, createPlacedDocuments } from "./nodes/collator/documents.js";
 import { editTemplate } from "./nodes/collator/form-editor.js";
 import { installIntros, installTips } from "./ui/tips.js";
-import { installSopRefs } from "./ui/refs.js";
+import { syncGuides } from "./ui/pages.js";
+import { installRefs } from "./ui/refs.js";
 import { installRails } from "./ui/rails.js";
 import { drawSection } from "./ui/sections.js";
 import { createLists } from "./ui/lists.js";
@@ -100,16 +101,19 @@ function secondaryDialog(id) {
   return createDialog(el);
 }
 const sopPopup = secondaryDialog("sopPopup");
+const guideDialog = secondaryDialog("guideDialog");
 const paperDialog = secondaryDialog("paperDialog");
 const files = createFileViewer(secondaryDialog("fileDialog"));
 const paperwork = createPaperwork({ dialog: paperDialog, rpc, getAccess: () => access, editTemplate });
 const lists = createLists({ dialog, rpc, getAccess: () => access, reload: (list) => reloaded(() => reloadAfterChange(list)) });
 const documents = createDocumentFeed(() => supabaseClient);
+const manuals = createDocumentFeed(() => supabaseClient, true);
 const images = createImages({ getSupabaseClient: () => supabaseClient, rpc });
 installPlacement((rootEl) => [paperwork.placement(rootEl), createPlacedDocuments({ rootEl, dialog, feed: documents, rpc, getAccess: () => access })]);
 const nodeContext = {
   lists,
   documents,
+  manuals: { feed: manuals, prepare: () => Promise.all([images.load(), loadShared("manuals", manuals)]), guideDialog },
   images,
   history: createHistory(rpc),
   paperwork,
@@ -134,7 +138,7 @@ const nodeContext = {
     if (!isFresh(page)) await loadPage(id, section);
     track(...pageReads.get(page) ?? []);
   },
-  open: (nodeId, sectionId) => void renderNode(nodeId, sectionId)
+  open: (...target) => void renderNode(...target)
 };
 const fromIntel = (find, show, missing) => async (id) => {
   await nodeContext.ensure("watchtower", "main");
@@ -150,6 +154,7 @@ nodeContext.personnel = createPersonnel({ ...nodeContext, prepare: () => Promise
 function applyAccess() {
   document.querySelectorAll("[data-text]").forEach((el) => { el.textContent = access.text(el.dataset.text); });
   lists.sync();
+  syncGuides(canReadSop(), (el) => void nodes.academy.controller.guide(el));
 }
 for (const node of NODES) {
   const viewEl = $(`${node.id}View`);
@@ -189,6 +194,7 @@ function showAuthGate(message, { signIn = false, signOut = !signIn, agentNameFor
 
 function hideNodes(exceptId) {
   sopPopup.close();
+  guideDialog.close();
   paperDialog.close();
   files.close();
   dialog.close();
@@ -210,6 +216,7 @@ function clearTerminalData() {
   loading.clear();
   pageReads.clear();
   documents.reset();
+  manuals.reset();
   images.reset();
   paperwork.reset();
   homeViewEl.hidden = true;
@@ -334,7 +341,7 @@ async function openPage() {
   }
 }
 
-function renderNode(nodeId, sectionId) {
+function renderNode(nodeId, ...target) {
   if (!access.nodes.some((node) => node.id === nodeId)) return;
 
   nodeRenderRequestId += 1;
@@ -346,7 +353,7 @@ function renderNode(nodeId, sectionId) {
   hideNodes(hostId);
 
   viewEl.hidden = false;
-  controller.show(...(hostId === nodeId ? [sectionId] : [nodeId, sectionId]));
+  controller.show(...(hostId === nodeId ? target : [nodeId, ...target]));
   return openPage();
 }
 
@@ -478,19 +485,23 @@ function toggleFullscreen() {
 
 const canReadSop = () => access.nodes.some((node) => node.id === "academy") && access.can("documents.view");
 
-async function openSop(code) {
-  if (!canReadSop()) return;
+const canReadCharter = () => access.can("node.warren");
+const SOP = { name: "SOP", kicker: "STANDARD OPERATING PROCEDURES", canRead: canReadSop, find: async (code) => { await loadShared("documents", documents); return nodes.academy.controller.popup(code); } };
+const CHARTER = { name: "Charter", kicker: "WARREN", canRead: canReadCharter, find: async (code) => { await nodeContext.ensure("watchtower", "warren"); return controllerOf("warren").popup(code); } };
+
+async function openRef(code) {
+  const { name, kicker, canRead, find } = /^\d/.test(code) ? CHARTER : SOP;
+  if (!canRead()) return;
   const current = access;
-  const show = (blocks, clearance) => sopPopup.open({ kicker: "STANDARD OPERATING PROCEDURES", title: `SOP ${code}`, blocks, clearance });
+  const show = (blocks, clearance) => sopPopup.open({ kicker, title: `${name} ${code}`, blocks, clearance });
   try {
-    await loadShared("documents", documents);
-    if (access !== current || !canReadSop()) return;
-    const section = nodes.academy.controller.popup(code);
+    const section = await find(code);
+    if (access !== current || !canRead()) return;
     if (section) show([{ type: "content", content: section.content }], section.clearance);
-    else show([noticeBlock("Section unavailable", "This citation has no matching heading in the current SOP.")]);
+    else show([noticeBlock("Section unavailable", `This citation has no matching heading in the current ${name}.`)]);
     section?.target.scrollIntoView({ block: "start" });
   } catch (error) {
-    if (access === current) show([noticeBlock("Could not load SOP", error.message)]);
+    if (access === current) show([noticeBlock(`Could not load ${name}`, error.message)]);
   }
 }
 
@@ -498,10 +509,10 @@ async function init() {
   if (!window.supabase?.createClient) return showAuthGate("The Supabase client could not be loaded. Refresh the page and try again.", { signOut: false });
 
   supabaseClient = createTerminalClient(window.supabase);
-  installSopRefs(document.body, canReadSop);
+  installRefs(document.body, { sop: canReadSop, charter: canReadCharter });
   installTips();
   installIntros(canReadSop);
-  document.addEventListener("sop-ref", (event) => void openSop(event.detail));
+  document.addEventListener("sop-ref", (event) => void openRef(event.detail));
   installRails();
   signInBtn.addEventListener("click", () => void signInWithDiscord());
   for (const signOutButton of [authSignOutBtn, ...document.querySelectorAll(".disconnect")]) signOutButton.addEventListener("click", () => void signOut());

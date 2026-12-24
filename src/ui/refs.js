@@ -1,10 +1,12 @@
 import { button } from "./dom.js";
 
-const SOP_REF = /\bSOP\s+([A-Z](?:\.\s?\d+)+)(?:(?:\s*,\s*(?:and\s+)?|\s+and\s+)[A-Z](?:\.\s?\d+)+)*/g;
-const PAREN_REF = /\((?:see\s+)?(?:SOP\s+)?[A-Z](?:\.\s?\d+)+(?:(?:\s*,\s*(?:and\s+)?|\s+and\s+|\s*;\s*)(?:SOP\s+)?[A-Z](?:\.\s?\d+)+)*\)/g;
+const SOP_REF = /\bSOP\s+([A-Z](?:\.\s?\d+)+)(?:(?:\s*,\s*(?:(?:and|or)\s+)?|\s+(?:and|or)\s+)[A-Z](?:\.\s?\d+)+)*/g;
+const CHARTER_REF = /\bCharter\s+(\d+(?:\.\d+)*)/g;
+const CITED = "(?:(?:SOP\\s+)?[A-Z](?:\\.\\s?\\d+)+|(?:Charter|section)\\s+\\d+(?:\\.\\d+)*)";
+const PAREN_REF = new RegExp(`\\((?:see\\s+)?${CITED}(?:(?:\\s*,\\s*(?:(?:and|or)\\s+)?|\\s+(?:and|or)\\s+|\\s*;\\s*)${CITED})*\\)`, "g");
 const SKIP = "button, a, h1, h2, h3, h4, h5, h6, textarea, select, script, style, [contenteditable=true], svg";
 export const sopCode = (text) => text.replace(/\s+/g, "");
-export const sopButton = (label, code, onClick = (event) => event.currentTarget.dispatchEvent(new CustomEvent("sop-ref", { bubbles: true, detail: code }))) => Object.assign(button(label, onClick, "link-button sop-ref"), { title: `Open ${label}` });
+export const sopButton = (label, code) => Object.assign(button(label, (event) => event.currentTarget.dispatchEvent(new CustomEvent("sop-ref", { bubbles: true, detail: code })), "link-button sop-ref"), { title: `Open ${label}` });
 
 function referencePieces(text, make, pattern) {
   const pieces = [];
@@ -47,12 +49,12 @@ export function linkRefs(root, make = sopButton, pattern = SOP_REF) {
   }
 }
 
-export function installSopRefs(root, enabled) {
+export function installRefs(root, { sop, charter }) {
   const observer = new MutationObserver((changes) => {
-    if (!enabled()) return;
-    for (const change of changes) {
+    const cited = [sop() && ["SOP", SOP_REF], charter() && ["Charter", CHARTER_REF]].filter(Boolean);
+    if (cited.length) for (const change of changes) {
       for (const node of change.type === "characterData" ? [change.target] : change.addedNodes) {
-        if (node.isConnected && node.textContent?.includes("SOP")) linkRefs(node);
+        for (const [word, pattern] of cited) if (node.isConnected && node.textContent?.includes(word)) linkRefs(node, sopButton, pattern);
       }
     }
   });

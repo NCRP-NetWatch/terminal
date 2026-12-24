@@ -14,6 +14,7 @@ const STATUS = "STATUS";
 const QUIET_DAYS = 14;
 const EMPTY = Object.freeze({ kinds: [], codes: [], records: [], board: [], recent: [], tasks: [], people: [] });
 
+export const mayOpen = ({ opens }, kind, type) => !opens || Boolean(opens[kind] && (!type || opens[kind].includes(type)));
 export const isNamed = (record, userId) => record.lead === userId || record.team.some((member) => member.user_id === userId);
 
 const tableCell = (value) => String(value).replaceAll("|", "\\|");

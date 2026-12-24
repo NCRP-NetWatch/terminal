@@ -47,7 +47,7 @@ function structure(source) {
   return { cover: withoutContents(cover), parts };
 }
 
-export function createManual({ rootEl, key, title, short = title, missing, getAccess, clearanceOf, openNode, tools, linkOf = (label) => label, openRef }) {
+export function createManual({ rootEl, key, title, short = title, missing, getAccess, clearanceOf, openNode, tools, outline = (doc) => structure(doc.body), paged = false }) {
   const manualEl = part(rootEl, "manual");
   let doc;
   let entries = [];
@@ -59,6 +59,8 @@ export function createManual({ rootEl, key, title, short = title, missing, getAc
   let searchId;
   let lastQuery;
   let drawn = false;
+  let page;
+  const onPage = (entry) => !paged || entry.page === page;
   const showLoading = () => manualEl.replaceChildren(element("p", "panel intro", "Loading…"));
 
   const highlight = (name, ranges) => globalThis.CSS?.highlights?.set(name, new Highlight(...ranges));
@@ -68,7 +70,18 @@ export function createManual({ rootEl, key, title, short = title, missing, getAc
     el.setAttribute("data-flash", "");
   };
 
+  function turn(next) {
+    page = next;
+    for (const entry of entries) {
+      if (entry.page === entry) entry.el.hidden = entry !== page;
+      else if (entry.link) entry.link.hidden = entry.page !== page && !entry.hits.textContent;
+    }
+    classify(rootEl, page.clearance);
+    if (!rootEl.hidden) watch();
+  }
+
   function jump(entry) {
+    if (!onPage(entry)) turn(entry.page);
     entry.el.scrollIntoView({ block: "start" });
     flash(entry.el);
     entry.el.querySelector(".sop-heading").focus({ preventScroll: true });
@@ -100,7 +113,7 @@ export function createManual({ rootEl, key, title, short = title, missing, getAc
     matches = [];
     at = -1;
     if (needle.length > 1) {
-      const walker = document.createTreeWalker(manualEl.querySelector(".sop-manual"), NodeFilter.SHOW_TEXT);
+      const walker = document.createTreeWalker(manualEl.querySelector(".sop-manual"), NodeFilter.SHOW_TEXT, (node) => node.parentElement.closest("nav") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT);
       for (let node = walker.nextNode(); node; node = walker.nextNode()) {
         const text = node.data.toLowerCase();
         for (let index = text.indexOf(needle); index >= 0; index = text.indexOf(needle, index + needle.length)) {
@@ -118,13 +131,18 @@ export function createManual({ rootEl, key, title, short = title, missing, getAc
       const hits = needle.length > 1 ? matches.filter((range) => owned.some((el) => el.contains(range.startContainer))).length : 0;
       entry.hits.textContent = hits ? formatCount(hits) : "";
       entry.link.toggleAttribute("data-miss", needle.length > 1 && !hits);
+      if (paged && entry.page !== entry) entry.link.hidden = !onPage(entry) && !hits;
     }
     countEl.textContent = needle.length > 1 ? (matches.length ? plural(matches.length, "match", "matches") : "No matches") : "";
   }
 
   function step(direction, countEl) {
     if (!matches.length) return;
-    at = at < 0 && direction < 0 ? matches.length - 1 : (at + direction + matches.length) % matches.length;
+    const pageOf = (range) => entries.find((entry) => entry.page === entry && entry.el.contains(range.startContainer));
+    if (paged && at < 0) at = matches.findIndex((range) => pageOf(range) === page) - (direction > 0 ? 1 : 0);
+    if (at < 0 && direction < 0) at = 0;
+    at = (Math.max(at, -1) + direction + matches.length) % matches.length;
+    if (paged && pageOf(matches[at]) !== page) turn(pageOf(matches[at]));
     highlight("sop-current", [matches[at]]);
     matches[at].startContainer.parentElement.scrollIntoView({ block: "center" });
     countEl.textContent = `${formatCount(at + 1)} of ${formatCount(matches.length)}`;
@@ -175,13 +193,14 @@ export function createManual({ rootEl, key, title, short = title, missing, getAc
     if (!doc) {
       return manualEl.replaceChildren(element("p", "panel intro", missing));
     }
-    const { cover, parts } = structure(doc.body);
+    const { cover, parts } = outline(doc);
     const toc = compose("nav", "sop-toc", ...parts.flatMap((item) => {
-      const entry = { code: item.code, el: compose("section", "sop-part", compose("header", "sop-part-head", element("span", "sop-letter", item.code), Object.assign(element("h3", "sop-heading", item.title), { tabIndex: -1 })), ...item.blocks) };
+      const entry = { code: item.code, clearance: item.clearance, el: compose("section", "sop-part", compose("header", "sop-part-head", element("span", "sop-letter", item.code), Object.assign(element("h3", "sop-heading", item.title), { tabIndex: -1 })), ...item.blocks) };
+      entry.page = entry;
       const link = tocLink(entry, item.code, item.title, 0);
       let owner;
       const children = item.sections.flatMap((child) => {
-        const sub = sectionOf(child);
+        const sub = Object.assign(sectionOf(child), { page: entry });
         entry.el.append(sub.el);
         if (child.depth > LISTED_DEPTH) {
           entries.push(Object.assign(sub, { owner }));
@@ -190,14 +209,16 @@ export function createManual({ rootEl, key, title, short = title, missing, getAc
         owner = sub;
         return [tocLink(sub, child.code, child.title, child.depth)];
       });
+      entry.el.append(...item.foot ?? []);
       entry.el.dataset.part = item.code;
       return [link, ...children];
     }));
     toc.setAttribute("aria-label", "Contents");
-    const article = compose("article", "prose sop-manual", cover.length && compose("header", "sop-cover", ...cover), ...entries.filter((entry) => entry.el.dataset.part).map((entry) => entry.el));
+    const article = compose("article", "prose sop-manual", cover.length > 0 && compose("header", "sop-cover", ...cover), ...entries.filter((entry) => entry.el.dataset.part).map((entry) => entry.el));
     article.setAttribute("aria-label", doc.title);
     const known = new Set(entries.map((entry) => entry.code));
-    linkRefs(article, (label, code) => known.has(code) ? sopButton(label, code, openRef && (() => openRef(code))) : linkOf(label, code), CODE);
+    linkRefs(article);
+    linkRefs(article, (label, code) => known.has(code) ? sopButton(label, code) : label, CODE);
     linkNodes(article);
 
     const countEl = element("span", "data-label");
@@ -218,10 +239,13 @@ export function createManual({ rootEl, key, title, short = title, missing, getAc
       moveMatch(event.shiftKey ? -1 : 1);
     });
     const finder = compose("div", "sop-find", searchEl, compose("div", "sop-find-row", countEl, button("Previous", () => moveMatch(-1)), button("Next", () => moveMatch(1))));
-    const toolbar = compose("div", "sop-tools", ...tools(doc), element("span", "data-label", `Revised ${getWorldDateLabel(doc.updated_at)}`));
+    const toolbar = compose("div", "sop-tools", ...tools(doc), !paged && element("span", "data-label", `Revised ${getWorldDateLabel(doc.updated_at)}`));
     manualEl.replaceChildren(compose("div", "sop", rail({ key: `${key}-contents`, label: "contents" }, "sop-rail", finder, toc, toolbar), article));
-    classify(rootEl, clearanceOf(doc));
-    if (!rootEl.hidden) watch();
+    if (paged) turn(entries.find((entry) => entry.page === entry && entry.code === page?.code) ?? entries[0]);
+    else {
+      classify(rootEl, clearanceOf(doc));
+      if (!rootEl.hidden) watch();
+    }
     if (pending && !rootEl.hidden) reveal(pending);
   }
 
@@ -230,8 +254,9 @@ export function createManual({ rootEl, key, title, short = title, missing, getAc
     const header = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
     const line = header + READING_LINE;
     pick = () => {
-      const past = entries.filter((entry) => entry.el.querySelector(".sop-heading").getBoundingClientRect().top <= line);
-      if (entries.length) setActive((past.at(-1) ?? entries[0]).el);
+      const shown = entries.filter(onPage);
+      const past = shown.filter((entry) => entry.el.querySelector(".sop-heading").getBoundingClientRect().top <= line);
+      if (shown.length) setActive((past.at(-1) ?? shown[0]).el);
     };
     spy = new IntersectionObserver(pick, { rootMargin: `-${header}px 0px 0px 0px` });
     for (const entry of entries) spy.observe(entry.el.querySelector(".sop-heading"));
@@ -248,7 +273,7 @@ export function createManual({ rootEl, key, title, short = title, missing, getAc
       draw();
     },
     show() {
-      if (doc) classify(rootEl, clearanceOf(doc));
+      if (doc) classify(rootEl, paged ? page.clearance : clearanceOf(doc));
       const input = manualEl.querySelector(".sop-find input");
       if (input && input.value !== (lastQuery ?? "")) input.dispatchEvent(new Event("input"));
       else {
@@ -270,6 +295,7 @@ export function createManual({ rootEl, key, title, short = title, missing, getAc
     reset() {
       clearSearch();
       doc = undefined;
+      page = undefined;
       drawn = false;
       pending = undefined;
       spy?.disconnect();
@@ -293,6 +319,7 @@ export function createManual({ rootEl, key, title, short = title, missing, getAc
         }
       }
       const known = new Set(entries.map((entry) => entry.code));
+      linkRefs(article);
       linkRefs(article, (label, ref) => known.has(ref) ? sopButton(label, ref) : label, CODE);
       return { content: article, target, clearance: clearanceOf(doc) };
     },

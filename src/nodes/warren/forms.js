@@ -4,7 +4,7 @@ import { fromWorldDateInput, toWorldDateInput } from "../../rules/dates.js";
 import { NONE, personOptions, toOptions } from "../../rules/format.js";
 import { documentField } from "../../rules/markdown.js";
 import { disciplineField, entryField, noteField, provenanceFields, readProvenance } from "../../rules/watchtower.js";
-import { COMPARTMENT, MESSAGE } from "../../rules/warren.js";
+import { COMPARTMENT, MESSAGE, mayOpen } from "../../rules/warren.js";
 
 const PROVENANCE = ["reliability", "source", "occurred", "disciplines", "contact"];
 const LINK_TABS = { record: "This program", target: "Target file", group: "Organization", case: "Case", evidence: "Evidence", breach: "Breach" };
@@ -34,7 +34,7 @@ export function createForms({ dialog, kicker, rpc, can, text, images, program, w
       note: [text(`warren.record.${kind}`) || text("warren.record"), full && text("warren.compartment")].filter(Boolean).join(" "),
       fields: [
         { name: "title", label: "Title", maxLength: 120, required: true, wide: true, value: record?.title ?? "" },
-        { name: "type", label: "Type", type: "select", options: options(`${kind}_type`, record?.type), value: record?.type ?? "" },
+        { name: "type", label: "Type", type: "select", options: options(`${kind}_type`, record?.type).filter(({ value }) => record || mayOpen(program(), kind, value)), value: record?.type ?? "" },
         ...(record ? [] : [{ name: "status", label: "Status", type: "select", options: options(`${kind}_status`) }]),
         ...(full ? [
           { name: "lead", label: spec.lead, type: "select", options: people(), value: record?.lead ?? "" },
@@ -143,8 +143,8 @@ export function createForms({ dialog, kicker, rpc, can, text, images, program, w
     const manages = record.compartment === COMPARTMENT.COMMAND ? can("warren.control") : record.can_manage;
     return [
       ...(record.can_edit ? [["Edit", () => openRecord(record.kind, record)], ["Change status", () => openStatus(record)]] : []),
-      ...(record.attention && manages ? [["Answer for leadership", () => openAttention(record, true)]] : []),
-      ...(!record.attention && can("warren.write") ? [["Raise to leadership", () => openAttention(record, false)]] : []),
+      ...(record.attention && record.can_answer ? [["Answer for leadership", () => openAttention(record, true)]] : []),
+      ...(!record.attention && record.can_write ? [["Raise to leadership", () => openAttention(record, false)]] : []),
       ...(manages ? [["Remove", () => open(record.code, `Remove ${program().kinds.get(record.kind).noun}`, { ...removalForm("record", "WARREN", ({ text: reason }) => write("warren_remove", { p_id: record.id, p_reason: reason })), fields: [noteField("Reason", { required: true })] })]] : [])
     ];
   }

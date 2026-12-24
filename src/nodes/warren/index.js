@@ -63,7 +63,8 @@ export function createWarren({ rootEl, navEl, dialog, files, personnel, recordOf
       ...(spoken && { title: [entry.kind === NOTICE && entry.label, entry.author].filter(Boolean).join(" · "), author: "" }),
       visual: entry.image && images.frame(images.byId(entry.image), { label: "entry image" })
     };
-    return can("warren.write") && (entry.own || entry.certainty || can("warren.manage")) ? { ...note, onOpen: () => forms.openChange(entry, note), openLabel: `Open ${entry.label}` } : note;
+    const writes = entry.record ? data.byId.get(entry.record)?.can_write : can("warren.write");
+    return writes && (entry.own || entry.certainty || can("warren.manage")) ? { ...note, onOpen: () => forms.openChange(entry, note), openLabel: `Open ${entry.label}` } : note;
   }
 
   function markOf() {
@@ -71,7 +72,7 @@ export function createWarren({ rootEl, navEl, dialog, files, personnel, recordOf
     return marking && { marking, audience: text("warren.audience"), tone: "warning" };
   }
 
-  const discussion = createDiscussion({ can, write, noteOf });
+  const discussion = createDiscussion({ write, noteOf });
   const forms = createForms({ dialog, kicker, rpc, can, text, images, program, write, reveal });
   const shared = { dialog, kicker, rpc, can, text, history, getAccess, program, write, forms, discussion, noteOf, assignments, reveal, visits };
   const charter = createCharter({ rootEl: sections[CHARTER], rpc, getAccess, program, forms, open, markOf });
@@ -80,7 +81,7 @@ export function createWarren({ rootEl, navEl, dialog, files, personnel, recordOf
   const roster = createPersonnelSection({ ...shared, rootEl: sections.personnel, files, images, personnel, recordOf, markOf });
   const pages = { overview, ...records, personnel: roster };
 
-  const waiting = () => data.tasks.filter((task) => task.assignee === getAccess().userId).length + (can("warren.manage") ? data.records.filter((record) => record.attention).length : 0);
+  const waiting = () => data.tasks.filter((task) => task.assignee === getAccess().userId).length + data.records.filter((record) => record.attention && record.can_answer).length;
   const switcher = createSectionSwitcher({
     sections,
     items: [["overview", "warren"], ...RECORD_SECTIONS, [CHARTER, "codex"], ["personnel", "personnel"]].map(([id, icon]) => ({ id, icon, capability: "node.warren", get label() { return text(`warren.nav.${id}`); } })),
@@ -118,6 +119,7 @@ export function createWarren({ rootEl, navEl, dialog, files, personnel, recordOf
     },
     pending: switcher.pending,
     hide: charter.hide,
+    popup: charter.popup,
     show: (id) => switcher.show(navEl, id)
   };
 }

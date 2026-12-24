@@ -7,12 +7,12 @@ import { setOptions } from "../../ui/fields.js";
 import { getWorldDateLabel, getWorldDateTimeLabel } from "../../rules/dates.js";
 import { formatCount, groupByChoice, noneShown } from "../../rules/format.js";
 import { disciplineLabels } from "../../rules/watchtower.js";
-import { MESSAGE, SYNTHESIS, VIEWS, prepareEntry, recordFilter } from "../../rules/warren.js";
+import { MESSAGE, SYNTHESIS, VIEWS, mayOpen, prepareEntry, recordFilter } from "../../rules/warren.js";
 
 const LOADING = "Loading…";
 const LINK_LABELS = { target: "Target file", group: "Organization", case: "Case", evidence: "Evidence", breach: "Blackwall breach" };
 
-export function createRecordSection({ rootEl, kind, rpc, can, text, history, getAccess, program, forms, discussion, noteOf, assignments, openLink, visits }) {
+export function createRecordSection({ rootEl, kind, rpc, text, history, getAccess, program, forms, discussion, noteOf, assignments, openLink, visits }) {
   const searchEl = part(rootEl, "search");
   const viewEl = part(rootEl, "view");
   const addEl = part(rootEl, "add");
@@ -73,7 +73,7 @@ export function createRecordSection({ rootEl, kind, rpc, can, text, history, get
     const messages = entries.filter((entry) => entry.kind === MESSAGE);
     const statusOf = program().codes.of(`${kind}_status`, record.status);
     const kinds = spec.entries.length > 1;
-    const writes = can("warren.write");
+    const writes = record.can_write;
     detailEl.replaceChildren(
       ...(origin?.key === record.id ? [trailOf([origin, { label: record.code }])] : []),
       sheetHead(`${record.code} // ${label(`${kind}_type`, record.type)}`, record.title, compose("div", "tag-list", tag(statusOf), markOf(record))),
@@ -101,7 +101,7 @@ export function createRecordSection({ rootEl, kind, rpc, can, text, history, get
         ],
         side: [
           blockHeading(`DISCUSSION (${formatCount(messages.length)})`),
-          ...discussion.draw({ record: record.id, entries: messages.toReversed(), placeholder: `Write to everyone who can open ${record.code}`, emptyText: "No messages recorded." }),
+          ...discussion.draw({ record: record.id, entries: messages.toReversed(), placeholder: `Write to everyone who can open ${record.code}`, emptyText: "No messages recorded.", canPost: writes }),
           log && historyBlock("HISTORY", log.notes.toReversed())
         ]
       })
@@ -141,7 +141,7 @@ export function createRecordSection({ rootEl, kind, rpc, can, text, history, get
     const { codes, records } = program();
     const spec = kindOf()?.spec;
     const rows = records.filter((record) => record.kind === kind);
-    addEl.hidden = !spec || !can("warren.write");
+    addEl.hidden = !spec || !mayOpen(program(), kind);
     addEl.textContent = `Add ${kindOf()?.noun ?? "record"}`;
     searchEl.placeholder = "Search title, code, people, or details…";
     setOptions(viewEl, [

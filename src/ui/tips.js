@@ -13,15 +13,20 @@ export function describe(node, text) {
 export function installTips() {
   const tip = element("div", "tip");
   tip.setAttribute("role", "tooltip");
-  tip.hidden = true;
-  const hide = () => { tip.hidden = true; };
+  tip.popover = "manual";
+  document.body.append(tip);
+  let shown = null;
+  const hide = () => { shown = null; tip.hidePopover(); };
 
   function show(event) {
     const target = event.target.closest?.("[data-hint]");
-    if (!target?.dataset.hint) return hide();
-    (target.closest("dialog") ?? document.body).append(tip);
+    if (target && target === shown) return;
+    hide();
+    if (!target?.dataset.hint) return;
+    shown = target;
     tip.textContent = target.dataset.hint;
-    tip.hidden = false;
+    tip.style.inset = "0 auto auto 0";
+    tip.showPopover();
     const box = target.getBoundingClientRect();
     const below = box.bottom + GAP + tip.offsetHeight <= innerHeight;
     tip.style.left = `${Math.max(GAP, Math.min(box.left, innerWidth - tip.offsetWidth - GAP))}px`;

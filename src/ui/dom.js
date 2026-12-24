@@ -156,6 +156,8 @@ export function stage({ title, meta, code, visual, variant }) {
 export const sheetHead = (code, title, ...extra) => compose("header", "sheet-head", element("span", "data-label", code), element("h3", "", title), ...extra);
 export const stamp = ({ label, tone }) => toned(element("span", "stamp", label), tone);
 export const recordHead = ({ icon, kicker, title, code, meta, mark }) => compose("header", "record-head", itemVisual({ icon }), compose("div", "record-title", element("p", "kicker", `NETWATCH // ${kicker}`), element("h3", "", title)), compose("div", "record-ref", code && element("b", "", code), meta && element("span", "data-label", meta)), mark && stamp(mark));
+export const stepLine = (title, detail, tone, actions, note) => toned(compose("div", "next-step", compose("div", "stack", title, element("span", "data-label", detail), note && element("p", "form-note", note)), ...actions.map(([label, run, className = ""]) => button(label, run, className))), tone);
+
 export function phases(steps, current) {
   const at = steps.findIndex((step) => step.value === current);
   return compose("ol", "phases", ...steps.map((step, index) => {

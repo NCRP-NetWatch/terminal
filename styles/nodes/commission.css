@@ -17,10 +17,6 @@
 .facing-seat strong { color: var(--text); font-size: var(--type-lead); letter-spacing: var(--track); overflow-wrap: anywhere; text-transform: uppercase; }
 .facing-seat small { color: var(--muted); }
 
-.next-step { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); padding: var(--sp-3); border-left: var(--bar) solid var(--tone, var(--blue)); background: var(--tone-tint, var(--inset-fill)); }
-.next-step > .stack { flex: 1 1 24ch; gap: var(--sp-0); }
-.next-step strong { color: var(--tone-ink, var(--blue-hi)); }
-
 @container record (max-width: 790px) {
   .phases { flex-wrap: wrap; }
 }

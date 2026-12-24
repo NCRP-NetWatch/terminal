@@ -3,6 +3,7 @@ import { getRankTone, loadGatehouseSvg, loadOwnBadge, titled } from "./badges/ba
 import { tag, card, compose, element, flagTags, linkButton, part, toned } from "./ui/dom.js";
 import { shortCode } from "./ui/navigation.js";
 import { getRelativeLabel, getWorldDateLabel, getWorldTimeLabel } from "./rules/dates.js";
+import { ownStep } from "./rules/conduct.js";
 import { sumOf } from "./rules/format.js";
 import { nodeAssignmentLabel } from "./rules/roster.js";
 
@@ -180,10 +181,11 @@ export function createHome({ viewEl, getAccess, getController, openNode, reload,
       const waiting = sumOf(pending, ({ count }) => count);
       settle(nodeId, waiting ? `${waiting} pending` : "", "warning", () => openNode(pending[0].node, pending[0].id));
     },
-    summon(own) {
+    summon(conduct) {
+      const steps = conduct.map(ownStep).filter(({ summons }) => summons);
       const noticeEl = part(viewEl, "own");
-      noticeEl.hidden = !own?.count;
-      if (own?.count) noticeEl.replaceChildren(linkButton("Notice of allegation", "Open your personnel file", openProfile), own.due ? ` · Answer due ${getRelativeLabel(own.due)}` : " · Awaiting your answer");
+      noticeEl.hidden = !steps.length;
+      noticeEl.replaceChildren(...steps.flatMap(({ title, state, by, due }, index) => [index ? "\n" : "", linkButton(title, "Open your personnel file", openProfile), ` · ${[state, due && `${by} ${getRelativeLabel(due)}`].filter(Boolean).join(" · ")}`]));
     },
     fail(nodeId) {
       for (const [, member] of group(nodeId)) member.tone = "danger";

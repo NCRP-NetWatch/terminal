@@ -21,7 +21,8 @@ export function docketRows({ cases, reports, agreements, memos }) {
     ...reports.map((report) => ({ kind: "Cases", section: "cases", id: paperCode(report.id), code: paperCode(report.id), title: `Report on ${report.subject_name ?? "a former agent"}`, next: "Open a case or add it to one", tone: "warning", due: null, since: report.created_at })),
     ...cases.flatMap((item) => item.steps.map((step) => {
       const { id, name } = holderOf(item, step);
-      return { kind: "Cases", section: "cases", id: item.code, code: item.code, title: item.title, next: [stageOf(step).next, step.label].filter(Boolean).join(" · "), tone: stageOf(step).tone, due: step.due, holder: id, name, since: item.created_at };
+      const { next, label, reason = label, tone } = stageOf(step);
+      return { kind: "Cases", section: "cases", id: item.code, code: item.code, title: item.title, next, state: [step.label, reason].filter(Boolean).join(" · "), tone, due: step.due, holder: id, name, since: item.created_at };
     })),
     ...agreements.filter((row) => reviewDue(row) || (!row.lead && isActive(row))).map((row) => ({
       kind: "External Affairs", section: "external", id: row.id, code: agreementCode(row.id), title: `${row.party} · ${row.title}`, next: reviewDue(row) ? "Review the agreement" : "Assign a liaison", tone: "warning",

@@ -14,7 +14,7 @@ export function createDocket({ rootEl, getAccess, sources, openRecord }) {
     return compose("tr", "",
       toned(cell(due, "docket-due"), tone),
       cell(compose("div", "ledger-name", element("strong", "", linkButton(row.title ?? "Former agent", `Open ${row.code}`, () => openRecord(row.id, "commission", row.section))), element("small", "", `${row.code} · ${row.kind}`))),
-      cell(row.next),
+      cell(row.state ? compose("div", "ledger-name", element("span", "", row.next), element("small", "", row.state)) : row.next),
       cell(row.name ?? "Unassigned"),
       cell(getWorldDateLabel(row.since)));
   }
@@ -27,7 +27,7 @@ export function createDocket({ rootEl, getAccess, sources, openRecord }) {
     const groups = docketGroups(rows);
     countStrip([...groups.slice(0, 2).map((group) => [group.label, group.rows.length]), ["Assigned to me", rows.filter((row) => row.holder === userId).length], ["Unassigned", rows.filter(DOCKET_VIEWS[2].match).length]], part(rootEl, "stats"));
     const view = DOCKET_VIEWS[Number(viewEl.value)];
-    const keep = new Set(rows.filter((row) => view.match(row, userId) && matches([row.code, row.title, row.next, row.name, row.kind])));
+    const keep = new Set(rows.filter((row) => view.match(row, userId) && matches([row.code, row.title, row.next, row.state, row.name, row.kind])));
     const shown = groups.map((group, index) => ({ ...group, tone: ["danger", "warning"][index], rows: group.rows.filter((row) => keep.has(row)) })).filter((group) => group.rows.length);
     fillGroups(tableEl, shown.map(({ label, rows: members, tone }) => rowGroup({ label, count: formatCount(members.length), columns: columnsOf(tableEl) }, members.map((row) => draw(row, tone)))), rows.length ? noneShown("entries", rows.length) : notice || "Nothing awaits action.");
   }

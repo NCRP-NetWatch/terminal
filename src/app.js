@@ -187,6 +187,7 @@ const navigation = createNavigation({
 });
 const openPlace = (...target) => navigation.visit(placeOf(...target));
 const home = createHome({ viewEl: homeViewEl, getAccess: nodeContext.getAccess, getController: controllerOf, openNode: (...target) => void openPlace(...target), reload: () => void loadHome(), openProfile: () => void nodeContext.personnel.open() });
+paperwork.listen(() => { if (activeNodeId === "home" && loadedAt.has("home")) void loadHome(); });
 const announcements = createAnnouncements({ ...nodeContext, rootEl: part(homeViewEl, "announcements") });
 const roster = createRoster(nodeContext);
 const rosterButton = part(homeViewEl, "roster");
@@ -273,7 +274,7 @@ async function loadHome() {
     pendingCounts = counts;
     loadedAt.set("home", Date.now());
     for (const { id } of hosts) home.update(id, counts);
-    home.summon(counts.own);
+    home.summon(counts.conduct);
   } catch (error) {
     if (generation !== sessionGeneration) return;
     console.error(error);

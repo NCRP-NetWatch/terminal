@@ -11,7 +11,6 @@ import { fromWorldDateInput, getRelativeLabel, getWorldDateLabel, getWorldDateTi
 import { NONE, agentLabel, clipText, codedTitle, formatCount, formatEddies, groupByChoice, noneShown, personOptions, plural, recordCode, sumOf, textMatcher, toOptions } from "../rules/format.js";
 import { CASE_HOLDERS, CASE_STATUS, EVIDENCE, SITREP, TIP, caseCode, caseSearchFields, entryCode, holderLabel, memoCode, prepareCases } from "../rules/cases.js";
 import { protectedEntry } from "../rules/classification.js";
-import { stageOf } from "../rules/conduct.js";
 import { createCodeBook, entryField, noteField, provenanceFields, readProvenance, revisionOf } from "../rules/watchtower.js";
 import { documentBlock, documentSheet, prose } from "./markdown.js";
 import { documentField, excerpt } from "../rules/markdown.js";
@@ -127,6 +126,8 @@ export function createCases({ paperwork, rootEl, dialog, images, can, sees, text
     run: ({ text: note, into }) => write("case_status", { p_id: item.id, p_status: status, p_text: note, p_into: into ? Number(into) : null, p_seen: item.updated_at })
   });
 
+  const closeAction = (item) => item.may.includes("close") ? [["Close case", () => statusChange(item, CASE_STATUS.CLOSED, "Close case", { label: "Closing summary", required: true, note: text(`${item.node}.cases.close`) })]] : [];
+
   const linkable = (except) => cases.filter((other) => other !== except && other.status !== CASE_STATUS.CLOSED && other.can_manage);
   const caseOptions = (rows) => toOptions(rows, codedTitle);
 
@@ -157,7 +158,7 @@ export function createCases({ paperwork, rootEl, dialog, images, can, sees, text
       ] : []),
       ...(may("transfer") ? [["Transfer", () => openTransfer(item)]] : []),
       ...(office?.actions(item) ?? []),
-      ...(may("close") ? [["Close case", () => statusChange(item, CASE_STATUS.CLOSED, "Close case", { label: "Closing summary", required: true, note: text(`${item.node}.cases.close`) })]] : []),
+      ...(item.steps[0]?.stage === "CLOSE" ? [] : closeAction(item)),
       ...(may("reopen") ? [["Reopen", () => statusChange(item, CASE_STATUS.OPEN, "Reopen case", { label: "Reason", required: true })]] : []),
       ...(may("remove") ? [["Remove", () => openForm(item.code, "Remove case", removalForm("case", "the Watchtower", () => write("case_remove", { p_id: item.id }), "Remove this case from the Watchtower? A copy stays in the database, and linked memos are unlinked."))]] : [])
     ];
@@ -429,8 +430,8 @@ export function createCases({ paperwork, rootEl, dialog, images, can, sees, text
   function renderCase(item) {
     const linked = linkedCases(item);
     detailEl.replaceChildren(
-      recordHead({ icon: joint ? "commission" : item.node, kicker: joint ? "COMMISSION // JOINT CASE" : `${holderLabel(item)} // CASE FILE`, title: item.title, code: item.code, meta: `Updated ${getWorldDateLabel(item.updated_at)}`, mark: item.concerned.length ? stageOf(item) : item.statusOf }),
-      ...(office?.next(item) ?? []),
+      recordHead({ icon: joint ? "commission" : item.node, kicker: joint ? "COMMISSION // JOINT CASE" : `${holderLabel(item)} // CASE FILE`, title: item.title, code: item.code, meta: `Updated ${getWorldDateLabel(item.updated_at)}`, mark: item.concerned.length ? item.standing : item.statusOf }),
+      ...(office?.next(item, closeAction(item)) ?? []),
       compose("div", "record-actions",
         ...actionBar(caseActions(item)),
         paperwork.contextBar("case", item.id, item.code + " · " + item.title, { readOnly: !item.can_log || item.concerned.length > 0, parentMark: item.classification })),
@@ -511,7 +512,7 @@ export function createCases({ paperwork, rootEl, dialog, images, can, sees, text
 
   const caseEntry = (item) => codedPick({
     title: item.title,
-    detail: [item.status === CASE_STATUS.REFERRED ? `Referred by ${agentLabel(item.filer_name)}` : `${item.lead_name ?? "Unassigned"} · ${plural(item.subjects.length, "subject")}`, item.concerned.length > 0 && stageOf(item).label, item.steps[0]?.due && `Due ${getRelativeLabel(item.steps[0].due)}`, item.lapse].filter(Boolean).join(" · "),
+    detail: [item.status === CASE_STATUS.REFERRED ? `Referred by ${agentLabel(item.filer_name)}` : `${item.lead_name ?? "Unassigned"} · ${plural(item.subjects.length, "subject")}`, item.concerned.length > 0 && item.standing.label, item.steps[0]?.due && `${item.standing.by ?? "Due"} ${getRelativeLabel(item.steps[0].due)}`, item.lapse].filter(Boolean).join(" · "),
     code: item.code,
     tone: item.overdue || item.steps.some(({ due }) => isPast(due)) ? "danger" : item.lapse ? "warning" : item.statusOf.tone
   });

@@ -1,8 +1,8 @@
 import { getRelativeLabel, getWorldDateLabel, getWorldDateTimeLabel } from "../../rules/dates.js";
-import { PROCEEDING, awaits, stageOf } from "../../rules/conduct.js";
+import { awaits, proceedingOf, stageOf } from "../../rules/conduct.js";
 import { NONE, codedTitle, formatCount, personOptions, toOptions } from "../../rules/format.js";
 import { paperCode } from "../../rules/paperwork.js";
-import { actionBar, blockHeading, button, codedPick, compose, element, linkButton, phases, recordHead, toned } from "../../ui/dom.js";
+import { actionBar, blockHeading, button, codedPick, compose, element, linkButton, phases, recordHead, stepLine } from "../../ui/dom.js";
 
 const PRIMARY = "button-primary";
 const NEXT_FORM = { NOTICE: "notice", DECIDE: "decision", RECONSIDER: "decision" };
@@ -70,23 +70,21 @@ export function createConduct({ rpc, paperwork, getAccess, can, sees, text, pers
     form.openCaseForm(null, { heading: "Open case from report", body: paper.answers[paper.template.fields[0].key], report, args: { p_report: report.id } });
   }
 
-  const stepLine = (title, detail, tone, actions) => toned(compose("div", "next-step", compose("div", "stack", title, element("span", "data-label", detail)), ...actions.map(([label, run, className = ""]) => button(label, run, className))), tone);
-
   function agentLine(item, agent) {
-    const { label, next, tone, step } = stageOf(agent);
+    const { label, next, by, tone, step } = stageOf(agent);
     const ctx = { parent: agent.id, label: `${agent.label} · ${item.code}` };
     const flow = NEXT_FORM[agent.stage];
-    const due = agent.due && `Due ${getRelativeLabel(agent.due)} · ${getWorldDateTimeLabel(agent.due)}`;
+    const due = agent.due && `${by} ${getRelativeLabel(agent.due)} · ${getWorldDateTimeLabel(agent.due)}`;
     const reviewer = agent.reviewer_name && `Reconsidered by ${agent.reviewer_name}`;
     const forms = agent.may.includes(flow) ? paperwork.formActions(flow, ctx).map((action) => [...action, PRIMARY]) : [];
     const naming = agent.may.includes("reviewer") ? [[agent.reviewer ? "Change officer" : "Name officer", () => openReviewer(item, agent), agent.reviewer ? "" : PRIMARY]] : [];
     return compose("section", "stack",
-      stepLine(element("strong", "", personnel.link(agent.subject, agent.label, agent.label)), [next ?? label, due, reviewer, agent.grounds].filter(Boolean).join(" · "), tone, [
+      stepLine(element("strong", "", personnel.link(agent.subject, agent.label, agent.label)), [label, next, due, reviewer, agent.grounds].filter(Boolean).join(" · "), tone, [
         ...(agent.waits === "command" ? [...naming, ...forms] : [...forms, ...naming]),
         ...(agent.may.includes("review") && agent.stage !== UNLED ? paperwork.formActions("review", ctx) : []),
         ...(agent.may.includes("drop") ? [["Remove", () => openDrop(item, agent)]] : [])
       ]),
-      step && phases(PROCEEDING, step));
+      step && phases(proceedingOf(agent), step));
   }
 
   const papersOf = (item) => paperwork.records().filter((row) => row.internal_id === item.id).sort((a, b) => a.id - b.id);
@@ -145,8 +143,9 @@ export function createConduct({ rpc, paperwork, getAccess, can, sees, text, pers
       ];
     },
     args: ({ concerned, related }) => ({ p_agents: concerned, p_linked: Number(related) || null }),
-    next(item) {
+    next(item, closing) {
       const [step] = item.steps;
+      if (step?.stage === "CLOSE") return [stepLine(element("strong", "", stageOf(step).next), `${stageOf(step).reason}. The COMMAND Chief or the case lead closes the case (SOP F.1.3)`, stageOf(step).tone, closing.map((action) => [...action, PRIMARY]))];
       if (step?.stage !== UNLED) return [];
       const takes = item.may.includes("take");
       return [stepLine(element("strong", "", stageOf(step).next), "An agent of COMMISSION takes the case, or the COMMAND Chief names the lead", stageOf(step).tone, [

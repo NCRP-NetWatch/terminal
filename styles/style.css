@@ -761,6 +761,10 @@ button.tag[aria-pressed="true"] { --edge: var(--tone, var(--blue-hi)); backgroun
 .callout { --edge: var(--tone, var(--line)); display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); padding: var(--sp-2) var(--sp-3); border: 1px solid var(--edge); border-left-width: var(--bar); background: linear-gradient(var(--tone-tint, var(--tint-faint)), var(--tone-tint, var(--tint-faint))), var(--inset-fill); }
 .callout > p { flex-basis: 100%; margin: 0; color: var(--text); line-height: var(--lh-snug); }
 .callout > .data-label { color: var(--tone-ink, var(--muted)); }
+.next-step { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); padding: var(--sp-3); border-left: var(--bar) solid var(--tone, var(--blue)); background: var(--tone-tint, var(--inset-fill)); }
+.next-step > .stack { flex: 1 1 24ch; gap: var(--sp-0); }
+.next-step strong { color: var(--tone-ink, var(--blue-hi)); }
+
 .phases { display: flex; gap: var(--sp-1); margin: 0; padding: 0; list-style: none; counter-reset: phase; }
 .phases li { flex: 1; padding: var(--sp-1) var(--sp-3); border-bottom: var(--bar) solid var(--rule); color: var(--muted); font-size: var(--type-micro); font-weight: 700; letter-spacing: var(--track); text-transform: uppercase; counter-increment: phase; }
 .phases li::before { color: var(--blue-dim); content: counter(phase, decimal-leading-zero) " "; }

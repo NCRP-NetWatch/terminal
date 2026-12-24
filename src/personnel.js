@@ -1,9 +1,10 @@
 import { emergencySacBlock } from "./nodes/command/emergency-sac.js";
-import { getRelativeLabel, getWorldDateLabel, toWorldDateInput, fromWorldDateInput } from "./rules/dates.js";
+import { ownStep } from "./rules/conduct.js";
+import { getRelativeLabel, getWorldDateLabel, getWorldDateTimeLabel, toWorldDateInput, fromWorldDateInput } from "./rules/dates.js";
 import { agentLabel, formatCount, groupByChoice, personLabel, recordCode } from "./rules/format.js";
 import { nodeAssignmentLabel } from "./rules/roster.js";
 import { noticeBlock, notesList, renderBlock, timeline } from "./ui/dialog.js";
-import { actionBar, blockHeading, compose, element, linkButton } from "./ui/dom.js";
+import { actionBar, blockHeading, compose, element, linkButton, stepLine } from "./ui/dom.js";
 import { RELOAD_FAILED, reloadIfRefused, reloaded } from "./db.js";
 import { dossier, fact, filePhoto, fileTabs, imageTab } from "./ui/dossier.js";
 import { authorOf } from "./ui/history.js";
@@ -53,6 +54,16 @@ export function createPersonnel({ dialog, files, rpc, images, paperwork, getAcce
       if (drawn) onChange();
       drawn = true;
     });
+  }
+
+  function conductLine(row) {
+    const { title, state, by, due, reads, stage, tone } = ownStep(row);
+    const paper = paperwork.records().find(({ id }) => id === row[reads]);
+    const ctx = { parent: row.id, label: title };
+    return stepLine(element("strong", "", title), [state, due && `${by} ${getRelativeLabel(due)} · ${getWorldDateTimeLabel(due)}`].filter(Boolean).join(" · "), tone, [
+      ...row.may.flatMap((flow) => paperwork.formActions(flow, ctx)).map((action) => [...action, stage === "HEARD" ? "" : "button-primary"]),
+      ...(paper ? [[`Read the ${reads}`, () => paperwork.read(paper)]] : [])
+    ], text(`personnel.conduct.${stage.toLowerCase()}`));
   }
 
   function dutiesOf(id) {
@@ -114,9 +125,15 @@ export function createPersonnel({ dialog, files, rpc, images, paperwork, getAcce
 
     function recordOf() {
       const history = element("div");
-      const drawHistory = () => history.replaceChildren(timeline(file.events.map(eventNote), "No service events recorded."));
+      const conduct = element("section", "stack");
+      const drawHistory = () => {
+        history.replaceChildren(timeline(file.events.map(eventNote), "No service events recorded."));
+        conduct.replaceChildren(...(file.conduct?.length ? [blockHeading("INTERNAL AFFAIRS"), ...file.conduct.map(conductLine)] : []));
+        conduct.hidden = !file.conduct?.length;
+      };
       drawHistory();
       return [
+        conduct,
         ...(file.record_id ? [compose("section", "stack", blockHeading("DOCUMENTS"), documentsOf(file, () => void read(id, ncpd).then((next) => { file = next; drawHistory(); }, console.error)))] : []),
         compose("section", "stack", blockHeading("SERVICE HISTORY"), history)
       ];

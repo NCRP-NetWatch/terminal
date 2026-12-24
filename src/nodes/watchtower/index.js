@@ -1,7 +1,7 @@
 import { codedTitle, plural, recordCode, toOptions } from "../../rules/format.js";
 import { agreementTitle } from "../../rules/agreements.js";
 import { groupCode } from "../../rules/groups.js";
-import { CASE_STATUS, caseCode } from "../../rules/cases.js";
+import { CASE_STATUS } from "../../rules/cases.js";
 import { CASE_READERS } from "../../rules/commission.js";
 import { aliasesOf } from "../../rules/intel.js";
 import { createSectionSwitcher } from "../../ui/navigation.js";
@@ -90,7 +90,7 @@ export function createWatchtowerNode({ paperwork, viewEl, subnodes, dialog, file
     ? Promise.all([load(), paperwork.load()]) : load())(name, ...args);
 
   const placeOfCase = (id) => cases.all().find((row) => row.id === id)?.node === "commission" && CASE_READERS.some(sees) ? "commission" : "watchtower";
-  const openCase = (id) => openRecord(caseCode(id), placeOfCase(id), "cases");
+  const openCase = (id) => openRecord(id, placeOfCase(id), "cases");
 
   const updateTargets = (changes) => write("watchtower_update_runner", changes.map(([row, values]) => ({
     p_trace_id: row.id,

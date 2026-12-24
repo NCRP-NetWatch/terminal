@@ -10,7 +10,7 @@ const PROVENANCE = ["reliability", "source", "occurred", "disciplines", "contact
 const LINK_TABS = { record: "This program", target: "Target file", group: "Organization", case: "Case", evidence: "Evidence", breach: "Breach" };
 const READERS = [{ value: "", label: "Everyone who can open this record" }, { value: "restricted", label: "Agents named on it and program leadership" }];
 
-export function createForms({ dialog, kicker, rpc, can, text, images, program, write, reveal }) {
+export function createForms({ dialog, kicker, rpc, can, text, images, program, write, reveal, openRecord: openPage, getAccess }) {
   const open = (title, heading, block) => dialog.formIn(kicker)(title, { heading, ...block });
   const people = () => personOptions(program().people);
   const options = (category, keep) => program().codes.list(category, keep);
@@ -139,12 +139,28 @@ export function createForms({ dialog, kicker, rpc, can, text, images, program, w
     run: ({ text: note }) => write("warren_attention", { p_id: record.id, p_text: note, p_clear: clear })
   });
 
+  const openTransfer = (record) => open(record.code, "Transfer to COMMISSION", {
+    submitLabel: "Transfer to COMMISSION",
+    note: text("warren.transfer"),
+    fields: [
+      entryField("Reason and open work", { required: true }),
+      { name: "concerned", label: "Agents whose conduct the case concerns", type: "checkboxes", options: people().filter(({ value }) => value !== getAccess().userId) }
+    ],
+    run: async ({ text: reason, concerned }) => {
+      let opened;
+      const notice = await write("warren_transfer", { p_id: record.id, p_reason: reason, p_agents: concerned, p_seen: record.updated_at }, (id) => { opened = id; });
+      if (!notice) openPage(opened, "commission", "cases");
+      return notice;
+    }
+  });
+
   function actions(record) {
     const manages = record.compartment === COMPARTMENT.COMMAND ? can("warren.control") : record.can_manage;
     return [
       ...(record.can_edit ? [["Edit", () => openRecord(record.kind, record)], ["Change status", () => openStatus(record)]] : []),
       ...(record.attention && record.can_answer ? [["Answer for leadership", () => openAttention(record, true)]] : []),
       ...(!record.attention && record.can_write ? [["Raise to leadership", () => openAttention(record, false)]] : []),
+      ...(record.can_transfer ? [["Transfer to COMMISSION", () => openTransfer(record)]] : []),
       ...(manages ? [["Remove", () => open(record.code, `Remove ${program().kinds.get(record.kind).noun}`, { ...removalForm("record", "WARREN", ({ text: reason }) => write("warren_remove", { p_id: record.id, p_reason: reason })), fields: [noteField("Reason", { required: true })] })]] : [])
     ];
   }

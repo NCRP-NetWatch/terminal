@@ -3,17 +3,17 @@ import { conductOf } from "./conduct.js";
 import { recordCode, sumOf } from "./format.js";
 import { UNSETTLED, provenanceOf } from "./watchtower.js";
 
-export const caseCode = (id) => recordCode("CASE", id);
 export const memoCode = (id) => recordCode("MEMO", id);
 export const CASE_STATUS = Object.freeze({ REFERRED: "REFERRED", OPEN: "OPEN", CLOSED: "CLOSED" });
 export const CASE_HOLDERS = Object.freeze({ watchtower: "watchtower.investigate", commission: "affairs.internal" });
 export const holderLabel = (item) => item.node.toUpperCase();
+export const TRANSFERRED = "Transferred to COMMISSION";
 export const EVIDENCE = "EVIDENCE";
 export const SITREP = "SITREP";
 export const TIP = "TIP";
 const CASE_REVIEW = "CASE_REVIEW";
 const CLOSINGS = new Set(["CLOSED", "FOLDED"]);
-export const underInvestigation = (ids) => ids.map((id) => `UNDER INVESTIGATION · ${caseCode(id)}`);
+export const underInvestigation = (codes) => codes.map((code) => `UNDER INVESTIGATION · ${code}`);
 export const entryCode = (no) => `#${no}`;
 
 const TRIAGE_DAYS = 3;
@@ -65,7 +65,6 @@ export function prepareCases(rows, codes) {
     return {
       ...row,
       ...conduct,
-      code: caseCode(row.id),
       statusOf: codes.of("case_status", row.status),
       subjects,
       notes,
@@ -90,5 +89,7 @@ export function prepareCases(rows, codes) {
     };
   });
 }
+
+export const prepareMoved = (rows) => rows.map((row) => ({ ...row, moved: true, status: CASE_STATUS.CLOSED }));
 
 export const caseSearchFields = (item) => [item.code, item.title, item.summary, item.lead_name, item.statusOf.label, ...item.concerned.map(({ label }) => label), ...item.team.map(({ agent_name: name }) => name), ...item.subjects.map(({ name }) => name), ...item.notes.flatMap(({ text, meta }) => [text, meta])];

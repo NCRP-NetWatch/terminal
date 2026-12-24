@@ -53,7 +53,7 @@ export function createConduct({ rpc, paperwork, getAccess, can, sees, text, pers
     run: ({ officer, recused }) => assign(item, officer, recused)
   });
 
-  const addReport = (item, report) => form.write("case_report", { p_id: item.id, p_report: Number(report) }, () => form.select(item.code));
+  const addReport = (item, report) => form.write("case_report", { p_id: item.id, p_report: Number(report) }, () => form.select(item.id));
   const joinable = () => form.all().filter(({ may }) => may.includes("report"));
   const openJoin = (report) => form.openForm(paperCode(report.id), "Add to a case", {
     submitLabel: "Add to case", note: text("commission.cases.agents"),

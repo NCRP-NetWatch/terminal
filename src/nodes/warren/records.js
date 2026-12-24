@@ -3,16 +3,17 @@ import { markTag } from "../../ui/classification.js";
 import { createPicker, keepRecord } from "../../ui/navigation.js";
 import { historyBlock, notesList, timeline } from "../../ui/dialog.js";
 import { documentBlock, documentSheet, prose } from "../../ui/markdown.js";
+import { transferredEntry, transferredSheet } from "../../ui/transferred.js";
 import { setOptions } from "../../ui/fields.js";
 import { getWorldDateLabel, getWorldDateTimeLabel } from "../../rules/dates.js";
 import { formatCount, groupByChoice, noneShown } from "../../rules/format.js";
 import { disciplineLabels } from "../../rules/watchtower.js";
-import { MESSAGE, SYNTHESIS, VIEWS, mayOpen, prepareEntry, recordFilter } from "../../rules/warren.js";
+import { MESSAGE, SYNTHESIS, VIEWS, mayOpen, movedFilter, prepareEntry, recordFilter } from "../../rules/warren.js";
 
 const LOADING = "Loading…";
 const LINK_LABELS = { target: "Target file", group: "Organization", case: "Case", evidence: "Evidence", breach: "Blackwall breach" };
 
-export function createRecordSection({ rootEl, kind, rpc, text, history, getAccess, program, forms, discussion, noteOf, assignments, openLink, visits }) {
+export function createRecordSection({ rootEl, kind, rpc, text, history, getAccess, program, forms, discussion, noteOf, assignments, openLink, openCase, visits }) {
   const searchEl = part(rootEl, "search");
   const viewEl = part(rootEl, "view");
   const addEl = part(rootEl, "add");
@@ -109,6 +110,10 @@ export function createRecordSection({ rootEl, kind, rpc, text, history, getAcces
       shown = undefined;
       return detailEl.replaceChildren();
     }
+    if (row.at) {
+      shown = undefined;
+      return detailEl.replaceChildren(...transferredSheet(row, openCase));
+    }
     if (shown?.id !== row.id) {
       shown = { id: row.id, code: row.code };
       detailEl.replaceChildren(sheetHead(row.code, row.title), element("p", "form-note", "Opening the record…"));
@@ -133,9 +138,10 @@ export function createRecordSection({ rootEl, kind, rpc, text, history, getAcces
   });
 
   function render() {
-    const { codes, records } = program();
+    const { codes, records, moved } = program();
     const spec = kindOf()?.spec;
     const rows = records.filter((record) => record.kind === kind);
+    const transferred = moved.filter((row) => row.kind === kind);
     addEl.hidden = !spec || !mayOpen(program(), kind);
     addEl.textContent = `Add ${kindOf()?.noun ?? "record"}`;
     searchEl.placeholder = "Search title, code, people, or details…";
@@ -145,9 +151,10 @@ export function createRecordSection({ rootEl, kind, rpc, text, history, getAcces
       ...(spec?.disciplines ? codes.list("discipline").map(({ value, label: name }) => ({ value: `discipline:${value}`, label: name })) : [])
     ]);
     const visible = rows.filter(recordFilter(viewEl.value, searchEl.value, getAccess().userId));
+    const left = transferred.filter(movedFilter(viewEl.value, searchEl.value));
     const statuses = codes.all(`${kind}_status`);
-    countStrip(statuses.map(({ value, label: name }) => [name, rows.filter((row) => row.status === value).length]).filter(([, count]) => count), part(rootEl, "stats"));
-    picker.drawList(listEl, { groups: groupByChoice(statuses, visible), entry, emptyText: noneShown(`${kindOf()?.noun ?? "record"}s`, rows.length, kindOf() ? "" : LOADING) });
+    countStrip([...statuses.map(({ value, label: name }) => [name, rows.filter((row) => row.status === value).length]), ["Transferred", transferred.length]].filter(([, count]) => count), part(rootEl, "stats"));
+    picker.drawList(listEl, { groups: [...groupByChoice(statuses, visible), ...(left.length ? [{ label: "Transferred", rows: left }] : [])], entry: (row) => row.at ? transferredEntry(row) : entry(row), emptyText: noneShown(`${kindOf()?.noun ?? "record"}s`, rows.length + transferred.length, kindOf() ? "" : LOADING) });
   }
 
   keepRecord(rootEl, picker, (id) => {

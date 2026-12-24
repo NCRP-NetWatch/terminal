@@ -64,10 +64,10 @@ export function createWarren({ rootEl, dialog, files, personnel, recordOf, rpc, 
   const markOf = () => getAccess().clearance("node.warren");
 
   const discussion = createDiscussion({ write, noteOf });
-  const forms = createForms({ dialog, kicker, rpc, can, text, images, program, write, reveal });
+  const forms = createForms({ dialog, kicker, rpc, can, text, images, program, write, reveal, openRecord, getAccess });
   const shared = { dialog, kicker, rpc, can, text, history, getAccess, program, write, forms, discussion, noteOf, assignments, reveal, visits };
   const charter = createCharter({ rootEl: sections[CHARTER], rpc, getAccess, program, forms, open, markOf });
-  const records = { [CHARTER]: charter, ...Object.fromEntries(RECORD_SECTIONS.map(([kind]) => [kind, createRecordSection({ ...shared, rootEl: sections[kind], kind, openLink: async (link) => OPENERS[link.kind](link) })])) };
+  const records = { [CHARTER]: charter, ...Object.fromEntries(RECORD_SECTIONS.map(([kind]) => [kind, createRecordSection({ ...shared, rootEl: sections[kind], kind, openCase, openLink: async (link) => OPENERS[link.kind](link) })])) };
   const overview = createOverview({ ...shared, rootEl: sections.overview });
   const roster = createPersonnelSection({ ...shared, rootEl: sections.personnel, files, images, personnel, recordOf, markOf });
   const pages = { overview, ...records, personnel: roster };

@@ -6,10 +6,11 @@ import { createChecklist } from "./checklist.js";
 import { fileTabs } from "./dossier.js";
 import { openLinks } from "./links.js";
 import { describe } from "./tips.js";
+import { transferredEntry, transferredSheet } from "./transferred.js";
 import { removalForm, revisionForm, showField } from "./forms.js";
 import { fromWorldDateInput, getRelativeLabel, getWorldDateLabel, getWorldDateTimeLabel, getWorldStampPresentation, toWorldDateInput } from "../rules/dates.js";
 import { NONE, agentLabel, clipText, codedTitle, formatCount, formatEddies, groupByChoice, noneShown, personOptions, plural, recordCode, sumOf, textMatcher, toOptions } from "../rules/format.js";
-import { CASE_HOLDERS, CASE_STATUS, EVIDENCE, SITREP, TIP, caseCode, caseSearchFields, entryCode, holderLabel, memoCode, prepareCases } from "../rules/cases.js";
+import { CASE_HOLDERS, CASE_STATUS, EVIDENCE, SITREP, TIP, TRANSFERRED, caseSearchFields, entryCode, holderLabel, memoCode, prepareCases, prepareMoved } from "../rules/cases.js";
 import { protectedEntry } from "../rules/classification.js";
 import { createCodeBook, entryField, noteField, provenanceFields, readProvenance, revisionOf } from "../rules/watchtower.js";
 import { documentBlock, documentSheet, prose } from "./markdown.js";
@@ -36,9 +37,10 @@ export function createCases({ paperwork, rootEl, dialog, images, can, sees, text
   const detailEl = part(rootEl, "detail");
   const kicker = kickerOf(rootEl);
   const say = writeTo(part(rootEl, "status"));
-  const keyOf = (row) => row.code ?? inbox.codeOf(row);
-  const picker = createPicker({ keyOf, nameOf: keyOf, onPick: renderDetail });
+  const nameOf = (row) => row.code ?? inbox.codeOf(row);
+  const picker = createPicker({ keyOf: (row) => row.code ? row.id : nameOf(row), nameOf, onPick: renderDetail });
   let cases = [];
+  let moved = [];
   let tips = [];
   let memos = [];
   let codes = createCodeBook();
@@ -76,7 +78,7 @@ export function createCases({ paperwork, rootEl, dialog, images, can, sees, text
       ],
       run: ({ title, grounds, source, text: details }) => write("case_refer", {
         p_target: null, p_trace_at: null, p_grounds: grounds, p_text: [title, source, details].join("\n\n")
-      }, (id) => picker.select(caseCode(id)))
+      }, (id) => picker.select(id))
     });
   }
 
@@ -114,7 +116,7 @@ export function createCases({ paperwork, rootEl, dialog, images, can, sees, text
         p_lead: values.lead || null,
         p_team: [...(values.team ?? []), ...(values.ncpd ?? ids(item?.ncpd ?? []))],
         p_seen: item?.updated_at ?? null
-      }, (id) => picker.select(caseCode(id)))
+      }, (id) => picker.select(id))
   });
 
   const openCaseForm = (item, source = {}) => openForm(item?.code ?? "Open case", item ? "Edit case" : source.heading ?? "Open case", caseForm(item, source));
@@ -135,14 +137,14 @@ export function createCases({ paperwork, rootEl, dialog, images, can, sees, text
     const targets = Object.keys(CASE_HOLDERS).filter((id) => id !== item.node);
     openForm(item.code, "Transfer case", {
       submitLabel: "Transfer case",
-      note: text("watchtower.cases.transfer"),
+      note: text(`${item.node}.cases.transfer`),
       fields: [
         { name: "holder", label: "Transfer to", type: "select", options: targets.map((id) => ({ value: id, label: id.toUpperCase() })) },
-        { name: "keep", label: "Access after the transfer", type: "select", value: "keep", options: ACCESS_AFTER },
+        ...(targets.includes("commission") ? [] : [{ name: "keep", label: "Access after the transfer", type: "select", value: "keep", options: ACCESS_AFTER }]),
         entryField("Reason and open work", { required: true }),
         ...(targets.includes("commission") ? [{ name: "concerned", label: "Agents whose conduct the case concerns", type: "checkboxes", options: personOptions(agents.filter((agent) => !agent.ncpd && agent.user_id !== getAccess().userId)) }] : [])
       ],
-      run: ({ holder, keep, concerned = [], text: reason }) => write("case_transfer", { p_id: item.id, p_node: holder, p_reason: reason, p_keep: Boolean(keep), p_agents: concerned, p_seen: item.updated_at }, () => picker.select(item.code))
+      run: ({ holder, keep, concerned = [], text: reason }) => write("case_transfer", { p_id: item.id, p_node: holder, p_reason: reason, p_keep: Boolean(keep), p_agents: concerned, p_seen: item.updated_at }, () => picker.select(item.id))
     });
   }
 
@@ -500,13 +502,14 @@ export function createCases({ paperwork, rootEl, dialog, images, can, sees, text
       submitLabel: "Link tip",
       note: "Linking a tip that is awaiting review marks it acknowledged.",
       fields: [{ name: "case", label: "Case", type: "select", options: caseOptions(linkable()), wide: true }],
-      run: ({ case: id }) => write("case_memo", { p_case: Number(id), p_memo: memo.id, p_remove: false }, () => picker.select(caseCode(id)))
+      run: ({ case: id }) => write("case_memo", { p_case: Number(id), p_memo: memo.id, p_remove: false }, () => picker.select(id))
     });
   }
 
   function renderDetail(row) {
     detailEl.hidden = !row;
     if (!row) return detailEl.replaceChildren();
+    if (row.moved) return detailEl.replaceChildren(...transferredSheet(row));
     (row.code ? renderCase : inbox.draw)(row);
   }
 
@@ -531,14 +534,14 @@ export function createCases({ paperwork, rootEl, dialog, images, can, sees, text
     referEl.hidden = !can("watchtower.refer");
     addEl.hidden = !opens();
     const matches = textMatcher(searchEl.value);
-    const rows = listed();
-    const shown = [...rows.filter((item) => matches(caseSearchFields(item))), ...(waiting ?? []).filter((row) => matches(inbox.search(row)))];
+    const rows = [...listed(), ...moved];
+    const shown = [...rows.filter((item) => matches(item.moved ? [item.code, TRANSFERRED] : caseSearchFields(item))), ...(waiting ?? []).filter((row) => matches(inbox.search(row)))];
     const statuses = options("case_status");
     const received = { value: INBOX, label: inbox.label };
     countStrip([...statuses.map(({ value, label }) => [label, rows.filter((item) => groupOf(item) === value).length]), ...(waiting ? [[inbox.label, waiting.length]] : [])], part(rootEl, "stats"));
     picker.drawList(listEl, {
       groups: groupByChoice(triages ? [...statuses, { value: HELD, label: "Held by COMMISSION" }, received] : [received, ...statuses], shown, groupOf),
-      entry: (row) => row.code ? caseEntry(row) : inbox.entry(row),
+      entry: (row) => row.moved ? transferredEntry(row) : row.code ? caseEntry(row) : inbox.entry(row),
       emptyText: noneShown("cases", rows.length + (waiting?.length ?? 0), notice)
     });
   }
@@ -563,6 +566,7 @@ export function createCases({ paperwork, rootEl, dialog, images, can, sees, text
       office?.setData(data);
       codes = createCodeBook(data?.codes ?? []);
       cases = prepareCases(data?.cases ?? [], codes);
+      moved = joint ? [] : prepareMoved(data?.moved ?? []).filter((row) => row.node === node);
       memos = data?.memos ?? [];
       tips = memos.filter((memo) => memo.kind === TIP && !memo.case_id);
       purchases = data?.purchases ?? [];
@@ -575,6 +579,7 @@ export function createCases({ paperwork, rootEl, dialog, images, can, sees, text
     reset() {
       office?.setData();
       cases = [];
+      moved = [];
       tips = [];
       memos = [];
       agents = [];

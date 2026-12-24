@@ -1,3 +1,4 @@
+import { TRANSFERRED } from "./cases.js";
 import { olderThan } from "./dates.js";
 import { textMatcher } from "./format.js";
 import { createCodeBook, disciplineLabels, provenanceOf } from "./watchtower.js";
@@ -12,7 +13,7 @@ export const COMPARTMENT = Object.freeze({ PROGRAM: "PROGRAM", COMMAND: "COMMAND
 export const VIEWS = Object.freeze({ ALL: "", MINE: "mine" });
 const STATUS = "STATUS";
 const QUIET_DAYS = 14;
-const EMPTY = Object.freeze({ kinds: [], codes: [], records: [], board: [], recent: [], tasks: [], people: [] });
+const EMPTY = Object.freeze({ kinds: [], codes: [], records: [], moved: [], board: [], recent: [], tasks: [], people: [] });
 
 export const mayOpen = ({ opens }, kind, type) => !opens || Boolean(opens[kind] && (!type || opens[kind].includes(type)));
 export const isNamed = (record, userId) => record.lead === userId || record.team.some((member) => member.user_id === userId);
@@ -70,6 +71,11 @@ export function recordFilter(view, query, userId) {
   const shown = { type: (record) => record.type === code, discipline: (record) => record.disciplines.includes(code), [VIEWS.MINE]: (record) => isNamed(record, userId) }[name] ?? (() => true);
   return (record) => shown(record) && matches([record.code, record.title, record.typeOf.label, record.statusOf.label, record.lead_name, ...record.team.map((member) => member.agent_name), ...record.fields]);
 }
+
+export const movedFilter = (view, query) => {
+  const matches = textMatcher(query);
+  return (row) => view === VIEWS.ALL && matches([row.code, TRANSFERRED]);
+};
 
 export function createVisitLog(getAccess) {
   const key = () => `netwatch:warren-visit:${getAccess().userId}`;

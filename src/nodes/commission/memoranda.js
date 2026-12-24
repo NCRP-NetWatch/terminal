@@ -5,7 +5,7 @@ import { timeline } from "../../ui/dialog.js";
 import { removalForm } from "../../ui/forms.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
 import { agentLabel, codedTitle, formatCount, groupByChoice, noneShown, textMatcher } from "../../rules/format.js";
-import { TIP, caseCode, memoCode as codeOf } from "../../rules/cases.js";
+import { TIP, memoCode as codeOf } from "../../rules/cases.js";
 import { documentBlock, documentSheet } from "../../ui/markdown.js";
 import { documentField } from "../../rules/markdown.js";
 import { classificationField, readMark, recordMark } from "../../ui/classification.js";
@@ -65,7 +65,7 @@ export function createMemoranda({ linkedCase, rootEl, dialog, can, getAccess, ge
     detailEl.hidden = !memo;
     if (!memo) return detailEl.replaceChildren();
     const follow = memo.case && linkedCase(memo.case.id);
-    const label = memo.case && codedTitle(memo.case, caseCode(memo.case.id));
+    const label = memo.case && codedTitle(memo.case);
     detailEl.replaceChildren(
       recordHead({ icon: "commission", kicker: `COMMISSION // ${kindOf(memo.kind).label.toUpperCase()}`, title: memo.subject, code: memoCode(memo), meta: `Filed ${getWorldDateLabel(memo.created_at)}`, mark: statusOf(memo.status) }),
       ...actionBar(canEdit(memo) ? [["Edit", () => openMemo(memo)], ["Remove", () => openRemove(memo)]] : []),
@@ -89,7 +89,7 @@ export function createMemoranda({ linkedCase, rootEl, dialog, can, getAccess, ge
     addEl.hidden = !can("ncpd.file");
     tipEl.hidden = !canReply();
     const matches = textMatcher(searchEl.value);
-    const shown = memos.filter((memo) => matches([memoCode(memo), memo.subject, memo.body, memo.filer_name, statusOf(memo.status).label, kindOf(memo.kind).label, memo.case && caseCode(memo.case.id)]));
+    const shown = memos.filter((memo) => matches([memoCode(memo), memo.subject, memo.body, memo.filer_name, statusOf(memo.status).label, kindOf(memo.kind).label, memo.case?.code]));
     picker.drawList(listEl, {
       groups: groupByChoice(getCodes().list("memo_status"), shown),
       entry: memoEntry,

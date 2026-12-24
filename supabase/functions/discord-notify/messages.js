@@ -2,7 +2,7 @@ import { getWorldDateTimePresentation } from "../../../src/rules/dates.js";
 import { agentLabel, clipText, formatCents, personLabel, plural, recordCode } from "../../../src/rules/format.js";
 import { getEntryLabel, getReferenceLabel } from "../../../src/rules/budget.js";
 import { describeSanction } from "../../../src/rules/watchtower.js";
-import { CASE_STATUS, caseCode, memoCode } from "../../../src/rules/cases.js";
+import { CASE_STATUS, memoCode } from "../../../src/rules/cases.js";
 import { plainText } from "../../../src/rules/markdown.js";
 import { describeShift, logChanges, logReason, mergeLog, withCount, withSerial } from "../../../src/rules/armory.js";
 import { DISCORD_EMBED_COLOR, FIELDS_PER_EMBED, chunkFieldEmbeds, continuedTitle, escapeDiscordText as text } from "./discord.js";
@@ -116,7 +116,7 @@ const memoEmbed = (row, at) => embed(row.kind === "TIP" ? "COMMISSION // NCPD TI
 function caseEmbed(row, at) {
   const action = row.status === CASE_STATUS.REFERRED ? "REFERRED" : row.status === CASE_STATUS.CLOSED ? "CLOSED" : row.reassigned ? "LEAD CHANGED" : row.reopened ? "REOPENED" : "OPENED";
   const next = row.status === CASE_STATUS.REFERRED ? "Review the referral and confirm a lead." : "See Cases for the authorized record.";
-  return embed(`WATCHTOWER // CASE ${action}`, `${caseCode(row.id)}${stamp(at)}. ${next}`);
+  return embed(`WATCHTOWER // CASE ${action}`, `${row.code}${stamp(at)}. ${next}`);
 }
 
 const wantedEmbed = (row, at) => row.status === "ACTIVE"

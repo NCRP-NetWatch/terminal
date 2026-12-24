@@ -1,6 +1,5 @@
 import { writer } from "../../db.js";
 import { createCodeBook } from "../../rules/watchtower.js";
-import { caseCode } from "../../rules/cases.js";
 import { createPersonnelRoster } from "../../ui/personnel-roster.js";
 import { createCases } from "../../ui/cases.js";
 import { createMemoranda } from "./memoranda.js";
@@ -30,7 +29,7 @@ export function createNcpd({ sections, openRecord, dialog, images, rpc, getAcces
   }
 
   const write = writer(rpc, refresh);
-  const openCase = (id) => openRecord(caseCode(id), "commission", "joint");
+  const openCase = (id) => openRecord(id, "commission", "joint");
   const context = { dialog, can, sees, text, getAccess, getCodes, write };
   const memoranda = createMemoranda({ ...context, rootEl: sections.memoranda, linkedCase: (id) => cases.all().some((row) => row.joint && row.id === id) && (() => openCase(id)) });
   const cases = createCases({ ...context, paperwork, rootEl: sections.joint, images, personnel, joint: true, openCase, linkedMemo: (id) => memos?.some((m) => m.id === id) && (() => openRecord(id, "commission", "memoranda")) });

@@ -133,7 +133,7 @@
 .manual-footer > .data-label { margin-right: auto; }
 .manual-footer > button { min-height: var(--control-h-sm); padding: var(--sp-1) var(--sp-3); font-size: var(--type-micro); }
 
-.notes-dialog:has(.guide-entry) { --dialog-w: 960px; }
+.notes-dialog:has(.manual-page) { --dialog-w: 960px; }
 .guide-entry { border: 1px solid var(--rule); background: var(--inset-fill); }
 .guide-entry > summary { display: flex; align-items: baseline; padding: var(--sp-3) var(--sp-4); cursor: pointer; list-style: none; color: var(--blue-hi); font-size: var(--type-lead); font-weight: 600; }
 .guide-entry > summary::-webkit-details-marker { display: none; }

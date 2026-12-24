@@ -102,7 +102,7 @@ export function createManuals({ feed, prepare, guideDialog, images, rootEl, dial
     const link = (label, name) => {
       const target = targets.get(name.toLowerCase());
       const title = label.slice(2, -2).trim();
-      return target ? Object.assign(button(title, () => onFollow(target), "link-button"), { title: `Read ${target.title}` }) : title;
+      return target ? Object.assign(button(title, () => onFollow(target), "link-button"), { title: `Open ${target.title}` }) : title;
     };
     for (const entry of entries) for (const block of entry.blocks) linkRefs(block, link, LINK);
     return compiled;
@@ -117,7 +117,7 @@ export function createManuals({ feed, prepare, guideDialog, images, rootEl, dial
     const stamp = JSON.stringify([groupNames(), docs.map((doc) => [doc.id, doc.updated_at, doc.places, pictures(doc).map((image) => image.id)])]);
     if (stamp === shown) return;
     shown = stamp;
-    reader.update(compile(follow));
+    reader.update(compile(openReference));
   }
 
   async function change(name, args, id) {
@@ -184,26 +184,30 @@ export function createManuals({ feed, prepare, guideDialog, images, rootEl, dial
 
   function showGuide(title, tasks, back) {
     const entries = tasks.map((task, index) => {
-      const node = compose("details", "guide-entry", element("summary", "", task.title), compose("div", "prose manual-page", ...task.blocks, compose("nav", "manual-turn", button("Open in Training Manuals", () => { open("academy", PLACE); follow(task); }))));
-      node.open = !index;
-      return node;
+      const page = compose("div", "prose manual-page", ...task.blocks, compose("nav", "manual-turn", button("Open in Training Manuals", () => { open("academy", PLACE); follow(task); })));
+      if (tasks.length === 1 && task.title === title) return page;
+      return Object.assign(compose("details", "guide-entry", element("summary", "", task.title), page), { open: !index });
     });
     const content = compose("div", "stack", back && compose("div", "document-toolbar", button(`← ${back.title}`, back.run)), ...entries);
     guideDialog.open({ kicker: "TRAINING MANUALS", title, clearance: strictest(tasks.map((task) => task.manual.clearance)), blocks: entries.length ? [{ type: "content", content }] : [noticeBlock("No manual covers this page yet", "ACADEMY keeps the manuals. Ask them to add one.")] });
   }
 
+  function openWindow(title, isShown) {
+    const step = (target) => showGuide(target.title, target.tasks ?? [target], { title, run: show });
+    const show = () => showGuide(title, compile(step).flatMap((manual) => manual.tasks).filter(isShown));
+    show();
+  }
+
+  const openReference = ({ id, title, manual }) => openWindow(title, (task) => manual ? task.manual.id === manual.id && task.title === title : task.manual.id === id);
+
   async function guide(el) {
     const title = el.dataset.heading;
     const current = getAccess();
-    const show = () => {
-      const step = (target) => showGuide(target.title, target.tasks ?? [target], { title, run: show });
-      showGuide(title, compile(step).flatMap((manual) => manual.tasks).filter((task) => task.places.some((place) => covers(place, el))));
-    };
     try {
       await prepare();
       if (current !== getAccess()) return;
       refresh();
-      show();
+      openWindow(title, (task) => task.places.some((place) => covers(place, el)));
     } catch (error) {
       if (current === getAccess()) guideDialog.open({ kicker: "TRAINING MANUALS", title, blocks: [noticeBlock("Could not load the manuals", error.message)] });
     }

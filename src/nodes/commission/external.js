@@ -51,7 +51,7 @@ export function createExternal({ paperwork, getAccess, rootEl, dialog, can, writ
   const openContact = (row) => openForm(agreementCode(row.id), { submitLabel: "Log contact", fields: [{ name: "with", label: "Spoke with", maxLength: 120, value: row.contact ?? "" }, { name: "occurred", label: "When (Pacific)", type: "datetime-local" }, entryField("What was said or agreed", { required: true })], run: (values) => write("commission_agreement_contact", { p_id: row.id, p_text: values.text, p_with: values.with, p_occurred: values.occurred ? fromWorldInput(values.occurred) : null }) });
   const openRemove = (row) => openForm(agreementCode(row.id), removalForm("agreement", "the register", () => write("commission_agreement_remove", { p_id: row.id, p_seen: row.updated_at })));
 
-  const actions = (row) => [
+  const actions = (row) => compose("div", "record-actions",
     ...actionBar([
       ...(canManage() ? [["Log contact", () => openContact(row)], [row.lead ? "Edit agreement" : "Assign liaison", () => openEdit(row)]] : []),
       ...(can("letters.write") ? [["Write letter", () => composeLetter(row.id)]] : []),
@@ -59,7 +59,7 @@ export function createExternal({ paperwork, getAccess, rootEl, dialog, can, writ
       ...(canManage() ? [["Remove", () => openRemove(row)]] : [])
     ]),
     paperwork.contextBar("agreement", row.id, `${agreementCode(row.id)} · ${row.party}`, { parentMark: row.classification, actionsOnly: true })
-  ];
+  );
 
   const history = (events, several) => timeline(events.map(({ row, at, note, letter, report }) => {
     const title = letter?.title ?? report?.title ?? codeOf("agreement_log", note.kind).label;
@@ -77,7 +77,7 @@ export function createExternal({ paperwork, getAccess, rootEl, dialog, can, writ
     return [
       recordHead({ icon: "commission", kicker: "NETWATCH // COMMISSION // INTERCOOPERATION AGREEMENT", title: row.title, code: agreementCode(row.id), meta: `Filed ${dateLabel(row.created_at)}`, mark: codeOf("agreement_status", row.status) }),
       facing({ role: "NetWatch", name: row.lead_name ?? "No liaison assigned" }, { role: row.party, name: row.contact || "No point of contact" }),
-      ...actions(row),
+      actions(row),
       documentSheet({
         key: "agreement-record",
         label: "AGREEMENT",

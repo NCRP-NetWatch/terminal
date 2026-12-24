@@ -108,7 +108,7 @@ export function createStockSection({ rootEl, dialog, data, rpc, canManage, canAd
     const rows = filterStock(viewRows(source), { query: searchEl.value, searchFields });
     const count = (id) => filterStock(rows, { group: id, groupOf }).length;
     if (navEl) {
-      renderNavButtons(navEl, [{ id: "", ...all }, ...(typeof groups === "function" ? groups() : groups)].map((entry) => ({ ...entry, label: `${entry.label} (${count(entry.id)})` })), {
+      renderNavButtons(navEl, [{ id: "", lead: true, ...all }, ...(typeof groups === "function" ? groups() : groups)].map((entry) => ({ ...entry, label: `${entry.label} (${count(entry.id)})` })), {
         activeId: group,
         onSelect: (id) => {
           group = id;

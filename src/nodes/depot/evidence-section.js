@@ -40,8 +40,8 @@ export function createEvidenceSection(context) {
   const openChange = (row, change) => section.openChange(titleOf(row), { code: evidenceCode(row), reasonLabel: null, ...change });
 
   const caseField = (row, preset) => {
-    const held = String(row?.case_id ?? preset ?? "");
     const open = data.evidence.cases.filter((entry) => entry.status !== "CLOSED" || entry.id === row?.case_id);
+    const held = String(open.find((entry) => entry.id === (row?.case_id ?? preset?.case))?.id ?? "");
     return { name: "case", label: "Case", type: "select", wide: true, value: held, options: [row?.linked && !row.case_id ? { value: "", label: "Linked to a case you cannot open" } : NONE, ...toOptions(open, codedTitle)] };
   };
   const itemColumns = (row) => [
@@ -50,8 +50,8 @@ export function createEvidenceSection(context) {
     { name: "quantity", label: "Quantity", type: "number", min: 1, max: 9999, step: 1, required: true, value: String(row?.quantity ?? 1) }
   ];
   const seizureFields = (row, preset) => [
-    { name: "source", label: "Taken from", maxLength: 160, list: SOURCES, value: row?.source ?? "" },
-    { name: "seized", label: "Taken at (Pacific)", type: "datetime-local", required: true, value: toWorldInput(row?.seized_at ?? new Date().toISOString()) },
+    { name: "source", label: "Taken from", maxLength: 160, list: SOURCES, value: row?.source ?? preset?.source ?? "" },
+    { name: "seized", label: "Taken at (Pacific)", type: "datetime-local", required: true, value: toWorldInput(row?.seized_at ?? preset?.seized ?? new Date().toISOString()) },
     caseField(row, preset)
   ];
   const saveArgs = (values, row) => ({
@@ -168,7 +168,7 @@ export function createEvidenceSection(context) {
     const rows = data.evidence.rows.filter((row) => row.case_id === item.id);
     const adds = canAdd() && data.evidence.cases.some((entry) => entry.id === item.id && entry.status !== "CLOSED");
     return { id: "evidence", label: "Evidence", count: rows.length, draw: () => [
-      blockHeading("IN CUSTODY", adds && ["Submit evidence", () => openSubmit(item.id)]),
+      blockHeading("IN CUSTODY", adds && ["Submit evidence", () => openSubmit({ case: item.id })]),
       dataTable(["Item", "Custody", "Taken"], rows.map((row) => {
         const status = codes().of("evidence_status", row.status);
         return compose("tr", "",
@@ -182,6 +182,7 @@ export function createEvidenceSection(context) {
   return {
     ...section,
     caseTab,
+    submit: openSubmit,
     reveal(row) {
       section.showAll();
       picker.select(row.id);

@@ -1,4 +1,4 @@
-import { button, compose, element, part, statusLine, submitButton, toned, writeTo } from "../../ui/dom.js";
+import { actionBar, button, compose, element, part, statusLine, submitButton, toned, writeTo } from "../../ui/dom.js";
 import { notesList } from "../../ui/dialog.js";
 import { createEntryTable, setOptions } from "../../ui/fields.js";
 import { imageDrop } from "../../ui/images.js";
@@ -37,7 +37,7 @@ function describeResults(results) {
   return lines;
 }
 
-export function createTraceRecorder({ rootEl, intro, submitLabel, text, images, findRecord, recentTraces, linkOf, getStatuses, getCodes, getCharges, getCodex, canLookup, canReview, renderStatusKey, followUp = () => [], onSubmitTraceBatch }) {
+export function createTraceRecorder({ rootEl, intro, submitLabel, text, images, findRecord, recentTraces, linkOf, getStatuses, getCodes, getCharges, getCodex, canLookup, canReview, renderStatusKey, renderChargeKey, followUp = () => ({ lines: [], actions: [] }), onSubmitTraceBatch }) {
   const methodOf = (values) => values.method || ACCESS_POINT;
   const sanctionsFor = (method) => [NONE, ...getCharges().options(method)];
   const options = {
@@ -52,15 +52,17 @@ export function createTraceRecorder({ rootEl, intro, submitLabel, text, images, 
   const addButton = button("Add trace");
   const submitBatchBtn = submitButton(submitLabel);
   const messageEl = statusLine();
+  const nextEl = element("div");
   const keyEl = element("dl", "key-list");
+  const chargeEl = element("dl", "key-list");
   const searchEl = Object.assign(element("input", "field-search"), { type: "search", autocomplete: "off", placeholder: "Search target, route, or notes…" });
   searchEl.setAttribute("aria-label", "Search recent traces");
   const recentEl = element("div", "trace-recent");
   const recentPanel = rail({ key: "recent-traces", label: "recent traces" }, "panel", element("h3", "block-heading", "RECENT TRACES"), searchEl, recentEl);
-  const formEl = compose("form", "trace-recorder", deckEl, compose("div", "form-actions trace-recorder-bar", countEl, compose("div", "button-row", button("Clear", () => { table.reset(); say(""); }), addButton, submitBatchBtn)), messageEl);
+  const formEl = compose("form", "trace-recorder", deckEl, compose("div", "form-actions trace-recorder-bar", countEl, compose("div", "button-row", button("Clear", () => { table.reset(); say(""); nextEl.replaceChildren(); }), addButton, submitBatchBtn)), messageEl, nextEl);
   const say = writeTo(messageEl);
   countEl.setAttribute("aria-live", "polite");
-  rootEl.append(compose("div", "split-layout trace-layout", rail({ key: "status-key", label: "status key" }, "panel", element("h3", "block-heading", "STATUS KEY"), keyEl), recentPanel, formEl));
+  rootEl.append(compose("div", "split-layout trace-layout", rail({ key: "status-key", label: "status key" }, "panel stack", element("h3", "block-heading", "STATUS KEY"), keyEl, element("h3", "block-heading", "CHARGE KEY"), chargeEl), recentPanel, formEl));
 
   function describeTarget(name, chosenStatus) {
     if (!name || !canLookup()) return { text: "" };
@@ -215,10 +217,13 @@ export function createTraceRecorder({ rootEl, intro, submitLabel, text, images, 
     table.setDisabled(true);
     submitBatchBtn.disabled = true;
     say("Submitting traces…");
+    nextEl.replaceChildren();
     try {
       const { results, notice } = await onSubmitTraceBatch(entries.map(({ entry }) => entry));
       table.reset();
-      const lines = [...describeResults(results), ...followUp(results)];
+      const next = followUp(results);
+      const lines = [...describeResults(results), ...next.lines];
+      nextEl.replaceChildren(...actionBar(next.actions));
       say([...lines, entries.some(({ files }) => files.length) && "Uploading images…", notice].filter(Boolean).join("\n"));
       const failed = await attachFiles(entries, results);
       say([...lines, ...failed, notice].filter(Boolean).join("\n"));
@@ -246,11 +251,13 @@ export function createTraceRecorder({ rootEl, intro, submitLabel, text, images, 
     clear() {
       table.clear();
       searchEl.value = "";
+      nextEl.replaceChildren();
       say("");
     },
     refresh() {
       part(rootEl, "intro").textContent = text(intro, { status: getStatuses().defaultCode || "the default status" });
       renderStatusKey(keyEl);
+      renderChargeKey(chargeEl);
       const lists = Object.entries(options).map(([name, list]) => [name, list()]);
       for (const { el, inputs } of table.rows()) {
         for (const [name, list] of lists) if (name !== "sanction") setOptions(inputs[name], list);

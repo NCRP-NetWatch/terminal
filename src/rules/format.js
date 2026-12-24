@@ -32,6 +32,8 @@ export function compareText(a, b) {
   return collator.compare(String(a ?? ""), String(b ?? ""));
 }
 
+export const inTabOrder = (tabs) => tabs.toSorted((a, b) => Boolean(b.lead) - Boolean(a.lead) || Boolean(a.node) - Boolean(b.node) || compareText(a.label, b.label));
+
 export function normalizeCode(value) {
   return String(value ?? "").trim().toUpperCase();
 }

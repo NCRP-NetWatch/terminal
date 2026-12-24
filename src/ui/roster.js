@@ -54,9 +54,9 @@ export function createRosterView({ label, columns, rows: initial = [], grouped =
 
   function drawTabs() {
     const tabs = [...GROUPS, ...NODES.filter((node) => node.parent).map(({ id, icon, title }) => ({ id, icon, label: title, node: id }))]
-      .map(({ id, icon, label: name, node }) => ({ id, icon, node, name, count: rows.filter(inPlace(id)).length })).filter(({ count }) => count);
+      .map(({ id, icon, code, label: name, node = code && id }) => ({ id, icon, node, name, count: rows.filter(inPlace(id)).length })).filter(({ count }) => count);
     if (!tabs.some(({ id }) => id === shown)) shown = "";
-    renderNavButtons(tabsEl, [{ id: "", icon: "personnel", name: "All", count: rows.length }, ...tabs].map(({ name, count, ...tab }) => ({ ...tab, label: `${name} (${formatCount(count)})` })), { activeId: shown, onSelect: (id) => { shown = id; draw(); } });
+    renderNavButtons(tabsEl, [{ id: "", lead: true, icon: "personnel", name: "All", count: rows.length }, ...tabs].map(({ name, count, ...tab }) => ({ ...tab, label: `${name} (${formatCount(count)})` })), { activeId: shown, onSelect: (id) => { shown = id; draw(); } });
   }
 
   function drawHead() {

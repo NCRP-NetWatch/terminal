@@ -1,5 +1,5 @@
 import { button, cell, classify, compose, element, fillGroups, groupHead, headRow, orEmpty, part, rowGroup, showOnly, strictest } from "./dom.js";
-import { formatCount } from "../rules/format.js";
+import { formatCount, inTabOrder } from "../rules/format.js";
 
 const mark = (node, active) => {
   node.classList.toggle("active", active);
@@ -9,7 +9,7 @@ const mark = (node, active) => {
 export const shortCode = (code) => code.replace(/^NODE-/, "");
 
 export function renderNavButtons(navEl, items, { activeId, onSelect }) {
-  navEl.replaceChildren(...items.map((item) => {
+  navEl.replaceChildren(...inTabOrder(items).map((item) => {
     const node = button(item.label, () => {
       for (const sibling of navEl.children) mark(sibling, sibling === node);
       onSelect(item.id);
@@ -17,7 +17,6 @@ export function renderNavButtons(navEl, items, { activeId, onSelect }) {
     if (item.code) node.prepend(element("small", "nav-code", `${shortCode(item.code)} `));
     if (item.icon) node.dataset.icon = item.icon;
     if (item.node) node.dataset.node = item.node;
-    node.toggleAttribute("data-apart", Boolean(item.apart));
     mark(node, item.id === activeId);
     return node;
   }));

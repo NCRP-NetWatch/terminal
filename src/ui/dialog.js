@@ -1,4 +1,5 @@
 import { getWorldStampPresentation } from "../rules/dates.js";
+import { inTabOrder } from "../rules/format.js";
 import { actionBar, button, classify, compose, element, linkButton, part, timeTag, toned } from "./dom.js";
 import { renderForm } from "./forms.js";
 import { prose } from "./markdown.js";
@@ -46,14 +47,15 @@ const BLOCK_RENDERERS = {
     const tablist = element("div", "notes-tablist");
     tablist.setAttribute("role", "tablist");
     tablist.setAttribute("aria-label", block.heading);
+    const tabs = inTabOrder(block.tabs);
     const remembered = state.tabs.get(block.id) ?? block.active;
-    const active = block.tabs.some((tab) => tab.id === remembered) ? remembered : block.tabs[0].id;
+    const active = tabs.some((tab) => tab.id === remembered) ? remembered : block.tabs[0].id;
     const buttons = [];
     const panels = [];
 
     const select = (id, focus = false) => {
       state.tabs.set(block.id, id);
-      block.tabs.forEach((tab, index) => {
+      tabs.forEach((tab, index) => {
         const selected = tab.id === id;
         buttons[index].setAttribute("aria-selected", String(selected));
         buttons[index].tabIndex = selected ? 0 : -1;
@@ -62,7 +64,7 @@ const BLOCK_RENDERERS = {
       });
     };
 
-    block.tabs.forEach((tab, index) => {
+    tabs.forEach((tab, index) => {
       const tabId = `notes-tab-${block.id}-${tab.id}`;
       const tabButton = button(tab.label, () => select(tab.id), "notes-tab");
       tabButton.id = tabId;
@@ -72,7 +74,7 @@ const BLOCK_RENDERERS = {
         const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
         if (!step) return;
         event.preventDefault();
-        select(block.tabs[(index + step + block.tabs.length) % block.tabs.length].id, true);
+        select(tabs[(index + step + tabs.length) % tabs.length].id, true);
       });
       const panel = element("div", "panel");
       panel.id = `${tabId}-panel`;

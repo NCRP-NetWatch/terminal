@@ -50,15 +50,23 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
     backLabel: () => "Return to agreement"
   });
   const classifications = createClassifications({ rootEl: sections.classifications, rpc, can, lists });
-  const datafort = createDatafort({ rootEl: sections.datafort, rpc, can, sees, peer, ensure, openCase, openTarget, dialog, text, personnel: files, openMatter: (id) => openMatter(id) });
+  const datafort = createDatafort({ rootEl: sections.datafort, rpc, can, sees, peer, ensure, openCase, openTarget, dialog, text, personnel: files, openers: {
+    matter: async (id) => openMatter(id),
+    register: (id) => openRegister(id),
+    async agreement(id) { await ensure("command", "affairs"); commission.openRecord("external", id); }
+  } });
   const personnel = (id) => files.canOpen(id) && {
     label: "Open personnel file",
     open: () => files.open(id)
   };
   const submissions = () => paperwork.records().filter((row) => row.can_decide);
   const openEntry = (entry) => { dialog.close(); open("command", "register"); register.reveal(entry); };
+  async function openRegister(id) {
+    await ensure("command", "register");
+    openEntry(register.find(id));
+  }
   const openMatter = (id, documentId) => { dialog.close(); commission.openMatter(id, documentId); };
-  const register = createRegister({ rootEl: sections.register, dialog, rpc, can, text, getAccess, openCase, reloadRoster: () => roster.load() });
+  const register = createRegister({ rootEl: sections.register, dialog, rpc, can, text, getAccess, openCase, reloadRoster: () => roster.load(), personnel: files });
   const commission = createCommission({ affairs, letters, register, pendingIn, paperwork, open, openEntry, openCase, personnel: files, rootEl: sections.commission, navEl: subnodeNavEl, dialog, images, history, rpc, getAccess, can, sees, clearance, text });
   const collator = createCollator({ paperwork, letters, rootEl: sections.collator, navEl: subnodeNavEl, dialog, rpc, getAccess, can, clearance, text, documents });
   const inners = { commission, collator };
@@ -181,7 +189,13 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
     getUserId: () => getAccess().userId,
     canPostBudget,
     reloadBudget: loadBudget,
-    onLoad: () => { if (!viewEl.hidden) switcher.show(subNavEl); }
+    onLoad() {
+      const requestsEl = part(budgetEl, "purchase-requests").closest("section");
+      const formEl = part(budgetEl, "budget-form").closest(".split-layout");
+      if (canPostBudget() && purchaseRequests.getPending()) formEl.before(requestsEl);
+      else formEl.after(requestsEl);
+      if (!viewEl.hidden) switcher.show(subNavEl);
+    }
   });
   const purchaseForm = createPurchaseForm({
     rootEl: budgetEl,
@@ -249,10 +263,7 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
         }
       });
     },
-    async openRegister(id) {
-      await ensure("command", "register");
-      openEntry(register.find(id));
-    },
+    openRegister,
     loadRegister: () => ensure("command", "register"),
     registerEntries: register.forMember,
     appointment: register.appointment,

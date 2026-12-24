@@ -5,7 +5,7 @@ import { writer } from "../../db.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
 import { NONE, codedTitle, personOptions, plural, toOptions } from "../../rules/format.js";
 import { CASE_STATUS } from "../../rules/cases.js";
-import { ACTIVE, arrestCode, arrestKey, missionCode, reviewLapsed, wantedCode } from "../../rules/bridewell.js";
+import { ACTIVE, MISSION_ENDS, arrestCode, arrestKey, missionCode, reviewLapsed, wantedCode } from "../../rules/bridewell.js";
 import { createMostWanted } from "./wanted.js";
 import { createArrestReports } from "./arrests.js";
 import { createMissions } from "./missions.js";
@@ -66,7 +66,7 @@ export function createBridewellNode({ viewEl, subNavEl, dialog, files, rpc, can,
 
   const planAction = (preset) => subs.missions.canPlan() ? [["Plan mission", () => subs.missions.plan(preset)]] : [];
 
-  const context = { dialog, files, images, history, can, sees, clearance, text, lists, write, wt, data: () => data, raw: () => raw, codeOf, options, choicesOf, caseOptions, missionOptions, agentOptions, caseLink, openCase, openGroup, goTo: reveal, planAction };
+  const context = { dialog, files, images, history, can, sees, clearance, text, lists, write, wt, data: () => data, raw: () => raw, codeOf, options, choicesOf, caseOptions, missionOptions, agentOptions, caseLink, openCase, openGroup, goTo: reveal, planAction, submitEvidence: (preset) => peer("depot").evidenceAction(preset) };
   const subs = {
     wanted: createMostWanted({ ...context, rootEl: sections.wanted }),
     arrests: createArrestReports({ ...context, rootEl: sections.arrests }),
@@ -118,10 +118,17 @@ export function createBridewellNode({ viewEl, subNavEl, dialog, files, rpc, can,
     ] }];
   }
 
+  const assignments = (id) => can("bridewell.view") ? [{
+    heading: "MISSIONS",
+    notes: data.missions.filter((mission) => !MISSION_ENDS.includes(mission.status) && (mission.lead === id || mission.team.some((member) => member.user_id === id))).map((mission) => ({ ...missionNote(mission, reveal), text: "", meta: [mission.lead === id ? "Mission lead" : "Mission team", mission.statusOf.label].join(" · ") }))
+  }] : [];
+
   return {
+    assignments,
     connect() {
       wt().extend("target", { load: refresh, blocks: fieldRecord, actions: targetActions });
       wt().extend("case", { tabs: caseTabs });
+      wt().extend("trace", { actions: subs.arrests.actionsFor });
       wt().onChange(renderAll);
     },
     async load() {

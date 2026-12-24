@@ -1,8 +1,8 @@
 import { emergencySacBlock } from "./nodes/command/emergency-sac.js";
 import { getRelativeLabel, getWorldDateLabel, toWorldDateInput, fromWorldDateInput } from "./rules/dates.js";
-import { groupByChoice, personLabel, recordCode } from "./rules/format.js";
+import { formatCount, groupByChoice, personLabel, recordCode } from "./rules/format.js";
 import { nodeAssignmentLabel } from "./rules/roster.js";
-import { noticeBlock, renderBlock, timeline } from "./ui/dialog.js";
+import { noticeBlock, notesList, renderBlock, timeline } from "./ui/dialog.js";
 import { actionBar, blockHeading, compose, element } from "./ui/dom.js";
 import { RELOAD_FAILED, reloadIfRefused, reloaded } from "./db.js";
 import { dossier, fact, filePhoto, fileTabs, imageTab } from "./ui/dossier.js";
@@ -11,10 +11,11 @@ import { createPersonnelRecord, reviewClock, standingTags } from "./ui/personnel
 
 const KICKER = "NETWATCH // PERSONNEL FILE";
 const CHANGE_LABELS = { RANK: "Rank", TITLE: "Title", FLAGS: "Permissions", NAME: "Agent name", STATUS: "Status", POST: "Leadership post", SUBNODE_POST: "SUBNODE post", NODE: "Home NODE", SUBNODE: "SUBNODE" };
+const DUTIES = [["watchtower", "watchtower", "main"], ["bridewell", "watchtower", "main"], ["depot", "depot", "armory"]];
 const KIND_LABELS = { external: "NCPD", staff: "NCRP STAFF" };
 const PAPER_GROUPS = [["service", "Submissions"], ["training", "Training"], ["personnel", "Personnel records"], ["notice", "Notices of allegation"], ["answer", "Answers"], ["decision", "Decisions"], ["appeal", "Requests for reconsideration"], ["intake", "Allegations"], ["review", "Findings"]].map(([value, label]) => ({ value, label }));
 
-export function createPersonnel({ dialog, files, rpc, images, paperwork, getAccess, refreshAccess, can, clearance, text, peer, openTarget, prepare }) {
+export function createPersonnel({ dialog, files, rpc, images, paperwork, getAccess, refreshAccess, can, clearance, text, peer, ensure, openTarget, prepare }) {
   const canOpen = (id) => Boolean(id) && (id === getAccess().userId || can("personnel.view"));
   const record = createPersonnelRecord({ rpc, getAccess });
 
@@ -48,6 +49,21 @@ export function createPersonnel({ dialog, files, rpc, images, paperwork, getAcce
       if (drawn) onChange();
       drawn = true;
     });
+  }
+
+  function dutiesOf(id) {
+    const el = compose("div", "stack", element("p", "form-note", "Loading assignments…"));
+    const access = getAccess();
+    const sources = DUTIES.filter(([node]) => access.nodes.some(({ id: open }) => open === node));
+    void Promise.allSettled(sources.map(([, ...page]) => ensure(...page))).then((results) => {
+      if (access !== getAccess()) return;
+      const failed = results.some(({ status }) => status === "rejected");
+      el.replaceChildren(
+        ...sources.flatMap(([node], index) => results[index].status === "rejected" ? [] : peer(node).assignments(id)).flatMap(({ heading, notes }) => [blockHeading(`${heading} (${formatCount(notes.length)})`), notesList(notes, "None on record.")]),
+        ...(failed ? [element("p", "form-note", "Could not load every assignment. Reopen the file to try again.")] : [])
+      );
+    });
+    return [el];
   }
 
   async function open(id = getAccess().userId, { ncpd = false, onChange, ...choices } = {}) {
@@ -118,6 +134,7 @@ export function createPersonnel({ dialog, files, rpc, images, paperwork, getAcce
       const managed = [...forms.record, ...(file.can_manage ? [dateBlock()] : [])];
       const tabs = [
         { id: "file", label: "File", draw: recordOf },
+        ...(file.record_id ? [{ id: "duties", label: "Assignments", draw: () => dutiesOf(id) }] : []),
         ...(managed.length ? [{ id: "manage", label: "Manage record", draw: () => [compose("div", "record-forms", ...managed)] }] : []),
         ...(forms.access.length ? [{ id: "access", label: person.restriction ? "Access restriction" : "Restrict access", draw: () => [compose("div", "record-forms", ...forms.access)] }] : [])
       ];

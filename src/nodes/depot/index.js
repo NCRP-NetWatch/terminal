@@ -152,6 +152,11 @@ export function createDepotNode({ viewEl, subNavEl, dialog, rpc, readRows, getAc
   });
 
   return {
+    assignments: (id) => sees("armory.view") ? [{
+      heading: "ISSUED EQUIPMENT",
+      notes: data.items.filter((item) => item.assigned_to === id).map((item) => ({ title: item.name, meta: [categoryName(item.category), unitLabel(item)].filter(Boolean).join(" · "), onOpen: () => reveal(sectionOf(item.category), item), openLabel: `Open ${item.name}` }))
+    }] : [],
+    evidenceAction: (preset) => can("armory.view") && !can("oversight") ? [["Submit evidence", () => void ensure("depot", "evidence").then(() => controllers.evidence.submit(preset)).catch(console.error)]] : [],
     connect: () => peer("watchtower").intel.extend("case", {
       prepare: () => sees("armory.view") && ensure("depot", "evidence"),
       tabs: (item) => sees("armory.view") ? [controllers.evidence.caseTab(item, stocked.has("evidence"), (row) => reveal("evidence", row))] : []

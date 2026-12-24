@@ -7,14 +7,15 @@ import { setOptions } from "../../ui/fields.js";
 import { removalForm } from "../../ui/forms.js";
 import { byDay, fromWorldInputKeeping, getWorldDateLabel, getWorldDateTimeLabel, getWorldTimeLabel, toWorldInput } from "../../rules/dates.js";
 import { agentLabel, choices, codedTitle, noneShown, plural, textMatcher } from "../../rules/format.js";
-import { noteField, traceBody, traceText } from "../../rules/watchtower.js";
+import { ARREST, noteField, traceBody, traceText } from "../../rules/watchtower.js";
+import { CASE_STATUS } from "../../rules/cases.js";
 import { ACTIVE, MISSION_ENDS, sanctionReason } from "../../rules/bridewell.js";
 import { caseLinkButton, fillBlank, idOrNull, missionNote, placeOf } from "./field.js";
 
 const VIEWS = choices([["", "All arrests"], ["unreported", "No report"], ["reported", "Reported"]]);
 const VIEW_TEST = { "": () => true, unreported: (arrest) => !arrest.report, reported: (arrest) => Boolean(arrest.report) };
 
-export function createArrestReports({ rootEl, dialog, can, write, wt, data, raw, codeOf, options, caseOptions, missionOptions, agentOptions, caseLink, openCase, goTo }) {
+export function createArrestReports({ rootEl, dialog, can, write, wt, data, raw, codeOf, options, caseOptions, missionOptions, agentOptions, caseLink, openCase, goTo, submitEvidence }) {
   const searchEl = part(rootEl, "search");
   const viewEl = part(rootEl, "view");
   const listEl = part(rootEl, "list");
@@ -33,6 +34,9 @@ export function createArrestReports({ rootEl, dialog, can, write, wt, data, raw,
     const wanted = data().wanted.find((entry) => entry.target_id === arrest.target_id && entry.status === ACTIVE);
     const mission = report ? null : data().missions.find((entry) => entry.target_ids.includes(arrest.target_id) && !MISSION_ENDS.includes(entry.status));
     const recorder = traceOf(arrest)?.by;
+    const open = wt().cases().filter((item) => item.status === CASE_STATUS.OPEN);
+    const named = open.filter((item) => item.subjects.some((subject) => subject.target_id === arrest.target_id));
+    const caseId = report ? report.case_id : [mission?.case_id, wanted?.case_id, named.length === 1 && named[0].id].find((id) => open.some((item) => item.id === id));
     let followed = String(report?.mission_id ?? "");
     openForm(`${report ? arrest.code : "File arrest report"} · ${nameOf(arrest)}`, {
       submitLabel: report ? "Save report" : "File report",
@@ -43,7 +47,7 @@ export function createArrestReports({ rootEl, dialog, can, write, wt, data, raw,
         { name: "district", label: "District", value: report?.district ?? "", maxLength: 80, list: "watchtowerDistrictSuggestions" },
         { name: "location", label: "Location", value: report?.location ?? "", maxLength: 160 },
         { name: "mission", label: "Mission", type: "select", value: String(report?.mission_id ?? mission?.id ?? ""), options: missionOptions() },
-        { name: "case", label: "Case", type: "select", value: report?.case_id ? String(report.case_id) : "", options: caseOptions() },
+        { name: "case", label: "Case", type: "select", value: String(caseId ?? ""), options: caseOptions() },
         { name: "officers", label: "Arresting agents", type: "checkboxes", value: report?.officers.map(({ user_id: id }) => id) ?? [recorder], options: agentOptions() },
         noteField("Seized: shards, cyberware, weapons, eddies", { name: "seized", value: report?.seized ?? "" }),
         ...(wanted ? [{ name: "apprehend", label: `${wanted.code} is on Most Wanted`, type: "checkboxes", value: ["yes"], options: [{ value: "yes", label: "Take them off the list as apprehended" }] }] : []),
@@ -75,7 +79,7 @@ export function createArrestReports({ rootEl, dialog, can, write, wt, data, raw,
     const reason = sanctionReason(arrest.text);
     detailEl.replaceChildren(
       recordHead({ icon: "bridewell", kicker: "NETWATCH // BRIDEWELL // ARREST REPORT", title: nameOf(arrest), code: report && arrest.code, meta: getWorldDateLabel(arrest.trace_at), mark: markOf(arrest) }),
-      ...actionBar([...(target ? [["Open target file", () => wt().openTarget(target)]] : []), ...(!report && canFile() ? [["File report", () => openReport(arrest)]] : []), ...(report?.can_edit ? [["Edit report", () => openReport(arrest)], ["Remove report", () => openRemove(arrest)]] : [])]),
+      ...actionBar([...(target ? [["Open target file", () => wt().openTarget(target)]] : []), ...(!report && canFile() ? [["File report", () => openReport(arrest)]] : []), ...(target && canFile() ? submitEvidence({ case: report?.case_id, source: target.name, seized: report?.occurred_at ?? arrest.trace_at }) : []), ...(report?.can_edit ? [["Edit report", () => openReport(arrest)], ["Remove report", () => openRemove(arrest)]] : [])]),
       documentSheet({
         key: "arrest-record",
         label: "RECORD",
@@ -128,5 +132,7 @@ export function createArrestReports({ rootEl, dialog, can, write, wt, data, raw,
   setOptions(viewEl, VIEWS);
   for (const control of [searchEl, viewEl]) control.addEventListener("input", render);
 
-  return { render, reveal, focus: () => focusPressed(listEl), reset() { searchEl.value = ""; render(); } };
+  const actionsFor = (results) => canFile() ? data().arrests.filter((arrest) => !arrest.report && results.some(({ targetId, sanction }) => sanction === ARREST && targetId === arrest.target_id)).filter((arrest, index, rows) => rows.findIndex((other) => other.target_id === arrest.target_id) === index).map((arrest) => [`File arrest report · ${nameOf(arrest)}`, () => openReport(arrest)]) : [];
+
+  return { render, reveal, actionsFor, focus: () => focusPressed(listEl), reset() { searchEl.value = ""; render(); } };
 }

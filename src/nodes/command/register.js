@@ -31,7 +31,7 @@ function standing(entry) {
   return { label: "In effect", tone: "case", note: entry.ends_at ? `Ends ${getRelativeLabel(entry.ends_at)}` : "Until ended" };
 }
 
-export function createRegister({ rootEl, dialog, rpc, can, text, getAccess, openCase, reloadRoster }) {
+export function createRegister({ rootEl, dialog, rpc, can, text, getAccess, openCase, reloadRoster, personnel }) {
   const searchEl = part(rootEl, "search");
   const viewEl = part(rootEl, "view");
   const listEl = part(rootEl, "list");
@@ -194,7 +194,7 @@ export function createRegister({ rootEl, dialog, rpc, can, text, getAccess, open
         label: "RECORD",
         facts: [
           { term: "Authority", description: entry.authority },
-          ...(entry.subject_name ? [{ term: "Agent concerned", description: agentLabel(entry.subject_name) }] : []),
+          ...(entry.subject_name ? [{ term: "Agent concerned", description: personnel.canOpen(entry.subject) && !data.agents.some((person) => person.user_id === entry.subject && person.ncpd) ? linkButton(entry.subject_name, `Open personnel file for ${entry.subject_name}`, () => void personnel.open(entry.subject)) : agentLabel(entry.subject_name) }] : []),
           ...(caseItem ? [{ term: "Case", description: caseItem }] : []),
           ...(spec ? [{ term: "Classification", description: marking(spec) }] : []),
           { term: "Filed by", description: `${agentLabel(entry.filer_name)} · ${when(entry.created_at)}` }

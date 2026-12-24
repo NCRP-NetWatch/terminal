@@ -13,7 +13,7 @@ const SECTIONS = [
   { id: "internal", icon: "command", label: "INTERNAL AFFAIRS", capability: MATTERS },
   { id: "external", icon: "commission", label: "EXTERNAL AFFAIRS", capability: "affairs.view", starts: [["File agreement", "affairs.manage", "add"]] },
   { id: "correspondence", icon: "documents", label: "CORRESPONDENCE", capability: "affairs.view" },
-  { id: "memoranda", icon: "documents", label: "MEMORANDA", capability: "ncpd.view", apart: true, starts: [["File memo", "ncpd.file", "add"], ["File tip", "ncpd.view", "tip"]] },
+  { id: "memoranda", icon: "documents", label: "MEMORANDA", capability: "ncpd.view", starts: [["File memo", "ncpd.file", "add"], ["File tip", "ncpd.view", "tip"]] },
   { id: "cases", icon: "database", label: "JOINT CASES", capability: "ncpd.view" },
   { id: "training", icon: "instruction", label: "TRAINING SCHEDULE", capability: "ncpd.view", starts: [["Schedule shift", "ncpd.manage", "add"]] },
   { id: "roster", icon: "personnel", label: "NCPD ROSTER", capability: "ncpd.manage" },

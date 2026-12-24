@@ -82,6 +82,7 @@ export function createMostWanted({ rootEl, dialog, files, can, text, write, wt, 
     const active = entry.status === ACTIVE;
     return [
       ...(can("watchtower.file") ? [["Open target file", () => wt().openTarget(target)]] : []),
+      ...(can("watchtower.record") ? [["Record trace", () => wt().recordTrace(target)]] : []),
       ...(active ? planAction({ targets: [target.name] }) : []),
       ...(active && canManage() ? [...(reviewLapsed(entry) ? [["Mark reviewed", () => openReview(entry)]] : []), ["Edit", () => openEntryForm(entry)], ["Upload photo", () => openPhoto(entry)], ...(images.portraitOf("target", target.id) ? [["Remove photo", () => void change(entry, async () => { await images.remove(portraitOf(target)); await images.load(); }, "Photo removed.").catch((error) => files.say(error.message))]] : []), ["Take off the list", () => openClose(entry)]] : [])
     ];

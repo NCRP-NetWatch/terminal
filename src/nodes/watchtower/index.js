@@ -1,9 +1,10 @@
-import { plural, recordCode, toOptions } from "../../rules/format.js";
+import { codedTitle, plural, recordCode, toOptions } from "../../rules/format.js";
 import { agreementTitle } from "../../rules/agreements.js";
 import { groupCode } from "../../rules/groups.js";
+import { CASE_STATUS } from "../../rules/cases.js";
 import { aliasesOf } from "../../rules/intel.js";
 import { createSectionSwitcher } from "../../ui/navigation.js";
-import { fillDatalist, keyList, part, sectionsOf, tag } from "../../ui/dom.js";
+import { compose, element, fillDatalist, keyList, part, sectionsOf, tag } from "../../ui/dom.js";
 import { rowsIf, writer } from "../../db.js";
 import { ARREST, NOTE_KINDS, createChargeBook, createCodeBook, createStatusRegistry, prepareTargets } from "../../rules/watchtower.js";
 import { createCodex, loadCodex } from "../../rules/codex.js";
@@ -33,7 +34,7 @@ export function createWatchtowerNode({ paperwork, viewEl, subNavEl, subnodeNavEl
   };
   const groupSuggestions = part(viewEl, "group-suggestions");
   const listeners = new Set();
-  const extensions = { target: [], group: [], case: [] };
+  const extensions = { target: [], group: [], case: [], trace: [] };
   let loadId = 0;
   let statuses = createStatusRegistry();
   let codes = createCodeBook();
@@ -48,6 +49,11 @@ export function createWatchtowerNode({ paperwork, viewEl, subNavEl, subnodeNavEl
   let protective = [];
   const agreements = () => protective;
   const renderStatusKey = (list) => keyList(list, statuses.active.map((status) => ({ term: tag({ label: status.code, tone: status.tone, ...(lists.can("statuses") && { onClick: () => void lists.edit("statuses", status.code), ariaLabel: `Edit ${status.code}` }) }), description: status.description })));
+
+  const renderChargeKey = (list, rows = charges.forMethod(), more = () => null) => keyList(list, rows.map((charge) => ({
+    term: tag({ label: charge.label, tone: charge.tone, ...(lists.can("charges") && { onClick: () => void lists.edit("charges", charge.code), ariaLabel: `Edit ${charge.label}` }) }),
+    description: compose("span", "", charge.description ?? "", element("small", "", [charge.field?.rangeLabel && charge.field.label, charge.reason_required ? "Reason required" : "Reason optional", more(charge)].filter(Boolean).join(" · ")))
+  })));
 
   const section = () => hosted[switcher.active] ? switcher.active : "main";
 
@@ -158,7 +164,7 @@ export function createWatchtowerNode({ paperwork, viewEl, subNavEl, subnodeNavEl
     personnel,
     groupBlocks: extras("group", "blocks"),
     targetActions: extras("target", "actions"),
-    recordTrace(record) { open("watchtower", "recorder"); recorder.start(record.name); }
+    recordTrace
   });
   const cases = createCases({
     paperwork,
@@ -177,11 +183,18 @@ export function createWatchtowerNode({ paperwork, viewEl, subNavEl, subnodeNavEl
     related: extras("case", "tabs"),
     write
   });
+  function recordTrace(record) {
+    open("watchtower", "recorder");
+    recorder.start(record.name);
+  }
   const followUp = (results) => {
     const arrests = results.filter((result) => result.sanction === ARREST).length;
-    return arrests && can("bridewell.view") ? [`${plural(arrests, "arrest")} recorded. File an arrest report in BRIDEWELL as well if lethal force was used, someone was hurt or a case depends on it.`] : [];
+    return {
+      lines: arrests && can("bridewell.view") ? [`${plural(arrests, "arrest")} recorded. File an arrest report as well if lethal force was used, someone was hurt or a case depends on it.`] : [],
+      actions: extras("trace", "actions")(results)
+    };
   };
-  const recorder = createTraceRecorder({ rootEl: sections.recorder, intro: "watchtower.recorder", submitLabel: "Submit traces", followUp, text, images, getCodes, getCharges, renderStatusKey, findRecord: database.findByName, recentTraces: database.traces, linkOf: (record) => can("watchtower.file") ? { onOpen: () => intel.openPerson(record), openLabel: `Open target file for ${record.name}` } : {}, getStatuses, getCodex, canLookup: () => can("watchtower.view"), canReview: () => can("watchtower.file"), onSubmitTraceBatch: submitTraceBatch });
+  const recorder = createTraceRecorder({ rootEl: sections.recorder, intro: "watchtower.recorder", submitLabel: "Submit traces", followUp, text, images, getCodes, getCharges, renderStatusKey, renderChargeKey, findRecord: database.findByName, recentTraces: database.traces, linkOf: (record) => can("watchtower.file") ? { onOpen: () => intel.openPerson(record), openLabel: `Open target file for ${record.name}` } : {}, getStatuses, getCodex, canLookup: () => can("watchtower.view"), canReview: () => can("watchtower.file"), onSubmitTraceBatch: submitTraceBatch });
   const wellhouse = createWellhouse({ rootEl: sections.wellhouse, navEl: subnodeNavEl, dialog, rpc, getAccess, can, sees, clearance, text, getCodes, getCodex, getCases: () => cases.all(), openCase, write });
   const warren = createWarren({
     rootEl: sections.warren, navEl: subnodeNavEl, dialog, files, personnel, rpc, getAccess, can, text, images, history, open, openCase: revealCase, openTarget, openGroup,
@@ -210,7 +223,13 @@ export function createWatchtowerNode({ paperwork, viewEl, subNavEl, subnodeNavEl
     switcher.show(subNavEl, id);
   };
 
+  const assignments = (id) => sees("watchtower.refer") ? [{
+    heading: "OPEN CASES",
+    notes: cases.all().filter((item) => item.status !== CASE_STATUS.CLOSED && (item.lead === id || item.agents.some((member) => member.user_id === id))).map((item) => ({ title: codedTitle(item), meta: [item.lead === id ? "Case lead" : "Case team", item.statusOf.label].join(" · "), tone: item.statusOf.tone, onOpen: () => openCase(item.id), openLabel: `Open ${item.code}` }))
+  }] : [];
+
   return {
+    assignments,
     get section() { return section(); },
     load: (id) => ({ wellhouse: () => Promise.all([ensure("watchtower", "main"), wellhouse.load()]), warren: warren.load })[id]?.() ?? loadIntel(),
     reset() {
@@ -245,6 +264,8 @@ export function createWatchtowerNode({ paperwork, viewEl, subNavEl, subnodeNavEl
       getCodes,
       getCharges,
       renderStatusKey,
+      renderChargeKey,
+      recordTrace,
       groupTag,
       findTarget: database.findByName,
       findTargetById: database.findById,

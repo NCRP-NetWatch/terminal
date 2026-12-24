@@ -26,9 +26,9 @@ export const offered = (keep) => (entry) => !entry.retired || [keep].flat().incl
 
 export function createCodeBook(rows = []) {
   const sets = new Map();
-  for (const { category, code, label, tone, sort_order, retired_at } of [...rows].sort(bySortOrder)) {
+  for (const { category, code, label, tone, sort_order, retired_at, ...rest } of [...rows].sort(bySortOrder)) {
     if (!sets.has(category)) sets.set(category, new Map());
-    sets.get(category).set(code, { value: code, label, tone, order: sort_order, retired: Boolean(retired_at) });
+    sets.get(category).set(code, { ...rest, value: code, label, tone, order: sort_order, retired: Boolean(retired_at) });
   }
   const get = (category, code) => sets.get(category)?.get(code);
   const all = (category) => [...sets.get(category)?.values() ?? []];

@@ -8,12 +8,12 @@ import { setOptions } from "../../ui/fields.js";
 import { getWorldDateLabel, getWorldDateTimeLabel } from "../../rules/dates.js";
 import { formatCount, groupByChoice, noneShown } from "../../rules/format.js";
 import { disciplineLabels } from "../../rules/watchtower.js";
-import { MESSAGE, SYNTHESIS, VIEWS, mayOpen, movedFilter, prepareEntry, recordFilter } from "../../rules/warren.js";
+import { GENERAL, MESSAGE, SYNTHESIS, VIEWS, movedFilter, prepareEntry, recordFilter, scopesFor } from "../../rules/warren.js";
 
 const LOADING = "Loading…";
 const LINK_LABELS = { target: "Target file", group: "Organization", case: "Case", evidence: "Evidence", breach: "Blackwall breach" };
 
-export function createRecordSection({ rootEl, kind, rpc, text, history, getAccess, program, forms, discussion, noteOf, assignments, openLink, openCase, visits }) {
+export function createRecordSection({ rootEl, kind, rpc, can, text, history, getAccess, program, forms, discussion, noteOf, assignments, openLink, openCase, visits }) {
   const searchEl = part(rootEl, "search");
   const viewEl = part(rootEl, "view");
   const addEl = part(rootEl, "add");
@@ -35,14 +35,17 @@ export function createRecordSection({ rootEl, kind, rpc, text, history, getAcces
 
   function facts(record) {
     const { spec } = kindOf();
+    const shared = record.shared.map((id) => program().programs.get(id)?.name).filter(Boolean);
     return [
+      { term: "Filed for", description: program().byId.get(record.id)?.filed },
+      { term: "Shared with", description: shared.join(", ") },
       { term: spec.lead, description: record.lead_name ?? "Unassigned" },
       { term: spec.team, description: record.team.map((member) => member.agent_name).join(", ") || "—" },
       ...(spec.objectives ? [{ term: "Objectives", description: compose("span", "", ...record.objectives.map((code) => element("small", "", label("objective", code)))) }] : []),
       ...spec.fields.filter((field) => field.kind !== "long" && !field.protected && record.details[field.name]).map((field) => ({ term: field.label, description: valueOf(field, record.details[field.name]) })),
       { term: "Filed by", description: compose("span", "", record.created_by ?? "On file", element("small", "", getWorldDateLabel(record.created_at))) },
       { term: "Last activity", description: getWorldDateTimeLabel(program().byId.get(record.id)?.active_at ?? record.updated_at) }
-    ].filter(({ description }) => description.textContent !== "");
+    ].filter(({ description }) => description && description.textContent !== "");
   }
 
   function linkCard(record, link) {
@@ -82,7 +85,7 @@ export function createRecordSection({ rootEl, kind, rpc, text, history, getAcces
         facts: facts(record),
         more: [
           blockHeading("ASSIGNMENTS"),
-...assignments.draw(record.tasks, { owner: record, title: record.code, say, canTick: writes, canEdit: writes, canAdd: writes, emptyText: "No assignments recorded." }),
+          ...assignments.draw(record.tasks, { owner: record, title: record.code, say, canTick: writes, canEdit: writes, canAdd: writes, emptyText: "No assignments recorded." }),
           blockHeading(`LINKS (${formatCount(record.links.length)})`, writes && ["Link", () => void forms.openLinks(record)]),
           listOr(record.links, (rows) => compose("div", "card-grid", ...rows.map((link) => linkCard(record, link))), "Nothing linked."),
           ...(record.disciplines.includes(SYNTHESIS) && !record.links.some((link) => link.kind === "record") ? [element("p", "form-note", text("warren.synthesis"))] : [])
@@ -97,7 +100,7 @@ export function createRecordSection({ rootEl, kind, rpc, text, history, getAcces
         ],
         side: [
           blockHeading(`DISCUSSION (${formatCount(messages.length)})`),
-          ...discussion.draw({ record: record.id, entries: messages.toReversed(), placeholder: `Write to everyone who can open ${record.code}`, emptyText: "No messages recorded.", canPost: writes }),
+          ...discussion.draw({ key: record.id, entries: messages.toReversed(), placeholder: `Write to everyone who can open ${record.code}`, emptyText: "No messages recorded.", posts: writes ? [["Post", { record: record.id }]] : [] }),
           log && historyBlock("HISTORY", log.notes.toReversed())
         ]
       })
@@ -132,7 +135,7 @@ export function createRecordSection({ rootEl, kind, rpc, text, history, getAcces
 
   const entry = (row) => codedPick({
     title: row.title,
-    detail: [changed(row) && "New", row.typeOf.label, row.lead_name, disciplineLabels(program().codes, row.disciplines).join(", "), row.attention && "Waiting for leadership", !row.attention && row.quiet && "Quiet for two weeks"].filter(Boolean).join(" · "),
+    detail: [changed(row) && "New", program().scoped && row.filed, row.typeOf.label, row.lead_name, disciplineLabels(program().codes, row.disciplines).join(", "), row.attention && "Waiting for leadership", !row.attention && row.quiet && "Quiet for two weeks"].filter(Boolean).join(" · "),
     code: row.code,
     tone: row.attention ? "warning" : row.closed ? "neutral" : row.statusOf.tone
   });
@@ -142,11 +145,14 @@ export function createRecordSection({ rootEl, kind, rpc, text, history, getAcces
     const spec = kindOf()?.spec;
     const rows = records.filter((record) => record.kind === kind);
     const transferred = moved.filter((row) => row.kind === kind);
-    addEl.hidden = !spec || !mayOpen(program(), kind);
+    addEl.hidden = !spec || !scopesFor(program(), can, kind).length;
     addEl.textContent = `Add ${kindOf()?.noun ?? "record"}`;
     searchEl.placeholder = "Search title, code, people, or details…";
     setOptions(viewEl, [
       { value: VIEWS.ALL, label: "All" }, { value: VIEWS.MINE, label: "Named to me" },
+      ...(program().scoped ? [...program().programs.values()].map(({ id, name }) => ({ value: `program:${id}`, label: name })) : []),
+      ...(rows.some((row) => !row.program && !row.borrowed) ? [{ value: "program:", label: `General ${GENERAL}` }] : []),
+      ...(rows.some((row) => row.borrowed) ? [{ value: "program:shared", label: "Shared by another program" }] : []),
       ...codes.list(`${kind}_type`, rows.map((row) => row.type)).map(({ value, label: name }) => ({ value: `type:${value}`, label: name })),
       ...(spec?.disciplines ? codes.list("discipline").map(({ value, label: name }) => ({ value: `discipline:${value}`, label: name })) : [])
     ]);

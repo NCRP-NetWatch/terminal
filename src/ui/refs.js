@@ -1,8 +1,8 @@
 import { button } from "./dom.js";
 
 const SOP_REF = /\bSOP\s+([A-Z](?:\.\s?\d+)+)(?:(?:\s*,\s*(?:(?:and|or)\s+)?|\s+(?:and|or)\s+)[A-Z](?:\.\s?\d+)+)*/g;
-const CHARTER_REF = /\bCharter\s+(\d+(?:\.\d+)*)/g;
-const CITED = "(?:(?:SOP\\s+)?[A-Z](?:\\.\\s?\\d+)+|(?:Charter|section)\\s+\\d+(?:\\.\\d+)*)";
+const DIRECTIVE_REF = /\bDirective\s+(\d+(?:\.\d+)*)/g;
+const CITED = "(?:(?:SOP\\s+)?[A-Z](?:\\.\\s?\\d+)+|(?:Directive|section)\\s+\\d+(?:\\.\\d+)*)";
 const PAREN_REF = new RegExp(`\\((?:see\\s+)?${CITED}(?:(?:\\s*,\\s*(?:(?:and|or)\\s+)?|\\s+(?:and|or)\\s+|\\s*;\\s*)${CITED})*\\)`, "g");
 const SKIP = "button, a, h1, h2, h3, h4, h5, h6, textarea, select, script, style, [contenteditable=true], svg";
 export const sopCode = (text) => text.replace(/\s+/g, "");
@@ -49,9 +49,9 @@ export function linkRefs(root, make = sopButton, pattern = SOP_REF) {
   }
 }
 
-export function installRefs(root, { sop, charter }) {
+export function installRefs(root, { sop, directive }) {
   const observer = new MutationObserver((changes) => {
-    const cited = [sop() && ["SOP", SOP_REF], charter() && ["Charter", CHARTER_REF]].filter(Boolean);
+    const cited = [sop() && ["SOP", SOP_REF], directive() && ["Directive", DIRECTIVE_REF]].filter(Boolean);
     if (cited.length) for (const change of changes) {
       for (const node of change.type === "characterData" ? [change.target] : change.addedNodes) {
         for (const [word, pattern] of cited) if (node.isConnected && node.textContent?.includes(word)) linkRefs(node, sopButton, pattern);

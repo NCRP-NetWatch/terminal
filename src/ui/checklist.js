@@ -8,22 +8,22 @@ const noteOf = (task) => [task.assignee_name, task.due && `${isLate(task) ? "Ove
 
 export function createChecklist({ dialog, kicker, noun, label, maxLength, people, save }) {
   const drafts = new Map();
-  const fields = (task) => [
+  const fields = (task, owner) => [
     { name: "text", label, maxLength, required: true, wide: true, value: task?.text ?? "" },
-    ...(people ? [{ name: "assignee", label: "Assigned to", type: "select", options: [{ value: "", label: "Nobody yet" }, ...people()], value: task?.assignee ?? "" }] : []),
+    ...(people ? [{ name: "assignee", label: "Assigned to", type: "select", options: [{ value: "", label: "Nobody yet" }, ...people(task, owner)], value: task?.assignee ?? "" }] : []),
     { name: "due", label: "Due", type: "date", value: toWorldDateInput(task?.due) }
   ];
   const read = ({ text, assignee, due }) => ({ text, due: fromWorldDateInput(due), ...(people && { assignee: assignee || null }) });
 
   function edit(task, owner, title) {
     dialog.open({ kicker, title, blocks: [editTabs(`${noun}-item`, label,
-      dialog.form({ submitLabel: `Save ${noun}`, fields: fields(task), run: (values) => save({ id: task.id, ...read(values) }, owner) }),
+      dialog.form({ submitLabel: `Save ${noun}`, fields: fields(task, owner), run: (values) => save({ id: task.id, ...read(values) }, owner) }),
       dialog.form(removalForm(noun, title, () => save({ id: task.id, remove: true }, owner), `Remove this ${noun}? The history keeps it on record.`)))] });
   }
 
   function addLine(owner) {
     const key = `${noun}-add-${owner?.id ?? "all"}`;
-    const spec = fields();
+    const spec = fields(undefined, owner);
     const form = Object.assign(element("form", "entry-form"), { id: key, noValidate: true });
     const submit = submitButton(`Add ${noun}`);
     const values = () => Object.fromEntries(spec.map(({ name }) => [name, form.elements[name].value.trim()]));

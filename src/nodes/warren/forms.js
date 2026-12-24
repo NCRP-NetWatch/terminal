@@ -4,15 +4,17 @@ import { fromWorldDateInput, toWorldDateInput } from "../../rules/dates.js";
 import { NONE, personOptions, toOptions } from "../../rules/format.js";
 import { documentField } from "../../rules/markdown.js";
 import { disciplineField, entryField, noteField, provenanceFields, readProvenance } from "../../rules/watchtower.js";
-import { COMPARTMENT, MESSAGE, mayOpen } from "../../rules/warren.js";
+import { COMPARTMENT, GENERAL, MESSAGE, clearedFor, mayFile, scopeId, scopesFor, typesFor } from "../../rules/warren.js";
 
 const PROVENANCE = ["reliability", "source", "occurred", "disciplines", "contact"];
-const LINK_TABS = { record: "This program", target: "Target file", group: "Organization", case: "Case", evidence: "Evidence", breach: "Breach" };
+const LINK_TABS = { record: "WARREN record", target: "Target file", group: "Organization", case: "Case", evidence: "Evidence", breach: "Breach" };
 const READERS = [{ value: "", label: "Everyone who can open this record" }, { value: "restricted", label: "Agents named on it and program leadership" }];
 
-export function createForms({ dialog, kicker, rpc, can, text, images, program, write, reveal, openRecord: openPage, getAccess }) {
+export function createForms({ dialog, kicker, rpc, can, text, images, program, may, programOf, write, reveal, openRecord: openPage, getAccess }) {
   const open = (title, heading, block) => dialog.formIn(kicker)(title, { heading, ...block });
-  const people = () => personOptions(program().people);
+  const peopleFor = (scope) => personOptions(program().people.filter((person) => clearedFor(person, scope)));
+  const nameOf = (scope) => scope ? program().programs.get(scope).name : `General ${GENERAL}`;
+  const scopeField = (scopes, scope, label) => ({ name: "program", label, type: "select", value: String(scope ?? ""), options: scopes.map((id) => ({ value: String(id ?? ""), label: nameOf(id) })) });
   const options = (category, keep) => program().codes.list(category, keep);
   const specOf = (kind) => program().kinds.get(kind).spec;
   const namesOf = (record) => record.team.map((member) => member.user_id);
@@ -24,29 +26,47 @@ export function createForms({ dialog, kicker, rpc, can, text, images, program, w
     return field.kind === "long" ? entryField(base.label, { ...base, rows: 3, wide: true }) : { ...base, maxLength: 240, wide: true };
   }
 
-  function openRecord(kind, record) {
+  const limitOf = (compartment) => compartment && compartment !== COMPARTMENT.PROGRAM ? compartment : null;
+
+  function startIn(scopes) {
+    const own = program().people.find((person) => person.user_id === getAccess().userId)?.programs.map(({ id }) => id) ?? [];
+    return own.find((id) => scopes.includes(id)) ?? scopes[0];
+  }
+
+  function openRecord(kind, { record, program: chosen, draft } = {}) {
     const { noun } = program().kinds.get(kind);
     const spec = specOf(kind);
     const full = record?.full ?? true;
+    const scopes = record ? [] : scopesFor(program(), can, kind);
+    const scope = record ? record.program : chosen === undefined ? startIn(scopes) : chosen;
+    const held = record ? { ...record, body: undefined, team: namesOf(record) } : { ...draft, details: draft ? Object.fromEntries(spec.fields.map(({ name, kind: type }) => [name, type === "date" ? fromWorldDateInput(draft[name]) : draft[name]])) : {} };
+    const others = scope && may("manage", scope) ? [...program().programs.values()].filter((row) => row.id !== scope && !row.retired_at) : [];
+    const goals = program().codes.list("objective").filter((goal) => goal.program === scope);
     const fields = spec.fields.filter((field) => full || !field.protected);
     open(record?.code ?? `Add ${noun}`, record ? `Edit ${noun}` : `Add ${noun}`, {
       submitLabel: record ? "Save changes" : `Add ${noun}`,
       note: [text(`warren.record.${kind}`) || text("warren.record"), full && text("warren.compartment")].filter(Boolean).join(" "),
       fields: [
-        { name: "title", label: "Title", maxLength: 120, required: true, wide: true, value: record?.title ?? "" },
-        { name: "type", label: "Type", type: "select", options: options(`${kind}_type`, record?.type).filter(({ value }) => record || mayOpen(program(), kind, value)), value: record?.type ?? "" },
-        ...(record ? [] : [{ name: "status", label: "Status", type: "select", options: options(`${kind}_status`) }]),
+        ...(scopes.length > 1 ? [scopeField(scopes, scope, "Filed for")] : []),
+        { name: "title", label: "Title", maxLength: 120, required: true, wide: true, value: held.title ?? "" },
+        { name: "type", label: "Type", type: "select", options: typesFor(program(), kind, scope, record?.type).filter(({ value }) => record || mayFile(program(), can, kind, scope, value)), value: held.type ?? "" },
+        ...(record ? [] : [{ name: "status", label: "Status", type: "select", options: options(`${kind}_status`), value: held.status ?? "" }]),
         ...(full ? [
-          { name: "lead", label: spec.lead, type: "select", options: people(), value: record?.lead ?? "" },
-          { name: "compartment", label: "Who may read it", type: "select", options: options("compartment", record?.compartment), value: record?.compartment ?? COMPARTMENT.PROGRAM },
-          { name: "team", label: spec.team, type: "checkboxes", options: people(), value: record ? namesOf(record) : [] }
+          { name: "lead", label: spec.lead, type: "select", options: peopleFor(scope), value: held.lead ?? getAccess().userId },
+          { name: "compartment", label: "Who may read it", type: "select", options: options("compartment", record?.compartment), value: held.compartment ?? COMPARTMENT.PROGRAM },
+          { name: "team", label: spec.team, type: "checkboxes", options: peopleFor(scope), value: held.team ?? [] },
+          ...(others.length ? [{ name: "shared", label: "Share with other programs, to read only", type: "checkboxes", options: others.map(({ id, name }) => ({ value: String(id), label: name })), value: (held.shared ?? []).map(String) }] : [])
         ] : []),
-        ...(spec.objectives ? [{ name: "objectives", label: "Program objectives", type: "checkboxes", options: options("objective"), value: record?.objectives ?? [] }] : []),
-        ...(spec.disciplines ? disciplineField(program().codes, text, record?.disciplines) : []),
-        ...fields.map((field) => detailField(field, record?.details[field.name])),
-        ...(record ? [] : [documentField("body", spec.body)])
+        ...(spec.objectives && goals.length ? [{ name: "objectives", label: "Program objectives", type: "checkboxes", options: goals, value: held.objectives ?? [] }] : []),
+        ...(spec.disciplines ? disciplineField(program().codes, text, held.disciplines) : []),
+        ...fields.map((field) => detailField(field, held.details[field.name])),
+        ...(record ? [] : [documentField("body", spec.body, { value: held.body ?? "" })])
       ],
-      onChange: ({ type }, form) => { for (const field of fields) if (field.only) showField(form, field.name, field.only.includes(type) || Boolean(record?.details[field.name])); },
+      onChange(values, form) {
+        if (values.program !== undefined && scopeId(values.program) !== scope) return openRecord(kind, { program: scopeId(values.program), draft: values });
+        for (const field of fields) if (field.only) showField(form, field.name, field.only.includes(values.type) || Boolean(record?.details[field.name]));
+        if (others.length && full) showField(form, "shared", values.compartment === COMPARTMENT.PROGRAM);
+      },
       run: async (values) => {
         let saved;
         const notice = await write("warren_save", {
@@ -57,7 +77,9 @@ export function createForms({ dialog, kicker, rpc, can, text, images, program, w
           p_status: values.status ?? record.status,
           p_lead: full ? values.lead : record.lead,
           p_team: full ? values.team : namesOf(record),
-          p_compartment: full ? values.compartment : record.compartment ?? COMPARTMENT.PROGRAM,
+          p_compartment: limitOf(full ? values.compartment : record.compartment),
+          p_program: scope,
+          p_shared: others.length && full && !limitOf(values.compartment) ? values.shared.map(Number) : null,
           p_objectives: values.objectives ?? [],
           p_disciplines: values.disciplines ?? [],
           p_details: Object.fromEntries(fields.map((field) => [field.name, (field.kind === "date" ? fromWorldDateInput(values[field.name]) : values[field.name]) || null])),
@@ -79,7 +101,7 @@ export function createForms({ dialog, kicker, rpc, can, text, images, program, w
 
   function openEntry(record) {
     const entries = new Map(specOf(record.kind).entries.filter((entry) => entry.code !== MESSAGE && (!entry.manage || record.can_manage)).map((entry) => [entry.code, entry]));
-    const contacts = program().records.filter((row) => row.kind === "contact");
+    const contacts = program().records.filter((row) => row.kind === "contact" && !row.borrowed);
     open(record.code, "Log entry", {
       submitLabel: "Add entry",
       again: ["text", "image"],
@@ -118,7 +140,7 @@ export function createForms({ dialog, kicker, rpc, can, text, images, program, w
   function openChange(entry, note) {
     const change = (args) => write("warren_entry_change", { p_id: entry.id, ...args });
     const reason = noteField("Reason", { required: true });
-    const removable = entry.own || can("warren.manage");
+    const removable = entry.own || may("manage", programOf(entry));
     const tabs = [
       ...(entry.certainty ? [{ id: "certainty", label: "Reassess", block: dialog.form({ submitLabel: "Save", note: "The history keeps the earlier assessment and your reason (SOP C.1.3).", fields: [{ name: "certainty", label: "How certain is it", type: "select", options: options("certainty", entry.details.certainty), value: entry.details.certainty }, reason], run: ({ certainty, text: why }) => change({ p_certainty: certainty, p_reason: why }) }) }] : []),
       ...(removable ? [{ id: "remove", label: "Remove", block: dialog.form({ submitLabel: "Remove entry", note: "The history keeps the removal and your reason (SOP C.1.3).", fields: [noteField("Reason")], run: ({ text: why }) => change({ p_remove: true, p_reason: why || null }) }) }] : [])
@@ -144,7 +166,7 @@ export function createForms({ dialog, kicker, rpc, can, text, images, program, w
     note: text("warren.transfer"),
     fields: [
       entryField("Reason and open work", { required: true }),
-      { name: "concerned", label: "Agents whose conduct the case concerns", type: "checkboxes", options: people().filter(({ value }) => value !== getAccess().userId) }
+      { name: "concerned", label: "Agents whose conduct the case concerns", type: "checkboxes", options: peopleFor(record.program).filter(({ value }) => value !== getAccess().userId) }
     ],
     run: async ({ text: reason, concerned }) => {
       let opened;
@@ -157,7 +179,7 @@ export function createForms({ dialog, kicker, rpc, can, text, images, program, w
   function actions(record) {
     const manages = record.compartment === COMPARTMENT.COMMAND ? can("warren.control") : record.can_manage;
     return [
-      ...(record.can_edit ? [["Edit", () => openRecord(record.kind, record)], ["Change status", () => openStatus(record)]] : []),
+      ...(record.can_edit ? [["Edit", () => openRecord(record.kind, { record })], ["Change status", () => openStatus(record)]] : []),
       ...(record.attention && record.can_answer ? [["Answer for leadership", () => openAttention(record, true)]] : []),
       ...(!record.attention && record.can_write ? [["Raise to leadership", () => openAttention(record, false)]] : []),
       ...(record.can_transfer ? [["Transfer to COMMISSION", () => openTransfer(record)]] : []),
@@ -165,13 +187,13 @@ export function createForms({ dialog, kicker, rpc, can, text, images, program, w
     ];
   }
 
-  async function openRecordLinks(record) {
-    const { links: kinds } = specOf(record.kind);
+  async function openRecordLinks(record, kinds = specOf(record.kind).links) {
+    const owner = record.code ? { p_record: record.id } : { p_record: null, p_program: record.id };
     const taken = new Set(record.links.map((link) => `${link.kind}:${link.ref}`));
     const lists = await Promise.all(kinds.map((kind) => rpc("warren_linkable", { p_kind: kind }).catch(() => [])));
     openLinks(dialog, {
       kicker,
-      title: record.code,
+      title: record.code ?? record.name,
       id: "warren-links",
       heading: "Links",
       emptyText: "There is nothing you can link yet.",
@@ -182,12 +204,12 @@ export function createForms({ dialog, kicker, rpc, can, text, images, program, w
         note: text("warren.link"),
         options: lists[index].filter(({ value }) => !taken.has(`${kind}:${value}`) && !(kind === "record" && Number(value) === record.id)),
         columns: [{ name: "note", label: "Connection", maxLength: 240 }, ...(record.full ? [{ name: "protected", label: "Who may see the link", type: "select", options: READERS }] : [])],
-        run: (rows) => write("warren_link", rows.map(({ ref, note, protected: hidden }) => ({ p_record: record.id, p_kind: kind, p_ref: Number(ref), p_note: note || null, p_protected: Boolean(hidden) })))
+        run: (rows) => write("warren_link", rows.map(({ ref, note, protected: hidden }) => ({ ...owner, p_kind: kind, p_ref: Number(ref), p_note: note || null, p_protected: Boolean(hidden) })))
       })),
       linked: toOptions(record.links, (link) => link.label ?? `${LINK_TABS[link.kind]} you cannot open`),
-      unlink: (ids) => write("warren_link", ids.map((id) => ({ p_record: record.id, p_kind: null, p_ref: null, p_remove: Number(id) })))
+      unlink: (ids) => write("warren_link", ids.map((id) => ({ ...owner, p_kind: null, p_ref: null, p_remove: Number(id) })))
     });
   }
 
-  return { actions, openRecord, openDocument, openEntry, openChange, openLinks: openRecordLinks };
+  return { actions, openRecord, openDocument, openStatus, openEntry, openChange, openLinks: openRecordLinks };
 }

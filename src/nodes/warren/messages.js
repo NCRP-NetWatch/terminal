@@ -1,14 +1,14 @@
 import { createComposer } from "../../ui/composer.js";
 import { notesList } from "../../ui/dialog.js";
-import { MESSAGE, NOTICE } from "../../rules/warren.js";
+import { MESSAGE } from "../../rules/warren.js";
 
 export function createDiscussion({ write, noteOf }) {
   const composer = createComposer();
-  const post = (record, kind) => (text, clear) => write("warren_entry", { p_record: record, p_kind: kind, p_text: text }, clear);
+  const post = ({ record = null, program = null, kind = MESSAGE }) => (text, clear) => write("warren_entry", { p_record: record, p_program: program, p_kind: kind, p_text: text }, clear);
 
   return {
-    draw: ({ record = null, entries, placeholder, emptyText, canPost, canNotify = false }) => [
-      ...(canPost ? [composer.draw({ key: record, placeholder, actions: [["Post", post(record, MESSAGE)], ...(canNotify ? [["Post as notice", post(record, NOTICE)]] : [])] })] : []),
+    draw: ({ key, entries, placeholder, emptyText, posts }) => [
+      ...(posts.length ? [composer.draw({ key, placeholder, actions: posts.map(([label, target]) => [label, post(target)]) })] : []),
       notesList(entries.map(noteOf), emptyText)
     ],
     reset: composer.reset

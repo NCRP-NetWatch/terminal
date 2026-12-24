@@ -4,7 +4,9 @@ import { textMatcher } from "./format.js";
 import { createCodeBook, disciplineLabels, provenanceOf } from "./watchtower.js";
 
 export const BOARD = "board";
-export const CHARTER = "document";
+export const DOCUMENT = "document";
+export const DIRECTIVE = "DIRECTIVE";
+export const GENERAL = "WARREN";
 export const MESSAGE = "MESSAGE";
 export const NOTICE = "NOTICE";
 export const MEMBER = "MEMBER";
@@ -13,13 +15,28 @@ export const COMPARTMENT = Object.freeze({ PROGRAM: "PROGRAM", COMMAND: "COMMAND
 export const VIEWS = Object.freeze({ ALL: "", MINE: "mine" });
 const STATUS = "STATUS";
 const QUIET_DAYS = 14;
-const EMPTY = Object.freeze({ kinds: [], codes: [], records: [], moved: [], board: [], recent: [], tasks: [], people: [] });
+const EMPTY = Object.freeze({ kinds: [], codes: [], programs: [], records: [], moved: [], board: [], recent: [], tasks: [], people: [] });
 
-export const mayOpen = ({ opens }, kind, type) => !opens || Boolean(opens[kind] && (!type || opens[kind].includes(type)));
+export const scopeId = (value) => Number(value) || null;
+export const clearedFor = (person, program) => person.command || !program || person.programs.some(({ id }) => id === program);
+export const holds = ({ programs }, can, need, program) => program ? Boolean(programs.get(program)?.[`can_${need}`]) : can(need === "write" ? "warren.write" : "warren.control");
+
+export function mayFile(data, can, kind, program, type) {
+  const { control, program: owned } = data.kinds.get(kind)?.spec ?? { program: true };
+  if (program ? data.programs.get(program).retired_at : owned) return false;
+  if (control) return can("warren.control");
+  return holds(data, can, "write", program) || Boolean(data.opens?.[kind] && (!type || data.opens[kind].includes(type)));
+}
+
+export const scopesFor = (data, can, kind) => [...data.programs.keys(), null].filter((program) => mayFile(data, can, kind, program));
+export const typesFor = ({ codes, programs }, kind, program, keep) => codes.list(`${kind}_type`, keep).filter(({ value }) => {
+  const { authority } = codes.of(`${kind}_type`, value);
+  return value === keep || !authority || programs.get(program)?.authorities.includes(authority);
+});
 export const isNamed = (record, userId) => record.lead === userId || record.team.some((member) => member.user_id === userId);
 
 const tableCell = (value) => String(value).replaceAll("|", "\\|");
-export const charterSource = ({ title, body }, facts) => [`# ${title}`, ["| Document control | |", "| --- | --- |", ...facts.map(([term, value]) => `| ${term} | ${tableCell(value)} |`)].join("\n"), body].filter(Boolean).join("\n\n");
+export const documentSource = ({ title, body }, facts) => [`# ${title}`, ["| Document control | |", "| --- | --- |", ...facts.map(([term, value]) => `| ${term} | ${tableCell(value)} |`)].join("\n"), body].filter(Boolean).join("\n\n");
 
 export function prepareEntry(entry, codes) {
   const { label, tone } = codes.of("entry", entry.kind);
@@ -36,11 +53,12 @@ export function prepareEntry(entry, codes) {
   };
 }
 
-function prepareRecord(row, kinds, codes) {
+function prepareRecord(row, kinds, codes, programs) {
   const kind = kinds.get(row.kind);
   const closed = kind.spec.closed.includes(row.status);
   return {
     ...row,
+    filed: row.borrowed ? "Another program" : programs.get(row.program)?.name ?? GENERAL,
     typeOf: codes.of(`${row.kind}_type`, row.type),
     statusOf: codes.of(`${row.kind}_status`, row.status),
     closed,
@@ -50,14 +68,17 @@ function prepareRecord(row, kinds, codes) {
 }
 
 export function prepareProgram(data) {
-  const { kinds: rows, codes: codeRows, records, board, recent, ...rest } = { ...EMPTY, ...data };
+  const { kinds: rows, codes: codeRows, programs: programRows, records, board, recent, ...rest } = { ...EMPTY, ...data };
   const codes = createCodeBook(codeRows);
   const kinds = new Map(rows.map((kind) => [kind.key, kind]));
-  const prepared = records.map((row) => prepareRecord(row, kinds, codes));
+  const programs = new Map(programRows.map((program) => [program.id, program]));
+  const prepared = records.map((row) => prepareRecord(row, kinds, codes, programs));
   return {
     ...rest,
     codes,
     kinds,
+    programs,
+    scoped: programs.size > 1 || prepared.some((record) => record.borrowed || !record.program && !kinds.get(record.kind).spec.control),
     records: prepared,
     byId: new Map(prepared.map((record) => [record.id, record])),
     board: board.map((entry) => prepareEntry(entry, codes)),
@@ -68,8 +89,8 @@ export function prepareProgram(data) {
 export function recordFilter(view, query, userId) {
   const matches = textMatcher(query);
   const [name, code] = view.split(":");
-  const shown = { type: (record) => record.type === code, discipline: (record) => record.disciplines.includes(code), [VIEWS.MINE]: (record) => isNamed(record, userId) }[name] ?? (() => true);
-  return (record) => shown(record) && matches([record.code, record.title, record.typeOf.label, record.statusOf.label, record.lead_name, ...record.team.map((member) => member.agent_name), ...record.fields]);
+  const shown = { program: (record) => record.borrowed ? code === "shared" : String(record.program ?? "") === code, type: (record) => record.type === code, discipline: (record) => record.disciplines.includes(code), [VIEWS.MINE]: (record) => isNamed(record, userId) }[name] ?? (() => true);
+  return (record) => shown(record) && matches([record.code, record.title, record.typeOf.label, record.statusOf.label, record.lead_name, record.filed, ...record.team.map((member) => member.agent_name), ...record.fields]);
 }
 
 export const movedFilter = (view, query) => {

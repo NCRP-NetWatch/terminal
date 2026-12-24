@@ -513,12 +513,12 @@ const locate = createLocate({
   load: (source) => source.load?.() ?? nodeContext.ensure(source.node, source.section)
 });
 
-const canReadCharter = () => access.can("node.warren");
+const canReadDirective = () => access.can("node.warren");
 const SOP = { name: "SOP", kicker: "STANDARD OPERATING PROCEDURES", canRead: canReadSop, find: async (code) => { await loadShared("documents", documents); return nodes.academy.controller.popup(code); } };
-const CHARTER = { name: "Charter", kicker: "WARREN", canRead: canReadCharter, find: async (code) => { await nodeContext.ensure("watchtower", "warren"); return controllerOf("warren").popup(code); } };
+const DIRECTIVE = { name: "Directive", kicker: "WARREN", canRead: canReadDirective, find: async (code) => { await nodeContext.ensure("watchtower", "warren"); return controllerOf("warren").popup(code); } };
 
 async function openRef(code) {
-  const { name, kicker, canRead, find } = /^\d/.test(code) ? CHARTER : SOP;
+  const { name, kicker, canRead, find } = /^\d/.test(code) ? DIRECTIVE : SOP;
   if (!canRead()) return;
   const current = access;
   const show = (blocks, clearance) => sopPopup.open({ kicker, title: `${name} ${code}`, blocks, clearance });
@@ -537,7 +537,7 @@ async function init() {
   if (!window.supabase?.createClient) return showAuthGate("The Supabase client could not be loaded. Refresh the page and try again.", { signOut: false });
 
   supabaseClient = createTerminalClient(window.supabase);
-  installRefs(document.body, { sop: canReadSop, charter: canReadCharter });
+  installRefs(document.body, { sop: canReadSop, directive: canReadDirective });
   installTips();
   installClassification({ dialog: secondaryDialog("classificationDialog"), rpc, getAccess: () => access });
   installIntros(canReadSop);

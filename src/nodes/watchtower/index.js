@@ -1,5 +1,7 @@
-import { plural, toOptions } from "../../rules/format.js";
+import { plural, recordCode, toOptions } from "../../rules/format.js";
 import { agreementTitle } from "../../rules/agreements.js";
+import { groupCode } from "../../rules/groups.js";
+import { aliasesOf } from "../../rules/intel.js";
 import { createSectionSwitcher } from "../../ui/navigation.js";
 import { fillDatalist, keyList, part, sectionsOf, tag } from "../../ui/dom.js";
 import { rowsIf, writer } from "../../db.js";
@@ -15,10 +17,10 @@ import { createWellhouse } from "../wellhouse/index.js";
 import { createWarren } from "../warren/index.js";
 
 const SECTIONS = [
-  { id: "recorder", icon: "recorder", label: "TRACE RECORDER", capability: "watchtower.record" },
+  { id: "recorder", icon: "recorder", label: "TRACE RECORDER", capability: "watchtower.record", starts: [["Record trace", "watchtower.record"]] },
   { id: "database", icon: "database", label: "TRACE DATABASE", capability: "watchtower.view" },
   { id: "groups", icon: "groups", label: "CYBERINTELLIGENCE", capability: "watchtower.view" },
-  { id: "cases", icon: "documents", label: "CASES", capability: "watchtower.refer" }
+  { id: "cases", icon: "documents", label: "CASES", capability: "watchtower.refer", starts: [["Refer report", "watchtower.refer", "refer"], ["Open case", "watchtower.investigate", "add"]] }
 ];
 const STATUS_COLUMNS = "code, tone, description, notice, is_default, requires_agreement, sort_order, retired_at";
 const CHARGE_COLUMNS = "code, label, tone, description, method, value_key, value_min, value_max, reason_required, sort_order, retired_at";
@@ -31,7 +33,7 @@ export function createWatchtowerNode({ paperwork, viewEl, subNavEl, subnodeNavEl
   };
   const groupSuggestions = part(viewEl, "group-suggestions");
   const listeners = new Set();
-  const extensions = { target: [], group: [] };
+  const extensions = { target: [], group: [], case: [] };
   let loadId = 0;
   let statuses = createStatusRegistry();
   let codes = createCodeBook();
@@ -42,7 +44,7 @@ export function createWatchtowerNode({ paperwork, viewEl, subNavEl, subnodeNavEl
   const getCodes = () => codes;
   const getCharges = () => charges;
   const getCodex = () => codex;
-  const extraBlocks = (kind) => (item) => extensions[kind].flatMap((extension) => extension.blocks(item) ?? []);
+  const extras = (kind, part) => (item) => extensions[kind].flatMap((extension) => extension[part]?.(item) ?? []);
   let protective = [];
   const agreements = () => protective;
   const renderStatusKey = (list) => keyList(list, statuses.active.map((status) => ({ term: tag({ label: status.code, tone: status.tone, ...(lists.can("statuses") && { onClick: () => void lists.edit("statuses", status.code), ariaLabel: `Edit ${status.code}` }) }), description: status.description })));
@@ -119,7 +121,7 @@ export function createWatchtowerNode({ paperwork, viewEl, subNavEl, subnodeNavEl
     can,
     personnel,
     extraBlocks: (row) => [
-      ...extraBlocks("target")(row),
+      ...extras("target", "blocks")(row),
       ...(row.traceNotes.length && sees("watchtower.note") ? [{ type: "content", content: paperwork.contextBar("trace", row.id, row.name, { traces: traceOptions(row) }) }] : [])
     ],
     agreements,
@@ -154,7 +156,9 @@ export function createWatchtowerNode({ paperwork, viewEl, subNavEl, subnodeNavEl
     getCases: () => cases.all(),
     openCase,
     personnel,
-    groupBlocks: extraBlocks("group")
+    groupBlocks: extras("group", "blocks"),
+    targetActions: extras("target", "actions"),
+    recordTrace(record) { open("watchtower", "recorder"); recorder.start(record.name); }
   });
   const cases = createCases({
     paperwork,
@@ -170,6 +174,7 @@ export function createWatchtowerNode({ paperwork, viewEl, subNavEl, subnodeNavEl
     findGroupById: intel.byId,
     openTarget: intel.openPerson,
     openGroup: intel.openGroup,
+    related: extras("case", "tabs"),
     write
   });
   const followUp = (results) => {
@@ -192,9 +197,14 @@ export function createWatchtowerNode({ paperwork, viewEl, subNavEl, subnodeNavEl
       warren.hide();
       if (hosted[id]) return hosted[id].show(inner);
       subnodeNavEl.replaceChildren();
-      ({ cases: cases.render, groups: intel.render, recorder: recorder.ensureRows })[id]?.();
+      ({ cases: showCases, groups: intel.render, recorder: recorder.ensureRows })[id]?.();
     }
   });
+  const refreshCases = () => { if (sections.cases.checkVisibility()) cases.render(); };
+  function showCases() {
+    cases.render();
+    for (const extension of extensions.case) void Promise.resolve(extension.prepare?.()).catch(console.error);
+  }
   const show = (id, page) => {
     inner = page;
     switcher.show(subNavEl, id);
@@ -220,6 +230,13 @@ export function createWatchtowerNode({ paperwork, viewEl, subNavEl, subnodeNavEl
       switcher.reset();
     },
     pending: switcher.pending,
+    pages: switcher.pages,
+    path: () => [switcher.active, ...hosted[switcher.active]?.path() ?? []],
+    finds: [
+      { label: "Targets", capability: "watchtower.file", section: "main", list: () => database.all().map((row) => ({ title: row.name, code: recordCode("TGT", row.id), detail: [row.affiliation, row.status].filter(Boolean).join(" · "), tone: row.wanted ? "danger" : statuses.toneOf(row.status), words: aliasesOf(row), open: () => intel.openPerson(row) })) },
+      { label: "Organizations", capability: "watchtower.view", section: "main", list: () => intel.all().map((group) => ({ title: group.name, code: groupCode(group.id), detail: codes.label("kind", group.kind), words: group.aliases, open: () => intel.openGroup(group) })) },
+      { label: "Cases", capability: "watchtower.refer", section: "main", list: () => cases.all().map((item) => ({ title: item.title, code: item.code, detail: [item.statusOf.label, item.lead_name].filter(Boolean).join(" · "), tone: item.statusOf.tone, words: item.subjects.map(({ name }) => name), open: () => openCase(item.id) })) }
+    ],
     subnodes: hosted,
     show,
     hide: () => { warren.hide(); subnodeNavEl.replaceChildren(); },
@@ -240,6 +257,7 @@ export function createWatchtowerNode({ paperwork, viewEl, subNavEl, subnodeNavEl
       cases: () => cases.all(),
       openCase,
       openGroup: intel.openGroup,
+      refreshCases,
       extend: (kind, extension) => extensions[kind].push(extension),
       onChange: (listener) => listeners.add(listener)
     }

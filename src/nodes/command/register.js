@@ -227,6 +227,7 @@ export function createRegister({ rootEl, dialog, rpc, can, text, getAccess, open
   addEl.addEventListener("click", openNew);
 
   return {
+    all: () => data.entries,
     find: (id) => data.entries.find((entry) => entry.id === Number(id)),
     forMember: (id) => data.entries.filter((entry) => entry.subject === id),
     reveal(entry) {

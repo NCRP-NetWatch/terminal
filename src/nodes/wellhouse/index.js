@@ -9,7 +9,7 @@ import { createDaemonsSection } from "./daemons.js";
 const SECTIONS = [
   { id: "codex", icon: "codex", label: "DEEP DIVE CODEX", capability: "codex.view" },
   { id: "daemons", icon: "daemon", label: "DAEMONS", capability: "armory.view" },
-  { id: "blackwall", icon: "blackwall", label: "BLACKWALL BREACHES", capability: "watchtower.record" }
+  { id: "blackwall", icon: "blackwall", label: "BLACKWALL BREACHES", capability: "watchtower.record", starts: [["Record breach", "watchtower.record", "add"]] }
 ];
 const EMPTY = { items: [], daemons: [], control: false, notice: "Loading daemons…" };
 
@@ -60,6 +60,8 @@ export function createWellhouse({ rootEl, navEl, dialog, rpc, getAccess, can, se
       switcher.reset();
     },
     pending: switcher.pending,
+    pages: switcher.pages,
+    path: () => [switcher.active],
     show: (id) => switcher.show(navEl, id)
   };
 }

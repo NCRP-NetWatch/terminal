@@ -176,6 +176,7 @@ export function createWatchtowerDatabase({
   }
 
   return {
+    all: () => records,
     findByName,
     findByAgent: (id) => records.find((record) => record.personnel === id),
     findById: (id) => records.find((record) => record.id === id),

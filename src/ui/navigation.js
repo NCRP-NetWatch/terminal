@@ -1,4 +1,4 @@
-import { button, cell, classify, compose, element, fillGroups, groupHead, headRow, orEmpty, rowGroup, showOnly, strictest } from "./dom.js";
+import { button, cell, classify, compose, element, fillGroups, groupHead, headRow, orEmpty, part, rowGroup, showOnly, strictest } from "./dom.js";
 import { formatCount } from "../rules/format.js";
 
 const mark = (node, active) => {
@@ -17,6 +17,7 @@ export function renderNavButtons(navEl, items, { activeId, onSelect }) {
     if (item.code) node.prepend(element("small", "nav-code", `${shortCode(item.code)} `));
     if (item.icon) node.dataset.icon = item.icon;
     if (item.node) node.dataset.node = item.node;
+    node.toggleAttribute("data-apart", Boolean(item.apart));
     mark(node, item.id === activeId);
     return node;
   }));
@@ -105,6 +106,7 @@ export function createSectionSwitcher({ sections, items, can, clearance, getCoun
       }), { activeId: active, onSelect: select });
       if (focused) navEl.querySelector(".active")?.focus();
     },
+    pages: () => available().filter((item) => !item.node && !item.group).map(({ id, label, starts = [] }) => ({ id, label, intro: sections[id].querySelector(":scope > .section-head > .intro")?.textContent, starts: starts.map(([name, capability, control]) => ({ label: name, capability, run: () => control && part(sections[id], control).click() })) })),
     pending: (counts) => available().map(({ id }) => ({ id, count: counts?.[id] })).filter(({ count }) => count),
     reset() {
       active = undefined;

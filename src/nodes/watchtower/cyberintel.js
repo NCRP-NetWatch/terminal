@@ -7,7 +7,8 @@ import { rail } from "../../ui/rails.js";
 import { describe } from "../../ui/tips.js";
 import { excerpt } from "../../rules/markdown.js";
 import { getRelativeLabel, getWorldDateLabel, getWorldDateTimeLabel, getWorldStampPresentation, olderThan } from "../../rules/dates.js";
-import { compareText, formatCount, formatList, noneShown, plural, recordCode, sortByControl, textMatcher } from "../../rules/format.js";
+import { codedTitle, compareText, formatCount, formatList, noneShown, plural, recordCode, sortByControl, textMatcher, toOptions } from "../../rules/format.js";
+import { CASE_STATUS } from "../../rules/cases.js";
 import { NOTE_KINDS, needsAgreement, revisionOf } from "../../rules/watchtower.js";
 import { groupCode, groupFor, groupSearchFields, prepareGroups } from "../../rules/groups.js";
 import { EVENT_KINDS, RECENT_DAYS, aliasesOf, associatesOf, createReviewLog, developmentsOf, eventFields, isOpen, lately, ofInterest, pastAffiliations, stampOf, unfiledAffiliations } from "../../rules/intel.js";
@@ -24,7 +25,7 @@ const MEMBER_COLUMNS = ["Name", "Role", "Status", "Cases", "Traces", "Last trace
 const viewKey = ({ type, id }) => `${type}:${id ?? ""}`;
 const recent = (value) => olderThan(value, RECENT_DAYS) ? getWorldDateLabel(value) : getRelativeLabel(value);
 
-export function createCyberintel({ rootEl, dialog, files, images, can, clearance, text, getAccess, getStatuses, getCodes, findTarget, findTargetById, fileContext, wantedOf, updateTargets, addTargetNote, write, getCases, openCase, personnel, groupBlocks }) {
+export function createCyberintel({ rootEl, dialog, files, images, can, clearance, text, getAccess, getStatuses, getCodes, findTarget, findTargetById, fileContext, wantedOf, updateTargets, addTargetNote, write, getCases, openCase, personnel, groupBlocks, targetActions, recordTrace }) {
   const searchEl = part(rootEl, "search");
   const kindEl = part(rootEl, "view");
   const sortEl = part(rootEl, "sort");
@@ -245,8 +246,24 @@ export function createCyberintel({ rootEl, dialog, files, images, can, clearance
     return node;
   }
 
-  const investigations = (view, items, subjectOf, action) => [
-    heading(`INVESTIGATIONS (${formatCount(items.length)})`, action, Boolean(action)),
+  function openAddToCase(kind, record, items) {
+    dialog.formIn("WATCHTOWER // CASES")(record.name, {
+      submitLabel: "Add to case",
+      fields: [
+        { name: "case", label: "Case", type: "select", required: true, wide: true, options: toOptions(items, codedTitle) },
+        { name: "involvement", label: "Involvement", type: "select", options: getCodes().list("involvement") }
+      ],
+      run: ({ case: id, involvement }) => write("watchtower_case_subject", { p_case: Number(id), p_subject: null, p_kind: kind, p_name: record.name, p_involvement: involvement, p_remove: false })
+    });
+  }
+
+  function addToCase(kind, record) {
+    const items = getCases().filter((item) => item.can_log && item.status !== CASE_STATUS.CLOSED && !item.subjects.some((subject) => subject[`${kind}_id`] === record.id));
+    return items.length > 0 && ["Add", () => openAddToCase(kind, record, items)];
+  }
+
+  const investigations = (view, items, subjectOf, ...actions) => [
+    blockHeading(`INVESTIGATIONS (${formatCount(items.length)})`, ...actions),
     ...(items.length ? items.toSorted((a, b) => isOpen(b) - isOpen(a)).map((item, index) => caseBrief(view, item, index, subjectOf(item))) : [none("No case you can read names this file.")])
   ];
 
@@ -280,7 +297,7 @@ export function createCyberintel({ rootEl, dialog, files, images, can, clearance
         ])
       ],
       side: [
-        ...investigations(view, involved.get(group.id), () => null),
+        ...investigations(view, involved.get(group.id), () => null, addToCase("group", group)),
         heading(`KEY FIGURES (${formatCount(group.figures.length)})`, ["Add", () => forms.members(group, LEAD)]),
         ...(group.figures.length ? group.figures.map(({ record, roleLabel }) => personLine(record, [roleLabel, plural(record.traces, "trace")].join(" · "))) : [none("No leader, lieutenant or netrunner identified.")]),
         heading("RELATIONS", ["Record", () => forms.relations(group)]),
@@ -322,7 +339,7 @@ export function createCyberintel({ rootEl, dialog, files, images, can, clearance
       tags: statusTags(record, context),
       note: compose("div", "", toned(element("p", "engagement", getStatuses().get(record.status)?.description), getStatuses().toneOf(record.status)), needsAgreement(getStatuses().get(record.status), record.affiliation) && !record.agreement_id && toned(element("p", "engagement", "No protective agreement in force. SUCCUBUS status requires one. Link the agreement or change the status (SOP D.4.4)."), "warning"), aliases.length > 0 && none(`Previously filed as ${formatList(aliases)}.`)),
       facts: [fact("Affiliation", affiliationOf(record.affiliation)), ...(group ? [fact("Position", record.roleLabel || label("role", "MEMBER"))] : []), fact("Times traced", formatCount(record.traces)), fact("First trace", getWorldDateLabel(record.traceNotes[0]?.addedAt, "—")), fact("Last trace", getWorldDateLabel(record.lastTrace?.addedAt, "—"))],
-      actions: [operation("record"), operation("sanction", "Record sanction"), operation("merge", "Merge duplicate"), personnel.canOpen(record.personnel) && ["Open personnel file", () => void personnel.open(record.personnel)]].filter(Boolean),
+      actions: [can("watchtower.record") && ["Record trace", () => recordTrace(record)], ...targetActions(record), operation("sanction", "Record sanction"), operation("record"), operation("merge", "Merge duplicate"), personnel.canOpen(record.personnel) && ["Open personnel file", () => void personnel.open(record.personnel)]].filter(Boolean),
       main: [
         fieldNotes(record, operation("note")),
         fileTabs(view, [
@@ -332,7 +349,7 @@ export function createCyberintel({ rootEl, dialog, files, images, can, clearance
         ])
       ],
       side: [
-        ...investigations(view, cases, (item) => item.subjects.find((subject) => subject.target_id === record.id), operation("refer")),
+        ...investigations(view, cases, (item) => item.subjects.find((subject) => subject.target_id === record.id), operation("refer"), !record.serving && addToCase("target", record)),
         heading("RELATIONSHIPS"),
         ...associates.flatMap(({ id, cases: shared }) => { const other = findTargetById(id); return other ? [personLine(other, `Named together in ${formatList(shared.map(({ code }) => code))}`)] : []; }),
         ...peers.filter(({ record: other }) => !associates.some(({ id }) => id === other.id)).map(({ record: other, roleLabel }) => personLine(other, `${roleLabel}, ${group.name}`)),

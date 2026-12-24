@@ -27,11 +27,19 @@ export function createMissions({ rootEl, dialog, can, text, write, wt, data, cod
   const openForm = dialog.formIn(kickerOf(rootEl));
   const composer = createComposer();
   const picker = createPicker({ keyOf: (mission) => mission.id, onPick: renderMission });
+  const canPlan = () => can("bridewell.view") && !can("oversight");
   const startLabel = (mission) => getWorldDateTimeLabel(mission.starts_at, "Not set");
 
+  function subjectsOf(caseId) {
+    const subjects = caseLink(Number(caseId))?.subjects.filter(({ involvement }) => involvement !== UNVERIFIED) ?? [];
+    return { targets: subjects.map((subject) => subject.target_id && wt().findTargetById(subject.target_id)?.name).filter(Boolean), groups: subjects.filter((subject) => subject.group_id).map((subject) => String(subject.group_id)) };
+  }
+
   function openPlan(mission, preset = {}) {
-    const names = mission?.targets.map((target) => target.name) ?? preset.targets ?? [];
-    let followed = String(mission?.case_id ?? "");
+    const from = subjectsOf(preset.case);
+    const names = mission?.targets.map((target) => target.name) ?? preset.targets ?? from.targets;
+    const heldCase = String(mission?.case_id ?? preset.case ?? "");
+    let followed = heldCase;
     openForm(mission ? codedTitle(mission) : "Plan mission", {
       submitLabel: mission ? "Save mission" : "Plan mission",
       note: text("bridewell.missions.plan"),
@@ -41,10 +49,10 @@ export function createMissions({ rootEl, dialog, can, text, write, wt, data, cod
         { name: "lead", label: "Lead", type: "select", value: mission?.lead ?? "", options: [{ value: "", label: "Myself" }, ...agentOptions((agent) => agent.can_lead)] },
         { name: "district", label: "District", value: mission?.district ?? "", maxLength: 80, list: "watchtowerDistrictSuggestions" },
         { name: "location", label: "Location", value: mission?.location ?? "", maxLength: 160 },
-        { name: "case", label: "Case", type: "select", value: mission?.case_id ? String(mission.case_id) : "", options: caseOptions() },
+        { name: "case", label: "Case", type: "select", value: heldCase, options: caseOptions() },
         noteField("Objective", { name: "objective", value: mission?.objective ?? "", required: true }),
         { name: "targets", label: "Targets", type: "rows", columns: [{ ...TARGET_FIELDS.name, label: "Target name" }], value: names.map((name) => ({ name })), addLabel: "Add target", maxRows: Infinity },
-        { name: "groups", label: "Groups", type: "checkboxes", value: mission?.group_ids.map(String) ?? [], options: toOptions(wt().groups(), (group) => group.name) },
+        { name: "groups", label: "Groups", type: "checkboxes", value: mission?.group_ids.map(String) ?? from.groups, options: toOptions(wt().groups(), (group) => group.name) },
         { name: "team", label: "Team", type: "checkboxes", value: mission?.team.map(({ user_id: id }) => id) ?? [], options: agentOptions() },
         { name: "coverage", label: "Authority", type: "select", required: true, wide: true, value: coverageOf(mission),
           options: [{ value: "", label: "Assess the operation" }, ...["ordinary", "covered", "approval"].map((value) => ({ value, label: text(`bridewell.missions.${value}`) }))] },
@@ -56,11 +64,9 @@ export function createMissions({ rootEl, dialog, can, text, write, wt, data, cod
         showField(form, "chiefs", ["covered", "approval"].includes(coverage));
         if (id === followed) return;
         followed = id;
-        const subjects = caseLink(Number(id))?.subjects.filter(({ involvement }) => involvement !== UNVERIFIED);
-        if (!subjects) return;
-        const named = subjects.map((subject) => subject.target_id && wt().findTargetById(subject.target_id)?.name).filter(Boolean);
-        if (!targets.length && named.length) form.querySelector('[data-rows="targets"]').entries.reset(named.map((name) => ({ name })));
-        if (!groups.length) for (const box of form.querySelectorAll('[name="groups"]')) box.checked = subjects.some((subject) => String(subject.group_id) === box.value);
+        const named = subjectsOf(id);
+        if (!targets.length && named.targets.length) form.querySelector('[data-rows="targets"]').entries.reset(named.targets.map((name) => ({ name })));
+        if (!groups.length) for (const box of form.querySelectorAll('[name="groups"]')) box.checked = named.groups.includes(box.value);
       },
       run: (values) => {
         if (values.coverage === "covered" && !values.chiefs.length) throw new Error("Choose the NODES it commits.");
@@ -168,7 +174,7 @@ export function createMissions({ rootEl, dialog, can, text, write, wt, data, cod
   const missionEntry = (mission) => codedPick({ title: mission.title, detail: `${startLabel(mission)} · ${mission.lead_name ?? "Unassigned"}`, code: mission.code, tone: mission.statusOf.tone });
 
   function render() {
-    addEl.hidden = !can("bridewell.view") || can("oversight");
+    addEl.hidden = !canPlan();
     const all = data().missions;
     const matches = textMatcher(searchEl.value);
     const shown = all.filter((mission) => matches([mission.code, mission.title, mission.objective, mission.briefing, mission.district, mission.location, mission.lead_name, ...mission.targets.map((target) => target.name), ...mission.groups.map((group) => group.name)]));
@@ -183,12 +189,11 @@ export function createMissions({ rootEl, dialog, can, text, write, wt, data, cod
 
   function reveal(key) {
     searchEl.value = "";
-    if (key?.plan) return void setTimeout(() => openPlan(null, { targets: [key.plan] }));
     picker.select(key);
   }
 
   searchEl.addEventListener("input", render);
   addEl.addEventListener("click", () => openPlan());
 
-  return { render, reveal, focus: () => focusPressed(listEl), reset() { searchEl.value = ""; composer.reset(); render(); } };
+  return { render, reveal, canPlan, plan: (preset) => openPlan(null, preset), focus: () => focusPressed(listEl), reset() { searchEl.value = ""; composer.reset(); render(); } };
 }

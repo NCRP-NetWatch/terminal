@@ -3,6 +3,8 @@ import { fillDatalist, part, sectionsOf, writeTo } from "../../ui/dom.js";
 import { attempt } from "../../ui/forms.js";
 import { RELOAD_FAILED, readHistory, reloadIfRefused, reloaded, rowsIf, unwrap } from "../../db.js";
 import { aggregateBudgetRows, getOpenCommitments, validateLedgerBatch } from "../../rules/budget.js";
+import { getWorldDateLabel } from "../../rules/dates.js";
+import { personLabel, recordCode } from "../../rules/format.js";
 import { createCodeBook } from "../../rules/watchtower.js";
 import { createBudgetView } from "./budget-view.js";
 import { DATAFORT_READERS, createDatafort } from "./datafort.js";
@@ -18,7 +20,7 @@ import { createCollator } from "../collator/index.js";
 
 const SECTIONS = [
   { id: "personnel", icon: "personnel", label: "PERSONNEL ROSTER", capability: "personnel.view" },
-  { id: "register", icon: "documents", label: "REGISTER", capability: "register.view" },
+  { id: "register", icon: "documents", label: "REGISTER", capability: "register.view", starts: [["File register entry", "register.write", "add"]] },
   { id: "budget", icon: "budget-ledger", label: "BUDGET", capability: ["budget.view", "budget.request", "budget.manage"] },
   { id: "classifications", icon: "maintenance", label: "CLASSIFICATIONS", capability: "classifications.manage" },
   { id: "datafort", icon: "depot-log", label: "DATAFORT LOGS", capability: DATAFORT_READERS },
@@ -255,7 +257,18 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
     registerEntries: register.forMember,
     appointment: register.appointment,
     pending: switcher.pending,
-    subnodes: { commission: { pending: commission.pending } },
+    pages: () => [...switcher.pages(), ...can("node.collator") ? collator.pages().map((page) => ({ ...page, within: "COLLATOR", path: ["collator", page.id] })) : []],
+    path: () => [switcher.active, ...inners[switcher.active]?.path() ?? []],
+    finds: [
+      { label: "Personnel", capability: "personnel.view", section: "personnel", list: () => roster.all().filter((person) => files.canOpen(person.user_id)).map((person) => ({ title: personLabel(person.agent_name), code: "AGENT", detail: person.rank ?? "Unassigned", open: () => files.open(person.user_id) })) },
+      { label: "Register entries", capability: "register.view", section: "register", list: () => register.all().map((entry) => ({ title: entry.title, code: recordCode("REG", entry.id), detail: [entry.subject_name, getWorldDateLabel(entry.effective_at)].filter(Boolean).join(" · "), words: [entry.authority], open: () => openEntry(entry) })) },
+      ...commission.finds
+    ],
+    openDocument(doc) {
+      open("command", "collator", doc.letterhead ? "correspondence" : "documents");
+      (doc.letterhead ? letters.open : collator.openDocument)(doc.id);
+    },
+    subnodes: { commission: { pending: commission.pending, pages: commission.pages } },
     openMatter,
     show: (id, section) => switcher.show(subNavEl, id, section),
     hide: hideInners

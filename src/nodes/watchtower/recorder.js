@@ -233,6 +233,16 @@ export function createTraceRecorder({ rootEl, intro, submitLabel, text, images, 
 
   return {
     ensureRows: table.ensureRows,
+    start(name) {
+      const blank = () => table.rows().find(({ values }) => !values.name && !values.note);
+      table.ensureRows();
+      if (!blank()) addButton.click();
+      const row = blank();
+      if (!row) return;
+      row.inputs.name.value = name;
+      row.inputs.name.dispatchEvent(new Event("input", { bubbles: true }));
+      row.inputs.note.focus();
+    },
     clear() {
       table.clear();
       searchEl.value = "";

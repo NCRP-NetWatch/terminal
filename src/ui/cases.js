@@ -3,12 +3,12 @@ import { actionBar, blockHeading as heading, button, card, cell, codedPick, comp
 import { createPicker, focusPressed } from "./navigation.js";
 import { editTabs, historyBlock, notesList } from "./dialog.js";
 import { createChecklist } from "./checklist.js";
-import { trailOf } from "./dossier.js";
+import { fileTabs, trailOf } from "./dossier.js";
 import { openLinks } from "./links.js";
 import { describe } from "./tips.js";
 import { removalForm, revisionForm, showField } from "./forms.js";
 import { fromWorldDateInput, getWorldDateLabel, getWorldDateTimeLabel, getWorldStampPresentation, toWorldDateInput } from "../rules/dates.js";
-import { NONE, agentLabel, clipText, codedTitle, formatCount, formatEddies, groupByChoice, noneShown, personOptions, plural, recordCode, textMatcher, toOptions } from "../rules/format.js";
+import { NONE, agentLabel, clipText, codedTitle, formatCount, formatEddies, groupByChoice, noneShown, personOptions, plural, recordCode, sumOf, textMatcher, toOptions } from "../rules/format.js";
 import { CASE_STATUS, EVIDENCE, SITREP, TIP, caseCode, caseSearchFields, entryCode, memoCode, prepareCases } from "../rules/cases.js";
 import { createCodeBook, entryField, noteField, provenanceFields, readProvenance, revisionOf } from "../rules/watchtower.js";
 import { documentBlock, documentSheet, prose } from "./markdown.js";
@@ -21,7 +21,7 @@ const ENTRY_ONLY = ["subject", "reliability", "source", "occurred", "disciplines
 const keyOf = (row) => row.code ?? memoCode(row.id);
 const ids = (members) => members.map((member) => member.user_id);
 
-export function createCases({ paperwork, rootEl, dialog, images, can, sees, clearance, text, getAccess, write, joint = false, linkedMemo, findTargetById = () => null, findGroupById = () => null, openTarget, openGroup }) {
+export function createCases({ paperwork, rootEl, dialog, images, can, sees, clearance, text, getAccess, write, joint = false, linkedMemo, findTargetById = () => null, findGroupById = () => null, openTarget, openGroup, related = () => [] }) {
   const searchEl = part(rootEl, "search");
   const addEl = part(rootEl, "add");
   const referEl = button("Refer report", () => openReport());
@@ -39,6 +39,7 @@ export function createCases({ paperwork, rootEl, dialog, images, can, sees, clea
   let agents = [];
   let notice = LOADING;
   let origin;
+  const views = new Map();
 
   const codeOf = (category, code) => codes.of(category, code);
   const options = (category, keep) => codes.list(category, keep);
@@ -170,12 +171,17 @@ export function createCases({ paperwork, rootEl, dialog, images, can, sees, clea
     });
   }
 
-  function subjectCard(item, subject) {
+  function subjectRow(item, subject) {
     const target = subject.target_id && findTargetById(subject.target_id);
     const group = subject.group_id && findGroupById(subject.group_id);
     const file = target ? { label: "Open target file", open: () => openTarget(target) } : group ? { label: "Open organization file", open: () => openGroup(group) } : null;
-    const description = subject.target_id ? [subject.status, subject.affiliation].filter(Boolean).join(" · ") || "Target file" : subject.group_id ? ["Organization", subject.threat && `Street threat: ${subject.threat.label}`].filter(Boolean).join(" · ") : "Not on file";
-    return toned(card({ label: subject.involvementOf.label, title: subject.name, description, action: "Entries", onClick: () => openSubject(item, subject, file) }), subject.involvementOf.tone);
+    const [kind, detail] = subject.target_id ? ["Target file", [subject.status, subject.affiliation]] : subject.group_id ? ["Organization", [subject.threat && `Street threat: ${subject.threat.label}`]] : ["Not on file", []];
+    const named = item.entries.filter((note) => Number(note.details.subject) === subject.id).length;
+    return toned(compose("tr", "",
+      cell(compose("div", "ledger-name", file ? linkButton(subject.name, `${file.label} for ${subject.name}`, file.open) : element("strong", "", subject.name), element("small", "", [kind, ...detail].filter(Boolean).join(" · ")))),
+      cell(tag(subject.involvementOf), "ledger-fit"),
+      cell(linkButton(plural(named, "entry", "entries"), `Entries and involvement of ${subject.name}`, () => openSubject(item, subject, file)), "ledger-fit")
+    ), subject.involvementOf.tone);
   }
 
   const linkedCases = (item) => shared().flatMap((other) => item.links.filter(({ id }) => id === other.id).map(({ reason }) => ({ ...other, reason })));
@@ -374,12 +380,29 @@ export function createCases({ paperwork, rootEl, dialog, images, can, sees, clea
 
   const memberNames = (members) => members.map((member) => member.agent_name).join(", ");
 
+  const viewOf = (item) => views.get(item.id) ?? views.set(item.id, {}).get(item.id);
+
+  function caseTabs(item) {
+    const added = related(item);
+    const evidence = added.filter(({ id }) => id === "evidence");
+    return fileTabs(viewOf(item), [
+      { id: "log", label: "Case log", count: item.entries.length, draw: () => [item.can_log && compose("div", "button-row", button("Log entry", () => openEntry(item))), caseLogTable(item)] },
+      { id: "evidence", label: "Evidence", count: item.evidence.length + sumOf(evidence, ({ count }) => count), draw: () => [
+        ...evidence.flatMap(({ draw }) => draw()),
+        evidence.length > 0 && item.evidence.length > 0 && heading("LOGGED ON THE CASE"),
+        (item.evidence.length > 0 || !evidence.length) && evidenceTable(item)
+      ] },
+      ...added.filter(({ id }) => id !== "evidence")
+    ]);
+  }
+
   function renderCase(item) {
     const linked = linkedCases(item);
     detailEl.replaceChildren(
       sheetHead(item.code, item.title, compose("div", "tag-list", tag({ label: item.statusOf.label, tone: item.statusOf.tone }), marking(getAccess().classification(item.classification) ?? clearance(item.joint ? "ncpd.view" : "watchtower.note")))),
-      ...actionBar([...caseActions(item), ...(item.can_classify ? [["Reclassify", () => openForm(item.code, "Classification", reclassifyForm(getAccess(), "cases", item, (args) => write("reclassify", args)))]] : [])]),
-      paperwork.contextBar("case", item.id, item.code + " · " + item.title, { readOnly: !item.can_log, parentMark: item.classification }),
+      compose("div", "record-actions",
+        ...actionBar([...caseActions(item), ...(item.can_classify ? [["Reclassify", () => openForm(item.code, "Classification", reclassifyForm(getAccess(), "cases", item, (args) => write("reclassify", args)))]] : [])]),
+        paperwork.contextBar("case", item.id, item.code + " · " + item.title, { readOnly: !item.can_log, parentMark: item.classification })),
       documentSheet({
         key: "case-file",
         label: "CASE FILE",
@@ -387,34 +410,34 @@ export function createCases({ paperwork, rootEl, dialog, images, can, sees, clea
           { term: "Lead", description: item.lead_name ?? "Unassigned" },
           { term: "Deadline", description: item.due_on ? compose("span", "", getWorldDateLabel(item.due_on), item.overdue && element("small", "", "Overdue")) : "None", tone: item.overdue ? "danger" : undefined },
           { term: "Grounds", description: compose("span", "", ...item.grounds.map((ground) => element("small", "", codeOf("case_ground", ground).label))) },
-          { term: item.status === CASE_STATUS.REFERRED ? "Referred by" : "Filed by", description: compose("span", "", agentLabel(item.filer_name), element("small", "", getWorldDateLabel(item.created_at))) },
-          ...(item.closed_at ? [{ term: "Closed", description: getWorldDateLabel(item.closed_at) }] : []),
           { term: "Team", description: memberNames(item.agents) || "—" },
           { term: "NCPD team", description: item.ncpd.length ? compose("span", "", ...item.ncpd.map(releasedMember)) : "Not shared" },
+          { term: item.status === CASE_STATUS.REFERRED ? "Referred by" : "Filed by", description: compose("span", "", agentLabel(item.filer_name), element("small", "", getWorldDateLabel(item.created_at))) },
+          ...(item.closed_at ? [{ term: "Closed", description: getWorldDateLabel(item.closed_at) }] : []),
           { term: "Last activity", description: getWorldDateLabel(item.updated_at) }
         ],
         more: [
-          heading(`SUBJECTS (${formatCount(item.subjects.length)})`, item.can_log && ["Add", () => openAddSubjects(item)]),
-          listOr(item.subjects, (rows) => compose("div", "card-grid", ...rows.map((subject) => subjectCard(item, subject))), "No subjects named."),
-          heading(`LINKED CASES (${formatCount(linked.length)})`, (item.can_log || item.can_manage) && ["Link", () => openCaseLinks(item)]),
-          listOr(linked, (rows) => compose("div", "card-grid", ...rows.map((other) => linkedCard(item, other))), "No cases linked."),
           heading(`OBJECTIVES (${item.done}/${item.objectives.length})`),
           ...objectives.draw(item.objectives, { owner: item, title: item.code, say, canTick: item.can_log, canEdit: item.can_manage, canAdd: item.can_manage, emptyText: "No objectives recorded." }),
-          ...budgetBlock(item),
-          heading("COMMISSION", item.can_manage && ["Link", () => openMemo(item)]),
-          notesList(item.memos.map(memoEntry), "No memos or tips linked."),
-          ...(item.origin ? [heading("ORIGIN"), notesList([originEntry(item)], "")] : [])
+          ...budgetBlock(item)
         ],
         main: [
+          ...(item.conclusion ? [heading("CONCLUSION"), notesList([{ ...item.conclusion, tone: "case" }], "")] : []),
+          ...(item.situation || item.status !== CASE_STATUS.CLOSED ? [
+            heading("CURRENT SITUATION", item.can_log && ["Update", () => openEntry(item, SITREP)]),
+            item.situation ? notesList([logEntry(item, item.situation)], "") : element("p", "form-note", "No situation report recorded. An open case requires an entry or a situation report at least every 14 days (SOP D.6.2).")
+          ] : []),
+          heading(`SUBJECTS (${formatCount(item.subjects.length)})`, item.can_log && ["Add", () => openAddSubjects(item)]),
+          listOr(item.subjects, (rows) => dataTable(["Subject", "Involvement", "Case log"], rows.map((subject) => subjectRow(item, subject)), { name: `Subjects of ${item.code}`, className: "ledger" }), "No subjects named."),
           documentBlock({ label: "CASE DOCUMENT", title: `${item.code} case document`, text: item.summary, empty: "No case document recorded.", stamp: revisionOf(item.history), actions: [item.can_document && ["Edit document", () => openDocument(item)]] }),
-          heading(`CASE LOG (${formatCount(item.entries.length)})`, item.can_log && ["Log entry", () => openEntry(item)]),
-          caseLogTable(item)
+          caseTabs(item)
         ],
         side: [
-          ...(item.conclusion ? [heading("CONCLUSION"), notesList([{ ...item.conclusion, tone: "case" }], "")] : []),
-          heading("CURRENT SITUATION", item.can_log && ["Update", () => openEntry(item, SITREP)]),
-          item.situation ? notesList([logEntry(item, item.situation)], "") : element("p", "form-note", "No situation report recorded. An open case requires an entry or a situation report at least every 14 days (SOP D.6.2)."),
-          ...(item.evidence.length ? [heading("EVIDENCE LOCKER"), evidenceTable(item)] : []),
+          heading(`LINKED CASES (${formatCount(linked.length)})`, (item.can_log || item.can_manage) && ["Link", () => openCaseLinks(item)]),
+          listOr(linked, (rows) => compose("div", "card-grid", ...rows.map((other) => linkedCard(item, other))), "No cases linked."),
+          ...(item.origin ? [heading("ORIGIN"), notesList([originEntry(item)], "")] : []),
+          heading("NCPD MEMOS AND TIPS", item.can_manage && ["Link", () => openMemo(item)]),
+          notesList(item.memos.map(memoEntry), "No memos or tips linked."),
           ...reviewerBlock(item),
           historyBlock("CASE HISTORY", item.history)
         ]
@@ -518,6 +541,7 @@ export function createCases({ paperwork, rootEl, dialog, images, can, sees, clea
       memos = [];
       agents = [];
       objectives.reset();
+      views.clear();
       purchases = [];
       codes = createCodeBook();
       notice = LOADING;

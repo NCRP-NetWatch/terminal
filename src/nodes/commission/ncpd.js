@@ -1,5 +1,3 @@
-import { createSectionSwitcher } from "../../ui/navigation.js";
-import { sectionsOf } from "../../ui/dom.js";
 import { writer } from "../../db.js";
 import { createCodeBook } from "../../rules/watchtower.js";
 import { createPersonnelRoster } from "../../ui/personnel-roster.js";
@@ -8,17 +6,7 @@ import { createMemoranda } from "./memoranda.js";
 import { createTraining } from "./training.js";
 import { createBadge } from "./badge.js";
 
-const PAGES = [
-  { id: "memoranda", icon: "documents", label: "MEMORANDA", capability: "ncpd.view" },
-  { id: "cases", icon: "database", label: "JOINT CASES", capability: "ncpd.view" },
-  { id: "training", icon: "instruction", label: "TRAINING SCHEDULE", capability: "ncpd.view" },
-  { id: "roster", icon: "personnel", label: "NCPD ROSTER", capability: "ncpd.manage" },
-  { id: "badge", icon: "badges", label: "BADGE", capability: "ncpd.view" }
-];
-
-export function createNcpd({ rootEl, dialog, images, rpc, getAccess, can, sees, clearance, text, paperwork, personnel }) {
-  const sections = sectionsOf(rootEl);
-  const nav = rootEl.querySelector("nav");
+export function createNcpd({ sections, show, dialog, images, rpc, getAccess, can, sees, clearance, text, paperwork, personnel }) {
   let codes = createCodeBook();
   let memos;
   let loadId = 0;
@@ -47,18 +35,13 @@ export function createNcpd({ rootEl, dialog, images, rpc, getAccess, can, sees, 
   const training = createTraining({ ...context, rootEl: sections.training });
   const roster = createPersonnelRoster({ rootEl: sections.roster, personnel, rpc, getAccess, ncpd: true, ranks: () => getAccess().assignableRanks.filter((rank) => getAccess().ncpdRanks.includes(rank)), titles });
   const badge = createBadge({ rootEl: sections.badge, getAccess });
-  const pages = createSectionSwitcher({
-    sections, items: PAGES, can: sees, clearance, allowPlacement: false,
-    getCount: (id) => id === "memoranda" ? awaiting() : undefined,
-    onShow: (id) => ({ training: training.render, badge: badge.render, cases: cases.render })[id]?.()
-  });
-  const show = (id) => pages.show(nav, id);
 
   return {
-    show, awaiting, pending: pages.pending,
+    pages: { memoranda, cases, training, roster: {}, badge },
+    awaiting,
+    memos: () => memos ?? [],
     awaited: () => can("ncpd.manage") ? memos?.filter(isAwaited) ?? [] : [],
-    reveal(id) { memoranda.reveal(id); show("memoranda"); },
-    includes: (id) => PAGES.some((page) => page.id === id),
+    reveal: memoranda.reveal,
     load: () => Promise.all([can("ncpd.view") && refresh(), sees("ncpd.manage") && roster.load()]),
     reset() {
       loadId++;
@@ -69,8 +52,6 @@ export function createNcpd({ rootEl, dialog, images, rpc, getAccess, can, sees, 
       cases.reset();
       roster.reset();
       badge.reset();
-      pages.reset();
-      nav.replaceChildren();
     }
   };
 }

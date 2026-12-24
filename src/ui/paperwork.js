@@ -283,7 +283,8 @@ export function createPaperwork({ dialog, rpc, getAccess, editTemplate }) {
       placed: () => data.templates.some((t) => t.can_use && workspaceFlow(t.workflow) && t.node === node) || data.records.some((r) => workspaceFlow(r.workflow) && r.node === node) };
   }
 
-  return { load, placement, mount, contextBar, live, pick: recordPick, marked, formActions, read, display,
+  const startable = () => data.templates.filter((t) => t.can_use && (workspaceFlow(t.workflow) || t.workflow === "intake"));
+  return { load, startable: () => startable().map((t) => ({ title: t.title, code: "FORM", detail: t.node.toUpperCase(), words: [contextName(t.workflow)], open: () => start(t) })), placement, mount, contextBar, live, pick: recordPick, marked, formActions, read, display,
     connect: (flow, options) => links.set(flow, options), listen: (draw) => listeners.add(draw),
     records: () => data.records, people: () => data.people, notice: () => notice,
     reset() { generation++; contexts.clear(); drafts.clear(); data = EMPTY; notice = "Loading forms…"; dialog.close(); redraw(); } };

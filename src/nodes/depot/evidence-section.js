@@ -1,10 +1,10 @@
-import { actionBar, blockHeading, codedPick, linkButton, part, sheetHead, tagList } from "../../ui/dom.js";
+import { actionBar, blockHeading, cell, codedPick, compose, dataTable, element, linkButton, part, sheetHead, tag, tagList } from "../../ui/dom.js";
 import { timeline } from "../../ui/dialog.js";
 import { documentSheet } from "../../ui/markdown.js";
 import { sendEach } from "../../db.js";
 import { removalForm, showField } from "../../ui/forms.js";
 import { createPicker } from "../../ui/navigation.js";
-import { fromWorldInputKeeping, getWorldDateTimeLabel, toWorldInput } from "../../rules/dates.js";
+import { fromWorldInputKeeping, getWorldDateLabel, getWorldDateTimeLabel, toWorldInput } from "../../rules/dates.js";
 import { NONE, agentLabel, codedTitle, formatCount, formatList, groupByChoice, personOptions, plural, toOptions } from "../../rules/format.js";
 import { entryField, noteField } from "../../rules/watchtower.js";
 import { CUSTODY, EVIDENCE_VIEWS, evidenceCode, handoverLapsed, withCount } from "../../rules/armory.js";
@@ -22,6 +22,8 @@ export function createEvidenceSection(context) {
   const custodian = (row) => row.status === CUSTODY.CLOSED ? "—" : row.holder ? agentLabel(row.holder_name) : "DEPOT";
   const titleOf = (row) => withCount(row.title, row.quantity);
 
+  const canAdd = () => data.evidence.agents.some(({ user_id: id }) => id === context.getAccess().userId);
+
   const section = createStockSection({
     ...context,
     noun: "evidence",
@@ -30,26 +32,27 @@ export function createEvidenceSection(context) {
     getRows: () => data.evidence.rows,
     stats: (rows) => codes().all("evidence_status").map(({ value, label }) => [label, rows.filter((row) => row.status === value).length]),
     draw: (shown, emptyText) => picker.drawList(listEl, { groups: groupByChoice(codes().all("evidence_status"), shown), entry: recordEntry, emptyText }),
-    canAdd: () => data.evidence.agents.some(({ user_id: id }) => id === context.getAccess().userId),
+    canAdd,
     onAdd: () => openSubmit()
   });
 
   const recordEntry = (row) => codedPick({ title: titleOf(row), detail: [codes().of("evidence_kind", row.kind).label, custodian(row), handoverLapsed(row) && "Handover overdue"].filter(Boolean).join(" · "), code: evidenceCode(row), tone: handoverLapsed(row) ? "danger" : codes().of("evidence_status", row.status).tone });
   const openChange = (row, change) => section.openChange(titleOf(row), { code: evidenceCode(row), reasonLabel: null, ...change });
 
-  const caseField = (row) => {
+  const caseField = (row, preset) => {
+    const held = String(row?.case_id ?? preset ?? "");
     const open = data.evidence.cases.filter((entry) => entry.status !== "CLOSED" || entry.id === row?.case_id);
-    return { name: "case", label: "Case", type: "select", wide: true, value: row?.case_id ? String(row.case_id) : "", options: [row?.linked && !row.case_id ? { value: "", label: "Linked to a case you cannot open" } : NONE, ...toOptions(open, codedTitle)] };
+    return { name: "case", label: "Case", type: "select", wide: true, value: held, options: [row?.linked && !row.case_id ? { value: "", label: "Linked to a case you cannot open" } : NONE, ...toOptions(open, codedTitle)] };
   };
   const itemColumns = (row) => [
     { name: "kind", label: "Type", type: "select", required: true, value: row?.kind ?? "", options: [{ value: "", label: "Choose type" }, ...codes().list("evidence_kind", row?.kind)] },
     { name: "title", label: "Item", maxLength: 160, required: true, value: row?.title ?? "" },
     { name: "quantity", label: "Quantity", type: "number", min: 1, max: 9999, step: 1, required: true, value: String(row?.quantity ?? 1) }
   ];
-  const seizureFields = (row) => [
+  const seizureFields = (row, preset) => [
     { name: "source", label: "Taken from", maxLength: 160, list: SOURCES, value: row?.source ?? "" },
     { name: "seized", label: "Taken at (Pacific)", type: "datetime-local", required: true, value: toWorldInput(row?.seized_at ?? new Date().toISOString()) },
-    caseField(row)
+    caseField(row, preset)
   ];
   const saveArgs = (values, row) => ({
     p_id: row?.id ?? null, p_kind: values.kind, p_title: values.title, p_quantity: wholeNumber(values.quantity), p_source: values.source, p_case: values.case ? Number(values.case) : null,
@@ -57,13 +60,13 @@ export function createEvidenceSection(context) {
   });
   const uploadTo = (id, caption) => (file) => images.upload({ kind: "evidence", id, file, caption });
 
-  const openSubmit = () => section.openChange("Submit evidence", {
+  const openSubmit = (preset) => section.openChange("Submit evidence", {
     submitLabel: "Submit evidence",
     note: `${text("depot.evidence.submit")} Photos of several items are added on the record of each item.`,
     reasonLabel: null,
     fields: [
       { name: "items", label: "Items taken together", type: "rows", addLabel: "Add item", required: true, columns: itemColumns() },
-      ...seizureFields(),
+      ...seizureFields(null, preset),
       entryField("Where and how it was taken", { name: "note", required: true, maxLength: 2000 }),
       images.field("Photos", { profile: "evidence", multiple: true })
     ],
@@ -161,8 +164,24 @@ export function createEvidenceSection(context) {
     );
   }
 
+  function caseTab(item, loaded, open) {
+    const rows = data.evidence.rows.filter((row) => row.case_id === item.id);
+    const adds = canAdd() && data.evidence.cases.some((entry) => entry.id === item.id && entry.status !== "CLOSED");
+    return { id: "evidence", label: "Evidence", count: rows.length, draw: () => [
+      blockHeading("IN CUSTODY", adds && ["Submit evidence", () => openSubmit(item.id)]),
+      dataTable(["Item", "Custody", "Taken"], rows.map((row) => {
+        const status = codes().of("evidence_status", row.status);
+        return compose("tr", "",
+          cell(compose("div", "ledger-name", linkButton(titleOf(row), `Open ${evidenceCode(row)}`, () => open(row)), element("small", "", [evidenceCode(row), codes().of("evidence_kind", row.kind).label, row.source && `from ${row.source}`].filter(Boolean).join(" · ")))),
+          compose("td", "ledger-fit", tag({ label: status.label, tone: status.tone }), row.holder && element("small", "", custodian(row))),
+          cell(getWorldDateLabel(row.seized_at), "ledger-fit"));
+      }), { className: "ledger", emptyText: loaded ? "No evidence in custody for this case." : "Loading evidence…" })
+    ] };
+  }
+
   return {
     ...section,
+    caseTab,
     reveal(row) {
       section.showAll();
       picker.select(row.id);

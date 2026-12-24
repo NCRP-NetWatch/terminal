@@ -60,6 +60,7 @@
       <div class="terminal-navigation">
         <div class="terminal-primary-row">
           <nav id="nodeNav" class="node-nav" aria-label="Nodes"></nav>
+          <button type="button" class="locate-button" data-icon="locate" title="Locate (Ctrl K)" aria-label="Locate a record, page, form or action"><span>Locate</span></button>
           <button type="button" class="fullscreen" data-icon="fullscreen" aria-pressed="false" title="Full screen"></button>
           <button type="button" class="disconnect" data-icon="disconnect">Disconnect</button>
         </div>
@@ -85,7 +86,7 @@
         <nav class="markers" data-part="markers" aria-label="NODEs"></nav>
         <span class="stage-code" aria-hidden="true">GATEHOUSE_PROJECTION_02</span>
         <div class="bulletin">
-          <p class="count-line"><b data-part="time"></b><span class="data-label" data-part="date"></span><button type="button" class="ncfo-roster" data-part="roster" data-icon="personnel" title="Field office roster" aria-label="Field office roster"></button><button type="button" class="ncfo-roster" data-part="maintenance" data-icon="maintenance" title="Maintenance mode" aria-label="Maintenance mode" aria-pressed="false" hidden></button><button type="button" class="fullscreen" data-icon="fullscreen" aria-pressed="false" title="Full screen"></button><button type="button" class="disconnect" data-icon="disconnect">Disconnect</button></p>
+          <p class="count-line"><b data-part="time"></b><span class="data-label" data-part="date"></span><button type="button" class="locate-button" data-icon="locate" title="Locate (Ctrl K)" aria-label="Locate a record, page, form or action"></button><button type="button" class="ncfo-roster" data-part="roster" data-icon="personnel" title="Field office roster" aria-label="Field office roster"></button><button type="button" class="ncfo-roster" data-part="maintenance" data-icon="maintenance" title="Maintenance mode" aria-label="Maintenance mode" aria-pressed="false" hidden></button><button type="button" class="fullscreen" data-icon="fullscreen" aria-pressed="false" title="Full screen"></button><button type="button" class="disconnect" data-icon="disconnect">Disconnect</button></p>
           <p class="status-line" data-part="own" hidden></p>
           <section data-part="announcements" aria-labelledby="homeAnnouncementsTitle" hidden>
             <div class="stat-row">
@@ -371,34 +372,28 @@
         </section>
         <section data-section="external" data-heading="EXTERNAL AFFAIRS" data-intro="commission.agreements" data-stats data-search="Search party, agreement, contact or terms…" data-show data-add="File agreement" data-status data-journal="parties" hidden></section>
         <section data-section="correspondence" data-heading="EXTERNAL CORRESPONDENCE" hidden></section>
-        <section data-section="ncpd" aria-label="NCPD" hidden>
-          <div class="ncpd-pages">
-            <h2 class="node-title" id="ncpdTitle">NCPD</h2>
-            <nav class="sub-nav" aria-labelledby="ncpdTitle"></nav>
+        <section data-section="memoranda" data-heading="MEMORANDA" data-intro="commission.memoranda" data-search="Search reference, subject, author, or text…" data-add="File memo" data-status data-journal="memo list" hidden>
+          <button data-bar type="button" data-part="tip" hidden>File tip</button>
+        </section>
+        <section data-section="cases" data-heading="JOINT CASES" data-intro data-stats data-search="Search case, subject, lead, or entry…" data-add="Open case" data-status data-journal="case list" hidden></section>
+        <section data-section="training" data-heading="TRAINING SCHEDULE" data-intro="commission.training" data-stats data-show data-add="Schedule shift" data-status hidden>
+          <div class="table-wrap">
+            <table class="ledger" aria-label="Training schedule" data-part="list">
+              <thead><tr><th class="ledger-fit" scope="col">Time</th><th scope="col">Training</th><th class="ledger-fit" scope="col">Length</th><th class="ledger-fit" scope="col">Supervisor</th><th scope="col">Signed Up</th><th class="ledger-note" scope="col">Details</th></tr></thead>
+            </table>
           </div>
-          <section data-section="memoranda" data-heading="MEMORANDA" data-intro="commission.memoranda" data-search="Search reference, subject, author, or text…" data-add="File memo" data-status data-journal="memo list" hidden>
-            <button data-bar type="button" data-part="tip" hidden>File tip</button>
-          </section>
-          <section data-section="cases" data-heading="JOINT CASES" data-intro data-stats data-search="Search case, subject, lead, or entry…" data-add="Open case" data-status data-journal="case list" hidden></section>
-          <section data-section="training" data-heading="TRAINING SCHEDULE" data-intro="commission.training" data-stats data-show data-add="Schedule shift" data-status hidden>
-            <div class="table-wrap">
-              <table class="ledger" aria-label="Training schedule" data-part="list">
-                <thead><tr><th class="ledger-fit" scope="col">Time</th><th scope="col">Training</th><th class="ledger-fit" scope="col">Length</th><th class="ledger-fit" scope="col">Supervisor</th><th scope="col">Signed Up</th><th class="ledger-note" scope="col">Details</th></tr></thead>
-              </table>
-            </div>
-          </section>
-          <section data-section="roster" data-heading="NCPD ROSTER" data-intro="commission.roster" hidden>
-            <p class="status-line" data-part="roster-status" role="status"></p>
-            <div data-part="roster"></div>
-          </section>
-          <section data-section="badge" data-heading="BADGE" data-intro="commission.badge" hidden>
-            <div class="stat-row">
-              <h3 class="block-heading">YOUR BADGE</h3>
-              <button class="button-primary" type="button" data-part="download" data-icon="download" hidden>Download badge</button>
-            </div>
-            <p class="status-line" data-part="status" role="status"></p>
-            <div class="panel preview" data-part="preview"></div>
-          </section>
+        </section>
+        <section data-section="roster" data-heading="NCPD ROSTER" data-intro="commission.roster" hidden>
+          <p class="status-line" data-part="roster-status" role="status"></p>
+          <div data-part="roster"></div>
+        </section>
+        <section data-section="badge" data-heading="BADGE" data-intro="commission.badge" hidden>
+          <div class="stat-row">
+            <h3 class="block-heading">YOUR BADGE</h3>
+            <button class="button-primary" type="button" data-part="download" data-icon="download" hidden>Download badge</button>
+          </div>
+          <p class="status-line" data-part="status" role="status"></p>
+          <div class="panel preview" data-part="preview"></div>
         </section>
       </section>
 

@@ -31,6 +31,7 @@ export function createDocumentFeed(getSupabaseClient, manuals = false) {
   }
   return {
     current,
+    all: () => [...held.values()].filter((doc) => doc.id !== SOP_ID),
     async source(doc, access) {
       const row = await current(doc);
       return [combinedMark(access, row.classification, row.agreement_mark)?.marking, row.body].filter(Boolean).join("\n\n");

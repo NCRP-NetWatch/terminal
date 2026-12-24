@@ -2,6 +2,7 @@ import { NODES, NO_ACCESS, hostOf, loadAccess } from "./access.js";
 import { createTerminalClient, reloaded, unwrap } from "./db.js";
 import { createAnnouncements } from "./announcements.js";
 import { createHome } from "./home.js";
+import { createLocate } from "./locate.js";
 import { createMaintenance } from "./maintenance.js";
 import { createPersonnel } from "./personnel.js";
 import { createRoster } from "./roster.js";
@@ -22,6 +23,9 @@ import { drawSection } from "./ui/sections.js";
 import { createLists } from "./ui/lists.js";
 import { affects } from "./rules/changes.js";
 import { getWorldDateTimeLabel } from "./rules/dates.js";
+import { paperCode } from "./rules/paperwork.js";
+import { recordCode } from "./rules/format.js";
+import { hashOf, placeIn } from "./rules/place.js";
 import { createAcademyNode } from "./nodes/academy/index.js";
 import { createBridewellNode } from "./nodes/bridewell/index.js";
 import { createCommandNode } from "./nodes/command/index.js";
@@ -180,6 +184,7 @@ let activeNodeId = "home";
 let sessionRequestId = 0;
 let nodeRenderRequestId = 0;
 let sessionGeneration = 0;
+let returning = false;
 
 const say = writeTo(authMessageEl);
 
@@ -193,6 +198,7 @@ function showAuthGate(message, { signIn = false, signOut = !signIn, agentNameFor
 }
 
 function hideNodes(exceptId) {
+  locate.close();
   sopPopup.close();
   guideDialog.close();
   paperDialog.close();
@@ -219,6 +225,7 @@ function clearTerminalData() {
   manuals.reset();
   images.reset();
   paperwork.reset();
+  locate.reset();
   homeViewEl.hidden = true;
   hideNodes();
   for (const { controller } of Object.values(nodes)) controller.reset();
@@ -242,7 +249,37 @@ function showHome() {
   home.show();
   rosterButton.hidden = !access.can("roster.view");
   announcements.render();
+  recordPlace();
   refreshHome();
+}
+
+const placeNow = () => activeNodeId === "home" ? ["home"] : [activeNodeId, ...nodes[activeNodeId].controller.path()].filter(Boolean);
+function recordPlace() {
+  const place = placeNow();
+  const key = place.join("/");
+  if (history.state?.place === key) return;
+  history[history.state?.place && !returning ? "pushState" : "replaceState"]({ place: key }, "", hashOf(place));
+}
+
+function returnTo(place) {
+  returning = true;
+  if (place && access.nodes.some((node) => node.id === place[0])) void renderNode(...place);
+  else showHome();
+  returning = false;
+}
+
+const placeHeld = () => history.state?.place?.split("/") ?? placeIn(location.hash);
+function onHistory() {
+  if (!access.userId || terminalAppEl.hidden) return;
+  const openEl = document.activeElement?.closest("dialog") ?? document.querySelector("dialog[open]");
+  if (!openEl) return returnTo(placeHeld());
+  const place = placeNow();
+  history.pushState({ place: place.join("/") }, "", hashOf(place));
+  openEl.requestClose?.();
+}
+
+function forgetPlace() {
+  if (placeHeld()) history.replaceState(null, "", location.pathname + location.search);
 }
 
 function refreshHome() {
@@ -354,6 +391,7 @@ function renderNode(nodeId, ...target) {
 
   viewEl.hidden = false;
   controller.show(...(hostId === nodeId ? target : [nodeId, ...target]));
+  recordPlace();
   return openPage();
 }
 
@@ -364,6 +402,7 @@ async function activateSession(session) {
     clearTerminalData();
     activeUserId = undefined;
     maintenance.update(null);
+    forgetPlace();
     return showAuthGate("Authenticate with Discord to access the NetWatch Terminal.", { signIn: true });
   }
 
@@ -412,7 +451,7 @@ async function activateSession(session) {
   authGateEl.hidden = true;
   terminalAppEl.hidden = false;
   if (verified && access.nodes.some((node) => node.id === activeNodeId)) return renderNode(activeNodeId);
-  showHome();
+  returnTo(placeHeld());
 }
 
 async function saveAgentName(event) {
@@ -485,6 +524,26 @@ function toggleFullscreen() {
 
 const canReadSop = () => access.nodes.some((node) => node.id === "academy") && access.can("documents.view");
 
+const pageOf = (node) => ({ id, label, intro, within = node.title, path = [id], starts = [] }) => ({
+  title: label, code: within, detail: intro, open: () => renderNode(node.id, ...path),
+  actions: starts.filter(({ capability }) => access.can(capability) && !access.can("oversight")).map((action) => ({ title: action.label, code: within, detail: label, open: async () => { await renderNode(node.id, ...path); action.run(); } }))
+});
+const pagesOf = (node) => node.restricted ? [{ title: node.title, code: hostOf(node.id).toUpperCase(), actions: [], open: () => renderNode(node.id) }] : controllerOf(node.id).pages().map(pageOf(node));
+const ownPost = ({ id }) => [access.homeNode, access.subnodeAssignment].indexOf(id);
+const sourcesNow = () => [
+  ...access.nodes.filter((node) => !node.parent).flatMap(({ id }) => (nodes[id].controller.finds ?? []).map((source) => ({ ...source, node: id }))),
+  { label: "Filed documents", capability: "forms.use", load: () => loadShared("paperwork", paperwork), list: () => paperwork.records().map((row) => ({ title: row.title, code: paperCode(row.id), detail: [row.context, row.author.name].filter(Boolean).join(" · "), open: () => paperwork.read(row) })) },
+  { label: "Documents", capability: "node.collator", load: () => loadShared("documents", documents), list: () => documents.all().map((doc) => ({ title: doc.title, code: recordCode(doc.letterhead ? "LTR" : "DOC", doc.id), detail: doc.description, open: () => nodes.command.controller.openDocument(doc) })) }
+].filter(({ capability }) => [capability].flat().some(access.sees));
+const locate = createLocate({
+  dialog: secondaryDialog("locateDialog"),
+  getPages: () => access.nodes.toSorted((a, b) => ownPost(b) - ownPost(a)).flatMap(pagesOf),
+  getForms: () => access.can("oversight") ? [] : paperwork.startable(),
+  getSources: sourcesNow,
+  prepare: async () => access.can("forms.use") && loadShared("paperwork", paperwork),
+  load: (source) => source.load?.() ?? nodeContext.ensure(source.node, source.section)
+});
+
 const canReadCharter = () => access.can("node.warren");
 const SOP = { name: "SOP", kicker: "STANDARD OPERATING PROCEDURES", canRead: canReadSop, find: async (code) => { await loadShared("documents", documents); return nodes.academy.controller.popup(code); } };
 const CHARTER = { name: "Charter", kicker: "WARREN", canRead: canReadCharter, find: async (code) => { await nodeContext.ensure("watchtower", "warren"); return controllerOf("warren").popup(code); } };
@@ -520,7 +579,14 @@ async function init() {
   rosterButton.addEventListener("click", () => void roster.open(rosterButton));
   document.addEventListener("fullscreenchange", syncFullscreen);
   syncFullscreen();
-  for (const nav of [subNavEl, subnodeNavEl]) nav.addEventListener("click", () => void openPage());
+  for (const nav of [subNavEl, subnodeNavEl]) nav.addEventListener("click", () => { recordPlace(); void openPage(); });
+  window.addEventListener("popstate", onHistory);
+  for (const button of document.querySelectorAll(".locate-button")) button.addEventListener("click", locate.open);
+  document.addEventListener("keydown", (event) => {
+    if (event.key.toLowerCase() !== "k" || !(event.ctrlKey || event.metaKey) || terminalAppEl.hidden || document.querySelector("dialog[open]")) return;
+    event.preventDefault();
+    locate.open();
+  });
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden && activeUserId) void nodeContext.refreshAccess();
     refreshIfStale();

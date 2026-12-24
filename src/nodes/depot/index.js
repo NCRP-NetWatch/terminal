@@ -2,7 +2,8 @@ import { createSectionSwitcher } from "../../ui/navigation.js";
 import { fillDatalist, part, sectionsOf } from "../../ui/dom.js";
 import { isPending } from "../../ui/requests.js";
 import { rowsIf } from "../../db.js";
-import { CUSTODY, ITEM_VIEWS, categoriesOf, daemonRows, itemSearchFields, prepareItems, sectionOf, typeLabel, viewStats } from "../../rules/armory.js";
+import { CUSTODY, ITEM_VIEWS, categoriesOf, categoryName, daemonRows, evidenceCode, itemSearchFields, orderCode, orderTitle, prepareItems, sectionOf, typeLabel, unitLabel, viewStats } from "../../rules/armory.js";
+import { titleCase } from "../../rules/format.js";
 import { createCodex, loadCodex } from "../../rules/codex.js";
 import { createCodeBook } from "../../rules/watchtower.js";
 import { createEvidenceSection } from "./evidence-section.js";
@@ -13,12 +14,12 @@ import { createRacksSection } from "./racks-section.js";
 import { createRequestsSection } from "./requests-section.js";
 
 const SECTIONS = [
-  { id: "armory", icon: "armory", label: "ARMORY", capability: "armory.view" },
+  { id: "armory", icon: "armory", label: "ARMORY", capability: "armory.view", starts: [["Add item", "armory.manage", "add"]] },
   { id: "garage", icon: "vehicle", label: "GARAGE", capability: "armory.view" },
   { id: "requests", icon: "requests", label: "REQUESTS", capability: ["armory.request", "armory.manage"] },
-  { id: "evidence", icon: "evidence", label: "EVIDENCE", capability: "armory.view" },
-  { id: "workshop", icon: "workshop", label: "WORKSHOP", capability: "armory.view" },
-  { id: "parts", icon: "parts", label: "PARTS", capability: "armory.view" }
+  { id: "evidence", icon: "evidence", label: "EVIDENCE", capability: "armory.view", starts: [["Submit evidence", "armory.view", "add"]] },
+  { id: "workshop", icon: "workshop", label: "WORKSHOP", capability: "armory.view", starts: [["Open work order", "armory.manage", "add"]] },
+  { id: "parts", icon: "parts", label: "PARTS", capability: "armory.view", starts: [["Receive parts", "armory.manage", "add"]] }
 ];
 const CODE_COLUMNS = "category, code, label, tone, sort_order, retired_at";
 const EMPTY = { items: [], models: [], codes: createCodeBook(), parts: [], orders: [], requests: [], purchases: [], ranks: [], control: false, assignees: [], daemons: [], tuning: { tunes: [], specialists: [], items: [] }, evidence: { rows: [], cases: [], agents: [], targets: [], codes: createCodeBook() }, codex: createCodex() };
@@ -33,7 +34,7 @@ const NEEDS = {
   parts: ["parts", "pictures", "purchases"]
 };
 
-export function createDepotNode({ viewEl, subNavEl, dialog, rpc, readRows, getAccess, can, sees, clearance, text, open, openCase, openTarget, images, pendingIn }) {
+export function createDepotNode({ viewEl, subNavEl, dialog, rpc, readRows, getAccess, can, sees, clearance, text, open, openCase, openTarget, images, peer, ensure, pendingIn }) {
   const sections = sectionsOf(viewEl);
   const data = { ...EMPTY };
   const stocked = new Set();
@@ -89,6 +90,7 @@ export function createDepotNode({ viewEl, subNavEl, dialog, rpc, readRows, getAc
 
   async function refresh(section = switcher.active) {
     await load(section);
+    if (section === "evidence") peer("watchtower").intel.refreshCases();
     if (viewEl.hidden || section !== switcher.active) return;
     const picked = [...sections[section].querySelectorAll('[aria-pressed="true"]')].indexOf(document.activeElement);
     switcher.show(subNavEl);
@@ -109,7 +111,7 @@ export function createDepotNode({ viewEl, subNavEl, dialog, rpc, readRows, getAc
     data,
     rpc,
     text,
-    refresh: () => refresh(),
+    refresh: () => refresh(id),
     canManage,
     canTrace: () => sees("armory.manage"),
     canRequest: () => can("armory.request") && !canManage(),
@@ -150,6 +152,10 @@ export function createDepotNode({ viewEl, subNavEl, dialog, rpc, readRows, getAc
   });
 
   return {
+    connect: () => peer("watchtower").intel.extend("case", {
+      prepare: () => sees("armory.view") && ensure("depot", "evidence"),
+      tabs: (item) => sees("armory.view") ? [controllers.evidence.caseTab(item, stocked.has("evidence"), (row) => reveal("evidence", row))] : []
+    }),
     get section() { return switcher.active; },
     load: refresh,
     reset() {
@@ -168,6 +174,13 @@ export function createDepotNode({ viewEl, subNavEl, dialog, rpc, readRows, getAc
       return true;
     },
     pending: switcher.pending,
+    pages: switcher.pages,
+    path: () => [switcher.active],
+    finds: [
+      { label: "Items", capability: "armory.view", section: "armory", list: () => data.items.map((item) => ({ title: item.name, code: categoryName(item.category), detail: unitLabel(item), words: itemSearchFields(item), open: () => reveal(sectionOf(item.category), item) })) },
+      { label: "Work orders", capability: "armory.view", section: "armory", list: () => data.orders.map((order) => ({ title: orderTitle(order), code: orderCode(order), detail: [titleCase(order.status), order.assignee_name].filter(Boolean).join(" · "), open: () => reveal("workshop", order) })) },
+      { label: "Evidence", capability: "armory.view", section: "evidence", list: () => data.evidence.rows.map((row) => ({ title: row.title, code: evidenceCode(row), detail: [data.evidence.codes.label("evidence_kind", row.kind), data.evidence.codes.label("evidence_status", row.status)].filter(Boolean).join(" · "), words: [row.source], open: () => reveal("evidence", row) })) }
+    ],
     show: (id) => switcher.show(subNavEl, id)
   };
 }

@@ -47,6 +47,8 @@ export function createAcademyNode({ viewEl, subNavEl, getAccess, can, clearance,
       switcher.reset();
     },
     pending: switcher.pending,
+    pages: switcher.pages,
+    path: () => [switcher.active],
     show: (id) => switcher.show(subNavEl, id),
     hide: sop.hide,
     popup: sop.popup,

@@ -118,6 +118,7 @@ export function createWarren({ rootEl, navEl, dialog, files, personnel, recordOf
       switcher.reset();
     },
     pending: switcher.pending,
+    path: () => [switcher.active],
     hide: charter.hide,
     popup: charter.popup,
     show: (id) => switcher.show(navEl, id)

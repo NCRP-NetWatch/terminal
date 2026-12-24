@@ -36,6 +36,9 @@ export function createCollator({ paperwork, rootEl, navEl, dialog, rpc, getAcces
       switcher.reset();
     },
     pending: switcher.pending,
+    pages: switcher.pages,
+    path: () => [switcher.active],
+    openDocument: documents.open,
     show: (id) => switcher.show(navEl, id),
     hide: () => { letters.hide(); documents.hide(); navEl.replaceChildren(); }
   };

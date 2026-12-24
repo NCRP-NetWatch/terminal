@@ -10,7 +10,7 @@ import { NOTE_KINDS, TARGET_FIELDS, noteField } from "../../rules/watchtower.js"
 import { ACTIVE, reviewLapsed } from "../../rules/bridewell.js";
 import { arrestNote, caseLinkButton, idOrNull, lastSeen, locationsReadout } from "./field.js";
 
-export function createMostWanted({ rootEl, dialog, files, can, text, write, wt, data, codeOf, options, choicesOf, caseOptions, caseLink, openCase, goTo, images, history }) {
+export function createMostWanted({ rootEl, dialog, files, can, text, write, wt, data, codeOf, options, choicesOf, caseOptions, caseLink, openCase, goTo, planAction, images, history }) {
   const searchEl = part(rootEl, "search");
   const viewEl = part(rootEl, "view");
   const addEl = part(rootEl, "add");
@@ -33,14 +33,14 @@ export function createMostWanted({ rootEl, dialog, files, can, text, write, wt, 
   const titleOf = (entry) => `${entry.code} · ${entry.target.name}`;
   const saveArgs = (entry, values = entry) => ({ p_id: entry?.id ?? null, p_priority: values.priority, p_reason: values.reason, p_identifiers: values.identifiers, p_case: idOrNull(values.case ?? values.case_id), p_seen: entry?.updated_at ?? null });
 
-  function openEntryForm(entry) {
+  function openEntryForm(entry, preset = {}) {
     openForm(entry ? titleOf(entry) : "Add to Most Wanted", {
       submitLabel: entry ? "Save entry" : "Add to Most Wanted",
       note: entry ? "A priority change is logged to the target file." : "Select a target on file. A file is opened when a trace is recorded. The notice must state why the target is wanted and how to identify them (SOP D.3.4), and is logged to the target file.",
       fields: [
-        ...(entry ? [] : [{ ...TARGET_FIELDS.name, required: true }]),
+        ...(entry ? [] : [{ ...TARGET_FIELDS.name, value: preset.name ?? "", required: true }]),
         { name: "priority", label: "Priority", type: "select", value: entry?.priority, options: options("wanted_priority", entry?.priority) },
-        { name: "case", label: "Case", type: "select", value: entry?.case_id ? String(entry.case_id) : "", options: caseOptions() },
+        { name: "case", label: "Case", type: "select", value: String(entry?.case_id ?? preset.case ?? ""), options: caseOptions() },
         noteField("Why NetWatch wants this target", { name: "reason", value: entry?.reason ?? "", required: true }),
         noteField("Identification: appearance, vehicles, crew, habits", { name: "identifiers", value: entry?.identifiers ?? "" })
       ],
@@ -82,7 +82,7 @@ export function createMostWanted({ rootEl, dialog, files, can, text, write, wt, 
     const active = entry.status === ACTIVE;
     return [
       ...(can("watchtower.file") ? [["Open target file", () => wt().openTarget(target)]] : []),
-      ...(active ? [["Plan mission", () => goTo("missions", { plan: target.name })]] : []),
+      ...(active ? planAction({ targets: [target.name] }) : []),
       ...(active && canManage() ? [...(reviewLapsed(entry) ? [["Mark reviewed", () => openReview(entry)]] : []), ["Edit", () => openEntryForm(entry)], ["Upload photo", () => openPhoto(entry)], ...(images.portraitOf("target", target.id) ? [["Remove photo", () => void change(entry, async () => { await images.remove(portraitOf(target)); await images.load(); }, "Photo removed.").catch((error) => files.say(error.message))]] : []), ["Take off the list", () => openClose(entry)]] : [])
     ];
   }
@@ -181,5 +181,5 @@ export function createMostWanted({ rootEl, dialog, files, can, text, write, wt, 
   for (const control of [searchEl, viewEl]) control.addEventListener("input", render);
   addEl.addEventListener("click", () => openEntryForm());
 
-  return { render, reveal, openProfile, focus: () => listEl.querySelector("button")?.focus(), reset() { searchEl.value = ""; render(); } };
+  return { render, reveal, openProfile, canManage, add: (preset) => openEntryForm(null, preset), focus: () => listEl.querySelector("button")?.focus(), reset() { searchEl.value = ""; render(); } };
 }

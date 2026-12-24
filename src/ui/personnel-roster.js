@@ -74,6 +74,7 @@ export function createPersonnelRoster({ submissions = () => [], entriesOf = () =
 
   return {
     load,
+    all: () => roster,
     loaded: () => roster.length > 0,
     awaiting: () => roster.filter(({ restriction }) => restriction?.can_review && !restriction.expired).length,
     refresh: () => view.setRows(roster),

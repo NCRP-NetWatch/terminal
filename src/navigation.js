@@ -67,7 +67,10 @@ export function createNavigation({ barEl, indexEl, trailEl, getNodes, getActive,
     drawn = next;
     const focused = [barEl, groupsEl].find((el) => el.contains(document.activeElement));
     const path = focused && document.activeElement.dataset.path;
-    barEl.replaceChildren(...bar.map((entry) => linkTo(entry, entry.parent ? "node-link subnode-link" : "node-link")));
+    barEl.replaceChildren(...bar.filter(({ parent }) => !parent).map((host) => {
+      const subnodes = bar.filter(({ parent }) => parent === host.id).map((entry) => linkTo(entry, "node-link"));
+      return compose("div", "node-family", linkTo(host, "node-link"), subnodes.length > 0 && compose("div", "node-subs", ...subnodes));
+    }));
     groupsEl.replaceChildren(...groups.map(groupOf));
     if (path) focused.querySelector(`[data-path="${path}"]`)?.focus({ preventScroll: true });
   }

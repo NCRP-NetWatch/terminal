@@ -1,6 +1,7 @@
 import { createSectionSwitcher } from "../../ui/navigation.js";
 import { sectionsOf } from "../../ui/dom.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
+import { reportKey } from "../../rules/commission.js";
 import { formatCents, personLabel, recordCode } from "../../rules/format.js";
 import { createBudget } from "./budget.js";
 import { DATAFORT_READERS, createDatafort } from "./datafort.js";
@@ -30,7 +31,7 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, ncpdNavEl, s
   });
   const classifications = createClassifications({ rootEl: sections.classifications, getAccess, can, lists });
   const datafort = createDatafort({ rootEl: sections.datafort, rpc, can, sees, peer, ensure, openCase, openTarget, dialog, text, personnel: files, openers: {
-    matter: async (id) => openMatter(id),
+    internal: async (id) => openInternal(id),
     register: (id) => openRegister(id),
     async agreement(id) { await ensure("command", "affairs"); commission.openRecord("external", id); }
   } });
@@ -44,7 +45,7 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, ncpdNavEl, s
     await ensure("command", "register");
     openEntry(register.find(id));
   }
-  const openMatter = (id, documentId) => { dialog.close(); commission.openMatter(id, documentId); };
+  const openInternal = (key) => { dialog.close(); commission.openRecord("internal", key); };
   const register = createRegister({ rootEl: sections.register, dialog, rpc, can, text, getAccess, openCase, reloadRoster: () => roster.load(), personnel: files });
   const commission = createCommission({ affairs, letters, register, pendingIn, paperwork, open, openEntry, openCase, personnel: files, rootEl: sections.commission, navEl: [subnodeNavEl, ncpdNavEl], dialog, images, history, rpc, getAccess, can, sees, clearance, text });
   const collator = createCollator({ paperwork, letters, rootEl: sections.collator, navEl: subnodeNavEl, dialog, rpc, getAccess, can, clearance, text, documents });
@@ -109,9 +110,9 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, ncpdNavEl, s
       });
       for (const flow of ["intake", "notice", "answer", "review", "decision", "appeal"]) paperwork.connect(flow, {
         destination: () => (sees("affairs.internal") || can("affairs.officer")) && flow !== "intake" && { label: "Internal Affairs", open: () => open("commission", "internal") },
-        source: (row) => row.subject !== getAccess().userId && (sees("affairs.internal") || (can("affairs.officer") && !(flow === "intake" && row.is_mine))) && {
-          label: "Open matter",
-          open: () => openMatter(row.parent_id ?? row.id, row.id)
+        source: (row) => row.subject !== getAccess().userId && (row.internal_id || (flow === "intake" && sees("affairs.internal"))) && {
+          label: row.internal_id ? "Open internal affairs case" : "Open report",
+          open: () => openInternal(row.internal_id ?? reportKey(row.id))
         }
       });
       paperwork.connect("case", {
@@ -144,7 +145,6 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, ncpdNavEl, s
       (doc.letterhead ? letters.open : collator.openDocument)(doc.id);
     },
     subnodes: { commission: { pending: commission.pending, pages: commission.pages } },
-    openMatter,
     show: (id, section) => switcher.show(subNavEl, id, section),
     hide: hideInners
   };

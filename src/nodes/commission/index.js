@@ -2,15 +2,15 @@ import { createSectionSwitcher } from "../../ui/navigation.js";
 import { sectionsOf } from "../../ui/dom.js";
 import { agreementCode } from "../../rules/agreements.js";
 import { memoCode } from "../../rules/cases.js";
-import { matterCode, stageOf } from "../../rules/commission.js";
+import { stageOf } from "../../rules/commission.js";
 import { createDocket } from "./docket.js";
 import { createInternal } from "./internal.js";
 import { createNcpd } from "./ncpd.js";
 
-const MATTERS = ["affairs.internal", "affairs.officer"];
+const INTERNAL = ["affairs.internal", "affairs.officer"];
 const SECTIONS = [
-  { id: "docket", icon: "requests", label: "DOCKET", capability: ["affairs.view", ...MATTERS] },
-  { id: "internal", icon: "command", label: "INTERNAL AFFAIRS", capability: MATTERS },
+  { id: "docket", icon: "requests", label: "DOCKET", capability: ["affairs.view", ...INTERNAL] },
+  { id: "internal", icon: "command", label: "INTERNAL AFFAIRS", capability: INTERNAL, starts: [["Open internal affairs case", "affairs.internal", "add"]] },
   { id: "external", icon: "commission", label: "EXTERNAL AFFAIRS", marked: true, capability: "affairs.view", starts: [["File agreement", "affairs.manage", "add"]] },
   { id: "correspondence", icon: "documents", label: "CORRESPONDENCE", capability: "affairs.view" },
   { id: "memoranda", row: 1, icon: "documents", label: "MEMORANDA", marked: true, capability: "ncpd.view", starts: [["File memo", "ncpd.file", "add"], ["File tip", "ncpd.view", "tip"]] },
@@ -30,7 +30,7 @@ export function createCommission({ letters, affairs, register, pendingIn, open, 
   let ready = false;
   const docket = createDocket({
     rootEl: main.docket, getAccess, openRecord,
-    sources: () => ({ matters: internal.rows(), agreements: affairs.rows(), memos: ncpd.awaited(), notice: ready ? "" : LOADING })
+    sources: () => ({ cases: internal.rows(), reports: internal.reports(), agreements: affairs.rows(), memos: ncpd.awaited(), notice: ready ? "" : LOADING })
   });
   const pages = { docket, internal, external: affairs, correspondence: { render: () => letters.show(main.correspondence) }, ...ncpd.pages };
   const switcher = createSectionSwitcher({
@@ -49,7 +49,6 @@ export function createCommission({ letters, affairs, register, pendingIn, open, 
 
   return {
     openRecord,
-    openMatter(id, documentId) { internal.reveal(id, documentId); open("commission", "internal"); },
     openLetter(id) { open("commission", "correspondence"); letters.open(id); },
     get section() { return LOADS[switcher.active] ?? "affairs"; },
     loadInternal: () => Promise.all([sees("register.view") && register.load(), internal.load()]),
@@ -72,7 +71,7 @@ export function createCommission({ letters, affairs, register, pendingIn, open, 
     path: () => [switcher.active],
     finds: [
       { label: "Agreements", capability: "affairs.view", section: "affairs", list: () => affairs.rows().map((row) => ({ title: row.title, code: agreementCode(row.id), detail: row.party, words: [row.contact, row.lead_name], open: () => openRecord("external", row.id) })) },
-      { label: "Internal matters", capability: MATTERS, section: "internal", list: () => internal.rows().map((matter) => ({ title: matter.subject_name ?? "Former agent", code: matterCode(matter.id), detail: stageOf(matter).label, tone: stageOf(matter).tone, open: () => openRecord("internal", matter.id) })) },
+      { label: "Internal affairs cases", capability: INTERNAL, section: "internal", list: () => internal.rows().map((item) => ({ title: item.title, code: item.code, detail: stageOf(item).label, tone: stageOf(item).tone, words: item.agents.map(({ name }) => name), open: () => openRecord("internal", item.id) })) },
       { label: "Memoranda and tips", capability: "ncpd.view", section: "ncpd", list: () => ncpd.memos().map((memo) => ({ title: memo.subject, code: memoCode(memo.id), detail: memo.filer_name, open: () => openRecord("memoranda", memo.id) })) }
     ],
     show: (id) => switcher.show(navEl, id),

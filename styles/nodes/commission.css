@@ -18,10 +18,6 @@
 .next-step > .stack { flex: 1 1 24ch; gap: var(--sp-0); }
 .next-step strong { color: var(--tone-ink, var(--blue-hi)); }
 
-.review-file { display: grid; grid-template-columns: minmax(225px, 30%) minmax(0, 1fr); gap: var(--sp-4); align-items: start; }
-.review-file .review-index .link-button { text-align: left; }
-.review-file .paper-record { min-width: 0; background: var(--inset-fill); padding: var(--sp-3); border-top: var(--bar-thin) solid var(--blue-dim); }
 @container (max-width: 790px) {
-  .review-file { grid-template-columns: minmax(0, 1fr); }
   .phases { flex-wrap: wrap; }
 }

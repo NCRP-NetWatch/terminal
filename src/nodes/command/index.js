@@ -28,7 +28,7 @@ const SECTIONS = [
 ];
 const BUDGET_READERS = SECTIONS.find((section) => section.id === "budget").capability;
 
-export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, dialog, activeNodeNames, table, readRows, rpc, getAccess, can, sees, clearance, text, peer, ensure, open, openCase, openTarget, openGroup, lists, documents, paperwork, images, history, pendingIn, personnel: files }) {
+export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, ncpdNavEl, subnodes, dialog, activeNodeNames, table, readRows, rpc, getAccess, can, sees, clearance, text, peer, ensure, open, openCase, openTarget, openGroup, lists, documents, paperwork, images, history, pendingIn, personnel: files }) {
   const sections = sectionsOf(viewEl);
   const budgetEl = sections.budget;
   const fundsEl = part(budgetEl, "funds");
@@ -67,7 +67,7 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
   }
   const openMatter = (id, documentId) => { dialog.close(); commission.openMatter(id, documentId); };
   const register = createRegister({ rootEl: sections.register, dialog, rpc, can, text, getAccess, openCase, reloadRoster: () => roster.load(), personnel: files });
-  const commission = createCommission({ affairs, letters, register, pendingIn, paperwork, open, openEntry, openCase, personnel: files, rootEl: sections.commission, navEl: subnodeNavEl, dialog, images, history, rpc, getAccess, can, sees, clearance, text });
+  const commission = createCommission({ affairs, letters, register, pendingIn, paperwork, open, openEntry, openCase, personnel: files, rootEl: sections.commission, navEl: [subnodeNavEl, ncpdNavEl], dialog, images, history, rpc, getAccess, can, sees, clearance, text });
   const collator = createCollator({ paperwork, letters, rootEl: sections.collator, navEl: subnodeNavEl, dialog, rpc, getAccess, can, clearance, text, documents });
   const inners = { commission, collator };
   const hideInners = () => Object.values(inners).forEach((controller) => controller.hide());

@@ -9,17 +9,18 @@ const mark = (node, active) => {
 export const shortCode = (code) => code.replace(/^NODE-/, "");
 
 export function renderNavButtons(navEl, items, { activeId, onSelect }) {
-  navEl.replaceChildren(...inTabOrder(items).map((item) => {
+  const tabs = inTabOrder(items).map((item) => {
     const node = button(item.label, () => {
-      for (const sibling of navEl.children) mark(sibling, sibling === node);
+      for (const tab of tabs) mark(tab.node, tab.node === node);
       onSelect(item.id);
     });
     if (item.code) node.prepend(element("small", "nav-code", `${shortCode(item.code)} `));
     if (item.icon) node.dataset.icon = item.icon;
     if (item.node) node.dataset.node = item.node;
     mark(node, item.id === activeId);
-    return node;
-  }));
+    return { node, row: item.row ?? 0 };
+  });
+  [navEl].flat().forEach((rowEl, row) => rowEl.replaceChildren(...tabs.filter((tab) => tab.row === row).map(({ node }) => node)));
 }
 
 export function focusPressed(root, index = -1) {
@@ -97,13 +98,14 @@ export function createSectionSwitcher({ sections, items, can, clearance, getCoun
       return active;
     },
     show(navEl, id = active, page) {
-      const focused = navEl.contains(document.activeElement);
+      const rows = [navEl].flat();
+      const focused = rows.some((rowEl) => rowEl.contains(document.activeElement));
       select(id, page);
       renderNavButtons(navEl, available().map((item) => {
         const count = getCount(item.id) ?? pendingIn()?.[item.id];
         return { ...item, label: count ? `${item.label} (${formatCount(count)})` : item.label };
       }), { activeId: active, onSelect: select });
-      if (focused) navEl.querySelector(".active")?.focus();
+      if (focused) rows.map((rowEl) => rowEl.querySelector(".active")).find(Boolean)?.focus();
     },
     pages: () => available().filter((item) => !item.node && !item.group).map(({ id, label, starts = [] }) => ({ id, label, intro: sections[id].querySelector(":scope > .section-head > .intro")?.textContent, starts: starts.map(([name, capability, control]) => ({ label: name, capability, run: () => control && part(sections[id], control).click() })) })),
     pending: (counts) => available().map(({ id }) => ({ id, count: counts?.[id] })).filter(({ count }) => count),

@@ -59,6 +59,7 @@ const homeViewEl = $("homeView");
 const nodeNavEl = $("nodeNav");
 const subNavEl = $("subNav");
 const subnodeNavEl = $("subnodeNav");
+const ncpdNavEl = $("ncpdNav");
 const HOSTS = NODES.filter((node) => !node.parent);
 
 let access = NO_ACCESS;
@@ -123,6 +124,7 @@ const nodeContext = {
   paperwork,
   subNavEl,
   subnodeNavEl,
+  ncpdNavEl,
   dialog,
   files,
   activeNodeNames: HOSTS.map((node) => node.label),
@@ -230,7 +232,7 @@ function clearTerminalData() {
   hideNodes();
   for (const { controller } of Object.values(nodes)) controller.reset();
   announcements.reset();
-  for (const navEl of [nodeNavEl, subNavEl, subnodeNavEl]) navEl.replaceChildren();
+  for (const navEl of [nodeNavEl, subNavEl, subnodeNavEl, ncpdNavEl]) navEl.replaceChildren();
 }
 
 function renderNodeNav(activeId) {
@@ -245,7 +247,7 @@ function showHome() {
   nodeRenderRequestId += 1;
   activeNodeId = "home";
   hideNodes();
-  for (const navEl of [subNavEl, subnodeNavEl]) navEl.replaceChildren();
+  for (const navEl of [subNavEl, subnodeNavEl, ncpdNavEl]) navEl.replaceChildren();
   home.show();
   rosterButton.hidden = !access.can("roster.view");
   announcements.render();
@@ -579,7 +581,7 @@ async function init() {
   rosterButton.addEventListener("click", () => void roster.open(rosterButton));
   document.addEventListener("fullscreenchange", syncFullscreen);
   syncFullscreen();
-  for (const nav of [subNavEl, subnodeNavEl]) nav.addEventListener("click", () => { recordPlace(); void openPage(); });
+  for (const nav of [subNavEl, subnodeNavEl, ncpdNavEl]) nav.addEventListener("click", () => { recordPlace(); void openPage(); });
   window.addEventListener("popstate", onHistory);
   for (const button of document.querySelectorAll(".locate-button")) button.addEventListener("click", locate.open);
   document.addEventListener("keydown", (event) => {

@@ -372,7 +372,8 @@ fieldset.field > legend { margin-bottom: var(--sp-1); padding: 0; }
 
 .terminal-navigation { display: grid; align-content: start; gap: var(--sp-1); min-width: 0; }
 .terminal-primary-row { display: flex; align-items: start; gap: var(--sp-2); min-width: 0; }
-.terminal-subsection-row, .terminal-subsubsection-row { min-width: 0; }
+.terminal-subsection-row, .terminal-subsubsection-row { display: flex; align-items: center; min-width: 0; }
+.terminal-subsubsection-row > .nav-code { flex: none; padding-inline: var(--sp-3) var(--sp-2); color: var(--muted); font-size: var(--type-micro); }
 .terminal-subsection-row:is(:not(:has(.sub-nav button)), :has(> .sub-nav > [data-node]:only-child)), .terminal-subsubsection-row:not(:has(nav:not([hidden]) button)) { display: none; }
 
 .node-nav, .sub-nav { display: flex; gap: var(--sp-1); min-width: 0; }

@@ -13,11 +13,11 @@ const SECTIONS = [
   { id: "internal", icon: "command", label: "INTERNAL AFFAIRS", capability: MATTERS },
   { id: "external", icon: "commission", label: "EXTERNAL AFFAIRS", capability: "affairs.view", starts: [["File agreement", "affairs.manage", "add"]] },
   { id: "correspondence", icon: "documents", label: "CORRESPONDENCE", capability: "affairs.view" },
-  { id: "memoranda", icon: "documents", label: "MEMORANDA", capability: "ncpd.view", starts: [["File memo", "ncpd.file", "add"], ["File tip", "ncpd.view", "tip"]] },
-  { id: "cases", icon: "database", label: "JOINT CASES", capability: "ncpd.view" },
-  { id: "training", icon: "instruction", label: "TRAINING SCHEDULE", capability: "ncpd.view", starts: [["Schedule shift", "ncpd.manage", "add"]] },
-  { id: "roster", icon: "personnel", label: "NCPD ROSTER", capability: "ncpd.manage" },
-  { id: "badge", icon: "badges", label: "BADGE", capability: "ncpd.view" }
+  { id: "memoranda", row: 1, icon: "documents", label: "MEMORANDA", capability: "ncpd.view", starts: [["File memo", "ncpd.file", "add"], ["File tip", "ncpd.view", "tip"]] },
+  { id: "cases", row: 1, icon: "database", label: "JOINT CASES", capability: "ncpd.view" },
+  { id: "training", row: 1, icon: "instruction", label: "TRAINING SCHEDULE", capability: "ncpd.view", starts: [["Schedule shift", "ncpd.manage", "add"]] },
+  { id: "roster", row: 1, icon: "personnel", label: "NCPD ROSTER", capability: "ncpd.manage" },
+  { id: "badge", row: 1, icon: "badges", label: "BADGE", capability: "ncpd.view" }
 ];
 const LOADS = { docket: "docket", internal: "internal", memoranda: "ncpd", cases: "ncpd", training: "ncpd", roster: "ncpd", badge: "ncpd" };
 const LOADING = "Loading the docket…";
@@ -80,6 +80,6 @@ export function createCommission({ letters, affairs, register, pendingIn, open, 
       { label: "Memoranda and tips", capability: "ncpd.view", section: "ncpd", list: () => ncpd.memos().map((memo) => ({ title: memo.subject, code: memoCode(memo.id), detail: memo.filer_name, open: () => openRecord("memoranda", memo.id) })) }
     ],
     show: (id) => switcher.show(navEl, id),
-    hide() { letters.hide(); navEl.replaceChildren(); }
+    hide() { letters.hide(); for (const row of navEl) row.replaceChildren(); }
   };
 }

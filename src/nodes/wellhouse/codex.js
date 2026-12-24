@@ -9,7 +9,7 @@ import { codexFields, codexImageOf, codexSearchFields, groupsOf, headOf, scaleOf
 const LOADING = "Loading the codex…";
 const LONG = new Set(["textarea", "names"]);
 
-export function createCodexSection({ rootEl, dialog, can, clearance, text, getCodex, write }) {
+export function createCodexSection({ rootEl, dialog, can, clearance, text, getCodex, write, related = () => [], actionsOf = () => [] }) {
   const navEl = part(rootEl, "groups");
   const searchEl = part(rootEl, "search");
   const addEl = part(rootEl, "add");
@@ -74,14 +74,14 @@ export function createCodexSection({ rootEl, dialog, can, clearance, text, getCo
     blocks: [entry ? editTabs("codex", titleCase(kind.noun), form(kind, entry), dialog.form(removalForm(kind.noun, "the codex", () => remove(kind, entry), kind.remove_note ?? ""))) : form(kind)]
   });
 
-  const manage = (kind, entry) => can("codex.manage") ? actionBar([
+  const manage = (kind, entry) => can("codex.manage") ? [
     ...(entry ? [["Edit", () => edit(kind, entry)]] : []),
     ...kind.fields.filter((field) => field.type === "ref" && !codex.kind(field.ref)?.label).flatMap((field) => {
       const target = codex.kind(field.ref);
       const linked = entry && codex.entry(field.ref, entry[field.key]);
       return target ? [...(linked ? [[`Edit ${linked.name}`, () => edit(target, linked)]] : []), [`Add ${target.noun}`, () => edit(target)]] : [];
     })
-  ]) : [];
+  ] : [];
 
   function renderEntry(entry) {
     const kind = current();
@@ -89,7 +89,7 @@ export function createCodexSection({ rootEl, dialog, can, clearance, text, getCo
       sheetHead(headOf(codex, kind, entry), entry.name),
       ...portrait(codexImageOf(kind.kind, entry.name)),
       ...detail(kind, entry)
-    ] : [element("p", "intro", emptyText(kind))]), ...(kind ? manage(kind, entry) : []));
+    ] : [element("p", "intro", emptyText(kind))]), ...actionBar([...(entry ? actionsOf(entry) : []), ...(kind ? manage(kind, entry) : [])]), ...(entry ? related(entry) : []));
   }
 
   const pickEntry = (entry) => pick(entry.name, current().subtitle ? entry[current().subtitle] ?? "" : "");
@@ -116,6 +116,8 @@ export function createCodexSection({ rootEl, dialog, can, clearance, text, getCo
 
   return {
     render,
+    reveal: show,
+    all: () => views().flatMap((kind) => kind.entries.map((entry) => ({ kind, entry }))),
     setData() {
       codex = getCodex();
       notice = "";

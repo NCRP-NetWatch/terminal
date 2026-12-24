@@ -7,7 +7,7 @@ import { createExternal } from "./external.js";
 
 const EMPTY = { codes: createCodeBook(), agreements: [], groups: [], agents: [], notice: "Loading agreements…" };
 
-export function createAffairs({ documents, paperwork, getAccess, rootEl, dialog, rpc, can, peer, openGroup, openTarget, open, openLetter, composeLetter }) {
+export function createAffairs({ documents, paperwork, personnel, getAccess, rootEl, dialog, rpc, can, peer, openGroup, openTarget, open, openLetter, composeLetter }) {
   let data = EMPTY;
   let loadId = 0;
 
@@ -23,7 +23,7 @@ export function createAffairs({ documents, paperwork, getAccess, rootEl, dialog,
   const write = (name, ...args) => writer(rpc, () => name === "reclassify" || name === "commission_agreement_remove"
     ? Promise.all([refresh(), documents.load(), paperwork.load()]) : refresh())(name, ...args);
 
-  const external = createExternal({ paperwork, getAccess, rootEl, dialog, can, write, getData: () => data, openLetter, composeLetter, openGroup, openTarget });
+  const external = createExternal({ paperwork, personnel, getAccess, rootEl, dialog, can, write, getData: () => data, openLetter, composeLetter, openGroup, openTarget });
   const agreementNote = (row) => ({ title: agreementTitle(row), text: row.purpose ?? "", meta: data.codes.label("agreement_status", row.status), onOpen: () => { dialog.close(); open("commission", "external"); external.reveal(row.id); }, openLabel: `Open ${agreementCode(row.id)}` });
   const visible = (keep) => can("affairs.view") ? data.agreements.filter(keep) : [];
   const groupBlock = (group) => {

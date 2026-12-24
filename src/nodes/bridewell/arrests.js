@@ -15,7 +15,7 @@ import { caseLinkButton, fillBlank, idOrNull, missionNote, placeOf } from "./fie
 const VIEWS = choices([["", "All arrests"], ["unreported", "No report"], ["reported", "Reported"]]);
 const VIEW_TEST = { "": () => true, unreported: (arrest) => !arrest.report, reported: (arrest) => Boolean(arrest.report) };
 
-export function createArrestReports({ rootEl, dialog, can, write, wt, data, raw, codeOf, options, caseOptions, missionOptions, agentOptions, caseLink, openCase, goTo, submitEvidence }) {
+export function createArrestReports({ rootEl, dialog, can, write, wt, data, raw, codeOf, options, caseOptions, missionOptions, agentOptions, caseLink, openCase, goTo, submitEvidence, personnel }) {
   const searchEl = part(rootEl, "search");
   const viewEl = part(rootEl, "view");
   const listEl = part(rootEl, "list");
@@ -89,7 +89,7 @@ export function createArrestReports({ rootEl, dialog, can, write, wt, data, raw,
           { term: "Times traced", description: String(target?.traces ?? "—") },
           { term: "Arrest made", description: getWorldDateTimeLabel(report?.occurred_at ?? arrest.trace_at) },
           ...(report ? [{ term: "Where", description: placeOf(report) }, { term: "Force used", description: tag(codeOf("force", report.force)) }] : []),
-          ...(report ? [{ term: "Arresting agents", description: report.officers.map(({ agent_name: name }) => agentLabel(name)).join(", ") || "—" }] : []),
+          ...(report ? [{ term: "Arresting agents", description: personnel.links(report.officers) }] : []),
           ...(arrest.mission ? [{ term: "Mission", description: linkButton(codedTitle(arrest.mission), `Open ${arrest.mission.code}`, () => goTo("missions", arrest.mission.id)) }] : []),
           ...(item ? [{ term: "Case", description: caseLinkButton(item, openCase) }] : []),
           { term: "Recorded by", description: agentLabel(arrest.author) },

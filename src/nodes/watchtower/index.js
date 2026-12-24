@@ -181,6 +181,7 @@ export function createWatchtowerNode({ paperwork, viewEl, subNavEl, subnodeNavEl
     openTarget: intel.openPerson,
     openGroup: intel.openGroup,
     related: extras("case", "tabs"),
+    personnel,
     write
   });
   function recordTrace(record) {
@@ -195,7 +196,7 @@ export function createWatchtowerNode({ paperwork, viewEl, subNavEl, subnodeNavEl
     };
   };
   const recorder = createTraceRecorder({ rootEl: sections.recorder, intro: "watchtower.recorder", submitLabel: "Submit traces", followUp, text, images, getCodes, getCharges, renderStatusKey, renderChargeKey, findRecord: database.findByName, recentTraces: database.traces, linkOf: (record) => can("watchtower.file") ? { onOpen: () => intel.openPerson(record), openLabel: `Open target file for ${record.name}` } : {}, getStatuses, getCodex, canLookup: () => can("watchtower.view"), canReview: () => can("watchtower.file"), onSubmitTraceBatch: submitTraceBatch });
-  const wellhouse = createWellhouse({ rootEl: sections.wellhouse, navEl: subnodeNavEl, dialog, rpc, getAccess, can, sees, clearance, text, getCodes, getCodex, getCases: () => cases.all(), openCase, write });
+  const wellhouse = createWellhouse({ rootEl: sections.wellhouse, navEl: subnodeNavEl, dialog, rpc, getAccess, can, sees, clearance, text, getCodes, getCodex, getCases: () => cases.all(), openCase, write, open, personnel });
   const warren = createWarren({
     rootEl: sections.warren, navEl: subnodeNavEl, dialog, files, personnel, rpc, getAccess, can, text, images, history, open, openCase: revealCase, openTarget, openGroup,
     recordOf: (agent) => ensure("watchtower", "main").then(() => database.findByAgent(agent))
@@ -254,7 +255,8 @@ export function createWatchtowerNode({ paperwork, viewEl, subNavEl, subnodeNavEl
     finds: [
       { label: "Targets", capability: "watchtower.file", section: "main", list: () => database.all().map((row) => ({ title: row.name, code: recordCode("TGT", row.id), detail: [row.affiliation, row.status].filter(Boolean).join(" · "), tone: row.wanted ? "danger" : statuses.toneOf(row.status), words: aliasesOf(row), open: () => intel.openPerson(row) })) },
       { label: "Organizations", capability: "watchtower.view", section: "main", list: () => intel.all().map((group) => ({ title: group.name, code: groupCode(group.id), detail: codes.label("kind", group.kind), words: group.aliases, open: () => intel.openGroup(group) })) },
-      { label: "Cases", capability: "watchtower.refer", section: "main", list: () => cases.all().map((item) => ({ title: item.title, code: item.code, detail: [item.statusOf.label, item.lead_name].filter(Boolean).join(" · "), tone: item.statusOf.tone, words: item.subjects.map(({ name }) => name), open: () => openCase(item.id) })) }
+      { label: "Cases", capability: "watchtower.refer", section: "main", list: () => cases.all().map((item) => ({ title: item.title, code: item.code, detail: [item.statusOf.label, item.lead_name].filter(Boolean).join(" · "), tone: item.statusOf.tone, words: item.subjects.map(({ name }) => name), open: () => openCase(item.id) })) },
+      ...wellhouse.finds
     ],
     subnodes: hosted,
     show,

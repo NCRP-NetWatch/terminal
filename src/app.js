@@ -234,7 +234,7 @@ function clearTerminalData() {
 }
 
 function renderNodeNav(activeId) {
-  renderNavButtons(nodeNavEl, [{ id: "home", lead: true, label: "HOME", icon: "gatehouse" }, ...access.nodes.filter((node) => !node.parent).map((node) => ({ ...node, label: node.title }))], {
+  renderNavButtons(nodeNavEl, [{ id: "home", lead: true, label: "HOME", icon: "gatehouse" }, ...access.nodes.filter((node) => !node.parent).map((node) => ({ ...node, node: node.id, label: node.title }))], {
     activeId,
     onSelect: (nodeId) => nodeId === "home" ? showHome() : void renderNode(nodeId)
   });

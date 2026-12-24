@@ -13,7 +13,7 @@ import { createStockSection, wholeNumber } from "../../ui/stock-section.js";
 const SOURCES = "depotEvidenceSources";
 
 export function createEvidenceSection(context) {
-  const { rootEl, data, rpc, text, can, images, canManage, openCase, openTarget } = context;
+  const { rootEl, data, rpc, text, can, images, canManage, openCase, openTarget, personnel } = context;
   const listEl = part(rootEl, "list");
   const detailEl = part(rootEl, "detail");
   const codes = () => data.evidence.codes;
@@ -148,7 +148,7 @@ export function createEvidenceSection(context) {
         key: "evidence-record",
         label: "RECORD",
         facts: [
-          { term: "Held by", description: custodian(row), tone: handoverLapsed(row) ? "danger" : undefined },
+          { term: "Held by", description: personnel.link(row.status === CUSTODY.CLOSED ? null : row.holder, row.holder_name, custodian(row)), tone: handoverLapsed(row) ? "danger" : undefined },
           { term: "Quantity", description: formatCount(row.quantity) },
           { term: "Taken from", description: row.target_id && can("watchtower.file") ? linkButton(row.source, `Open target file for ${row.source}`, () => openTarget(row.target_id).catch((error) => section.setStatus(error.message))) : row.source ?? "—" },
           { term: "Taken at", description: getWorldDateTimeLabel(row.seized_at) },

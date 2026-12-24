@@ -36,7 +36,7 @@ export function createGarageSection(context) {
     stageEl.replaceChildren(stage({ title: item.name, meta: item.model.type_label, code: item.serial ?? "NO SERIAL", visual: thumbnail(images, item.model, true) }));
     detailEl.replaceChildren(
       element("h3", "block-heading", item.assigned_to ? "ISSUED TO" : "KEYS"),
-      compose("p", "count-line", element("b", "", holderLabel(item))),
+      compose("p", "count-line", element("b", "", context.personnel.link(item.assigned_to, item.assignee_name, holderLabel(item)))),
       compose("div", "", actions.readoutFor(item), item.model.notes && element("p", "form-note", item.model.notes), item.notes && element("p", "note-text", item.notes)),
       ...actionBar([...actions.actionsFor(item), ...modelActions.actionsFor(item.model)])
     );

@@ -5,7 +5,7 @@ import { formatCents, personLabel } from "../../rules/format.js";
 
 const ACTION_NAMES = { ENCUMBRANCE: "Hold funds", PURCHASE: "Record paid purchase" };
 
-export function createPurchaseRequests({ bodyEl, messageEl, table, rpc, getAgentName, getUserId, canPostBudget, reloadBudget, onLoad }) {
+export function createPurchaseRequests({ bodyEl, messageEl, table, rpc, getAgentName, personnel, getUserId, canPostBudget, reloadBudget, onLoad }) {
   let pending;
   let loadId = 0;
   const say = writeTo(messageEl);
@@ -28,7 +28,7 @@ export function createPurchaseRequests({ bodyEl, messageEl, table, rpc, getAgent
 
     row.append(
       submittedCell(request),
-      cell(personLabel(getAgentName(request.requested_by))),
+      cell(personnel.link(request.requested_by, personLabel(getAgentName(request.requested_by)))),
       cell(`${request.purchase_id} · ${ACTION_NAMES[request.entry_type] ?? request.entry_type}`),
       cell(`${request.fund_code} / ${request.division}`),
       cell(request.object_code),

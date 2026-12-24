@@ -19,7 +19,7 @@ const REVIEWS = ["ACK", APPROVAL];
 const LOG_KINDS = new Set(["UPDATE", "STATUS", ...REVIEWS]);
 const coverageOf = (mission) => mission?.chiefs ? mission.approval ? "approval" : mission.chiefs.length ? "covered" : "ordinary" : "";
 
-export function createMissions({ rootEl, dialog, can, text, write, wt, data, codeOf, options, caseOptions, agentOptions, caseLink, openCase, openGroup, goTo }) {
+export function createMissions({ rootEl, dialog, can, text, write, wt, data, codeOf, options, caseOptions, agentOptions, caseLink, openCase, openGroup, goTo, personnel }) {
   const searchEl = part(rootEl, "search");
   const addEl = part(rootEl, "add");
   const listEl = part(rootEl, "list");
@@ -140,8 +140,8 @@ export function createMissions({ rootEl, dialog, can, text, write, wt, data, cod
         facts: [
           { term: "Starts", description: mission.starts_at ? compose("span", "", startLabel(mission), element("small", "", getRelativeLabel(mission.starts_at))) : "Not set" },
           { term: "Where", description: placeOf(mission) },
-          { term: "Lead", description: mission.lead_name ?? "Unassigned" },
-          { term: "Team", description: mission.team.map(({ agent_name: name }) => agentLabel(name)).join(", ") || "—" },
+          { term: "Lead", description: personnel.link(mission.lead, mission.lead_name, mission.lead_name ?? "Unassigned") },
+          { term: "Team", description: personnel.links(mission.team) },
           ...(item ? [{ term: "Case", description: caseLinkButton(item, openCase) }] : []),
           { term: "Planned by", description: agentLabel(mission.filer_name) },
           ...(notified.length ? [{ term: "Notice to", description: notified.map((node) => node.toUpperCase()).join(" · ") }] : []),

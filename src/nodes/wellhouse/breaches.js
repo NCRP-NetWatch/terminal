@@ -3,16 +3,16 @@ import { setOptions } from "../../ui/fields.js";
 import { removalForm } from "../../ui/forms.js";
 import { editTabs } from "../../ui/dialog.js";
 import { prose } from "../../ui/markdown.js";
-import { NONE, agentLabel, codedTitle, formatCount, formatList, noneShown, recordCode, sumOf, textMatcher, toOptions } from "../../rules/format.js";
+import { NONE, agentLabel, codedTitle, formatCount, formatList, noneShown, plural, recordCode, sumOf, textMatcher, toOptions } from "../../rules/format.js";
 import { noteField } from "../../rules/watchtower.js";
 import { codexOptions } from "../../rules/codex.js";
-import { fromWorldInputKeeping, toWorldInput } from "../../rules/dates.js";
+import { fromWorldInputKeeping, getWorldDateLabel, toWorldInput } from "../../rules/dates.js";
 
 const LOADING = "Loading the breach log…";
 const breachCode = (breach) => recordCode("BR", breach.id);
 const agentNames = (breach) => breach.agents.map(({ agent_name: name }) => agentLabel(name));
 
-export function createBreachLog({ rootEl, dialog, can, text, getCodes, getCodex, getCases, openCase, getUserId, write }) {
+export function createBreachLog({ rootEl, dialog, can, text, getCodes, getCodex, getCases, openCase, getUserId, write, personnel, openRelay, onShow }) {
   const searchEl = part(rootEl, "search");
   const viewEl = part(rootEl, "view");
   const tableEl = part(rootEl, "list");
@@ -34,11 +34,11 @@ export function createBreachLog({ rootEl, dialog, can, text, getCodes, getCodex,
     { name: "case", label: "WATCHTOWER case", type: "select", value: breach?.case_id ? String(breach.case_id) : "", options: caseOptions(breach) }
   ];
 
-  function fields(breach) {
-    const [first, ...relays] = codexOptions(getCodex(), "relay").filter(({ value }) => !value || value === breach?.relay || getCodex().entry("relay", value).breach);
+  function fields(breach, relay = breach?.relay) {
+    const [first, ...relays] = codexOptions(getCodex(), "relay").filter(({ value }) => !value || value === relay || getCodex().entry("relay", value).breach);
     const roster = [...agents, ...(breach?.agents ?? []).filter((entry) => !agents.some(({ user_id: id }) => id === entry.user_id))];
     return [
-      { name: "relay", label: "Relay", type: "select", value: breach?.relay ?? "", options: [first, ...relays], required: true },
+      { name: "relay", label: "Relay", type: "select", value: relay ?? "", options: [first, ...relays], required: true },
       { name: "outcome", label: "Outcome", type: "select", value: breach?.outcome, options: getCodes().list("breach", breach?.outcome) },
       { name: "hostiles", label: "Hostile runners (0–99)", type: "number", inputMode: "numeric", min: 0, max: 99, step: 1, required: true, value: breach?.hostiles ?? "" },
       { name: "agents", label: "Responding agents", required: true, type: "checkboxes", value: breach?.agents.map(({ user_id: id }) => id) ?? [getUserId()], options: roster.map(({ user_id: value, agent_name: name }) => ({ value, label: agentLabel(name) })) },
@@ -52,8 +52,17 @@ export function createBreachLog({ rootEl, dialog, can, text, getCodes, getCodex,
     p_occurred: fromWorldInputKeeping(occurred, breach?.occurred_at), p_case: caseId ? Number(caseId) : null
   });
 
-  function openBreach(breach) {
-    const form = dialog.form({ submitLabel: breach ? "Save breach" : "Record breach", note: [text("wellhouse.blackwall.record"), text("wellhouse.blackwall.incident"), text("wellhouse.blackwall.details")].filter(Boolean).join(" "), fields: fields(breach), run: save(breach) });
+  const breachNote = (breach) => ({ title: `${breachCode(breach)} · ${outcome(breach.outcome).label}`, text: breach.notes, addedAt: breach.occurred_at, tone: outcome(breach.outcome).tone, meta: [plural(breach.hostiles, "hostile runner"), formatList(agentNames(breach))].filter(Boolean).join(" · "), onOpen: () => reveal(breachCode(breach)), openLabel: `Open ${breachCode(breach)}` });
+
+  function reveal(query) {
+    viewEl.value = "";
+    searchEl.value = query;
+    render();
+    onShow();
+  }
+
+  function openBreach(breach, relay) {
+    const form = dialog.form({ submitLabel: breach ? "Save breach" : "Record breach", note: [text("wellhouse.blackwall.record"), text("wellhouse.blackwall.incident"), text("wellhouse.blackwall.details")].filter(Boolean).join(" "), fields: fields(breach, relay), run: save(breach) });
     if (!breach || !can("watchtower.control")) return dialog.open({ kicker, title: breach ? breachCode(breach) : "Record breach", blocks: [form] });
     dialog.open({
       kicker,
@@ -68,9 +77,9 @@ export function createBreachLog({ rootEl, dialog, can, text, getCodes, getCodex,
       logTimeCell(breach.occurred_at, tone),
       cell(canEdit(breach) ? linkButton(breachCode(breach), `Edit ${breachCode(breach)}`, () => openBreach(breach)) : breachCode(breach), "ledger-fit"),
       cell(tag({ label, tone }), "ledger-fit"),
-      cell(breach.relay),
+      cell(openRelay(breach.relay) ?? breach.relay),
       cell(formatCount(breach.hostiles), "ledger-count ledger-mid"),
-      cell(formatList(agentNames(breach)) || "—"),
+      cell(personnel.links(breach.agents)),
       cell(compose("div", "", breach.case_code && linkButton(breach.case_code, `Open ${breach.case_code}`, () => openCase(breach.case_id)), prose(breach.notes))),
       cell(agentLabel(breach.recorder_name), "ledger-fit")
     );
@@ -88,6 +97,11 @@ export function createBreachLog({ rootEl, dialog, can, text, getCodes, getCodex,
   for (const control of [searchEl, viewEl]) control.addEventListener("input", render);
 
   return {
+    atRelay: (relay) => breaches.filter((breach) => breach.relay === relay),
+    note: breachNote,
+    reveal,
+    record: (relay) => openBreach(undefined, relay),
+    all: () => breaches.map((breach) => ({ title: breach.relay, code: breachCode(breach), detail: [outcome(breach.outcome).label, getWorldDateLabel(breach.occurred_at)].join(" · "), tone: outcome(breach.outcome).tone, words: [breach.notes, ...agentNames(breach)], open: () => reveal(breachCode(breach)) })),
     setData(rows, roster) {
       breaches = rows;
       agents = roster;

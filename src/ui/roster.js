@@ -53,8 +53,8 @@ export function createRosterView({ label, columns, rows: initial = [], grouped =
   const inPlace = (id) => (person) => groupOf(person) === id || person.subnode_assignment === id;
 
   function drawTabs() {
-    const tabs = [...GROUPS, ...NODES.filter((node) => node.parent).map(({ id, icon, title }) => ({ id, icon, label: title, node: id }))]
-      .map(({ id, icon, code, label: name, node = code && id }) => ({ id, icon, node, name, count: rows.filter(inPlace(id)).length })).filter(({ count }) => count);
+    const tabs = [...GROUPS.filter((group) => !group.code), ...NODES.map(({ id, icon, title }) => ({ id, icon, label: title, node: id }))]
+      .map(({ id, icon, label: name, node }) => ({ id, icon, node, name, count: rows.filter(inPlace(id)).length })).filter(({ count }) => count);
     if (!tabs.some(({ id }) => id === shown)) shown = "";
     renderNavButtons(tabsEl, [{ id: "", lead: true, icon: "personnel", name: "All", count: rows.length }, ...tabs].map(({ name, count, ...tab }) => ({ ...tab, label: `${name} (${formatCount(count)})` })), { activeId: shown, onSelect: (id) => { shown = id; draw(); } });
   }

@@ -1,9 +1,9 @@
 import { emergencySacBlock } from "./nodes/command/emergency-sac.js";
 import { getRelativeLabel, getWorldDateLabel, toWorldDateInput, fromWorldDateInput } from "./rules/dates.js";
-import { formatCount, groupByChoice, personLabel, recordCode } from "./rules/format.js";
+import { agentLabel, formatCount, groupByChoice, personLabel, recordCode } from "./rules/format.js";
 import { nodeAssignmentLabel } from "./rules/roster.js";
 import { noticeBlock, notesList, renderBlock, timeline } from "./ui/dialog.js";
-import { actionBar, blockHeading, compose, element } from "./ui/dom.js";
+import { actionBar, blockHeading, compose, element, linkButton } from "./ui/dom.js";
 import { RELOAD_FAILED, reloadIfRefused, reloaded } from "./db.js";
 import { dossier, fact, filePhoto, fileTabs, imageTab } from "./ui/dossier.js";
 import { authorOf } from "./ui/history.js";
@@ -18,6 +18,10 @@ const PAPER_GROUPS = [["service", "Submissions"], ["training", "Training"], ["pe
 export function createPersonnel({ dialog, files, rpc, images, paperwork, getAccess, refreshAccess, can, clearance, text, peer, ensure, openTarget, prepare }) {
   const canOpen = (id) => Boolean(id) && (id === getAccess().userId || can("personnel.view"));
   const record = createPersonnelRecord({ rpc, getAccess });
+  const link = (id, name, label = name) => canOpen(id) && name ? linkButton(label, `Open personnel file for ${name}`, () => void open(id)) : label;
+  const links = (people) => people.some(({ user_id: id }) => canOpen(id))
+    ? compose("span", "link-row", ...people.map(({ user_id: id, agent_name: name }) => link(id, name, agentLabel(name))))
+    : people.map(({ agent_name: name }) => agentLabel(name)).join(", ") || "—";
 
   async function read(id, ncpd) {
     const people = ncpd || can("personnel.view") ? await rpc("roster", ncpd ? { p_ncpd: true } : undefined) : [];
@@ -59,7 +63,7 @@ export function createPersonnel({ dialog, files, rpc, images, paperwork, getAcce
       if (access !== getAccess()) return;
       const failed = results.some(({ status }) => status === "rejected");
       el.replaceChildren(
-        ...sources.flatMap(([node], index) => results[index].status === "rejected" ? [] : peer(node).assignments(id)).flatMap(({ heading, notes }) => [blockHeading(`${heading} (${formatCount(notes.length)})`), notesList(notes, "None on record.")]),
+        ...sources.flatMap(([node], index) => results[index].status === "rejected" ? [] : peer(node).assignments(id, (message) => { files.refresh(); files.say(message); })).flatMap(({ heading, notes, actions = [] }) => [blockHeading(`${heading} (${formatCount(notes.length)})`, ...actions), notesList(notes, "None on record.")]),
         ...(failed ? [element("p", "form-note", "Could not load every assignment. Reopen the file to try again.")] : [])
       );
     });
@@ -175,5 +179,5 @@ export function createPersonnel({ dialog, files, rpc, images, paperwork, getAcce
   paperwork.connect("service", { source, destination: () => ({ label: "Submit from your file", open: () => void open() }) });
   paperwork.connect("training", { source });
 
-  return { open, canOpen };
+  return { open, canOpen, link, links };
 }

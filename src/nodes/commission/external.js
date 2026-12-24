@@ -16,7 +16,7 @@ import { facing } from "./facing.js";
 const GROUPS = ["Review due", "Needs a liaison", "Assigned", "Ended"];
 const groupLabel = (party) => party.due.length ? GROUPS[0] : !party.active.length ? GROUPS[3] : party.active.some((row) => !row.lead) ? GROUPS[1] : GROUPS[2];
 
-export function createExternal({ paperwork, getAccess, rootEl, dialog, can, write, getData, openLetter, composeLetter, openGroup, openTarget }) {
+export function createExternal({ paperwork, personnel, getAccess, rootEl, dialog, can, write, getData, openLetter, composeLetter, openGroup, openTarget }) {
   const searchEl = part(rootEl, "search");
   const viewEl = part(rootEl, "view");
   const inScope = (row) => [true, row.lead === getAccess().userId, reviewDue(row), row.status === IN_FORCE, !row.lead && isActive(row)][Number(viewEl.value)];
@@ -76,7 +76,7 @@ export function createExternal({ paperwork, getAccess, rootEl, dialog, can, writ
     const edits = (row.notes ?? []).filter((note) => note.kind === "EDIT").map((note) => ({ ...note, title: codeOf("agreement_log", note.kind).label, tone: "log" }));
     return [
       recordHead({ icon: "commission", kicker: "NETWATCH // COMMISSION // INTERCOOPERATION AGREEMENT", title: row.title, code: agreementCode(row.id), meta: `Filed ${dateLabel(row.created_at)}`, mark: codeOf("agreement_status", row.status) }),
-      facing({ role: "NetWatch", name: row.lead_name ?? "No liaison assigned" }, { role: row.party, name: row.contact || "No point of contact" }),
+      facing({ role: "NetWatch", name: personnel.link(row.lead, row.lead_name, row.lead_name ?? "No liaison assigned") }, { role: row.party, name: row.contact || "No point of contact" }),
       actions(row),
       documentSheet({
         key: "agreement-record",

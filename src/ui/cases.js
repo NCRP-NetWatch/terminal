@@ -21,7 +21,7 @@ const ENTRY_ONLY = ["subject", "reliability", "source", "occurred", "disciplines
 const keyOf = (row) => row.code ?? memoCode(row.id);
 const ids = (members) => members.map((member) => member.user_id);
 
-export function createCases({ paperwork, rootEl, dialog, images, can, sees, clearance, text, getAccess, write, joint = false, linkedMemo, findTargetById = () => null, findGroupById = () => null, openTarget, openGroup, related = () => [] }) {
+export function createCases({ paperwork, rootEl, dialog, images, can, sees, clearance, text, getAccess, write, joint = false, linkedMemo, findTargetById = () => null, findGroupById = () => null, openTarget, openGroup, related = () => [], personnel }) {
   const searchEl = part(rootEl, "search");
   const addEl = part(rootEl, "add");
   const referEl = button("Refer report", () => openReport());
@@ -378,8 +378,6 @@ export function createCases({ paperwork, rootEl, dialog, images, can, sees, clea
     return compose("span", "ledger-name", agentLabel(agent_name), release !== undefined && element("small", "", status));
   }
 
-  const memberNames = (members) => members.map((member) => member.agent_name).join(", ");
-
   const viewOf = (item) => views.get(item.id) ?? views.set(item.id, {}).get(item.id);
 
   function caseTabs(item) {
@@ -407,10 +405,10 @@ export function createCases({ paperwork, rootEl, dialog, images, can, sees, clea
         key: "case-file",
         label: "CASE FILE",
         facts: [
-          { term: "Lead", description: item.lead_name ?? "Unassigned" },
+          { term: "Lead", description: personnel.link(item.lead, item.lead_name, item.lead_name ?? "Unassigned") },
           { term: "Deadline", description: item.due_on ? compose("span", "", getWorldDateLabel(item.due_on), item.overdue && element("small", "", "Overdue")) : "None", tone: item.overdue ? "danger" : undefined },
           { term: "Grounds", description: compose("span", "", ...item.grounds.map((ground) => element("small", "", codeOf("case_ground", ground).label))) },
-          { term: "Team", description: memberNames(item.agents) || "—" },
+          { term: "Team", description: personnel.links(item.agents) },
           { term: "NCPD team", description: item.ncpd.length ? compose("span", "", ...item.ncpd.map(releasedMember)) : "Not shared" },
           { term: item.status === CASE_STATUS.REFERRED ? "Referred by" : "Filed by", description: compose("span", "", agentLabel(item.filer_name), element("small", "", getWorldDateLabel(item.created_at))) },
           ...(item.closed_at ? [{ term: "Closed", description: getWorldDateLabel(item.closed_at) }] : []),

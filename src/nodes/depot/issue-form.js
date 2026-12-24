@@ -6,19 +6,42 @@ const assignItems = (rpc, items, userId, reason) => sendEach(rpc, "armory_assign
 const stillWith = (data, holder, ids) => [...new Set(ids)].map((id) => data.items.find((entry) => entry.id === id)).filter((entry) => entry && entry.assigned_to === holder);
 const itemTitle = (item) => withSerial(item.name, item.serial);
 
-export function openReturnForm({ section, data, rpc, item }) {
-  const held = data.items.filter((other) => other !== item && other.assigned_to === item.assigned_to);
-  section.openChange(itemTitle(item), {
+const namesOf = (items) => formatList(items.map(({ name }) => name));
+const stockField = (label, stock) => ({ name: "more", label, type: "rows", addLabel: "Add item", whole: true, columns: [{ name: "item", label: "Item in the depot", type: "select", searchable: true, options: [NONE, ...stock.map((other) => ({ value: other.id, label: itemTitle(other) }))] }] });
+const reporting = (saved, done) => ({ done, after: saved && ((...result) => saved(done(...result))) });
+
+export const freeFor = (data, person) => data.items.filter((item) => !item.assigned_to && mayHold(data.ranks, person.rank, item));
+export const heldBy = (data, id) => data.items.filter((item) => item.assigned_to === id);
+
+export function openReturnForm({ section, data, rpc, item, holder = item.assigned_to, saved }) {
+  const held = heldBy(data, holder).filter((other) => other !== item);
+  const from = holderLabel(item ?? held[0]);
+  section.openChange(item ? itemTitle(item) : `Return from ${from}`, {
     submitLabel: "Return",
-    note: `Return this item from ${holderLabel(item)} to the depot.`,
-    fields: held.length ? [{ name: "also", label: "Return with it", type: "checkboxes", options: held.map((other) => ({ value: other.id, label: itemTitle(other) })) }] : [],
+    note: item ? `Return this item from ${from} to the depot.` : "",
+    fields: held.length ? [{ name: "also", label: item ? "Return with it" : "Items to return", type: "checkboxes", required: !item, value: item ? [] : held.map(({ id }) => id), options: held.map((other) => ({ value: other.id, label: itemTitle(other) })) }] : [],
     reason: "Returned",
     async run({ also = [], reason }) {
-      const items = stillWith(data, item.assigned_to, [item.id, ...also]);
+      const items = stillWith(data, holder, [...(item ? [item.id] : []), ...also]);
       await assignItems(rpc, items, null, reason);
       return items;
     },
-    done: (_, items) => `${formatList(items.map(({ name }) => name))} returned to the depot.`
+    ...reporting(saved, (_, items) => `${namesOf(items)} returned to the depot.`)
+  });
+}
+
+export function openAgentIssueForm({ section, data, rpc, person, saved }) {
+  section.openChange(`Issue to ${person.agent_name}`, {
+    submitLabel: "Issue items",
+    note: "Only items in the depot that this agent has the rank to hold are listed.",
+    fields: [{ ...stockField("Items", freeFor(data, person)), required: true }],
+    async run({ more = [], reason }) {
+      const items = stillWith(data, null, more.map((row) => row.item));
+      if (!items.length) throw new Error("Choose at least one item in the depot.");
+      await assignItems(rpc, items, person.user_id, reason);
+      return items;
+    },
+    ...reporting(saved, (_, items) => `${namesOf(items)} issued to ${person.agent_name}.`)
   });
 }
 
@@ -37,7 +60,7 @@ export function openIssueForm({ section, data, rpc, units, people, holder = "", 
     fields: [
       ...(choice ? [{ name: "unit", label: "Unit", type: "select", options: units.map((unit) => ({ value: unit.id, label: unitLabel(unit) })) }] : []),
       { name: "holder", label: `${action} to`, type: "select", value: holder, options: [{ value: "", label: "Choose agent" }, ...personOptions(people)], required: true },
-      ...(stock.length ? [{ name: "more", label: "Issue with it", type: "rows", addLabel: "Add item", whole: true, columns: [{ name: "item", label: "Item in the depot", type: "select", searchable: true, options: [NONE, ...stock.map((other) => ({ value: other.id, label: itemTitle(other) }))] }] }] : [])
+      ...(stock.length ? [stockField("Issue with it", stock)] : [])
     ],
     reason,
     async run({ unit, holder: agent, more = [], reason: why }) {
@@ -48,6 +71,6 @@ export function openIssueForm({ section, data, rpc, units, people, holder = "", 
       await assignItems(rpc, items, agent, why);
       return items;
     },
-    done: (values, items) => `${formatList(items.map(({ name }) => name))} ${action === "Issue" ? "issued" : "reassigned"} to ${people.find((person) => person.user_id === values.holder)?.agent_name}.`
+    done: (values, items) => `${namesOf(items)} ${action === "Issue" ? "issued" : "reassigned"} to ${people.find((person) => person.user_id === values.holder)?.agent_name}.`
   });
 }

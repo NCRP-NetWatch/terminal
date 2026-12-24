@@ -31,7 +31,7 @@ export function createNcpd({ sections, show, dialog, images, rpc, getAccess, can
   const write = writer(rpc, refresh);
   const context = { dialog, can, sees, clearance, text, getAccess, getCodes, write };
   const memoranda = createMemoranda({ ...context, rootEl: sections.memoranda, linkedCase: (id) => cases.all().some((row) => row.joint && row.id === id) && (() => { cases.reveal(id); show("cases"); }) });
-  const cases = createCases({ ...context, paperwork, rootEl: sections.cases, images, joint: true, linkedMemo: (id) => memos?.some((m) => m.id === id) && (() => { memoranda.reveal(id); show("memoranda"); }) });
+  const cases = createCases({ ...context, paperwork, rootEl: sections.cases, images, personnel, joint: true, linkedMemo: (id) => memos?.some((m) => m.id === id) && (() => { memoranda.reveal(id); show("memoranda"); }) });
   const training = createTraining({ ...context, rootEl: sections.training });
   const roster = createPersonnelRoster({ rootEl: sections.roster, personnel, rpc, getAccess, ncpd: true, ranks: () => getAccess().assignableRanks.filter((rank) => getAccess().ncpdRanks.includes(rank)), titles });
   const badge = createBadge({ rootEl: sections.badge, getAccess });

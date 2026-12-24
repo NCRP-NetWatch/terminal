@@ -44,7 +44,7 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
   const canPostBudget = () => can("budget.manage");
   const getFunds = () => can("budget.view") ? budgetSummary.rows.filter((row) => row.status !== "NO INITIAL DEPOSIT") : fundDirectory;
   const getAgentName = (userId) => agentNames.get(userId) || (userId === getAccess().userId ? getAccess().agentName : undefined);
-  const affairs = createAffairs({ documents, paperwork, getAccess, rootEl: sectionsOf(sections.commission).external, dialog, rpc, can, peer, openGroup, openTarget, open, openLetter: (id) => commission.openLetter(id), composeLetter: (id) => commission.composeLetter(id) });
+  const affairs = createAffairs({ documents, paperwork, personnel: files, getAccess, rootEl: sectionsOf(sections.commission).external, dialog, rpc, can, peer, openGroup, openTarget, open, openLetter: (id) => commission.openLetter(id), composeLetter: (id) => commission.composeLetter(id) });
   const letters = createCorrespondence({ rootEl: sectionsOf(sections.collator).correspondence, dialog, feed: documents, rpc, getAccess, can, affairs,
     back: (id) => { open("commission", "external"); affairs.reveal(id); },
     backLabel: () => "Return to agreement"
@@ -186,6 +186,7 @@ export function createCommandNode({ viewEl, subNavEl, subnodeNavEl, subnodes, di
     table,
     rpc,
     getAgentName,
+    personnel: files,
     getUserId: () => getAccess().userId,
     canPostBudget,
     reloadBudget: loadBudget,

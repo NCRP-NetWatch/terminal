@@ -16,7 +16,7 @@ const STATUS = {
 };
 
 export function createOrdersSection(context) {
-  const { rootEl, data, rpc, images, canManage, getAccess, openItem } = context;
+  const { rootEl, data, rpc, images, canManage, getAccess, openItem, personnel } = context;
   const listEl = part(rootEl, "list");
   const detailEl = part(rootEl, "detail");
   const orders = createPicker({ keyOf: (order) => order.id, onPick: renderOrder });
@@ -63,7 +63,7 @@ export function createOrdersSection(context) {
         key: "order-facts",
         label: "ORDER",
         facts: [
-          { term: "Assigned to", description: order.assignee_name ?? "Unassigned" },
+          { term: "Assigned to", description: personnel.link(order.assigned_to, order.assignee_name, order.assignee_name ?? "Unassigned") },
           ...section.purchaseRows(order.purchase_id),
           { term: "Opened", description: getWorldDateLabel(order.opened_at) },
           { term: "Opened by", description: agentLabel(order.opened_name) },

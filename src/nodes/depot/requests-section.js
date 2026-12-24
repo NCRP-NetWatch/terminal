@@ -7,7 +7,7 @@ import { openOrderForm } from "./order-form.js";
 import { createStockSection } from "../../ui/stock-section.js";
 
 export function createRequestsSection(context) {
-  const { rootEl, data, rpc, images, canManage, getAccess, openItem, openOrder } = context;
+  const { rootEl, data, rpc, images, canManage, getAccess, openItem, openOrder, personnel } = context;
   const listEl = part(rootEl, "list");
 
   const section = createStockSection({
@@ -28,7 +28,7 @@ export function createRequestsSection(context) {
     const rejectEl = button("Reject", () => void reject(request, note, rejectEl));
     const withdrawEl = button("Withdraw", () => void close(request, withdrawEl, ["Withdrawing", "withdraw"], null, `Request for ${request.item_name} withdrawn.`));
     const actions = note ? [button("Approve", () => approve(request, item)), rejectEl] : own && isPending(request) ? [withdrawEl] : [];
-    const requester = cell(requesterName(request));
+    const requester = cell(personnel.link(request.requested_by, request.requester_name, requesterName(request)));
     requester.append(element("small", "", request.requester_rank ?? "No rank assigned"));
     const decision = decisionCell(request.status, ...actions);
     if (order) decision.append(compose("small", "", orderLink(order, openOrder)));

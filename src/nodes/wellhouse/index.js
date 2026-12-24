@@ -1,7 +1,9 @@
 import { createSectionSwitcher } from "../../ui/navigation.js";
-import { sectionsOf } from "../../ui/dom.js";
+import { blockHeading, linkButton, sectionsOf } from "../../ui/dom.js";
+import { notesList } from "../../ui/dialog.js";
 import { rowsIf } from "../../db.js";
 import { prepareItems } from "../../rules/armory.js";
+import { formatCount, titleCase } from "../../rules/format.js";
 import { createBreachLog } from "./breaches.js";
 import { createCodexSection } from "./codex.js";
 import { createDaemonsSection } from "./daemons.js";
@@ -11,15 +13,17 @@ const SECTIONS = [
   { id: "daemons", icon: "daemon", label: "DAEMONS", capability: "armory.view" },
   { id: "blackwall", icon: "blackwall", label: "BLACKWALL BREACHES", capability: "watchtower.record", starts: [["Record breach", "watchtower.record", "add"]] }
 ];
+const RELAY = "relay";
+const LATEST = 5;
 const EMPTY = { items: [], daemons: [], control: false, notice: "Loading daemons…" };
 
-export function createWellhouse({ rootEl, navEl, dialog, rpc, getAccess, can, sees, clearance, text, getCodes, getCodex, getCases, openCase, write }) {
+export function createWellhouse({ rootEl, navEl, dialog, rpc, getAccess, can, sees, clearance, text, getCodes, getCodex, getCases, openCase, write, open, personnel }) {
   const sections = sectionsOf(rootEl);
   const data = { ...EMPTY, codex: getCodex() };
   let log;
   let loadId = 0;
-  const breaches = createBreachLog({ rootEl: sections.blackwall, dialog, can, text, getCodes, getCodex, getCases, openCase, getUserId: () => getAccess().userId, write });
-  const codex = createCodexSection({ rootEl: sections.codex, dialog, can, clearance, text, getCodex, write });
+  const breaches = createBreachLog({ rootEl: sections.blackwall, dialog, can, text, getCodes, getCodex, getCases, openCase, getUserId: () => getAccess().userId, write, personnel, openRelay: relayLink, onShow: () => open("wellhouse", "blackwall") });
+  const codex = createCodexSection({ rootEl: sections.codex, dialog, can, clearance, text, getCodex, write, related: relayBreaches, actionsOf: (entry) => entry.kind === RELAY && entry.breach && can("watchtower.record") ? [["Record breach", () => breaches.record(entry.name)]] : [] });
   const daemons = createDaemonsSection({ rootEl: sections.daemons, dialog, data, rpc, text, getAccess, refresh: load, canManage: () => can("armory.manage"), canRig: () => can("armory.rig"), intro: () => "wellhouse.daemons" });
   const switcher = createSectionSwitcher({
     sections,
@@ -27,6 +31,24 @@ export function createWellhouse({ rootEl, navEl, dialog, rpc, getAccess, can, se
     can: sees, clearance,
     onShow: (id) => ({ daemons: daemons.render, codex: codex.render })[id]?.()
   });
+
+  function openEntry(kind, name) {
+    codex.reveal(kind, name);
+    open("wellhouse", "codex");
+  }
+
+  function relayLink(name) {
+    const entry = sees("codex.view") && getCodex().kind(RELAY)?.label && getCodex().entry(RELAY, name);
+    return entry ? linkButton(name, `Open ${name} in the codex`, () => openEntry(RELAY, entry.name)) : null;
+  }
+
+  function relayBreaches({ kind, name }) {
+    const rows = kind === RELAY && log ? breaches.atRelay(name) : [];
+    return rows.length ? [
+      blockHeading(`BREACHES (${formatCount(rows.length)})`, rows.length > LATEST && ["View all", () => breaches.reveal(name)]),
+      notesList(rows.slice(0, LATEST).map(breaches.note), "")
+    ] : [];
+  }
 
   async function load() {
     const id = ++loadId;
@@ -62,6 +84,10 @@ export function createWellhouse({ rootEl, navEl, dialog, rpc, getAccess, can, se
     pending: switcher.pending,
     pages: switcher.pages,
     path: () => [switcher.active],
+    finds: [
+      { label: "Codex", capability: "codex.view", section: "main", list: () => codex.all().map(({ kind, entry }) => ({ title: entry.name, code: titleCase(kind.noun), detail: "", open: () => openEntry(kind.kind, entry.name) })) },
+      { label: "Breaches", capability: "watchtower.record", section: "wellhouse", list: breaches.all }
+    ],
     show: (id) => switcher.show(navEl, id)
   };
 }

@@ -5,6 +5,7 @@ import { plural } from "../../rules/format.js";
 import { createPicker } from "../../ui/navigation.js";
 import { DAEMON_CATEGORY, holderLabel, isDutyWeapon, orderCode, rankGroups, serialLabel, stockModels, stockTone, typeGroups, unitLabel, unitTone } from "../../rules/armory.js";
 import { createDaemonDetails } from "../../ui/daemons.js";
+import { freeFor, heldBy, openAgentIssueForm, openReturnForm } from "./issue-form.js";
 import { createItemActions } from "./item-actions.js";
 import { pip, thumbnail } from "./item-fields.js";
 import { createModelActions } from "./models.js";
@@ -12,7 +13,7 @@ import { createStockSection } from "../../ui/stock-section.js";
 import { createTuning } from "./tuning.js";
 
 export function createRacksSection(context) {
-  const { rootEl, getRows, data, images } = context;
+  const { rootEl, getRows, data, images, personnel } = context;
   const listEl = part(rootEl, "list");
   const detailEl = part(rootEl, "detail");
   const unitEl = element("div", "stack");
@@ -35,7 +36,7 @@ export function createRacksSection(context) {
       ...(people.get(id) ?? { user_id: id, agent_name: holderLabel(units[0]), rank: units[0].assignee_rank }),
       units: typeGroups(units, data.codes, (item) => item.model).flatMap((group) => group.rows)
     }));
-    const view = createRosterView({ label: "Issued items by agent", rows, search: "Search agent, rank, item, or serial…", emptyText: "No issued items recorded.", searchFields: (person) => [person.agent_name, person.rank, ...person.units.flatMap((item) => [item.name, item.serial])], columns: ["agent", "rank",
+    const view = createRosterView({ label: "Issued items by agent", rows, search: "Search agent, rank, item, or serial…", emptyText: "No issued items recorded.", onOpen: (person) => void personnel.open(person.user_id), canOpen: (person) => personnel.canOpen(person.user_id), searchFields: (person) => [person.agent_name, person.rank, ...person.units.flatMap((item) => [item.name, item.serial])], columns: ["agent", "rank",
       { key: "items", label: "Issued items", className: "roster-wrap roster-items", sort: (a, b) => b.units.length - a.units.length, cell: (person) => compose("td", "", compose("div", "pick-list", ...person.units.map(issuedEntry))) }] });
     context.dialog.open({ kicker: kickerOf(rootEl), title: "Issued items by agent", blocks: [{ type: "content", content: view.el }] });
   }
@@ -63,6 +64,16 @@ export function createRacksSection(context) {
   const daemon = createDaemonDetails(context, section, units.select);
   const tuning = createTuning(context, section);
   const modelActions = createModelActions(context, section);
+
+  function agentActions(id, saved) {
+    if (!context.canManage()) return [];
+    const person = data.assignees.find((entry) => entry.user_id === id);
+    const form = { section, data, rpc: context.rpc, saved: (message) => { context.dialog.close(); saved(message); } };
+    return [
+      person && freeFor(data, person).length > 0 && ["Issue items", () => openAgentIssueForm({ ...form, person })],
+      heldBy(data, id).length > 0 && ["Return items", () => openReturnForm({ ...form, holder: id })]
+    ];
+  }
 
   const modelSlot = (model) => slot({
     title: model.name,
@@ -105,6 +116,7 @@ export function createRacksSection(context) {
 
   return {
     ...section,
+    agentActions,
     reveal(item) {
       section.showAll("all", item.category === DAEMON_CATEGORY.id ? item.category : "");
       select(item.id, item.model_id);

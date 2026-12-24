@@ -475,7 +475,8 @@ fieldset.field > legend { margin-bottom: var(--sp-1); padding: 0; }
 .sheet-head > * { grid-column: 1; }
 .sheet-head h3 { font-size: var(--type-heading); line-height: var(--lh-tight); }
 .sheet-head > .tag-list { grid-area: 1 / 2 / span 2; }
-:is(.credential, .sheet-head, .ledger-name, .key-item) .link-button { font-weight: inherit; letter-spacing: inherit; text-align: inherit; text-transform: inherit; }
+:is(.credential, .sheet-head, .ledger-name, .key-item, .facing-seat, .count-line b) .link-button { font-weight: inherit; letter-spacing: inherit; text-align: inherit; text-transform: inherit; }
+.link-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-3); }
 .count-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-2); margin: 0; font-weight: 600; }
 .count-line b { color: var(--tone-ink, var(--blue-hi)); font-size: var(--type-title); line-height: var(--lh-display); overflow-wrap: anywhere; }
 :is(.count-line, .group-head, .document-toolbar) .data-label, .filter-bar > .data-label { margin-left: auto; }

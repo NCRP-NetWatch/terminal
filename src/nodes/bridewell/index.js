@@ -20,7 +20,7 @@ const SECTIONS = [
 ];
 const EMPTY = { wanted: [], arrests: [], missions: [], agents: [], charge_counts: {} };
 
-export function createBridewellNode({ viewEl, subNavEl, dialog, files, rpc, can, sees, clearance, text, peer, ensure, open, lists, images, history }) {
+export function createBridewellNode({ viewEl, subNavEl, dialog, files, rpc, can, sees, clearance, text, peer, ensure, open, lists, images, history, personnel }) {
   const sections = sectionsOf(viewEl);
   const wt = () => peer("watchtower").intel;
   let raw = EMPTY;
@@ -66,7 +66,7 @@ export function createBridewellNode({ viewEl, subNavEl, dialog, files, rpc, can,
 
   const planAction = (preset) => subs.missions.canPlan() ? [["Plan mission", () => subs.missions.plan(preset)]] : [];
 
-  const context = { dialog, files, images, history, can, sees, clearance, text, lists, write, wt, data: () => data, raw: () => raw, codeOf, options, choicesOf, caseOptions, missionOptions, agentOptions, caseLink, openCase, openGroup, goTo: reveal, planAction, submitEvidence: (preset) => peer("depot").evidenceAction(preset) };
+  const context = { dialog, files, images, personnel, history, can, sees, clearance, text, lists, write, wt, data: () => data, raw: () => raw, codeOf, options, choicesOf, caseOptions, missionOptions, agentOptions, caseLink, openCase, openGroup, goTo: reveal, planAction, submitEvidence: (preset) => peer("depot").evidenceAction(preset) };
   const subs = {
     wanted: createMostWanted({ ...context, rootEl: sections.wanted }),
     arrests: createArrestReports({ ...context, rootEl: sections.arrests }),

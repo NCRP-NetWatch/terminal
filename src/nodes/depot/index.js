@@ -7,6 +7,7 @@ import { titleCase } from "../../rules/format.js";
 import { createCodex, loadCodex } from "../../rules/codex.js";
 import { createCodeBook } from "../../rules/watchtower.js";
 import { createEvidenceSection } from "./evidence-section.js";
+import { heldBy } from "./issue-form.js";
 import { createGarageSection } from "./garage-section.js";
 import { createOrdersSection } from "./orders-section.js";
 import { createPartsSection } from "./parts-section.js";
@@ -34,7 +35,7 @@ const NEEDS = {
   parts: ["parts", "pictures", "purchases"]
 };
 
-export function createDepotNode({ viewEl, subNavEl, dialog, rpc, readRows, getAccess, can, sees, clearance, text, open, openCase, openTarget, images, peer, ensure, pendingIn }) {
+export function createDepotNode({ viewEl, subNavEl, dialog, rpc, readRows, getAccess, can, sees, clearance, text, open, openCase, openTarget, images, peer, ensure, pendingIn, personnel }) {
   const sections = sectionsOf(viewEl);
   const data = { ...EMPTY };
   const stocked = new Set();
@@ -121,7 +122,8 @@ export function createDepotNode({ viewEl, subNavEl, dialog, rpc, readRows, getAc
     openOrder: (order) => reveal("workshop", order),
     openRequest: (request) => reveal("requests", request),
     openCase,
-    openTarget
+    openTarget,
+    personnel
   });
   const itemContext = (id, groups) => ({
     ...contextFor(id),
@@ -152,9 +154,10 @@ export function createDepotNode({ viewEl, subNavEl, dialog, rpc, readRows, getAc
   });
 
   return {
-    assignments: (id) => sees("armory.view") ? [{
+    assignments: (id, saved) => sees("armory.view") ? [{
       heading: "ISSUED EQUIPMENT",
-      notes: data.items.filter((item) => item.assigned_to === id).map((item) => ({ title: item.name, meta: [categoryName(item.category), unitLabel(item)].filter(Boolean).join(" · "), onOpen: () => reveal(sectionOf(item.category), item), openLabel: `Open ${item.name}` }))
+      actions: controllers.armory.agentActions(id, saved),
+      notes: heldBy(data, id).map((item) => ({ title: item.name, meta: [categoryName(item.category), unitLabel(item)].filter(Boolean).join(" · "), onOpen: () => reveal(sectionOf(item.category), item), openLabel: `Open ${item.name}` }))
     }] : [],
     evidenceAction: (preset) => can("armory.view") && !can("oversight") ? [["Submit evidence", () => void ensure("depot", "evidence").then(() => controllers.evidence.submit(preset)).catch(console.error)]] : [],
     connect: () => peer("watchtower").intel.extend("case", {

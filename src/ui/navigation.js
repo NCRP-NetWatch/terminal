@@ -181,14 +181,14 @@ export function createSectionSwitcher({ sections, items, inners = {}, can, clear
     at: (id, ...rest) => innerOf(id) ? innerOf(id).at(...rest) : sections[id],
     show,
     groups: () => [
-      ...[...Map.groupBy([{}, ...own()], ({ within }) => within)].map(([label, pages]) => ({ label, pages: pages.filter(({ id }) => id).map(({ id, icon, label: name }) => ({ label: name, icon, count: countOf(id), path: [id], active: id === active })) })),
+      ...[...Map.groupBy([{}, ...own()], ({ within }) => within)].map(([group, pages]) => ({ ...group, pages: pages.filter(({ id }) => id).map(({ id, icon, label: name }) => ({ label: name, icon, count: countOf(id), path: [id], active: id === active })) })),
       ...available().filter((item) => item.inner).flatMap(groupsOf)
     ],
     pages: () => available().flatMap((item) => {
       if (item.node) return [];
       if (item.inner) return innerOf(item.id).pages().map((page) => ({ ...page, within: item.label, path: [item.id, ...page.path] }));
       const { id, label, within, starts = [] } = item;
-      return [{ label, within, path: [id], intro: sections[id].querySelector(":scope > .section-head > .intro")?.textContent, starts: starts.map(([name, capability, control]) => ({ label: name, capability, run: () => control && part(sections[id], control).click() })) }];
+      return [{ label, within: within?.label, path: [id], intro: sections[id].querySelector(":scope > .section-head > .intro")?.textContent, starts: starts.map(([name, capability, control]) => ({ label: name, capability, run: () => control && part(sections[id], control).click() })) }];
     }),
     pending: (counts) => available().map(({ id }) => ({ id, count: counts?.[id] })).filter(({ count }) => count),
     reset() {

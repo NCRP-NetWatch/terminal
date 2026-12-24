@@ -8,16 +8,17 @@ import { createInternal } from "./internal.js";
 import { createNcpd } from "./ncpd.js";
 
 const INTERNAL = ["affairs.internal", "affairs.officer"];
+const NCPD = { label: "NCPD", icon: "ncpd" };
 const SECTIONS = [
   { id: "docket", lead: true, icon: "requests", label: "DOCKET", capability: ["affairs.view", ...INTERNAL] },
   { id: "internal", icon: "command", label: "INTERNAL AFFAIRS", capability: INTERNAL, starts: [["Open internal affairs case", "affairs.internal", "add"]] },
   { id: "external", icon: "commission", label: "EXTERNAL AFFAIRS", marked: true, capability: "affairs.view", starts: [["File agreement", "affairs.manage", "add"]] },
   { id: "correspondence", icon: "documents", label: "CORRESPONDENCE", capability: "affairs.view" },
-  { id: "memoranda", within: "NCPD", icon: "documents", label: "MEMORANDA", marked: true, capability: "ncpd.view", starts: [["File memo", "ncpd.file", "add"], ["File tip", "ncpd.view", "tip"]] },
-  { id: "cases", within: "NCPD", icon: "database", label: "JOINT CASES", marked: true, capability: "ncpd.view" },
-  { id: "training", within: "NCPD", icon: "instruction", label: "TRAINING SCHEDULE", capability: "ncpd.view", starts: [["Schedule shift", "ncpd.manage", "add"]] },
-  { id: "roster", within: "NCPD", icon: "personnel", label: "NCPD ROSTER", capability: "ncpd.manage" },
-  { id: "badge", within: "NCPD", icon: "badges", label: "BADGE", capability: "ncpd.view" }
+  { id: "memoranda", within: NCPD, icon: "documents", label: "MEMORANDA", marked: true, capability: "ncpd.view", starts: [["File memo", "ncpd.file", "add"], ["File tip", "ncpd.view", "tip"]] },
+  { id: "cases", within: NCPD, icon: "database", label: "JOINT CASES", marked: true, capability: "ncpd.view" },
+  { id: "training", within: NCPD, icon: "instruction", label: "TRAINING SCHEDULE", capability: "ncpd.view", starts: [["Schedule shift", "ncpd.manage", "add"]] },
+  { id: "roster", within: NCPD, icon: "personnel", label: "NCPD ROSTER", capability: "ncpd.manage" },
+  { id: "badge", within: NCPD, icon: "badges", label: "BADGE", capability: "ncpd.view" }
 ];
 const LOADS = { docket: "docket", internal: "internal", memoranda: "ncpd", cases: "ncpd", training: "ncpd", roster: "ncpd", badge: "ncpd" };
 const LOADING = "Loading the docket…";

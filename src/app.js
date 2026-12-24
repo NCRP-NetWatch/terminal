@@ -7,6 +7,7 @@ import { createMaintenance } from "./maintenance.js";
 import { createNavigation } from "./navigation.js";
 import { createPersonnel } from "./personnel.js";
 import { createRoster } from "./roster.js";
+import { installBackground } from "./ui/background.js";
 import { createPaperwork } from "./ui/paperwork.js";
 import { createDialog, noticeBlock } from "./ui/dialog.js";
 import { createFileViewer } from "./ui/dossier.js";
@@ -543,6 +544,7 @@ async function init() {
   installRails();
   signInBtn.addEventListener("click", () => void signInWithDiscord());
   for (const signOutButton of [authSignOutBtn, ...document.querySelectorAll(".disconnect")]) signOutButton.addEventListener("click", () => void signOut());
+  installBackground(terminalAppEl.querySelectorAll(".background-button"));
   for (const fullscreenButton of fullscreenButtons) fullscreenButton.addEventListener("click", toggleFullscreen);
   rosterButton.addEventListener("click", () => void roster.open(rosterButton));
   document.addEventListener("fullscreenchange", syncFullscreen);

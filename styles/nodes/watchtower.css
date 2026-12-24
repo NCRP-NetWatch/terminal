@@ -49,5 +49,13 @@ td.latest-trace > * { display: block; }
   .intel-board > aside { order: 1; }
 }
 
+@container page (width < 850px) {
+  .intel-table td:first-child { min-width: 200px; }
+  .intel-table .latest-trace { min-width: 160px; }
+}
+
 .case-log td { min-width: 17ch; vertical-align: top; overflow-wrap: break-word; }
 .case-log .case-log-entry { width: 60%; min-width: 24ch; overflow-wrap: anywhere; }
+@container record (width < 600px) {
+  .case-log td { min-width: 0; }
+}

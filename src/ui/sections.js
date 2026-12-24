@@ -1,5 +1,7 @@
 import { compose, element, named } from "./dom.js";
 
+const ACTIONS = "button, [data-part='actions'], [data-part='tools']";
+
 let drawn = 0;
 const keyed = (node, key) => { if (key) node.dataset.text = key; return node; };
 
@@ -18,13 +20,13 @@ export function drawSection(node) {
     ...extras.filter((el) => el.matches(".views")),
     has(search) && named("input", "search", "field-search", { type: "search", name: `${section}_search`, autocomplete: "off", placeholder: search, ariaLabel: `Search ${(heading ?? "records").toLowerCase()}` }),
     has(show) && compose("label", "", "Show ", named("select", "view", "field-compact", { name: `${section}_view`, autocomplete: "off" })),
-    ...extras.filter((el) => !el.matches(".views")),
-    has(add) && named("button", "add", "button-primary", { type: "button", textContent: add, hidden: true })
+    ...extras.filter((el) => !el.matches(`.views, ${ACTIONS}`)),
+    compose("div", "button-row", ...extras.filter((el) => el.matches(ACTIONS)), has(add) && named("button", "add", "button-primary", { type: "button", textContent: add, hidden: true }))
   ].filter(Boolean);
   node.setAttribute("aria-labelledby", titleEl.id);
   node.prepend(...[
     compose("div", "section-head", compose("div", "section-head-title", titleEl), has(intro) && (intro ? keyed(element("p", "intro"), intro) : named("p", "intro", "intro")), has(stats) && named("dl", "stats", "stat-strip", { ariaLive: "polite" })),
-    bar.length > 0 && compose("div", "filter-bar", ...bar),
+    (extras.length > 0 || [search, show, add].some(has)) && compose("div", "filter-bar", ...bar),
     has(status) && compose("div", "stat-row", named("p", "status", "status-line", { role: "status" }))
   ].filter(Boolean));
   if (has(journal)) node.append(journalOf(journal));

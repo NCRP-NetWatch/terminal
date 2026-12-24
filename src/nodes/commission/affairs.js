@@ -5,7 +5,7 @@ import { createCodeBook } from "../../rules/watchtower.js";
 import { agreementCode, agreementTitle, reviewDue } from "../../rules/agreements.js";
 import { createExternal } from "./external.js";
 
-const EMPTY = { codes: createCodeBook(), agreements: [], groups: [], agents: [], notice: "Loading agreements…" };
+const EMPTY = { codes: createCodeBook(), agreements: [], groups: [], targets: [], agents: [], notice: "Loading agreements…" };
 
 export function createAffairs({ documents, paperwork, personnel, getAccess, rootEl, dialog, rpc, can, peer, openGroup, openTarget, openRecord, openLetter, composeLetter }) {
   let data = EMPTY;

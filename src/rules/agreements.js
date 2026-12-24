@@ -6,6 +6,8 @@ export const agreementTitle = (row) => codedTitle(row, agreementCode(row.id));
 const CLOSED_STANDINGS = ["ENDED"];
 export const isActive = (agreement) => !CLOSED_STANDINGS.includes(agreement.status);
 export const IN_FORCE = "IN_FORCE";
+const PROTECTIVE = "PROTECTIVE";
+export const isProtective = (agreement) => agreement?.kind === PROTECTIVE;
 const REVIEW_NOTICE = 7;
 export const reviewDue = (agreement) => Boolean(agreement.review_on) && isActive(agreement) && daysUntil(agreement.review_on) <= REVIEW_NOTICE;
 

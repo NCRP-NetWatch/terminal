@@ -5,12 +5,12 @@ import { documentBlock, documentSheet, passage } from "../../ui/markdown.js";
 import { documentField } from "../../rules/markdown.js";
 import { createPicker, keepRecord, placeChanged } from "../../ui/navigation.js";
 import { historyBlock, notesList, timeline } from "../../ui/dialog.js";
-import { removalForm } from "../../ui/forms.js";
+import { removalForm, showField } from "../../ui/forms.js";
 import { fromWorldDateInput, fromWorldInput, getRelativeLabel, getWorldDateLabel, toWorldDateInput } from "../../rules/dates.js";
 import { NONE, agentLabel, compareText, formatCount, noneShown, personOptions, plural, textMatcher, toOptions } from "../../rules/format.js";
 import { entryField, noteField } from "../../rules/watchtower.js";
 import { paperCode } from "../../rules/paperwork.js";
-import { IN_FORCE, agreementCode, isActive, partyKey, relationships, reviewDue } from "../../rules/agreements.js";
+import { IN_FORCE, agreementCode, isActive, isProtective, partyKey, relationships, reviewDue } from "../../rules/agreements.js";
 import { facing } from "./facing.js";
 
 const GROUPS = ["Review due", "Needs a liaison", "Assigned", "Ended"];
@@ -19,7 +19,7 @@ const groupLabel = (party) => party.due.length ? GROUPS[0] : !party.active.lengt
 export function createExternal({ paperwork, personnel, getAccess, rootEl, dialog, can, write, getData, openLetter, composeLetter, openGroup, openTarget }) {
   const searchEl = part(rootEl, "search");
   const viewEl = part(rootEl, "view");
-  const inScope = (row) => [true, row.lead === getAccess().userId, reviewDue(row), row.status === IN_FORCE, !row.lead && isActive(row)][Number(viewEl.value)];
+  const inScope = (row) => [true, row.lead === getAccess().userId, reviewDue(row), row.status === IN_FORCE, !row.lead && isActive(row), isProtective(row)][Number(viewEl.value)];
   const addEl = part(rootEl, "add");
   const listEl = part(rootEl, "list");
   const detailEl = part(rootEl, "detail");
@@ -29,34 +29,61 @@ export function createExternal({ paperwork, personnel, getAccess, rootEl, dialog
   let selected;
   let sought;
   const canManage = () => can("affairs.manage");
+  const canChange = (row) => canManage() && (row.status !== IN_FORCE || can("command.override"));
+  const text = (key) => getAccess().text(key);
   const codeOf = (category, code) => getData().codes.of(category, code);
   const groupOf = (row) => getData().groups.find((group) => group.id === row.group_id);
   const dateLabel = (value) => getWorldDateLabel(value, "—");
 
+  const COOPERATION_FIELDS = ["title", "party", "group", "lead", "contact"];
   const fields = (row) => [
-    { name: "title", label: "Agreement", value: row?.title ?? "", maxLength: 120, required: true, wide: true },
-    { name: "party", label: "Other party", value: row?.party ?? "", maxLength: 120, required: true },
-    { name: "group", label: "Group on file", type: "select", searchable: true, value: row?.group_id ? String(row.group_id) : "", options: [NONE, ...toOptions(getData().groups, (group) => group.name)] },
-    { name: "status", label: "Standing", type: "select", value: row?.status, options: getData().codes.list("agreement_status").filter(({ value }) => value !== IN_FORCE || can("command.override") || row?.status === IN_FORCE) },
-    { name: "lead", label: "NetWatch lead", type: "select", searchable: true, value: row?.lead ?? "", options: [{ value: "", label: "Unassigned" }, ...personOptions(getData().agents)] },
-    { name: "contact", label: "Their point of contact", value: row?.contact ?? "", maxLength: 200 },
+    ...(row?.id ? [] : [
+      { name: "kind", label: "Agreement type", type: "select", value: row?.kind, options: getData().codes.list("agreement_type") },
+      { name: "target", label: "Protected runner", type: "select", searchable: true, required: true, options: [{ value: "", label: "Choose a target file" }, ...toOptions(getData().targets, (target) => target.name)] }
+    ]),
+    ...(isProtective(row) ? [] : [
+      { name: "title", label: "Agreement", value: row?.title ?? "", maxLength: 120, required: true, wide: true },
+      { name: "party", label: "Other party", value: row?.party ?? "", maxLength: 120, required: true },
+      { name: "group", label: "Group on file", type: "select", searchable: true, value: row?.group_id ? String(row.group_id) : "", options: [NONE, ...toOptions(getData().groups, (group) => group.name)] }
+    ]),
+    { name: "status", label: "Standing", type: "select", value: row?.status, options: getData().codes.list("agreement_status").filter(({ value }) => value !== IN_FORCE || can("command.override")) },
+    ...(isProtective(row) ? [] : [
+      { name: "lead", label: "NetWatch lead", type: "select", searchable: true, value: row?.lead ?? "", options: [{ value: "", label: "Unassigned" }, ...personOptions(getData().agents)] },
+      { name: "contact", label: "Their point of contact", value: row?.contact ?? "", maxLength: 200 }
+    ]),
     { name: "effective", label: "In force from", type: "date", value: toWorldDateInput(row?.effective_on) },
     { name: "review", label: "Review by", type: "date", value: toWorldDateInput(row?.review_on) },
     ...(!row?.id && can("classify.commission") ? [classificationField("agreements")] : []),
-    noteField("Purpose", { name: "purpose", value: row?.purpose ?? "", maxLength: 2000, rich: true }),
-    documentField("terms", "Terms, scope, period of authority and any named protected runners", { value: row?.terms ?? "" })
+    noteField(isProtective(row) ? "Basis" : "Purpose or basis", { name: "purpose", value: row?.purpose ?? "", maxLength: 2000, rich: true }),
+    documentField("terms", "Terms, scope and period of authority", { value: row?.terms ?? "" })
   ];
+  const showKind = (values, form) => {
+    const protective = isProtective(values);
+    showField(form, "target", protective);
+    for (const name of COOPERATION_FIELDS) showField(form, name, !protective);
+    const terms = form.elements.terms;
+    const standard = text("commission.agreements.protective.terms");
+    if (terms.value.trim() !== (protective ? "" : standard)) return;
+    terms.value = protective ? standard : "";
+    terms.dispatchEvent(new Event("reload"));
+  };
 
-  const saveArgs = (row, values) => ({ p_id: row?.id ?? null, p_title: values.title, p_party: values.party, p_classification: readMark(values.classification) ?? null, p_group: values.group ? Number(values.group) : null, p_status: values.status, p_purpose: values.purpose, p_terms: values.terms, p_contact: values.contact, p_lead: values.lead || null, p_effective: fromWorldDateInput(values.effective), p_review: fromWorldDateInput(values.review), p_seen: row?.updated_at ?? null });
-  const openEdit = (row, party) => openForm(row ? agreementCode(row.id) : "File agreement", { submitLabel: row ? "Save agreement" : "File agreement", note: row ? [row.status === IN_FORCE ? "Only the SAC may change an agreement in force, or the COMMAND Chief in the SAC’s place (SOP B.3.3)." : "Changes are logged on the agreement.", row.protects?.length && `Moving it out of ${codeOf("agreement_status", IN_FORCE).label} returns ${plural(row.protects.length, "protected target")} to the default status.`].filter(Boolean).join(" ") : "The SAC may put the agreement in force here, stating its effective and review dates (SOP H.3.2).", fields: fields(row ?? { party }), run: (values) => write("commission_agreement_save", saveArgs(row, values), (id) => { selected = id; picker.select(partyKey(values)); }) });
+  const saveArgs = (row, values) => ({ p_id: row?.id ?? null, p_kind: values.kind ?? null, p_target: values.target ? Number(values.target) : null, p_title: values.title ?? null, p_party: values.party ?? null, p_classification: readMark(values.classification) ?? null, p_group: values.group ? Number(values.group) : null, p_status: values.status, p_purpose: values.purpose, p_terms: values.terms, p_contact: values.contact ?? null, p_lead: values.lead || null, p_effective: fromWorldDateInput(values.effective), p_review: fromWorldDateInput(values.review), p_seen: row?.updated_at ?? null });
+  const editNote = (row) => [
+    row.status === IN_FORCE ? "The COMMAND Chief decides any change to an agreement in force (SOP H.3.2)." : "Changes are logged on the agreement.",
+    row.protects?.length && `Moving it out of ${codeOf("agreement_status", IN_FORCE).label} returns ${plural(row.protects.length, "protected target")} to the default status.`
+  ].filter(Boolean).join(" ");
+  const partyOf = (row, values) => isProtective(values) ? getData().targets.find(({ id }) => String(id) === values.target)?.name ?? "" : values.party ?? row.party;
+  const openEdit = (row, party) => openForm(row ? agreementCode(row.id) : "File agreement", { submitLabel: row ? "Save agreement" : "File agreement", note: row ? editNote(row) : text("commission.agreements.protective"), fields: fields(row ?? { party }), onChange: row ? undefined : showKind, run: (values) => write("commission_agreement_save", saveArgs(row, values), (id) => { selected = id; picker.select(partyKey({ party: partyOf(row, values) })); }) });
   const openContact = (row) => openForm(agreementCode(row.id), { submitLabel: "Log contact", fields: [{ name: "with", label: "Spoke with", maxLength: 120, value: row.contact ?? "" }, { name: "occurred", label: "When (Pacific)", type: "datetime-local" }, entryField("What was said or agreed", { required: true })], run: (values) => write("commission_agreement_contact", { p_id: row.id, p_text: values.text, p_with: values.with, p_occurred: values.occurred ? fromWorldInput(values.occurred) : null }) });
   const openRemove = (row) => openForm(agreementCode(row.id), removalForm("agreement", "the register", () => write("commission_agreement_remove", { p_id: row.id, p_seen: row.updated_at })));
 
   const actions = (row) => compose("div", "record-actions",
     ...actionBar([
-      ...(canManage() ? [["Log contact", () => openContact(row)], [row.lead ? "Edit agreement" : "Assign liaison", () => openEdit(row)]] : []),
+      ...(canManage() ? [["Log contact", () => openContact(row)]] : []),
+      ...(canChange(row) ? [[row.lead || isProtective(row) ? "Edit agreement" : "Assign liaison", () => openEdit(row)]] : []),
       ...(can("letters.write") ? [["Write letter", () => composeLetter(row.id)]] : []),
-      ...(canManage() ? [["Remove", () => openRemove(row)]] : [])
+      ...(canChange(row) ? [["Remove", () => openRemove(row)]] : [])
     ]),
     paperwork.contextBar("agreement", row.id, `${agreementCode(row.id)} · ${row.party}`, { parentMark: row.classification, actionsOnly: true })
   );
@@ -72,10 +99,12 @@ export function createExternal({ paperwork, personnel, getAccess, rootEl, dialog
   function agreementRecord(row, party) {
     const group = groupOf(row);
     const due = reviewDue(row);
+    const protective = isProtective(row);
+    const target = row.protects?.[0];
     const edits = (row.notes ?? []).filter((note) => note.kind === "EDIT").map((note) => ({ ...note, title: codeOf("agreement_log", note.kind).label, tone: "log" }));
     return [
-      recordHead({ icon: "commission", kicker: "COMMISSION // INTERCOOPERATION AGREEMENT", title: row.title, code: agreementCode(row.id), meta: `Filed ${dateLabel(row.created_at)}`, mark: codeOf("agreement_status", row.status) }),
-      facing({ role: "NetWatch", name: personnel.link(row.lead, row.lead_name, row.lead_name ?? "No liaison assigned") }, { role: row.party, name: row.contact || "No point of contact" }),
+      recordHead({ icon: "commission", kicker: `COMMISSION // ${codeOf("agreement_type", row.kind).label.toUpperCase()}`, title: row.title, code: agreementCode(row.id), meta: `Filed ${dateLabel(row.created_at)}`, mark: codeOf("agreement_status", row.status) }),
+      facing({ role: "NetWatch", name: personnel.link(row.lead, row.lead_name, row.lead_name ?? "No liaison assigned") }, protective ? { role: "Protected runner", name: row.target_id ? linkButton(row.party, `Open target file for ${row.party}`, () => void openTarget(row.target_id).catch((error) => say(error.message))) : row.party, detail: target?.status } : { role: row.party, name: row.contact || "No point of contact" }),
       actions(row),
       documentSheet({
         key: "agreement-record",
@@ -84,16 +113,16 @@ export function createExternal({ paperwork, personnel, getAccess, rootEl, dialog
           { term: "Classification", description: recordMark("agreements", row, agreementCode(row.id), (args) => write("reclassify", args)) },
           { term: "In force from", description: dateLabel(row.effective_on) },
           { term: "Review by", description: row.review_on ? compose("span", "", dateLabel(row.review_on), element("small", "", due ? "Review due" : getRelativeLabel(row.review_on))) : "—", tone: due ? "warning" : undefined },
-          { term: "Group on file", description: group ? linkButton(group.name, `Open intelligence file for ${group.name}`, () => void openGroup(group.id).catch((error) => say(error.message))) : "—" },
+          { term: "Group on file", description: protective ? undefined : group ? linkButton(group.name, `Open intelligence file for ${group.name}`, () => void openGroup(group.id).catch((error) => say(error.message))) : "—" },
           { term: "Filed by", description: agentLabel(row.filer_name) }
         ],
         more: [
-          ...passage("PURPOSE", row.purpose || "No purpose recorded.")
+          ...passage(protective ? "BASIS" : "PURPOSE", row.purpose || "Not recorded.")
         ],
         main: [documentBlock({ label: "TERMS", title: `${agreementCode(row.id)} terms`, text: row.terms, empty: "No terms recorded." })],
         side: [
           heading(`ACTIVITY (${formatCount(party.events.length)})`), history(party.events, party.rows.length > 1),
-          ...(row.protects ? [heading(`PROTECTS (${formatCount(row.protects.length)})`), notesList(row.protects.map((target) => ({ title: target.name, meta: target.status, onOpen: () => void openTarget(target.id).catch((error) => say(error.message)), openLabel: `Open target file for ${target.name}` })), "No target file names this agreement as its protection.")] : []),
+          ...(row.protects && !protective ? [heading(`PROTECTS (${formatCount(row.protects.length)})`), notesList(row.protects.map((target) => ({ title: target.name, meta: target.status, onOpen: () => void openTarget(target.id).catch((error) => say(error.message)), openLabel: `Open target file for ${target.name}` })), "No target file names this agreement as its protection.")] : []),
           historyBlock("RECORD HISTORY", edits)
         ]
       })
@@ -156,7 +185,7 @@ export function createExternal({ paperwork, personnel, getAccess, rootEl, dialog
   }
 
   keepRecord(rootEl, { ...picker, record, select });
-  setOptions(viewEl, ["All agreements", "My agreements", "Review due", "In force", "No liaison"].map((label, i) => ({ label, value: String(i) })));
+  setOptions(viewEl, ["All agreements", "My agreements", "Review due", "In force", "No liaison", "Protective agreements"].map((label, i) => ({ label, value: String(i) })));
   viewEl.addEventListener("input", render);
   searchEl.addEventListener("input", render);
   addEl.addEventListener("click", () => openEdit());

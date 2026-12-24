@@ -57,7 +57,7 @@ export function createDepotNode({ viewEl, dialog, rpc, readRows, getAccess, can,
   const reads = {
     items: list("armory_items"),
     models: list("armory_models"),
-    codes: async () => createCodeBook(await readRows("watchtower_codes", CODE_COLUMNS)),
+    codes: async () => createCodeBook(await readRows("terminal_codes", CODE_COLUMNS)),
     pictures: () => images.load().catch(console.error),
     parts: list("armory_parts"),
     orders: list("armory_orders"),

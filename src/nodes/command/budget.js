@@ -55,7 +55,7 @@ export function createBudget({ rootEl, dialog, table, readRows, rpc, getAccess, 
       rowsIf(!views && can("budget.request"), () => rpc("budget_funds")),
       rowsIf(can("budget.request") || sees("budget.manage"), () => readHistory(table("command_budget_purchase_requests"), "id, purchase_id, fund_code, division, object_code, entry_type, amount, memo, requested_by, status, submitted_at, review_note, reviewed_by, reviewed_at", "submitted_at", false)),
       rowsIf(views, () => readRows("profiles", "user_id, agent_name")),
-      readRows("command_codes", "category, code, label, tone, sort_order, retired_at"),
+      readRows("terminal_codes", "category, code, label, tone, sort_order, retired_at"),
       rowsIf(views && can("armory.view"), () => rpc("armory_purchases"))
     ]);
     if (id !== loadId) return;

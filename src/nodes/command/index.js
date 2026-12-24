@@ -1,8 +1,9 @@
 import { createSectionSwitcher } from "../../ui/navigation.js";
 import { sectionsOf } from "../../ui/dom.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
-import { reportKey } from "../../rules/commission.js";
+import { CASE_READERS } from "../../rules/commission.js";
 import { formatCents, personLabel, recordCode } from "../../rules/format.js";
+import { paperCode } from "../../rules/paperwork.js";
 import { createBudget } from "./budget.js";
 import { DATAFORT_READERS, createDatafort } from "./datafort.js";
 import { createPersonnelRoster } from "../../ui/personnel-roster.js";
@@ -31,7 +32,7 @@ export function createCommandNode({ viewEl, subnodes, dialog, activeNodeNames, t
   });
   const classifications = createClassifications({ rootEl: sections.classifications, getAccess, can, lists });
   const datafort = createDatafort({ rootEl: sections.datafort, rpc, can, sees, peer, ensure, openCase, openTarget, dialog, text, personnel: files, openers: {
-    internal: async (id) => openInternal(id),
+    internal: openCase,
     register: (id) => openRegister(id),
     async agreement(id) { await ensure("command", "affairs"); openRecord(id, "commission", "external"); }
   } });
@@ -45,9 +46,8 @@ export function createCommandNode({ viewEl, subnodes, dialog, activeNodeNames, t
     await ensure("command", "register");
     openEntry(register.find(id));
   }
-  const openInternal = (key) => openRecord(key, "commission", "internal");
   const register = createRegister({ rootEl: sections.register, dialog, rpc, can, text, getAccess, openCase, reloadRoster: () => roster.load(), personnel: files });
-  const commission = createCommission({ affairs, letters, register, pendingIn, paperwork, openRecord, openEntry, openCase, personnel: files, rootEl: sections.commission, dialog, images, history, rpc, getAccess, can, sees, clearance, text });
+  const commission = createCommission({ affairs, letters, register, pendingIn, paperwork, openRecord, openEntry, openCase, openTarget, openGroup, peer, ensure, personnel: files, rootEl: sections.commission, dialog, images, history, rpc, getAccess, can, sees, clearance, text });
   const collator = createCollator({ paperwork, letters, rootEl: sections.collator, dialog, rpc, getAccess, can, clearance, text, documents });
   const switcher = createSectionSwitcher({
     sections,
@@ -65,7 +65,7 @@ export function createCommandNode({ viewEl, subnodes, dialog, activeNodeNames, t
     budget: budget.load,
     datafort: () => datafort.reload(),
     docket: () => commission.loadDocket(),
-    internal: () => commission.loadInternal(),
+    cases: () => commission.loadCases(),
     affairs: () => affairs.load(),
     ncpd: () => commission.loadNcpd(),
     collator: () => affairs.load()
@@ -101,11 +101,9 @@ export function createCommandNode({ viewEl, subnodes, dialog, activeNodeNames, t
         source: (row) => personnel(row.subject)
       });
       for (const flow of ["intake", "notice", "answer", "review", "decision", "appeal"]) paperwork.connect(flow, {
-        destination: () => (sees("affairs.internal") || can("affairs.officer")) && flow !== "intake" && { label: "Internal Affairs", open: () => open("commission", "internal") },
-        source: (row) => row.subject !== getAccess().userId && (row.internal_id || (flow === "intake" && sees("affairs.internal"))) && {
-          label: row.internal_id ? "Open internal affairs case" : "Open report",
-          open: () => openInternal(row.internal_id ?? reportKey(row.id))
-        }
+        destination: () => CASE_READERS.some(sees) && flow !== "intake" && { label: "Choose case", open: () => open("commission", "cases") },
+        source: (row) => row.internal_id ? { label: "Open case", open: () => openCase(row.internal_id) }
+          : row.subject !== getAccess().userId && flow === "intake" && sees("affairs.internal") && { label: "Open report", open: () => openRecord(paperCode(row.id), "commission", "cases") }
       });
       paperwork.connect("case", {
         destination: route("Choose case", "watchtower", "cases", "watchtower.refer"),

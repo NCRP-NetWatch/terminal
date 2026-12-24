@@ -1,10 +1,13 @@
 import { isOverdue, olderThan } from "./dates.js";
+import { conductOf } from "./conduct.js";
 import { recordCode, sumOf } from "./format.js";
 import { UNSETTLED, provenanceOf } from "./watchtower.js";
 
 export const caseCode = (id) => recordCode("CASE", id);
 export const memoCode = (id) => recordCode("MEMO", id);
 export const CASE_STATUS = Object.freeze({ REFERRED: "REFERRED", OPEN: "OPEN", CLOSED: "CLOSED" });
+export const CASE_HOLDERS = Object.freeze({ watchtower: "watchtower.investigate", commission: "affairs.internal" });
+export const holderLabel = (item) => item.node.toUpperCase();
 export const EVIDENCE = "EVIDENCE";
 export const SITREP = "SITREP";
 export const TIP = "TIP";
@@ -34,6 +37,8 @@ function lapseOf(row, entries) {
 export function prepareCases(rows, codes) {
   return rows.map((row) => {
     const subjects = row.subjects.map((subject) => ({ ...subject, involvementOf: codes.of("involvement", subject.involvement) }));
+    const conduct = conductOf(row);
+    const aboutAgent = (id) => conduct.concerned.find((agent) => agent.id === id)?.label;
     const subjectName = (id) => subjects.find((subject) => subject.id === Number(id))?.name;
     const numbers = new Map(row.notes.filter((note) => note.no).map((note) => [note.id, note.no]));
     const notes = row.notes.filter((note) => note.kind !== CASE_REVIEW).map((note) => {
@@ -50,7 +55,7 @@ export function prepareCases(rows, codes) {
         unsettled: Boolean(entry) && UNSETTLED.has(details.reliability),
         title: [note.no && entryCode(note.no), label, details.item && `${details.item} ×${details.quantity ?? 1}`, reliability?.label].filter(Boolean).join(" · "),
         tone: tone ?? (entry ? undefined : "log"),
-        meta: [subjectName(details.subject), ...meta, cites.length && `Based on ${cites.join(", ")}`].filter(Boolean).join(" · ")
+        meta: [subjectName(details.subject), details.concerned && `About ${aboutAgent(details.concerned) ?? "an agent no longer on the case"}`, ...meta, cites.length && `Based on ${cites.join(", ")}`].filter(Boolean).join(" · ")
       };
     });
     const entries = notes.filter((note) => !note.logged);
@@ -59,6 +64,7 @@ export function prepareCases(rows, codes) {
     const ncpd = row.team.filter((member) => member.ncpd);
     return {
       ...row,
+      ...conduct,
       code: caseCode(row.id),
       statusOf: codes.of("case_status", row.status),
       subjects,
@@ -85,4 +91,4 @@ export function prepareCases(rows, codes) {
   });
 }
 
-export const caseSearchFields = (item) => [item.code, item.title, item.summary, item.lead_name, item.statusOf.label, ...item.team.map(({ agent_name: name }) => name), ...item.subjects.map(({ name }) => name), ...item.notes.flatMap(({ text, meta }) => [text, meta])];
+export const caseSearchFields = (item) => [item.code, item.title, item.summary, item.lead_name, item.statusOf.label, ...item.concerned.map(({ label }) => label), ...item.team.map(({ agent_name: name }) => name), ...item.subjects.map(({ name }) => name), ...item.notes.flatMap(({ text, meta }) => [text, meta])];

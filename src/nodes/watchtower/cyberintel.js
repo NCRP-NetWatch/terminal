@@ -273,7 +273,7 @@ export function createCyberintel({ rootEl, dialog, files, images, can, clearance
         { name: "case", label: "Case", type: "select", required: true, wide: true, options: toOptions(items, codedTitle) },
         { name: "involvement", label: "Involvement", type: "select", options: getCodes().list("involvement") }
       ],
-      run: ({ case: id, involvement }) => write("watchtower_case_subject", { p_case: Number(id), p_subject: null, p_kind: kind, p_name: record.name, p_involvement: involvement, p_remove: false })
+      run: ({ case: id, involvement }) => write("case_subject", { p_case: Number(id), p_subject: null, p_kind: kind, p_name: record.name, p_involvement: involvement, p_remove: false })
     });
   }
 

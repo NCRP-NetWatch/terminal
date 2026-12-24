@@ -19,7 +19,7 @@ export function createNcpd({ sections, openRecord, dialog, images, rpc, getAcces
 
   async function refresh() {
     const id = ++loadId;
-    const [data, caseData] = await Promise.all([rpc("commission_ncpd"), rpc("watchtower_cases")]);
+    const [data, caseData] = await Promise.all([rpc("commission_ncpd"), rpc("cases")]);
     if (id !== loadId) return;
     codes = createCodeBook(data.codes);
     memos = data.memos;
@@ -30,16 +30,16 @@ export function createNcpd({ sections, openRecord, dialog, images, rpc, getAcces
   }
 
   const write = writer(rpc, refresh);
-  const openCase = (id) => openRecord(caseCode(id), "commission", "cases");
+  const openCase = (id) => openRecord(caseCode(id), "commission", "joint");
   const context = { dialog, can, sees, text, getAccess, getCodes, write };
   const memoranda = createMemoranda({ ...context, rootEl: sections.memoranda, linkedCase: (id) => cases.all().some((row) => row.joint && row.id === id) && (() => openCase(id)) });
-  const cases = createCases({ ...context, paperwork, rootEl: sections.cases, images, personnel, joint: true, openCase, linkedMemo: (id) => memos?.some((m) => m.id === id) && (() => openRecord(id, "commission", "memoranda")) });
+  const cases = createCases({ ...context, paperwork, rootEl: sections.joint, images, personnel, joint: true, openCase, linkedMemo: (id) => memos?.some((m) => m.id === id) && (() => openRecord(id, "commission", "memoranda")) });
   const training = createTraining({ ...context, rootEl: sections.training });
   const roster = createPersonnelRoster({ rootEl: sections.roster, personnel, rpc, getAccess, ncpd: true, ranks: () => getAccess().assignableRanks.filter((rank) => getAccess().ncpdRanks.includes(rank)), titles });
   const badge = createBadge({ rootEl: sections.badge, getAccess });
 
   return {
-    pages: { memoranda, cases, training, roster: {}, badge },
+    pages: { memoranda, joint: cases, training, roster: {}, badge },
     awaiting,
     memos: () => memos ?? [],
     awaited: () => can("ncpd.manage") ? memos?.filter(isAwaited) ?? [] : [],

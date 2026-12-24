@@ -8,7 +8,7 @@ const strength = (mark) => LEVELS.indexOf(levelOf(mark)) * 2 + (levelOf(mark) ==
 
 export const [UNCLASSIFIED, CONFIDENTIAL, SECRET] = LEVELS;
 
-export const PROTECTED_ENTRY = Object.freeze({ level: SECRET, nodes: ["watchtower"] });
+export const protectedEntry = (node) => ({ level: SECRET, nodes: [node] });
 export const PROTECTED_NOTE = Object.freeze({ level: CONFIDENTIAL, nodes: ["watchtower"] });
 
 export function createMarks({ levels = [], groups = [], records = {}, pages = {} } = {}, text, hostOf) {

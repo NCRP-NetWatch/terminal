@@ -2,6 +2,7 @@ import { codedTitle, plural, recordCode, toOptions } from "../../rules/format.js
 import { agreementTitle } from "../../rules/agreements.js";
 import { groupCode } from "../../rules/groups.js";
 import { CASE_STATUS, caseCode } from "../../rules/cases.js";
+import { CASE_READERS } from "../../rules/commission.js";
 import { aliasesOf } from "../../rules/intel.js";
 import { createSectionSwitcher } from "../../ui/navigation.js";
 import { compose, element, fillDatalist, keyList, part, sectionsOf, tag } from "../../ui/dom.js";
@@ -59,11 +60,11 @@ export function createWatchtowerNode({ paperwork, viewEl, subnodes, dialog, file
   async function loadIntel() {
     const id = ++loadId;
     const [[chargeRows, statusRows, codeRows, rows, groups, nextCodex, caseData]] = await Promise.all([Promise.all([
-      ...[["bridewell_charges", CHARGE_COLUMNS], ["watchtower_statuses", STATUS_COLUMNS], ["watchtower_codes", "category, code, label, tone, sort_order, retired_at"]]
+      ...[["bridewell_charges", CHARGE_COLUMNS], ["watchtower_statuses", STATUS_COLUMNS], ["terminal_codes", "category, code, label, tone, sort_order, retired_at"]]
         .map(([name, columns]) => rowsIf(can("watchtower.view") || can("watchtower.record"), () => readRows(name, columns))),
       ...["watchtower_targets", "watchtower_groups"].map((name) => rowsIf(can("watchtower.view"), () => rpc(name))),
       loadCodex(rpc, can("codex.view")),
-      sees("watchtower.refer") ? rpc("watchtower_cases") : null
+      sees("watchtower.refer") ? rpc("cases") : null
     ]), images.load().catch(console.error), ...Object.values(extensions).flat().map((extension) => extension.load?.().catch(console.error))]);
     if (id !== loadId) return;
     codes = createCodeBook(codeRows);
@@ -85,10 +86,11 @@ export function createWatchtowerNode({ paperwork, viewEl, subnodes, dialog, file
   }
 
   const load = () => Promise.all([loadIntel(), hosted[section()]?.load()]);
-  const write = (name, ...args) => writer(rpc, () => can("forms.use") && ["reclassify", "watchtower_merge_targets", "watchtower_case_status", "watchtower_case_save", "watchtower_case_remove"].includes(name)
+  const write = (name, ...args) => writer(rpc, () => can("forms.use") && ["reclassify", "watchtower_merge_targets", "case_status", "case_save", "case_remove", "case_transfer"].includes(name)
     ? Promise.all([load(), paperwork.load()]) : load())(name, ...args);
 
-  const openCase = (id) => openRecord(caseCode(id), "watchtower", "cases");
+  const placeOfCase = (id) => cases.all().find((row) => row.id === id)?.node === "commission" && CASE_READERS.some(sees) ? "commission" : "watchtower";
+  const openCase = (id) => openRecord(caseCode(id), placeOfCase(id), "cases");
 
   const updateTargets = (changes) => write("watchtower_update_runner", changes.map(([row, values]) => ({
     p_trace_id: row.id,
@@ -131,7 +133,7 @@ export function createWatchtowerNode({ paperwork, viewEl, subnodes, dialog, file
     onAddNote: addTargetNote,
     onUpdateTarget: updateTarget,
     onMergeTargets: (row, duplicate) => write("watchtower_merge_targets", { p_keep_id: row.id, p_merge_id: duplicate.id }),
-    onRefer: (row, values) => write("watchtower_case_refer", { p_target: row.id, p_trace_at: values.trace || null, p_grounds: values.grounds, p_text: values.text }),
+    onRefer: (row, values) => write("case_refer", { p_target: row.id, p_trace_at: values.trace || null, p_grounds: values.grounds, p_text: values.text }),
     images
   });
   const intel = createCyberintel({
@@ -160,6 +162,7 @@ export function createWatchtowerNode({ paperwork, viewEl, subnodes, dialog, file
     recordTrace,
     openRecord
   });
+  const caseTabs = extras("case", "tabs");
   const cases = createCases({
     paperwork,
     rootEl: sections.cases,
@@ -174,7 +177,7 @@ export function createWatchtowerNode({ paperwork, viewEl, subnodes, dialog, file
     findGroupById: intel.byId,
     openTarget: intel.openPerson,
     openGroup: intel.openGroup,
-    related: extras("case", "tabs"),
+    related: caseTabs,
     personnel,
     write,
     openCase
@@ -206,9 +209,10 @@ export function createWatchtowerNode({ paperwork, viewEl, subnodes, dialog, file
     onShow: (id) => ({ cases: showCases, groups: intel.render, recorder: recorder.ensureRows })[id]?.()
   });
   const refreshCases = () => { if (sections.cases.checkVisibility()) cases.render(); };
+  const prepareCases = () => extensions.case.forEach((extension) => void Promise.resolve(extension.prepare?.()).catch(console.error));
   function showCases() {
     cases.render();
-    for (const extension of extensions.case) void Promise.resolve(extension.prepare?.()).catch(console.error);
+    prepareCases();
   }
 
   const assignments = (id) => sees("watchtower.refer") ? [{
@@ -262,6 +266,8 @@ export function createWatchtowerNode({ paperwork, viewEl, subnodes, dialog, file
       groupFor: (name) => intel.groupFor(name),
       groupById: (id) => intel.byId(id),
       cases: () => cases.all(),
+      caseTabs,
+      prepareCases,
       openCase,
       openGroup: intel.openGroup,
       refreshCases,

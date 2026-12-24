@@ -7,6 +7,7 @@ import { historyNote } from "./history.js";
 const RESTRICTED = "restricted";
 const namesOf = (people) => formatList(people.map((person) => person.agent_name));
 const described = (spec) => compose("span", "", marking(spec), ` ${spec.readers}`);
+const heldBy = (mark, from, owner) => mark && owner ? { ...mark, nodes: mark.nodes.map((node) => node === from ? owner : node) } : mark;
 const describeMark = ({ label, readers }) => `${label} · ${readers}`;
 let source;
 export const installClassification = (provider) => { source = provider; };
@@ -17,7 +18,7 @@ export const readMark = (value) => value === undefined ? undefined : JSON.parse(
 export function classificationField(type, { owner, value } = {}) {
   const { marks } = source.getAccess();
   const record = marks.records[type];
-  const start = value === undefined ? record.default : value;
+  const start = value === undefined ? heldBy(record.default, record.node, owner) : value;
   const chosen = marks.resolve(type, start, owner);
   const offered = record.presets.map((mark) => ({ mark, full: marks.resolve(type, mark, owner) }));
   const entries = offered.some(({ full }) => sameMark(full, chosen)) ? offered : [{ mark: start, full: chosen }, ...offered];

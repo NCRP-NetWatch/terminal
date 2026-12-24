@@ -17,15 +17,13 @@ export function createAcademyNode({ viewEl, subNavEl, getAccess, can, clearance,
   const sop = createSop({ documents, rootEl: sections.sop, getAccess, canManage: () => can("command.override"), onEdit: documents.edit, openNode: (id) => open(id) });
   documents.listen((docs) => sop.update(docs.find((doc) => doc.id === SOP_ID)));
   const manuals = createManuals({ feed, prepare, guideDialog, images, rootEl: sections.manuals, dialog, rpc, getAccess, text, open });
-  const readers = { sop, manuals };
-  const hide = () => Object.values(readers).forEach((reader) => reader.hide());
   const switcher = createSectionSwitcher({
     sections,
     items: SECTIONS,
     can, clearance,
     onShow: (id) => {
-      hide();
-      readers[id]?.show();
+      sop.hide();
+      if (id === "sop") sop.show();
     }
   });
   const modulesOf = (source) => source.includes("## ") ? source.split(/^## /m).filter((chunk) => chunk.trim()).map((chunk) => chunk.split("\n")) : source.split("\n").filter(Boolean).map((title) => [title]);
@@ -50,7 +48,7 @@ export function createAcademyNode({ viewEl, subNavEl, getAccess, can, clearance,
     },
     pending: switcher.pending,
     show: (id) => switcher.show(subNavEl, id),
-    hide,
+    hide: sop.hide,
     popup: sop.popup,
     guide: manuals.guide
   };

@@ -1,6 +1,6 @@
 import { button, compose, countStrip, element, fillDays, keyList, linkButton, logTimeCell, part, statusCell, cell, writeTo } from "../../ui/dom.js";
 import { setOptions } from "../../ui/fields.js";
-import { renderNavButtons } from "../../ui/navigation.js";
+import { renderViews } from "../../ui/navigation.js";
 import { agentLabel, compareText, formatEddies, noneShown, plural, textMatcher, titleCase } from "../../rules/format.js";
 import { getWorldDateTimeLabel } from "../../rules/dates.js";
 import { authorOf } from "../../ui/history.js";
@@ -154,7 +154,7 @@ export function createDatafort({ rootEl, rpc, can, sees, peer, ensure, openCase,
   function render() {
     const available = SOURCES.filter((source) => [source.capability].flat().some(sees));
     active = available.find((source) => source === active) ?? available[0];
-    renderNavButtons(sourcesEl, available, { activeId: active?.id, onSelect: (id) => { active = available.find((source) => source.id === id); for (const el of [viewEl, actorEl, nodeEl]) el.value = ""; render(); } });
+    renderViews(sourcesEl, available, { activeId: active?.id, onSelect: (id) => { active = available.find((source) => source.id === id); for (const el of [viewEl, actorEl, nodeEl]) el.value = ""; render(); } });
     if (!active) return;
     const state = stateOf(active);
     if (!state.loaded && !state.loading) void fetchPage(active);

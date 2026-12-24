@@ -6,7 +6,7 @@ import { createCodeBook } from "../../rules/watchtower.js";
 import { actionBar, actionCell, blockHeading, cell, codedPick, compose, countStrip, dataTable, element, fillDatalist, kickerOf, linkButton, listOr, part, recordHead, tag, writeTo } from "../../ui/dom.js";
 import { setOptions } from "../../ui/fields.js";
 import { documentSheet, passage } from "../../ui/markdown.js";
-import { createPicker } from "../../ui/navigation.js";
+import { createPicker, keepRecord } from "../../ui/navigation.js";
 import { createDecisions, isPending, requestStatus } from "../../ui/requests.js";
 
 const LOADING = "Loading the budget…";
@@ -23,7 +23,7 @@ const GROUPS = [
 const VIEWS = [{ value: "", label: "All" }, ...GROUPS];
 const EMPTY = { ledger: [], funds: [], requests: [], directory: [], names: new Map(), records: new Map(), codes: createCodeBook(), totals: aggregateBudgetRows([]) };
 
-export function createBudget({ rootEl, dialog, table, readRows, rpc, getAccess, can, sees, personnel, activeNodeNames, onLoad }) {
+export function createBudget({ rootEl, dialog, table, readRows, rpc, getAccess, can, sees, openRecord, personnel, activeNodeNames, onLoad }) {
   const searchEl = part(rootEl, "search");
   const viewEl = part(rootEl, "view");
   const fileEl = part(rootEl, "add");
@@ -33,7 +33,8 @@ export function createBudget({ rootEl, dialog, table, readRows, rpc, getAccess, 
   const say = writeTo(part(rootEl, "status"));
   const openForm = dialog.formIn(kickerOf(rootEl));
   const decisions = createDecisions();
-  const picker = createPicker({ keyOf: (row) => row.purchase_id ?? row.fund_code, onPick: show });
+  const codeOf = (row) => row.purchase_id ?? row.fund_code;
+  const picker = createPicker({ keyOf: codeOf, nameOf: codeOf, onPick: show });
   let data = EMPTY;
   let notice = LOADING;
   let loadId = 0;
@@ -236,7 +237,7 @@ export function createBudget({ rootEl, dialog, table, readRows, rpc, getAccess, 
         label: "REQUEST",
         facts: [
           { term: "Requester", description: personnel.link(request.requested_by, nameOf(request.requested_by), requester) },
-          { term: "Fund", description: fund ? linkButton(fund.fund_code, `Open fund ${fund.fund_code}`, () => reveal(fund.fund_code)) : request.fund_code },
+          { term: "Fund", description: fund ? linkButton(fund.fund_code, `Open fund ${fund.fund_code}`, () => openRecord(fund.fund_code, "command", "budget")) : request.fund_code },
           ...(fund ? [{ term: "Available Funds", description: fund.available === undefined ? "—" : formatCents(fund.available), tone: isPending(request) && Number(request.amount) > fund.available ? "danger" : undefined }] : []),
           { term: "NODE", description: request.division },
           { term: "OBJCODE", description: request.object_code }
@@ -286,12 +287,11 @@ export function createBudget({ rootEl, dialog, table, readRows, rpc, getAccess, 
     });
   }
 
-  function reveal(key) {
+  keepRecord(rootEl, picker, (key) => {
     searchEl.value = "";
     viewEl.value = "";
     picker.select(key);
-    render();
-  }
+  });
 
   for (const control of [searchEl, viewEl]) control.addEventListener("input", render);
   fileEl.addEventListener("click", openPurchase);
@@ -300,7 +300,6 @@ export function createBudget({ rootEl, dialog, table, readRows, rpc, getAccess, 
   return {
     load,
     render,
-    reveal,
     funds: () => data.funds,
     getPending: () => notice || !(can("budget.request") || sees("budget.manage")) ? undefined : data.requests.filter(isPending).length,
     reset() {

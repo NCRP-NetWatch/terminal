@@ -1,6 +1,6 @@
 import { actionBar, blockHeading, codedPick, compose, element, listOr, part, recordHead, stage } from "../../ui/dom.js";
 import { sendEach } from "../../db.js";
-import { createPicker } from "../../ui/navigation.js";
+import { createPicker, keepRecord } from "../../ui/navigation.js";
 import { documentSheet, passage } from "../../ui/markdown.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
 import { agentLabel, formatCount, plural } from "../../rules/format.js";
@@ -19,7 +19,7 @@ export function createOrdersSection(context) {
   const { rootEl, data, rpc, images, canManage, getAccess, openItem, personnel } = context;
   const listEl = part(rootEl, "list");
   const detailEl = part(rootEl, "detail");
-  const orders = createPicker({ keyOf: (order) => order.id, onPick: renderOrder });
+  const orders = createPicker({ keyOf: (order) => order.id, nameOf: orderCode, onPick: renderOrder });
 
   const section = createStockSection({
     ...context,
@@ -157,11 +157,9 @@ export function createOrdersSection(context) {
     });
   }
 
-  return {
-    ...section,
-    reveal(order) {
-      section.showAll(isOpen(order) ? "open" : "all");
-      orders.select(order.id);
-    }
-  };
+  keepRecord(rootEl, orders, (id) => {
+    section.showAll(data.orders.some((order) => String(order.id) === String(id) && isOpen(order)) ? "open" : "all");
+    orders.select(id);
+  });
+  return section;
 }

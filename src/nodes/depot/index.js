@@ -35,7 +35,7 @@ const NEEDS = {
   parts: ["parts", "pictures", "purchases"]
 };
 
-export function createDepotNode({ viewEl, subNavEl, dialog, rpc, readRows, getAccess, can, sees, clearance, text, open, openCase, openTarget, images, peer, ensure, pendingIn, personnel }) {
+export function createDepotNode({ viewEl, dialog, rpc, readRows, getAccess, can, sees, clearance, text, open, openRecord, openCase, openTarget, images, peer, ensure, pendingIn, personnel }) {
   const sections = sectionsOf(viewEl);
   const data = { ...EMPTY };
   const stocked = new Set();
@@ -94,15 +94,11 @@ export function createDepotNode({ viewEl, subNavEl, dialog, rpc, readRows, getAc
     if (section === "evidence") peer("watchtower").intel.refreshCases();
     if (viewEl.hidden || section !== switcher.active) return;
     const picked = [...sections[section].querySelectorAll('[aria-pressed="true"]')].indexOf(document.activeElement);
-    switcher.show(subNavEl);
+    switcher.show();
     if (picked >= 0) controllers[section].focusSelected(picked);
   }
 
-  function reveal(id, record) {
-    controllers[id].reveal(record);
-    open("depot", id);
-    controllers[id].focusSelected();
-  }
+  const reveal = (id, record) => openRecord(id === "armory" ? `${record.model_id}-${record.id}` : record.id, "depot", id);
 
   const contextFor = (id) => ({
     rootEl: sections[id],
@@ -181,14 +177,11 @@ export function createDepotNode({ viewEl, subNavEl, dialog, rpc, readRows, getAc
       reveal(...target);
       return true;
     },
-    pending: switcher.pending,
-    pages: switcher.pages,
-    path: () => [switcher.active],
+    nav: switcher,
     finds: [
       { label: "Items", capability: "armory.view", section: "armory", list: () => data.items.map((item) => ({ title: item.name, code: categoryName(item.category), detail: unitLabel(item), words: itemSearchFields(item), open: () => reveal(sectionOf(item.category), item) })) },
       { label: "Work orders", capability: "armory.view", section: "armory", list: () => data.orders.map((order) => ({ title: orderTitle(order), code: orderCode(order), detail: [titleCase(order.status), order.assignee_name].filter(Boolean).join(" · "), open: () => reveal("workshop", order) })) },
       { label: "Evidence", capability: "armory.view", section: "evidence", list: () => data.evidence.rows.map((row) => ({ title: row.title, code: evidenceCode(row), detail: [data.evidence.codes.label("evidence_kind", row.kind), data.evidence.codes.label("evidence_status", row.status)].filter(Boolean).join(" · "), words: [row.source], open: () => reveal("evidence", row) })) }
-    ],
-    show: (id) => switcher.show(subNavEl, id)
+    ]
   };
 }

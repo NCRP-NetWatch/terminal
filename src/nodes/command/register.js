@@ -5,7 +5,7 @@ import { showField } from "../../ui/forms.js";
 import { historyBlock } from "../../ui/dialog.js";
 import { classificationField, readMark, recordMark } from "../../ui/classification.js";
 import { documentBlock, documentSheet, markdownDownload } from "../../ui/markdown.js";
-import { createPicker, focusPressed } from "../../ui/navigation.js";
+import { createPicker, keepRecord } from "../../ui/navigation.js";
 import { writer } from "../../db.js";
 import { createCodeBook, entryField } from "../../rules/watchtower.js";
 import { byDay, fromWorldInputKeeping, getRelativeLabel, getWorldDateLabel, getWorldDateTimeLabel, toWorldInput } from "../../rules/dates.js";
@@ -37,7 +37,7 @@ export function createRegister({ rootEl, dialog, rpc, can, text, getAccess, open
   const detailEl = part(rootEl, "detail");
   const addEl = part(rootEl, "add");
   const openForm = dialog.formIn(kickerOf(rootEl));
-  const picker = createPicker({ keyOf: (entry) => entry.id, onPick: renderEntry });
+  const picker = createPicker({ keyOf: (entry) => entry.id, nameOf: entryCode, onPick: renderEntry });
   let data = EMPTY;
   let codes = createCodeBook();
   let notice = "Loading the register…";
@@ -210,6 +210,11 @@ export function createRegister({ rootEl, dialog, rpc, can, text, getAccess, open
   }
 
   setOptions(viewEl, VIEWS);
+  keepRecord(rootEl, picker, (id) => {
+    viewEl.value = "all";
+    searchEl.value = "";
+    picker.select(id);
+  });
   for (const control of [searchEl, viewEl]) control.addEventListener("input", render);
   addEl.addEventListener("click", openNew);
 
@@ -217,12 +222,6 @@ export function createRegister({ rootEl, dialog, rpc, can, text, getAccess, open
     all: () => data.entries,
     find: (id) => data.entries.find((entry) => entry.id === Number(id)),
     forMember: (id) => data.entries.filter((entry) => entry.subject === id),
-    reveal(entry) {
-      viewEl.value = "all";
-      searchEl.value = "";
-      if (entry) picker.select(entry.id);
-      render();
-    },
     appointment(person, saved) {
       if (!data.filing_kinds.includes("APPOINTMENT") || !data.agents.some((agent) => agent.user_id === person.user_id && !agent.ncpd && agent.user_id !== getAccess().userId)) return null;
       const form = entryForm(null, { kind: "APPOINTMENT", subject: person.user_id });
@@ -233,7 +232,6 @@ export function createRegister({ rootEl, dialog, rpc, can, text, getAccess, open
     },
     load,
     render,
-    focus: () => focusPressed(listEl),
     reset() {
       data = EMPTY;
       codes = createCodeBook();

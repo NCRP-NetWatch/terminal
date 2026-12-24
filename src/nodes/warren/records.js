@@ -1,8 +1,7 @@
 import { actionBar, blockHeading, card, codedPick, compose, countStrip, element, listOr, part, sheetHead, tag, tagList, toned, writeTo } from "../../ui/dom.js";
 import { markTag } from "../../ui/classification.js";
-import { createPicker, focusPressed } from "../../ui/navigation.js";
+import { createPicker, keepRecord } from "../../ui/navigation.js";
 import { historyBlock, notesList, timeline } from "../../ui/dialog.js";
-import { trailOf } from "../../ui/dossier.js";
 import { documentBlock, documentSheet, prose } from "../../ui/markdown.js";
 import { setOptions } from "../../ui/fields.js";
 import { getWorldDateLabel, getWorldDateTimeLabel } from "../../rules/dates.js";
@@ -20,10 +19,9 @@ export function createRecordSection({ rootEl, kind, rpc, text, history, getAcces
   const listEl = part(rootEl, "list");
   const detailEl = part(rootEl, "detail");
   const say = writeTo(part(rootEl, "status"));
-  const picker = createPicker({ keyOf: (row) => row.id, onPick: open });
+  const picker = createPicker({ keyOf: (row) => row.id, nameOf: (row) => row.code, onPick: open });
   let shown;
-  let origin;
-  const follow = (link, from) => void openLink(link, from).catch((error) => say(error.message));
+  const follow = (link) => void openLink(link).catch((error) => say(error.message));
   const kindOf = () => program().kinds.get(kind);
   const label = (category, code) => program().codes.of(category, code).label;
 
@@ -46,12 +44,10 @@ export function createRecordSection({ rootEl, kind, rpc, text, history, getAcces
     ].filter(({ description }) => description.textContent !== "");
   }
 
-  const back = (record) => ({ label: record.code, open: () => follow({ kind: "record", ref: record.id }) });
-
   function linkCard(record, link) {
     const name = link.kind === "record" ? program().kinds.get(link.of)?.noun ?? "Record" : LINK_LABELS[link.kind];
     if (!link.label) return element("p", "form-note", `${LINK_LABELS[link.kind] ?? "Record"} linked. You do not have access to open it.`);
-    return card({ label: name, title: link.label, description: [link.protected && "Restricted", link.detail, link.note].filter(Boolean).join(" · "), action: "Open", onClick: () => follow(link, back(record)) });
+    return card({ label: name, title: link.label, description: [link.protected && "Restricted", link.detail, link.note].filter(Boolean).join(" · "), action: "Open", onClick: () => follow(link) });
   }
 
   function findings(entries) {
@@ -75,7 +71,6 @@ export function createRecordSection({ rootEl, kind, rpc, text, history, getAcces
     const kinds = spec.entries.length > 1;
     const writes = record.can_write;
     detailEl.replaceChildren(
-      ...(origin?.key === record.id ? [trailOf([origin, { label: record.code }])] : []),
       sheetHead(`${record.code} // ${label(`${kind}_type`, record.type)}`, record.title, compose("div", "tag-list", tag(statusOf), record.compartment && markTag(record.classification))),
       ...actionBar(forms.actions(record)),
       ...(record.attention ? [toned(compose("div", "callout", element("span", "data-label", "Waiting for program leadership"), element("p", "", record.attention)), "warning")] : []),
@@ -96,7 +91,7 @@ export function createRecordSection({ rootEl, kind, rpc, text, history, getAcces
           ...passages(record),
           ...(record.withheld ? [element("p", "form-note", text("warren.withheld"))] : []),
           ...findings(entries),
-          ...(record.supplied.length ? [blockHeading(`INTELLIGENCE SUPPLIED (${formatCount(record.supplied.length)})`), timeline(record.supplied.toReversed().map((entry) => ({ ...noteOf(prepareEntry(entry, program().codes)), title: entry.on, onOpen: () => follow({ kind: "record", ref: entry.record }, back(record)), openLabel: `Open ${entry.on}` })))] : []),
+          ...(record.supplied.length ? [blockHeading(`INTELLIGENCE SUPPLIED (${formatCount(record.supplied.length)})`), timeline(record.supplied.toReversed().map((entry) => ({ ...noteOf(prepareEntry(entry, program().codes)), title: entry.on, onOpen: () => follow({ kind: "record", ref: entry.record }), openLabel: `Open ${entry.on}` })))] : []),
           ...(kinds ? [blockHeading(`LOG (${formatCount(logged.length)})`, writes && ["Log entry", () => forms.openEntry(record)]), timeline(logged.toReversed().map(noteOf), "Nothing logged yet.")] : [])
         ],
         side: [
@@ -155,13 +150,12 @@ export function createRecordSection({ rootEl, kind, rpc, text, history, getAcces
     picker.drawList(listEl, { groups: groupByChoice(statuses, visible), entry, emptyText: noneShown(`${kindOf()?.noun ?? "record"}s`, rows.length, kindOf() ? "" : LOADING) });
   }
 
-  function reveal(id, from) {
+  keepRecord(rootEl, picker, (id) => {
     searchEl.value = "";
     viewEl.value = VIEWS.ALL;
     say("");
-    origin = from && { ...from, key: id };
     picker.select(id);
-  }
+  });
 
   searchEl.addEventListener("input", render);
   viewEl.addEventListener("change", render);
@@ -169,9 +163,7 @@ export function createRecordSection({ rootEl, kind, rpc, text, history, getAcces
 
   return {
     render,
-    reveal,
     say,
-    focus: () => focusPressed(listEl),
     reset() {
       shown = undefined;
       searchEl.value = "";

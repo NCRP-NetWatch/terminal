@@ -1,8 +1,9 @@
 import { getWorldStampPresentation } from "../rules/dates.js";
 import { inTabOrder } from "../rules/format.js";
-import { actionBar, button, classify, compose, element, linkButton, part, timeTag, toned } from "./dom.js";
+import { actionBar, classify, compose, element, linkButton, part, timeTag, toned } from "./dom.js";
 import { markTag } from "./classification.js";
 import { renderForm } from "./forms.js";
+import { renderViews } from "./navigation.js";
 import { prose } from "./markdown.js";
 
 function renderNote(note) {
@@ -45,51 +46,23 @@ const BLOCK_RENDERERS = {
   form: renderForm,
   actions: (block) => actionBar(block.actions)[0],
   tabs(block, state) {
-    const wrapper = element("div", "notes-tabs");
-    const tablist = element("div", "notes-tablist");
-    tablist.setAttribute("role", "tablist");
-    tablist.setAttribute("aria-label", block.heading);
-    const tabs = inTabOrder(block.tabs);
-    const remembered = state.tabs.get(block.id) ?? block.active;
-    const active = tabs.some((tab) => tab.id === remembered) ? remembered : tabs[0].id;
-    const buttons = [];
-    const panels = [];
-
-    const select = (id, focus = false) => {
-      state.tabs.set(block.id, id);
-      tabs.forEach((tab, index) => {
-        const selected = tab.id === id;
-        buttons[index].setAttribute("aria-selected", String(selected));
-        buttons[index].tabIndex = selected ? 0 : -1;
-        panels[index].hidden = !selected;
-        if (selected && focus) buttons[index].focus();
-      });
-    };
-
-    tabs.forEach((tab, index) => {
-      const tabId = `notes-tab-${block.id}-${tab.id}`;
-      const tabButton = button(tab.label, () => select(tab.id), "notes-tab");
-      tabButton.id = tabId;
-      tabButton.setAttribute("role", "tab");
-      tabButton.setAttribute("aria-controls", `${tabId}-panel`);
-      tabButton.addEventListener("keydown", (event) => {
-        const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
-        if (!step) return;
-        event.preventDefault();
-        select(tabs[(index + step + tabs.length) % tabs.length].id, true);
-      });
-      const panel = element("div", "panel");
-      panel.id = `${tabId}-panel`;
+    const viewsEl = element("div", "views");
+    const panels = block.tabs.map(({ label, block: content }) => {
+      const panel = compose("div", "panel", BLOCK_RENDERERS[content.type](content, state));
       panel.setAttribute("role", "tabpanel");
-      panel.setAttribute("aria-labelledby", tabId);
-      panel.append(BLOCK_RENDERERS[tab.block.type](tab.block, state));
-      buttons.push(tabButton);
-      panels.push(panel);
+      panel.setAttribute("aria-label", label);
+      return panel;
     });
-    tablist.append(...buttons);
-    wrapper.append(tablist, ...panels);
-    select(active);
-    return wrapper;
+    const remembered = state.tabs.get(block.id) ?? block.active;
+    const activeId = block.tabs.some(({ id }) => id === remembered) ? remembered : inTabOrder(block.tabs)[0].id;
+    const select = (id) => {
+      state.tabs.set(block.id, id);
+      panels.forEach((panel, index) => { panel.hidden = block.tabs[index].id !== id; });
+    };
+    viewsEl.setAttribute("aria-label", block.heading);
+    renderViews(viewsEl, block.tabs, { activeId, onSelect: select });
+    select(activeId);
+    return compose("div", "stack", viewsEl, ...panels);
   }
 };
 

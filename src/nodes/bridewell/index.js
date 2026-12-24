@@ -20,7 +20,7 @@ const SECTIONS = [
 ];
 const EMPTY = { wanted: [], arrests: [], missions: [], agents: [], charge_counts: {} };
 
-export function createBridewellNode({ viewEl, subNavEl, dialog, files, rpc, can, sees, clearance, text, peer, ensure, open, lists, images, history, personnel }) {
+export function createBridewellNode({ viewEl, dialog, files, rpc, can, sees, clearance, text, peer, ensure, openRecord, lists, images, history, personnel }) {
   const sections = sectionsOf(viewEl);
   const wt = () => peer("watchtower").intel;
   let raw = EMPTY;
@@ -57,12 +57,7 @@ export function createBridewellNode({ viewEl, subNavEl, dialog, files, rpc, can,
   const openCase = (id) => wt().openCase(id);
   const openGroup = (group) => wt().openGroup(group);
 
-  function reveal(section, key) {
-    dialog.close();
-    subs[section].reveal(key);
-    open("bridewell", section);
-    subs[section].focus();
-  }
+  const reveal = (section, key) => openRecord(key, "bridewell", section);
 
   const planAction = (preset) => subs.missions.canPlan() ? [["Plan mission", () => subs.missions.plan(preset)]] : [];
 
@@ -83,7 +78,7 @@ export function createBridewellNode({ viewEl, subNavEl, dialog, files, rpc, can,
 
   function renderAll() {
     prepare();
-    if (!viewEl.hidden) switcher.show(subNavEl);
+    if (!viewEl.hidden) switcher.show();
   }
 
   function fieldNotes(holds) {
@@ -142,14 +137,11 @@ export function createBridewellNode({ viewEl, subNavEl, dialog, files, rpc, can,
       for (const sub of Object.values(subs)) sub.reset();
       switcher.reset();
     },
-    pending: switcher.pending,
-    pages: switcher.pages,
-    path: () => [switcher.active],
+    nav: switcher,
     finds: [
       { label: "Missions", capability: "bridewell.view", list: () => data.missions.map((mission) => ({ title: mission.title, code: mission.code, detail: [mission.statusOf.label, mission.lead_name].filter(Boolean).join(" · "), tone: mission.statusOf.tone, words: [...mission.targets, ...mission.groups].map(({ name }) => name), open: () => reveal("missions", mission.id) })) },
       { label: "Arrests", capability: "bridewell.view", list: () => data.arrests.map((arrest) => ({ title: arrest.target?.name ?? "Target", code: arrest.report ? arrest.code : "ARREST", detail: getWorldDateLabel(arrest.trace_at), open: () => reveal("arrests", arrest.key) })) },
       { label: "Most Wanted", capability: "bridewell.view", list: () => data.wanted.filter((entry) => entry.target).map((entry) => ({ title: entry.target.name, code: entry.code, detail: [entry.statusOf.label, entry.priorityOf.label].join(" · "), tone: entry.statusOf.tone, open: () => subs.wanted.openProfile(entry.id) })) }
-    ],
-    show: (id) => switcher.show(subNavEl, id)
+    ]
   };
 }

@@ -1,4 +1,4 @@
-import { renderNavButtons } from "../../ui/navigation.js";
+import { renderViews } from "../../ui/navigation.js";
 import { compose, element, part, writeTo } from "../../ui/dom.js";
 import { renderField } from "../../ui/forms.js";
 import { verifiedDownload } from "../../ui/markdown.js";
@@ -10,7 +10,7 @@ import { titleCase } from "../../rules/format.js";
 const PLACES = [["badge_node", "Home NODE", false], ["badge_subnode", "SUBNODE", true]].map(([name, label, isSubnode]) => ({ name, label, nodes: NODES.filter((node) => Boolean(node.parent) === isSubnode) }));
 
 export function createBadgeSection({ rootEl, canExport, getAccess }) {
-  const navEl = part(rootEl, "groups");
+  const viewsEl = part(rootEl, "groups");
   const workspaceEl = part(rootEl, "badge-workspace");
   const previewEl = part(rootEl, "preview");
   const formEl = part(rootEl, "badge-fields");
@@ -49,7 +49,7 @@ export function createBadgeSection({ rootEl, canExport, getAccess }) {
 
   function renderEntries() {
     if (activeIndex < 0 && entries.length) activeIndex = Math.max(0, entries.findIndex((item) => item.id === getAccess().rankKey));
-    renderNavButtons(navEl, entries.map((item, index) => ({ id: String(index), label: item.label })), { activeId: String(activeIndex), onSelect: (id) => selectEntry(Number(id)) });
+    renderViews(viewsEl, entries.map((item, index) => ({ id: String(index), label: item.label })), { activeId: String(activeIndex), onSelect: (id) => selectEntry(Number(id)) });
     selectEntry(activeIndex);
   }
 

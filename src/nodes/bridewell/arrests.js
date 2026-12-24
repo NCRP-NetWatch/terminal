@@ -1,7 +1,7 @@
 import { actionBar, blockHeading as heading, button, codedPick, compose, countStrip, element, kickerOf, linkButton, part, recordHead, tag } from "../../ui/dom.js";
 import { documentBlock, documentSheet, passage } from "../../ui/markdown.js";
 import { documentField } from "../../rules/markdown.js";
-import { createPicker, focusPressed } from "../../ui/navigation.js";
+import { createPicker, keepRecord } from "../../ui/navigation.js";
 import { historyBlock, notesList } from "../../ui/dialog.js";
 import { setOptions } from "../../ui/fields.js";
 import { removalForm } from "../../ui/forms.js";
@@ -21,7 +21,7 @@ export function createArrestReports({ rootEl, dialog, can, write, wt, data, raw,
   const listEl = part(rootEl, "list");
   const detailEl = part(rootEl, "detail");
   const openForm = dialog.formIn(kickerOf(rootEl));
-  const picker = createPicker({ keyOf: (arrest) => arrest.key, onPick: renderArrest });
+  const picker = createPicker({ keyOf: (arrest) => arrest.key, nameOf: (arrest) => arrest.report ? arrest.code : `Arrest of ${nameOf(arrest)}`, onPick: renderArrest });
   const traceOf = (arrest) => arrest.target?.traceNotes.find((note) => note.addedAt === arrest.trace_at);
   const nameOf = (arrest) => arrest.target?.name ?? "Target not loaded";
   const prisonTime = (arrest) => arrest.minutes ? plural(arrest.minutes, "minute") : "—";
@@ -123,16 +123,16 @@ export function createArrestReports({ rootEl, dialog, can, write, wt, data, raw,
     });
   }
 
-  function reveal(key) {
+  keepRecord(rootEl, picker, (key) => {
     searchEl.value = "";
     viewEl.value = "";
     picker.select(key);
-  }
+  });
 
   setOptions(viewEl, VIEWS);
   for (const control of [searchEl, viewEl]) control.addEventListener("input", render);
 
   const actionsFor = (results) => canFile() ? data().arrests.filter((arrest) => !arrest.report && results.some(({ targetId, sanction }) => sanction === ARREST && targetId === arrest.target_id)).filter((arrest, index, rows) => rows.findIndex((other) => other.target_id === arrest.target_id) === index).map((arrest) => [`File arrest report · ${nameOf(arrest)}`, () => openReport(arrest)]) : [];
 
-  return { render, reveal, actionsFor, focus: () => focusPressed(listEl), reset() { searchEl.value = ""; render(); } };
+  return { render, actionsFor, reset() { searchEl.value = ""; render(); } };
 }

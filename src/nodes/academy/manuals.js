@@ -12,7 +12,7 @@ import { removalForm } from "../../ui/forms.js";
 import { renderMarkdown } from "../../ui/markdown.js";
 import { covers, pageTarget } from "../../ui/pages.js";
 import { linkRefs } from "../../ui/refs.js";
-import { createReader } from "./manual-reader.js";
+import { createReader, readerKey } from "./manual-reader.js";
 
 const PLACE = "manuals";
 const PLACED = /^(\d+)\.(\d+)\s+(.+)$/;
@@ -30,7 +30,7 @@ const nodeTitle = (id) => OPEN_NODES.find((node) => node.id === id)?.title ?? id
 const textOf = (node) => { const parts = node.querySelectorAll("li, th, td, p"); return parts.length ? [...parts].map((item) => item.textContent).join(" ") : node.textContent; };
 const textLines = (node) => [...node.childNodes].reduce((all, child) => child.nodeName === "BR" ? [...all, ""] : [...all.slice(0, -1), all.at(-1) + child.textContent], [""]).map((line) => line.trim()).filter(Boolean);
 
-export function createManuals({ feed, prepare, guideDialog, images, rootEl, dialog, rpc, getAccess, text, open }) {
+export function createManuals({ feed, prepare, guideDialog, images, rootEl, dialog, rpc, getAccess, text, open, openRecord }) {
   const kicker = kickerOf(rootEl);
   const can = (capability) => getAccess().can(capability);
   const maintains = (nodeId) => can("manuals.write") && (can("documents.manage") || can("academy.review") || can(`classify.${nodeId}`));
@@ -46,11 +46,13 @@ export function createManuals({ feed, prepare, guideDialog, images, rootEl, dial
     rootEl,
     missing: "No training manual is on file.",
     groupName: (group) => groupNames()[group - 1] ?? "Other manuals",
-    footer: footerOf
+    footer: footerOf,
+    open: openManual
   });
   const addEl = part(rootEl, "add");
   addEl.addEventListener("click", () => openEditor());
-  const follow = (entry) => reader.go(entry.manual ?? entry, entry.manual && entry);
+
+  function openManual(key) { openRecord(key, "academy", PLACE); }
 
   function whereOf(value) {
     const places = value.split(/\s*;\s*/).filter(Boolean);
@@ -129,7 +131,7 @@ export function createManuals({ feed, prepare, guideDialog, images, rootEl, dial
     const notice = await write(name, args, (result) => { saved = result ?? id; });
     if (notice) return notice;
     dialog.close();
-    if (id == null && docs.some((doc) => doc.id === saved)) reader.go({ id: saved });
+    if (id == null && docs.some((doc) => doc.id === saved)) openManual(String(saved));
   }
 
   const save = (doc, { title, description, body, places, classification }) => change("schoolhouse_document_save", { p_id: doc?.id ?? null, p_title: title, p_description: description || null, p_body: body, p_classification: readMark(classification) ?? null, p_seen: doc?.updated_at ?? null, p_places: places });
@@ -190,7 +192,7 @@ export function createManuals({ feed, prepare, guideDialog, images, rootEl, dial
 
   function showGuide(title, tasks, back) {
     const entries = tasks.map((task, index) => {
-      const page = compose("div", "prose manual-page", ...task.blocks, compose("nav", "manual-turn", button("Open in Training Manuals", () => { open("academy", PLACE); follow(task); })));
+      const page = compose("div", "prose manual-page", ...task.blocks, compose("nav", "manual-turn", button("Open in Training Manuals", () => openManual(readerKey(task)))));
       if (tasks.length === 1 && task.title === title) return page;
       return Object.assign(compose("details", "guide-entry", element("summary", "", task.title), page), { open: !index });
     });
@@ -226,6 +228,7 @@ export function createManuals({ feed, prepare, guideDialog, images, rootEl, dial
 
   return {
     load: async () => { await prepare(); refresh(); },
+    render: reader.draw,
     guide,
     reset() {
       docs = [];

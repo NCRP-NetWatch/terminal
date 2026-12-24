@@ -7,7 +7,7 @@
 .program-board { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr); align-items: start; gap: var(--sp-5); }
 .program-board > * { grid-template-columns: minmax(0, 1fr); }
 .program-board .card-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: var(--sp-2); }
-@media (max-width: 1100px) {
+@container page (width < 1000px) {
   .program-board { grid-template-columns: minmax(0, 1fr); }
   .program-board > * + * { padding: var(--sp-4) 0 0; border-top: 1px solid var(--rule); border-left: 0; }
 }

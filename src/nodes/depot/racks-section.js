@@ -2,7 +2,7 @@ import { actionBar, kickerOf, blockHeading, compose, element, linkButton, part, 
 import { createRosterView } from "../../ui/roster.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
 import { plural } from "../../rules/format.js";
-import { createPicker } from "../../ui/navigation.js";
+import { createPicker, keepRecord } from "../../ui/navigation.js";
 import { DAEMON_CATEGORY, holderLabel, isDutyWeapon, orderCode, rankGroups, serialLabel, stockModels, stockTone, typeGroups, unitLabel, unitTone } from "../../rules/armory.js";
 import { createDaemonDetails } from "../../ui/daemons.js";
 import { freeFor, heldBy, openAgentIssueForm, openReturnForm } from "./issue-form.js";
@@ -17,8 +17,8 @@ export function createRacksSection(context) {
   const listEl = part(rootEl, "list");
   const detailEl = part(rootEl, "detail");
   const unitEl = element("div", "stack");
-  const models = createPicker({ keyOf: (model) => model.id, onPick: renderModel });
-  const units = createPicker({ keyOf: (item) => item.id, onPick: renderUnit });
+  const models = createPicker({ keyOf: (model) => model.id, nameOf: (model) => model.label, onPick: renderModel });
+  const units = createPicker({ keyOf: (item) => item.id, nameOf: serialLabel, onPick: renderUnit });
   const issued = context.views.find((view) => view.value === "issued");
 
   function issuedEntry(item) {
@@ -103,6 +103,7 @@ export function createRacksSection(context) {
 
   function renderUnit(item) {
     if (!item) return;
+    if (units.record()) models.select(item.model_id);
     const row = data.daemonById.get(item.id);
     const controls = row ? daemonActions : actions;
     unitEl.replaceChildren(
@@ -114,12 +115,18 @@ export function createRacksSection(context) {
     );
   }
 
-  return {
-    ...section,
-    agentActions,
-    reveal(item) {
-      section.showAll("all", item.category === DAEMON_CATEGORY.id ? item.category : "");
-      select(item.id, item.model_id);
-    }
-  };
+  function record() {
+    const model = models.record();
+    const unit = model && units.record();
+    return unit ? { key: `${model.key}-${unit.key}`, label: `${model.label} ${unit.label}` } : model;
+  }
+
+  function reveal(key) {
+    const [, model, unit = null] = /^([^-]*)-?(.+)?$/.exec(key ?? "");
+    if (key !== null) section.showAll();
+    select(unit, model || null);
+  }
+
+  keepRecord(rootEl, { record, select: reveal, focus: () => (units.record() ? units : models).focus() });
+  return { ...section, agentActions };
 }

@@ -170,17 +170,8 @@ export function createMostWanted({ rootEl, dialog, files, can, text, write, wt, 
     listEl.replaceChildren(...(bands.length ? bands.flatMap(([choice, entries]) => [toned(heading(`${choice.label.toUpperCase()} (${formatCount(entries.length)})`), choice.tone), compose("div", "wanted-board", ...entries.map(poster))]) : [element("p", "form-note", noneShown("Most Wanted entries", all.length, ""))]));
   }
 
-  function reveal(id) {
-    const entry = data().wanted.find((row) => row.id === id);
-    searchEl.value = "";
-    if (!entry) return;
-    viewEl.value = entry.status;
-    render();
-    void openProfile(id);
-  }
-
   for (const control of [searchEl, viewEl]) control.addEventListener("input", render);
   addEl.addEventListener("click", () => openEntryForm());
 
-  return { render, reveal, openProfile, canManage, add: (preset) => openEntryForm(null, preset), focus: () => listEl.querySelector("button")?.focus(), reset() { searchEl.value = ""; render(); } };
+  return { render, openProfile, canManage, add: (preset) => openEntryForm(null, preset), reset() { searchEl.value = ""; render(); } };
 }

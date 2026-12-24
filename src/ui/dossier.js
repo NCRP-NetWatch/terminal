@@ -1,7 +1,6 @@
 import { button, compose, element, linkButton, readout, sheetHead, tagList, writeTo } from "./dom.js";
-import { renderNavButtons } from "./navigation.js";
+import { renderViews } from "./navigation.js";
 import { rail } from "./rails.js";
-import { formatCount } from "../rules/format.js";
 
 export const formTab = (id, label, submitLabel, block) => ({ id, label, block: { type: "form", submitLabel, ...block } });
 
@@ -27,15 +26,15 @@ export function dossier({ visual, code, name, tags, note, facts, actions, main, 
 }
 
 export function fileTabs(view, items) {
-  const nav = element("nav", "sub-nav");
+  const viewsEl = element("div", "views");
   const panel = element("div", "stack");
-  nav.setAttribute("aria-label", "File sections");
+  viewsEl.setAttribute("aria-label", "File sections");
   const select = (id) => { view.tab = id; panel.replaceChildren(...items.find((item) => item.id === id).draw().filter(Boolean)); };
   if (!items.some(({ id }) => id === view.tab)) view.tab = undefined;
   const active = view.tab ?? (items.find(({ count }) => count !== 0) ?? items[0]).id;
-  renderNavButtons(nav, items.map(({ id, lead, label, count }) => ({ id, lead, label: count === undefined ? label : `${label} (${formatCount(count)})` })), { activeId: active, onSelect: select });
+  renderViews(viewsEl, items, { activeId: active, onSelect: select });
   select(active);
-  return compose("section", "stack", nav, panel);
+  return compose("section", "stack", viewsEl, panel);
 }
 
 export function drawTrail(trailEl, steps) {
@@ -45,13 +44,6 @@ export function drawTrail(trailEl, steps) {
     if (last) node.setAttribute("aria-current", "page");
     return index ? [element("span", "", "›"), node] : [node];
   }));
-}
-
-export function trailOf(steps) {
-  const trailEl = element("nav", "trail");
-  trailEl.setAttribute("aria-label", "Path to this record");
-  drawTrail(trailEl, steps);
-  return trailEl;
 }
 
 export function createFileViewer(dialog) {

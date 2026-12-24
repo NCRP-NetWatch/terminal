@@ -3,7 +3,7 @@ import { timeline } from "../../ui/dialog.js";
 import { documentSheet } from "../../ui/markdown.js";
 import { sendEach } from "../../db.js";
 import { removalForm, showField } from "../../ui/forms.js";
-import { createPicker } from "../../ui/navigation.js";
+import { createPicker, keepRecord } from "../../ui/navigation.js";
 import { fromWorldInputKeeping, getWorldDateLabel, getWorldDateTimeLabel, toWorldInput } from "../../rules/dates.js";
 import { NONE, agentLabel, codedTitle, formatCount, formatList, groupByChoice, personOptions, plural, toOptions } from "../../rules/format.js";
 import { entryField, noteField } from "../../rules/watchtower.js";
@@ -17,7 +17,7 @@ export function createEvidenceSection(context) {
   const listEl = part(rootEl, "list");
   const detailEl = part(rootEl, "detail");
   const codes = () => data.evidence.codes;
-  const picker = createPicker({ keyOf: (row) => row.id, onPick: renderRecord });
+  const picker = createPicker({ keyOf: (row) => row.id, nameOf: evidenceCode, onPick: renderRecord });
   const caseOf = (row) => data.evidence.cases.find((entry) => entry.id === row.case_id);
   const custodian = (row) => row.status === CUSTODY.CLOSED ? "—" : row.holder ? agentLabel(row.holder_name) : "DEPOT";
   const titleOf = (row) => withCount(row.title, row.quantity);
@@ -180,13 +180,13 @@ export function createEvidenceSection(context) {
     ] };
   }
 
+  keepRecord(rootEl, picker, (id) => {
+    section.showAll();
+    picker.select(id);
+  });
   return {
     ...section,
     caseTab,
-    submit: openSubmit,
-    reveal(row) {
-      section.showAll();
-      picker.select(row.id);
-    }
+    submit: openSubmit
   };
 }

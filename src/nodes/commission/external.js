@@ -3,7 +3,7 @@ import { classificationField, markTag, readMark, recordMark } from "../../ui/cla
 import { actionBar, blockHeading as heading, codedPick, compose, countStrip, element, kickerOf, linkButton, part, recordHead, writeTo } from "../../ui/dom.js";
 import { documentBlock, documentSheet, passage } from "../../ui/markdown.js";
 import { documentField } from "../../rules/markdown.js";
-import { createPicker } from "../../ui/navigation.js";
+import { createPicker, keepRecord, placeChanged } from "../../ui/navigation.js";
 import { historyBlock, notesList, timeline } from "../../ui/dialog.js";
 import { removalForm } from "../../ui/forms.js";
 import { fromWorldDateInput, fromWorldInput, getRelativeLabel, getWorldDateLabel, toWorldDateInput } from "../../rules/dates.js";
@@ -25,8 +25,9 @@ export function createExternal({ paperwork, personnel, getAccess, rootEl, dialog
   const detailEl = part(rootEl, "detail");
   const say = writeTo(part(rootEl, "status"));
   const openForm = dialog.formIn(kickerOf(rootEl));
-  const picker = createPicker({ keyOf: (party) => party.key, onPick: showParty });
+  const picker = createPicker({ keyOf: (party) => party.key, nameOf: (party) => party.name, onPick: showParty });
   let selected;
+  let sought;
   const canManage = () => can("affairs.manage");
   const codeOf = (category, code) => getData().codes.of(category, code);
   const groupOf = (row) => getData().groups.find((group) => group.id === row.group_id);
@@ -102,7 +103,7 @@ export function createExternal({ paperwork, personnel, getAccess, rootEl, dialog
   function agreementPick(row, party) {
     const pick = codedPick({ title: row.title, code: agreementCode(row.id), tone: reviewDue(row) ? "warning" : codeOf("agreement_status", row.status).tone, detail: [codeOf("agreement_status", row.status).label, row.lead_name || "No liaison"].join(" · ") });
     pick.setAttribute("aria-pressed", String(row.id === selected));
-    pick.addEventListener("click", () => { selected = row.id; showParty(party); });
+    pick.addEventListener("click", () => { choose(row); showParty(party); placeChanged(); });
     return pick;
   }
 
@@ -121,6 +122,7 @@ export function createExternal({ paperwork, personnel, getAccess, rootEl, dialog
   function render() {
     addEl.hidden = !canManage();
     const { agreements, notice } = getData();
+    if (sought && !notice) select(sought);
     const parties = relationships(agreements, paperwork.records()).sort((a, b) => compareText(a.name, b.name));
     const matches = textMatcher(searchEl.value);
     const shown = parties.filter((party) => party.rows.some((row) => inScope(row) && matches([agreementCode(row.id), ...row.letters.map((letter) => letter.title), row.title, row.party, row.contact, row.purpose, row.terms, row.lead_name, groupOf(row)?.name])));
@@ -132,22 +134,33 @@ export function createExternal({ paperwork, personnel, getAccess, rootEl, dialog
     });
   }
 
-  function reveal(id) {
-    const row = getData().agreements.find((agreement) => agreement.id === id);
-    if (!row) return say("This agreement is no longer available.");
-    if (!inScope(row)) viewEl.value = "0";
+  const choose = (row) => {
+    selected = row.id;
+    picker.select(partyKey(row));
+  };
+  const byId = (id) => getData().agreements.find((row) => String(row.id) === String(id));
+  const record = () => sought ? { key: sought, label: "" } : picker.record() && { key: selected, label: agreementCode(selected) };
+
+  function select(id) {
+    sought = undefined;
+    if (id === null) {
+      selected = undefined;
+      return picker.select(null);
+    }
+    viewEl.value = "0";
     searchEl.value = "";
     say("");
-    selected = id;
-    picker.select(partyKey(row));
-    render();
+    if (getData().notice) sought = id;
+    else if (byId(id)) choose(byId(id));
+    else say("This agreement is no longer available.");
   }
 
+  keepRecord(rootEl, { ...picker, record, select });
   setOptions(viewEl, ["All agreements", "My agreements", "Review due", "In force", "No liaison"].map((label, i) => ({ label, value: String(i) })));
   viewEl.addEventListener("input", render);
   searchEl.addEventListener("input", render);
   addEl.addEventListener("click", () => openEdit());
 
   paperwork.listen(() => { if (!rootEl.hidden) render(); });
-  return { render, reveal, reset() { selected = undefined; viewEl.value = "0"; searchEl.value = ""; say(""); picker.select(null); render(); } };
+  return { render, reset() { select(null); viewEl.value = "0"; searchEl.value = ""; say(""); render(); } };
 }

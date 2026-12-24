@@ -1,6 +1,6 @@
 import { actionBar, button, codedPick, compose, element, groupHead, kickerOf, part, recordHead } from "../../ui/dom.js";
 import { createSection } from "../../ui/sections.js";
-import { createPicker, focusPressed } from "../../ui/navigation.js";
+import { createPicker, keepRecord } from "../../ui/navigation.js";
 import { removalForm, renderForm } from "../../ui/forms.js";
 import { unwrap, writer } from "../../db.js";
 import { byDay, getWorldDateLabel } from "../../rules/dates.js";
@@ -62,20 +62,20 @@ export function createCorrespondence({ rootEl, can, affairs, ...context }) {
   return { ...section, show(host) { if (parts[0].parentElement !== host) host.append(...parts); } };
 }
 
-export function createDocumentsSection({ afterSave, openAgreement, rootEl, dialog, feed, rpc, canManage, getAccess, letters = false, place, places = [], agreements = () => [], listed = () => true }) {
+export function createDocumentsSection({ afterSave, openAgreement, rootEl, dialog, feed, rpc, canManage, getAccess, pages = [rootEl], letters = false, place, places = [], agreements = () => [], listed = () => true }) {
   const searchEl = part(rootEl, "search");
   const addEl = part(rootEl, "add");
   const listEl = part(rootEl, "list");
   const detailEl = part(rootEl, "detail");
   const type = letters ? "letters" : "documents";
   const LOADING = `Loading ${type}…`;
-  const picker = createPicker({ keyOf: (doc) => doc.id, onPick: renderRecord });
+  const codeOf = (doc) => recordCode(doc.letterhead ? "LTR" : "DOC", doc.id);
+  const picker = createPicker({ keyOf: (doc) => doc.id, nameOf: codeOf, onPick: renderRecord });
   const openForm = dialog.formIn(kickerOf(rootEl));
   const drafts = new Map();
   let documents = [];
   let notice = LOADING;
 
-  const codeOf = (doc) => recordCode(doc.letterhead ? "LTR" : "DOC", doc.id);
   const senderOf = ({ letterhead }) => letterhead && `${letterhead.rank} ${letterhead.agent_name}`;
   const placesOf = (doc) => places.filter((option) => doc.places?.includes(option.value)).map((option) => option.label).join(", ") || "Unassigned";
   const ownLetterhead = () => {
@@ -233,6 +233,10 @@ export function createDocumentsSection({ afterSave, openAgreement, rootEl, dialo
     listEl.prepend(...draftList());
   }
 
+  for (const page of pages) keepRecord(page, picker, (id) => {
+    searchEl.value = "";
+    picker.select(id);
+  });
   searchEl.addEventListener("input", render);
   addEl?.addEventListener("click", () => letters ? openComposer() : openEditor());
   feed.listen((data) => {
@@ -254,12 +258,6 @@ export function createDocumentsSection({ afterSave, openAgreement, rootEl, dialo
       render();
     },
     show() {},
-    open(id) {
-      searchEl.value = "";
-      picker.select(id);
-      render();
-      focusPressed(listEl);
-    },
     compose: (preset) => openComposer(null, preset),
     edit: openEditor
   };

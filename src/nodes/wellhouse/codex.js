@@ -1,5 +1,5 @@
 import { actionBar, cell, classify, element, kickerOf, meter, part, pick, portion, portrait, readout, sheetHead, tagsOr, writeTo } from "../../ui/dom.js";
-import { createPicker, focusPressed, renderNavButtons } from "../../ui/navigation.js";
+import { createPicker, keepRecord, renderViews } from "../../ui/navigation.js";
 import { editTabs } from "../../ui/dialog.js";
 import { removalForm } from "../../ui/forms.js";
 import { prose } from "../../ui/markdown.js";
@@ -10,33 +10,32 @@ import { codexFields, codexImageOf, codexSearchFields, groupsOf, headOf, scaleOf
 const LOADING = "Loading the codex…";
 const LONG = new Set(["textarea", "names"]);
 
-export function createCodexSection({ rootEl, dialog, can, clearance, text, getCodex, write, related = () => [], actionsOf = () => [] }) {
-  const navEl = part(rootEl, "groups");
+export function createCodexSection({ rootEl, dialog, can, clearance, text, getCodex, write, openEntry, related = () => [], actionsOf = () => [] }) {
+  const viewsEl = part(rootEl, "groups");
   const searchEl = part(rootEl, "search");
   const addEl = part(rootEl, "add");
   const listEl = part(rootEl, "list");
   const detailEl = part(rootEl, "detail");
   const kicker = kickerOf(rootEl);
   const say = writeTo(part(rootEl, "status"));
-  const picker = createPicker({ keyOf: (entry) => entry.name, onPick: renderEntry });
+  const picker = createPicker({ keyOf: (entry) => entry.name, nameOf: (entry) => entry.name, onPick: renderEntry });
   let codex = getCodex();
   let view = "";
   let notice = LOADING;
 
   const views = () => inTabOrder(codex.kinds.filter((kind) => kind.label));
   const current = () => views().find((kind) => kind.kind === view) ?? views()[0];
-  const show = (kind, name) => {
+  const show = (kind, name = null) => {
     view = kind;
     searchEl.value = "";
     picker.select(name);
-    render();
   };
   const emptyText = (kind) => notice || (!kind ? "The codex is empty." : kind.entries.length ? `No ${kind.noun}s match this search.` : `No ${kind.noun}s recorded.`);
 
   const links = (field, names = []) => tagsOr(names.map((name) => ({
     label: name,
     tone: field.tone,
-    ...(codex.kind(field.ref)?.label ? { onClick: () => { show(field.ref, name); focusPressed(listEl); }, ariaLabel: `Open ${name} in the codex` } : {})
+    ...(codex.kind(field.ref)?.label ? { onClick: () => openEntry(field.ref, name), ariaLabel: `Open ${name} in the codex` } : {})
   })));
   const shown = (kind, field, entry) => field.type === "number" ? meter(entry[field.key], scaleOf(kind, field)) : field.type === "names" ? links(field, entry[field.key]) : valueLabel(codex, field, entry);
   const labelOf = (field) => portion(field.label, clearance(field.required_capability), clearance(current()?.required_capability));
@@ -99,7 +98,7 @@ export function createCodexSection({ rootEl, dialog, can, clearance, text, getCo
     const kind = current();
     const matches = textMatcher(searchEl.value);
     part(rootEl, "intro").textContent = ["wellhouse.codex", "wellhouse.codex.manage"].map(text).filter(Boolean).join(" ");
-    renderNavButtons(navEl, views().map(({ kind: id, label, entries }) => ({ id, label: `${label} (${formatCount(entries.length)})` })), { activeId: kind?.kind, onSelect: (id) => show(id) });
+    renderViews(viewsEl, views().map(({ kind: id, label, entries }) => ({ id, label, count: entries.length })), { activeId: kind?.kind, onSelect: (id) => { show(id); render(); } });
     Object.assign(addEl, { hidden: !kind || !can("codex.manage"), textContent: kind ? `Add ${kind.noun}` : "" });
     searchEl.placeholder = kind ? `Search ${kind.label.toLowerCase()}…` : "";
     classify(rootEl, strictest(kind ? [kind, ...kind.fields, ...kind.fields.filter((field) => field.type === "ref" && codex.kind(field.ref)).flatMap(linked)].map((spec) => clearance(spec.required_capability)) : []));
@@ -112,12 +111,20 @@ export function createCodexSection({ rootEl, dialog, can, clearance, text, getCo
     });
   }
 
+  const record = () => {
+    const { key = "", label = "" } = picker.record() ?? {};
+    return key || (view && view !== views()[0]?.kind) ? { key: `${view || current()?.kind}:${key}`, label } : null;
+  };
+  const select = (key) => {
+    const [kind, ...name] = (key ?? "").split(":");
+    show(kind, name.join(":") || null);
+  };
+  keepRecord(rootEl, { ...picker, record, select });
   searchEl.addEventListener("input", render);
   addEl.addEventListener("click", () => current() && edit(current()));
 
   return {
     render,
-    reveal: show,
     all: () => views().flatMap((kind) => kind.entries.map((entry) => ({ kind, entry }))),
     setData() {
       codex = getCodex();

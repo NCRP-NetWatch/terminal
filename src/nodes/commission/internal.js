@@ -11,7 +11,7 @@ import { actionBar, blockHeading, button, codedPick, compose, countStrip, elemen
 import { fileTabs } from "../../ui/dossier.js";
 import { setOptions } from "../../ui/fields.js";
 import { documentBlock, documentSheet } from "../../ui/markdown.js";
-import { createPicker } from "../../ui/navigation.js";
+import { createPicker, keepRecord } from "../../ui/navigation.js";
 
 const LOADING = "Loading cases…";
 const EMPTY = { cases: [], reports: [], officers: [], codes: createCodeBook(), canOpen: false };
@@ -32,7 +32,7 @@ export function createInternal({ rootEl, dialog, rpc, history, paperwork, images
   const addEl = part(rootEl, "add");
   const say = writeTo(part(rootEl, "status"));
   const keyOf = (row) => row.agents ? row.id : reportKey(row.id);
-  const picker = createPicker({ keyOf, onPick: show });
+  const picker = createPicker({ keyOf, nameOf: (row) => row.code ?? paperCode(row.id), onPick: show });
   const views = new Map();
   let data = EMPTY;
   let notice = LOADING;
@@ -211,8 +211,8 @@ export function createInternal({ rootEl, dialog, rpc, history, paperwork, images
           { term: "Opened by", description: item.opener },
           { term: "Recused", description: formatList(item.recused_names) },
           { term: "Supporting case", description: item.case_id && link(caseCode(item.case_id), () => openCase(item.case_id)) },
-          { term: "Referred from", description: item.agreement_id && link(agreementCode(item.agreement_id), () => openRecord("external", item.agreement_id)) },
-          { term: "Referred from", description: item.memo_id && sees("ncpd.view") && link(memoCode(item.memo_id), () => openRecord("memoranda", item.memo_id)) },
+          { term: "Referred from", description: item.agreement_id && link(agreementCode(item.agreement_id), () => openRecord(item.agreement_id, "commission", "external")) },
+          { term: "Referred from", description: item.memo_id && sees("ncpd.view") && link(memoCode(item.memo_id), () => openRecord(item.memo_id, "commission", "memoranda")) },
           { term: "Closed", description: item.closed_at && [getWorldDateLabel(item.closed_at), item.closed_by].filter(Boolean).join(" · ") },
           { term: "Reason closed", description: item.grounds }
         ],
@@ -285,6 +285,12 @@ export function createInternal({ rootEl, dialog, rpc, history, paperwork, images
     });
   }
 
+  keepRecord(rootEl, picker, (key) => {
+    searchEl.value = "";
+    viewEl.value = String(VIEWS.length - 1);
+    say("");
+    picker.select(key);
+  });
   setOptions(viewEl, VIEWS.map(({ label }, index) => ({ label, value: String(index) })));
   viewEl.addEventListener("input", render);
   searchEl.addEventListener("input", render);
@@ -296,13 +302,6 @@ export function createInternal({ rootEl, dialog, rpc, history, paperwork, images
     rows: () => data.cases,
     reports: () => data.reports,
     pending: () => notice === LOADING ? undefined : (data.canOpen ? data.reports.length : 0) + data.cases.filter((item) => awaits(item, getAccess())).length,
-    reveal(key) {
-      searchEl.value = "";
-      viewEl.value = String(VIEWS.length - 1);
-      say("");
-      picker.select(key);
-      render();
-    },
     reset() {
       loadId++;
       data = EMPTY;

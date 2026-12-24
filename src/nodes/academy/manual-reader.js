@@ -1,10 +1,13 @@
 import { button, classify, compose, element, marking, orEmpty, part } from "../../ui/dom.js";
 import { rail } from "../../ui/rails.js";
+import { keepRecord, placeChanged } from "../../ui/navigation.js";
 import { plural } from "../../rules/format.js";
 
 const SNIPPET = 160;
 const wordsOf = (query) => query.toLowerCase().split(/\s+/).filter((word) => word.length > 1);
 const heading = (title) => Object.assign(element("h3", "manual-title", title), { tabIndex: -1 });
+const slugOf = (title) => title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+export const readerKey = ({ id, manual, title }) => manual ? `${manual.id}/${slugOf(title)}` : String(id);
 const allTasks = (manuals) => manuals.flatMap((manual) => manual.tasks);
 
 function marked(text, words) {
@@ -22,29 +25,40 @@ function snippet(text, words) {
   return `${from ? "… " : ""}${text.slice(from, to)}${more ? " …" : ""}`;
 }
 
-export function createReader({ rootEl, missing, groupName, footer }) {
+export function createReader({ rootEl, missing, groupName, footer, open }) {
   const searchEl = part(rootEl, "search");
   const overviewEl = part(rootEl, "overview");
   const bodyEl = part(rootEl, "manual");
   let notice = "Loading…";
   let manuals = [];
-  let place = {};
+  let place = null;
   let searchId;
 
-  const manualAt = () => manuals.find((manual) => manual.id === place.manual);
-  const isAt = (manual, task) => manual.id === place.manual && task?.title === place.task;
+  const manualAt = () => manuals.find((manual) => String(manual.id) === place?.split("/")[0]);
+  const taskAt = (manual) => manual.tasks.find((task) => readerKey(task) === place);
+  const focus = () => bodyEl.querySelector(".manual-title")?.focus({ preventScroll: true });
 
-  function go(manual, task) {
+  function select(key) {
     clearTimeout(searchId);
     searchEl.value = "";
-    place = { manual: manual?.id, task: task?.title };
-    draw();
-    if (rootEl.hidden) return;
-    if (bodyEl.getBoundingClientRect().top < parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop)) bodyEl.scrollIntoView({ block: "start", behavior: "instant" });
-    bodyEl.querySelector(".manual-title")?.focus({ preventScroll: true });
+    place = key;
   }
 
-  const taskButton = (task, className) => button(task.title, () => go(task.manual, task), className);
+  function record() {
+    const manual = place && manualAt();
+    return place && { key: place, label: manual ? (taskAt(manual) ?? manual).title : "" };
+  }
+
+  function go(entry) {
+    if (!place) return open(readerKey(entry));
+    select(readerKey(entry));
+    draw();
+    placeChanged();
+    if (bodyEl.getBoundingClientRect().top < parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop)) bodyEl.scrollIntoView({ block: "start", behavior: "instant" });
+    focus();
+  }
+
+  const taskButton = (task, className) => button(task.title, () => go(task), className);
   const taskList = (tasks, className) => compose("ul", className, ...tasks.map((task) => compose("li", "", taskButton(task, "link-button"))));
 
   function overview() {
@@ -69,29 +83,29 @@ export function createReader({ rootEl, missing, groupName, footer }) {
     ];
   }
 
-  function contents() {
+  function contents(open, current) {
     const groups = Map.groupBy(manuals, (manual) => manual.group);
-    const linkTo = (manual, task) => {
-      const link = button((task ?? manual).title, () => go(manual, task));
-      if (isAt(manual, task)) link.setAttribute("aria-current", "true");
+    const linkTo = (entry) => {
+      const link = button(entry.title, () => go(entry));
+      if (entry === current) link.setAttribute("aria-current", "true");
       return link;
     };
     const nav = compose("nav", "manual-contents", ...[...groups].flatMap(([group, list]) => [
       element("span", "data-label", groupName(group)),
-      ...list.map((manual) => manual.id === place.manual ? compose("div", "manual-open", linkTo(manual), ...manual.tasks.map((task) => linkTo(manual, task))) : linkTo(manual))
+      ...list.map((manual) => manual === open ? compose("div", "manual-open", linkTo(manual), ...manual.tasks.map(linkTo)) : linkTo(manual))
     ]));
     nav.setAttribute("aria-label", "Contents");
     return rail({ key: "manuals-contents", label: "contents" }, "manual-rail", nav);
   }
 
   function turnTo(label, task, className) {
-    const node = button("", () => go(task.manual, task), className);
+    const node = button("", () => go(task), className);
     node.append(element("small", "", label), element("span", "", task.title));
     return node;
   }
 
   function page(manual) {
-    const task = manual.tasks.find((entry) => entry.title === place.task);
+    const task = taskAt(manual);
     const tasks = allTasks(manuals);
     const at = tasks.indexOf(task);
     const previous = tasks[at - 1];
@@ -102,7 +116,7 @@ export function createReader({ rootEl, missing, groupName, footer }) {
       : compose("article", "prose manual-page", heading(manual.title), ...manual.blocks, compose("ol", "manual-index", ...manual.tasks.map((entry) => compose("li", "", taskButton(entry, "link-button"), entry.who && element("span", "data-label", entry.who)))));
     if (task) article.append(compose("nav", "manual-turn", previous && turnTo("Previous", previous), next && turnTo(nextLabel, next, "manual-forward")));
     article.append(footer(manual));
-    return compose("div", "manual-layout", contents(), article);
+    return compose("div", "manual-layout", contents(manual, task ?? manual), article);
   }
 
   function draw() {
@@ -117,10 +131,15 @@ export function createReader({ rootEl, missing, groupName, footer }) {
     clearTimeout(searchId);
     searchId = setTimeout(draw, 120);
   });
-  overviewEl.addEventListener("click", () => go());
+  overviewEl.addEventListener("click", () => {
+    select(null);
+    draw();
+    placeChanged();
+  });
+  keepRecord(rootEl, { record, select, focus });
 
   return {
-    go,
+    draw,
     update(next) {
       manuals = next;
       notice = missing;
@@ -129,7 +148,7 @@ export function createReader({ rootEl, missing, groupName, footer }) {
     reset() {
       clearTimeout(searchId);
       manuals = [];
-      place = {};
+      place = null;
       searchEl.value = "";
       notice = "Loading…";
       draw();

@@ -1,12 +1,13 @@
 import { writer } from "../../db.js";
 import { createCodeBook } from "../../rules/watchtower.js";
+import { caseCode } from "../../rules/cases.js";
 import { createPersonnelRoster } from "../../ui/personnel-roster.js";
 import { createCases } from "../../ui/cases.js";
 import { createMemoranda } from "./memoranda.js";
 import { createTraining } from "./training.js";
 import { createBadge } from "./badge.js";
 
-export function createNcpd({ sections, show, dialog, images, rpc, getAccess, can, sees, text, paperwork, personnel }) {
+export function createNcpd({ sections, openRecord, dialog, images, rpc, getAccess, can, sees, text, paperwork, personnel }) {
   let codes = createCodeBook();
   let memos;
   let loadId = 0;
@@ -29,9 +30,10 @@ export function createNcpd({ sections, show, dialog, images, rpc, getAccess, can
   }
 
   const write = writer(rpc, refresh);
+  const openCase = (id) => openRecord(caseCode(id), "commission", "cases");
   const context = { dialog, can, sees, text, getAccess, getCodes, write };
-  const memoranda = createMemoranda({ ...context, rootEl: sections.memoranda, linkedCase: (id) => cases.all().some((row) => row.joint && row.id === id) && (() => { cases.reveal(id); show("cases"); }) });
-  const cases = createCases({ ...context, paperwork, rootEl: sections.cases, images, personnel, joint: true, linkedMemo: (id) => memos?.some((m) => m.id === id) && (() => { memoranda.reveal(id); show("memoranda"); }) });
+  const memoranda = createMemoranda({ ...context, rootEl: sections.memoranda, linkedCase: (id) => cases.all().some((row) => row.joint && row.id === id) && (() => openCase(id)) });
+  const cases = createCases({ ...context, paperwork, rootEl: sections.cases, images, personnel, joint: true, openCase, linkedMemo: (id) => memos?.some((m) => m.id === id) && (() => openRecord(id, "commission", "memoranda")) });
   const training = createTraining({ ...context, rootEl: sections.training });
   const roster = createPersonnelRoster({ rootEl: sections.roster, personnel, rpc, getAccess, ncpd: true, ranks: () => getAccess().assignableRanks.filter((rank) => getAccess().ncpdRanks.includes(rank)), titles });
   const badge = createBadge({ rootEl: sections.badge, getAccess });
@@ -41,7 +43,6 @@ export function createNcpd({ sections, show, dialog, images, rpc, getAccess, can
     awaiting,
     memos: () => memos ?? [],
     awaited: () => can("ncpd.manage") ? memos?.filter(isAwaited) ?? [] : [],
-    reveal: memoranda.reveal,
     load: () => Promise.all([can("ncpd.view") && refresh(), sees("ncpd.manage") && roster.load()]),
     reset() {
       loadId++;

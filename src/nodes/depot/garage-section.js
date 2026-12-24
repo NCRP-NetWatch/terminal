@@ -1,5 +1,5 @@
 import { actionBar, button, compose, element, part, stage, toned } from "../../ui/dom.js";
-import { createPicker } from "../../ui/navigation.js";
+import { createPicker, keepRecord } from "../../ui/navigation.js";
 import { holderLabel, typeGroups, unitTone } from "../../rules/armory.js";
 import { createItemActions } from "./item-actions.js";
 import { thumbnail } from "./item-fields.js";
@@ -12,7 +12,7 @@ export function createGarageSection(context) {
   const listEl = part(rootEl, "list");
   const stageEl = part(rootEl, "stage");
   const detailEl = part(rootEl, "detail");
-  const vehicles = createPicker({ keyOf: (item) => item.id, onPick: renderVehicle });
+  const vehicles = createPicker({ keyOf: (item) => item.id, nameOf: (item) => item.name, onPick: renderVehicle });
 
   const section = createStockSection({
     ...context,
@@ -42,11 +42,9 @@ export function createGarageSection(context) {
     );
   }
 
-  return {
-    ...section,
-    reveal(item) {
-      section.showAll();
-      vehicles.select(item.id);
-    }
-  };
+  keepRecord(rootEl, vehicles, (id) => {
+    section.showAll();
+    vehicles.select(id);
+  });
+  return section;
 }

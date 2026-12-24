@@ -64,7 +64,7 @@ export function createForms({ dialog, kicker, rpc, can, text, images, program, w
           p_body: values.body || null,
           p_seen: record?.updated_at ?? null
         }, (id) => { saved = id; });
-        if (!notice && !record) reveal(saved, { kind });
+        if (!notice && !record) reveal(saved, kind);
         return notice;
       }
     });

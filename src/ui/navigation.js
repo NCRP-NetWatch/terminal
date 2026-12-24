@@ -1,27 +1,53 @@
-import { button, cell, classify, compose, element, fillGroups, groupHead, headRow, orEmpty, part, rowGroup, showOnly, toTop } from "./dom.js";
+import { button, cell, classify, compose, element, fillGroups, groupHead, headRow, orEmpty, part, rowGroup, showOnly } from "./dom.js";
 import { strictest } from "../rules/classification.js";
 import { formatCount, inTabOrder } from "../rules/format.js";
 
-const mark = (node, active) => {
-  node.classList.toggle("active", active);
-  node.setAttribute("aria-current", active ? "page" : "false");
-};
+const shell = { placed: () => [], changed() {} };
+export const installShell = (hooks) => Object.assign(shell, hooks);
+
+const records = new WeakMap();
+export const keepRecord = (pageEl, holder, reveal = holder.select) => records.set(pageEl, { ...holder, reveal });
+export const recordAt = (pageEl) => records.get(pageEl)?.record() ?? null;
+export function selectRecord(pageEl, key) {
+  if (String(recordAt(pageEl)?.key ?? "") !== String(key ?? "")) records.get(pageEl)?.[key === null ? "select" : "reveal"](key);
+}
+export const focusRecord = (pageEl) => records.get(pageEl)?.focus();
+export const placeChanged = () => shell.changed();
 
 export const shortCode = (code) => code.replace(/^NODE-/, "");
 
-export function renderNavButtons(navEl, items, { activeId, onSelect }) {
-  const tabs = inTabOrder(items).map((item) => {
-    const node = button(item.label, () => {
-      for (const tab of tabs) mark(tab.node, tab.node === node);
-      onSelect(item.id);
-    });
-    if (item.code) node.prepend(element("small", "nav-code", `${shortCode(item.code)} `));
-    if (item.icon) node.dataset.icon = item.icon;
-    if (item.node) node.dataset.node = item.node;
-    mark(node, item.id === activeId);
-    return { node, row: item.row ?? 0 };
+const STEPS = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
+
+export function renderViews(viewsEl, items, { activeId, onSelect }) {
+  const focused = viewsEl.contains(document.activeElement);
+  const tabs = inTabOrder(items).map(({ id, label, icon, count }) => {
+    const node = button(count === undefined ? label : `${label} (${formatCount(count)})`, () => pick(id));
+    node.setAttribute("role", "tab");
+    if (icon) node.dataset.icon = icon;
+    return { id, node };
   });
-  [navEl].flat().forEach((rowEl, row) => rowEl.replaceChildren(...tabs.filter((tab) => tab.row === row).map(({ node }) => node)));
+  const mark = (id) => {
+    for (const tab of tabs) {
+      tab.node.setAttribute("aria-selected", String(tab.id === id));
+      tab.node.tabIndex = tab.id === id ? 0 : -1;
+    }
+  };
+  function pick(id) {
+    mark(id);
+    onSelect(id);
+  }
+  viewsEl.setAttribute("role", "tablist");
+  viewsEl.onkeydown = (event) => {
+    const step = STEPS[event.key];
+    if (!step) return;
+    event.preventDefault();
+    const { id, node } = tabs[(tabs.findIndex((tab) => tab.node === event.target) + step + tabs.length) % tabs.length];
+    node.focus();
+    pick(id);
+  };
+  mark(tabs.some(({ id }) => id === activeId) ? activeId : tabs[0]?.id);
+  viewsEl.replaceChildren(...tabs.map(({ node }) => node));
+  if (focused) viewsEl.querySelector('[aria-selected="true"]')?.focus();
 }
 
 export function focusPressed(root, index = -1) {
@@ -30,26 +56,41 @@ export function focusPressed(root, index = -1) {
   entry?.focus({ preventScroll: true });
 }
 
-export function createPicker({ keyOf, onPick }) {
-  let selected;
+export function createPicker({ keyOf, nameOf, onPick }) {
+  let selected = null;
+  let chosen = false;
+  let shown;
   let entries = [];
-  const mark = () => entries.forEach(({ key, node }) => node.setAttribute("aria-pressed", String(key === selected)));
+  const holds = (row) => selected !== null && String(keyOf(row)) === String(selected);
+  const mark = () => entries.forEach(({ row, node }) => node.setAttribute("aria-pressed", String(holds(row))));
 
   function draw(rows, renderEntry) {
-    const current = rows.find((row) => keyOf(row) === selected) ?? rows[0];
-    if (current) selected = keyOf(current);
+    const held = rows.find(holds);
+    shown = held ?? rows[0];
+    if (shown) {
+      chosen &&= Boolean(held);
+      selected = keyOf(shown);
+    }
     entries = rows.map((row) => {
-      const entry = { key: keyOf(row), node: renderEntry(row) };
-      entry.node.addEventListener("click", () => {
-        selected = entry.key;
+      const node = renderEntry(row);
+      node.addEventListener("click", () => {
+        select(keyOf(row));
+        shown = row;
         mark();
         onPick(row);
+        shell.changed();
       });
-      return entry;
+      return { row, node };
     });
     mark();
-    onPick(current);
+    onPick(shown);
+    shell.changed();
     return entries.map(({ node }) => node);
+  }
+
+  function select(key) {
+    selected = key ?? null;
+    chosen = selected !== null;
   }
 
   function drawTable(tableEl, { head, groups, entry, cells, emptyText }) {
@@ -68,7 +109,15 @@ export function createPicker({ keyOf, onPick }) {
     }), emptyText));
   }
 
-  return { select: (key) => { selected = key; }, draw, drawTable, drawList };
+  const record = () => chosen ? { key: selected, label: shown && holds(shown) ? nameOf(shown) : "" } : null;
+
+  function focus() {
+    const node = entries.find(({ row }) => holds(row))?.node;
+    node?.scrollIntoView({ block: "nearest" });
+    node?.focus({ preventScroll: true });
+  }
+
+  return { select, record, focus, draw, drawTable, drawList };
 }
 
 export function createSortHead(rowEl, columns, onSort, first) {
@@ -96,45 +145,51 @@ export function createSortHead(rowEl, columns, onSort, first) {
   return { compare: (a, b) => (descending ? -1 : 1) * columnOf().sort(a, b), reset() { order = first; descending = false; draw(); } };
 }
 
-let placement = () => undefined;
-export const installPlacement = (provider) => { placement = provider; };
-
-export function createSectionSwitcher({ sections, items, can, clearance, getCount = () => undefined, pendingIn = () => undefined, onShow, allowPlacement = true }) {
+export function createSectionSwitcher({ sections, items, inners = {}, can, clearance, getCount = () => undefined, pendingIn = () => undefined, onShow, takesPlaced = true }) {
   let active;
-  const rootEl = Object.values(sections)[0].parentElement;
-  const placed = !allowPlacement || sections.documents ? [] : placement(rootEl) ?? [];
+  const placed = takesPlaced && !sections.documents ? shell.placed(Object.values(sections)[0].parentElement) : [];
   for (const section of placed) sections[section.item.id] = section.el;
-  const own = items.filter((item) => !item.node);
-  const listed = () => [...own, ...placed.filter((entry) => entry.placed()).map((entry) => entry.item), ...items.filter((item) => item.node)];
+  const innerOf = (id) => inners[id]?.nav;
   const held = (item) => [item.capability].flat().filter(can);
-  const available = () => inTabOrder(listed().filter((item) => held(item).length));
+  const available = () => inTabOrder([...items, ...placed.filter((entry) => entry.placed()).map((entry) => entry.item)].filter((item) => held(item).length));
+  const own = () => available().filter((item) => !item.inner);
+  const countOf = (id) => (getCount(id) ?? pendingIn()?.[id]) || undefined;
 
-  function select(id, page) {
+  function show(id = active, page) {
     const options = available();
     const item = options.find((option) => option.id === id) ?? options[0];
-    if (item?.id !== active) toTop();
     active = item?.id;
     showOnly(sections, active);
-    if (item && !item.node && !item.group) classify(sections[active], item.marked ? null : strictest(held(item).map(clearance)));
+    for (const [key, inner] of Object.entries(inners)) if (key !== active) inner.hide?.();
+    if (item && !item.inner) classify(sections[active], item.marked ? null : strictest(held(item).map(clearance)));
     for (const section of placed) active === section.item.id ? section.show() : section.hide?.();
-    onShow(active, page);
+    innerOf(active)?.show(page);
+    onShow?.(active);
+    shell.changed();
+  }
+
+  function groupsOf(item) {
+    const head = { label: item.label, code: item.code, icon: item.icon };
+    if (item.restricted && item.id !== active) return [{ ...head, path: [item.id], pages: [] }];
+    return innerOf(item.id).groups().map((group, index) => ({ ...group, ...(!index && head), pages: group.pages.map((page) => ({ ...page, path: [item.id, ...page.path], active: page.active && item.id === active })) }));
   }
 
   return {
-    get active() {
-      return active;
-    },
-    show(navEl, id = active, page) {
-      const rows = [navEl].flat();
-      const focused = rows.some((rowEl) => rowEl.contains(document.activeElement));
-      select(id, page);
-      renderNavButtons(navEl, available().map((item) => {
-        const count = getCount(item.id) ?? pendingIn()?.[item.id];
-        return { ...item, label: count ? `${item.label} (${formatCount(count)})` : item.label };
-      }), { activeId: active, onSelect: select });
-      if (focused) rows.map((rowEl) => rowEl.querySelector(".active")).find(Boolean)?.focus();
-    },
-    pages: () => available().filter((item) => !item.node && !item.group).map(({ id, label, starts = [] }) => ({ id, label, intro: sections[id].querySelector(":scope > .section-head > .intro")?.textContent, starts: starts.map(([name, capability, control]) => ({ label: name, capability, run: () => control && part(sections[id], control).click() })) })),
+    get active() { return active; },
+    get page() { return innerOf(active)?.page ?? sections[active]; },
+    path: () => [active, ...innerOf(active)?.path() ?? []].filter(Boolean),
+    at: (id, ...rest) => innerOf(id) ? innerOf(id).at(...rest) : sections[id],
+    show,
+    groups: () => [
+      ...[...Map.groupBy([{}, ...own()], ({ within }) => within)].map(([label, pages]) => ({ label, pages: pages.filter(({ id }) => id).map(({ id, icon, label: name }) => ({ label: name, icon, count: countOf(id), path: [id], active: id === active })) })),
+      ...available().filter((item) => item.inner).flatMap(groupsOf)
+    ],
+    pages: () => available().flatMap((item) => {
+      if (item.node) return [];
+      if (item.inner) return innerOf(item.id).pages().map((page) => ({ ...page, within: item.label, path: [item.id, ...page.path] }));
+      const { id, label, within, starts = [] } = item;
+      return [{ label, within, path: [id], intro: sections[id].querySelector(":scope > .section-head > .intro")?.textContent, starts: starts.map(([name, capability, control]) => ({ label: name, capability, run: () => control && part(sections[id], control).click() })) }];
+    }),
     pending: (counts) => available().map(({ id }) => ({ id, count: counts?.[id] })).filter(({ count }) => count),
     reset() {
       active = undefined;

@@ -7,7 +7,7 @@ import { createExternal } from "./external.js";
 
 const EMPTY = { codes: createCodeBook(), agreements: [], groups: [], agents: [], notice: "Loading agreements…" };
 
-export function createAffairs({ documents, paperwork, personnel, getAccess, rootEl, dialog, rpc, can, peer, openGroup, openTarget, open, openLetter, composeLetter }) {
+export function createAffairs({ documents, paperwork, personnel, getAccess, rootEl, dialog, rpc, can, peer, openGroup, openTarget, openRecord, openLetter, composeLetter }) {
   let data = EMPTY;
   let loadId = 0;
 
@@ -24,7 +24,7 @@ export function createAffairs({ documents, paperwork, personnel, getAccess, root
     ? Promise.all([refresh(), documents.load(), paperwork.load()]) : refresh())(name, ...args);
 
   const external = createExternal({ paperwork, personnel, getAccess, rootEl, dialog, can, write, getData: () => data, openLetter, composeLetter, openGroup, openTarget });
-  const agreementNote = (row) => ({ title: agreementTitle(row), text: row.purpose ?? "", meta: data.codes.label("agreement_status", row.status), onOpen: () => { dialog.close(); open("commission", "external"); external.reveal(row.id); }, openLabel: `Open ${agreementCode(row.id)}` });
+  const agreementNote = (row) => ({ title: agreementTitle(row), text: row.purpose ?? "", meta: data.codes.label("agreement_status", row.status), onOpen: () => openRecord(row.id, "commission", "external"), openLabel: `Open ${agreementCode(row.id)}` });
   const visible = (keep) => can("affairs.view") ? data.agreements.filter(keep) : [];
   const groupBlock = (group) => {
     const rows = visible((row) => row.group_id === group.id);
@@ -40,7 +40,6 @@ export function createAffairs({ documents, paperwork, personnel, getAccess, root
     },
     load: refresh,
     render: external.render,
-    reveal: external.reveal,
     rows: () => visible(() => true),
     options: () => visible(() => true).map((row) => ({ value: String(row.id), label: agreementTitle(row), classification: row.classification })),
     pending: () => data === EMPTY ? undefined : visible(reviewDue).length,

@@ -13,7 +13,7 @@ export function createDocket({ rootEl, getAccess, sources, openRecord }) {
     const due = row.due ? compose("div", "ledger-name", element("strong", "", getRelativeLabel(row.due)), element("small", "", row.due.length === 10 ? getWorldDateLabel(row.due) : getWorldDateTimeLabel(row.due))) : "—";
     return compose("tr", "",
       toned(cell(due, "docket-due"), tone),
-      cell(compose("div", "ledger-name", element("strong", "", linkButton(row.title ?? "Former agent", `Open ${row.code}`, () => openRecord(row.section, row.id))), element("small", "", `${row.code} · ${row.kind}`))),
+      cell(compose("div", "ledger-name", element("strong", "", linkButton(row.title ?? "Former agent", `Open ${row.code}`, () => openRecord(row.id, "commission", row.section))), element("small", "", `${row.code} · ${row.kind}`))),
       cell(row.next),
       cell(row.name ?? "Unassigned"),
       cell(getWorldDateLabel(row.since)));

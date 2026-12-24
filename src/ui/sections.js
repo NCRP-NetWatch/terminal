@@ -15,10 +15,10 @@ export function drawSection(node) {
   const titleEl = keyed(Object.assign(element("h2", "node-title", heading), { id: `sectionTitle${++drawn}` }), wording);
   const extras = [...node.querySelectorAll(":scope > [data-bar]")];
   const bar = [
-    ...extras.filter((el) => el.matches("nav")),
+    ...extras.filter((el) => el.matches(".views")),
     has(search) && named("input", "search", "field-search", { type: "search", name: `${section}_search`, autocomplete: "off", placeholder: search, ariaLabel: `Search ${(heading ?? "records").toLowerCase()}` }),
     has(show) && compose("label", "", "Show ", named("select", "view", "field-compact", { name: `${section}_view`, autocomplete: "off" })),
-    ...extras.filter((el) => !el.matches("nav")),
+    ...extras.filter((el) => !el.matches(".views")),
     has(add) && named("button", "add", "button-primary", { type: "button", textContent: add, hidden: true })
   ].filter(Boolean);
   node.setAttribute("aria-labelledby", titleEl.id);

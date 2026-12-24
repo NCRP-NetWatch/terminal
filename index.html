@@ -54,28 +54,17 @@
       <button type="button" data-part="control">End maintenance</button>
     </aside>
     <header class="terminal-header">
-      <div class="terminal-brand">
-        <img class="terminal-logo" src="./assets/brand/netwatch-logo.png" alt="NetWatch" />
-      </div>
-      <div class="terminal-navigation">
-        <div class="terminal-primary-row">
-          <nav id="nodeNav" class="node-nav" aria-label="Nodes"></nav>
-          <button type="button" class="locate-button" data-icon="locate" title="Locate (Ctrl K)" aria-label="Locate a record, page, form or action"><span>Locate</span></button>
-          <button type="button" class="fullscreen" data-icon="fullscreen" aria-pressed="false" title="Full screen"></button>
-          <button type="button" class="disconnect" data-icon="disconnect">Disconnect</button>
-        </div>
-        <div class="terminal-subsection-row">
-          <nav id="subNav" class="sub-nav" aria-label="Node sections"></nav>
-        </div>
-        <div class="terminal-subsubsection-row">
-          <nav id="subnodeNav" class="sub-nav" aria-label="Subnode sections"></nav>
-        </div>
-        <div class="terminal-subsubsection-row">
-          <span class="nav-code">NCPD</span>
-          <nav id="ncpdNav" class="sub-nav" aria-label="NCPD sections"></nav>
-        </div>
-      </div>
+      <img class="terminal-logo" src="./assets/brand/netwatch-logo.png" alt="NetWatch" />
+      <nav id="nodeNav" class="node-nav" aria-label="NODEs"></nav>
+      <button type="button" class="locate-button" data-icon="locate" title="Locate (Ctrl K)" aria-label="Locate a record, page, form or action"><span>Locate</span></button>
+      <button type="button" class="fullscreen" data-icon="fullscreen" aria-pressed="false" title="Full screen"></button>
+      <button type="button" class="disconnect" data-icon="disconnect" title="Disconnect" aria-label="Disconnect"><span>Disconnect</span></button>
     </header>
+    <aside id="nodeIndex" class="rail node-index" data-rail="node-index" data-label="index" hidden>
+      <nav data-part="groups" aria-label="Pages of this NODE"></nav>
+    </aside>
+    <nav id="trail" class="trail" aria-label="Path to this record" hidden></nav>
+    <p id="pageNotice" class="status-line" role="status"></p>
 
     <section id="homeView" hidden aria-labelledby="homeTitle">
       <div class="stage gatehouse">
@@ -113,7 +102,6 @@
       <section data-section="cases" data-heading="CASES" data-intro data-stats data-search="Search case, subject, lead, or entry…" data-add="Open case" data-status data-journal="case list" hidden></section>
       <section data-section="groups" data-heading="CYBERINTELLIGENCE" data-intro data-search="Search organization, individual, place, or intel…" data-show data-add="Add organization" data-status hidden>
         <datalist id="watchtowerDistrictSuggestions" data-part="district-suggestions"></datalist>
-        <nav data-bar class="trail" data-part="trail" aria-label="Path to this file" hidden></nav>
         <div data-part="body"></div>
       </section>
       <section data-section="recorder" data-heading="TRACE RECORDER" data-intro hidden></section>
@@ -139,7 +127,7 @@
           </div>
         </section>
         <section data-section="codex" data-depth="1" data-heading="DEEP DIVE CODEX" data-intro data-search data-add data-status hidden>
-          <nav data-bar class="sub-nav" data-part="groups" aria-label="Codex views"></nav>
+          <div data-bar class="views" data-part="groups" aria-label="Codex views"></div>
           <div class="split-layout inspect-layout">
             <div class="table-wrap">
               <table class="ledger" aria-label="Deep dive codex" data-part="list"><thead></thead></table>
@@ -148,7 +136,7 @@
           </div>
         </section>
         <section data-section="daemons" data-depth="2" data-heading="DAEMONS" data-intro data-stats data-search="Search daemon, nickname, serial, or agent…" data-show data-status hidden>
-          <nav data-bar class="sub-nav" data-part="groups" aria-label="Filter daemons by type"></nav>
+          <div data-bar class="views" data-part="groups" aria-label="Filter daemons by type"></div>
           <button data-bar class="button-primary" type="button" data-part="register" hidden>Register personal daemons</button>
           <div class="split-layout inspect-layout">
             <div class="table-wrap"><table class="ledger" aria-label="Daemons agents carry" data-part="list"><thead></thead></table></div>
@@ -167,7 +155,7 @@
       <datalist id="depotPartSuggestions" data-part="part-suggestions"></datalist>
       <datalist id="depotEvidenceSources" data-part="evidence-sources"></datalist>
       <section data-section="armory" data-heading="ARMORY" data-intro data-stats data-search="Search item, nickname, serial, or agent…" data-show data-add="Add item" data-status hidden>
-        <nav data-bar class="sub-nav" data-part="groups" aria-label="Filter armory items"></nav>
+        <div data-bar class="views" data-part="groups" aria-label="Filter armory items"></div>
         <div class="split-layout inspect-layout">
           <div class="slot-grid" data-part="list"></div>
           <aside class="dock"><div class="panel stack" data-part="detail"></div></aside>
@@ -262,7 +250,7 @@
         </section>
       </section>
       <section data-section="datafort" data-heading="DATAFORT LOGS" data-intro="command.datafort" data-stats data-search="Search record, agent, action, or change…" data-show data-status hidden>
-        <nav data-bar class="sub-nav" data-part="sources" aria-label="Logs"></nav>
+        <div data-bar class="views" data-part="sources" aria-label="Logs"></div>
         <label data-bar>Agent <select class="field-compact" data-part="actor" name="datafort_actor" autocomplete="off"></select></label>
         <label data-bar>NODE <select class="field-compact" data-part="node" name="datafort_node" autocomplete="off"></select></label>
         <label data-bar>Period <select class="field-compact" data-part="period" name="datafort_period" autocomplete="off"></select></label>
@@ -320,7 +308,7 @@
         <section data-section="documents" data-heading="DOCUMENTS" data-search="Search title, text or NODE…" data-add="Add document" data-journal="document list" hidden></section>
         <section data-section="correspondence" data-heading="LETTERHEAD &amp; CORRESPONDENCE" data-intro="collator.correspondence" data-search="Search subject, sender, text or agreement…" data-add="Write letter" data-journal="letter list" hidden></section>
         <section data-section="badges" data-heading="BADGE CUSTOMIZER" data-intro="collator.badges" data-status hidden>
-          <nav data-bar class="sub-nav" data-part="groups" aria-label="Badges"></nav>
+          <div data-bar class="views" data-part="groups" aria-label="Badges"></div>
           <div class="split-layout badge-layout" data-part="badge-workspace" hidden>
             <div class="panel preview" data-part="preview"></div>
             <div class="panel stack" data-part="badge-fields"></div>

@@ -1,4 +1,4 @@
-import { focusPressed, renderNavButtons } from "./navigation.js";
+import { focusPressed, renderViews } from "./navigation.js";
 import { button, countStrip, element, kickerOf, linkButton, part, writeTo } from "./dom.js";
 import { setOptions } from "./fields.js";
 import { RELOAD_FAILED, reloadIfRefused, reloaded } from "../db.js";
@@ -14,7 +14,7 @@ export function wholeNumber(value, minimum = 1) {
 }
 
 export function createStockSection({ rootEl, dialog, data, rpc, canManage, canAdd = canManage, getAccess, text, refresh, noun, all, groups, groupOf, views, searchFields, getRows, stats, draw, onAdd, intro = () => `depot.${rootEl.dataset.section}${canManage() ? ".manage" : ""}` }) {
-  const navEl = part(rootEl, "groups");
+  const viewsEl = part(rootEl, "groups");
   const searchEl = part(rootEl, "search");
   const viewEl = part(rootEl, "view");
   const statusEl = part(rootEl, "status");
@@ -104,8 +104,8 @@ export function createStockSection({ rootEl, dialog, data, rpc, canManage, canAd
   function renderResults(source) {
     const rows = filterStock(viewRows(source), { query: searchEl.value, searchFields });
     const count = (id) => filterStock(rows, { group: id, groupOf }).length;
-    if (navEl) {
-      renderNavButtons(navEl, [{ id: "", lead: true, ...all }, ...(typeof groups === "function" ? groups() : groups)].map((entry) => ({ ...entry, label: `${entry.label} (${count(entry.id)})` })), {
+    if (viewsEl) {
+      renderViews(viewsEl, [{ id: "", lead: true, ...all }, ...(typeof groups === "function" ? groups() : groups)].map((entry) => ({ ...entry, count: count(entry.id) })), {
         activeId: group,
         onSelect: (id) => {
           group = id;

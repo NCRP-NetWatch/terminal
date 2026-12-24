@@ -172,7 +172,7 @@ export function createHome({ viewEl, getAccess, getController, openNode, reload,
     load: (nodeId) => setBusy(nodeId, true),
     update(nodeId, counts) {
       const pending = group(nodeId).flatMap(([id, member]) => {
-        const list = getController(id).pending(counts?.[id]);
+        const list = getController(id).nav.pending(counts?.[id]);
         member.tone = sumOf(list, ({ count }) => count) ? "warning" : undefined;
         if (member.el !== member.hostEl) toned(member.el, member.tone);
         return list.map((item) => ({ ...item, node: id }));

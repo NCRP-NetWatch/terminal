@@ -1,9 +1,9 @@
 import { classificationField, isProtected, markTag, protectedField, readMark, recordMark } from "./classification.js";
-import { actionBar, blockHeading as heading, button, card, cell, codedPick, compose, countStrip, dataTable, element, gauge, kickerOf, linkButton, listOr, part, readout, recordHead, tag, timeTag, toned, toTop, writeTo } from "./dom.js";
-import { createPicker, focusPressed } from "./navigation.js";
+import { actionBar, blockHeading as heading, button, card, cell, codedPick, compose, countStrip, dataTable, element, gauge, kickerOf, linkButton, listOr, part, readout, recordHead, tag, timeTag, toned, writeTo } from "./dom.js";
+import { createPicker, keepRecord } from "./navigation.js";
 import { editTabs, historyBlock, notesList } from "./dialog.js";
 import { createChecklist } from "./checklist.js";
-import { fileTabs, trailOf } from "./dossier.js";
+import { fileTabs } from "./dossier.js";
 import { openLinks } from "./links.js";
 import { describe } from "./tips.js";
 import { removalForm, revisionForm, showField } from "./forms.js";
@@ -22,16 +22,17 @@ const ENTRY_ONLY = ["subject", "reliability", "source", "occurred", "disciplines
 const keyOf = (row) => row.code ?? memoCode(row.id);
 const ids = (members) => members.map((member) => member.user_id);
 
-export function createCases({ paperwork, rootEl, dialog, images, can, sees, text, getAccess, write, joint = false, linkedMemo, findTargetById = () => null, findGroupById = () => null, openTarget, openGroup, related = () => [], personnel }) {
+export function createCases({ paperwork, rootEl, dialog, images, can, sees, text, getAccess, write, joint = false, linkedMemo, findTargetById = () => null, findGroupById = () => null, openTarget, openGroup, openCase, related = () => [], personnel }) {
   const searchEl = part(rootEl, "search");
   const addEl = part(rootEl, "add");
   const referEl = button("Refer report", () => openReport());
+  referEl.dataset.part = "refer";
   if (!joint) addEl.before(referEl);
   const listEl = part(rootEl, "list");
   const detailEl = part(rootEl, "detail");
   const kicker = kickerOf(rootEl);
   const say = writeTo(part(rootEl, "status"));
-  const picker = createPicker({ keyOf, onPick: renderDetail });
+  const picker = createPicker({ keyOf, nameOf: keyOf, onPick: renderDetail });
   let cases = [];
   let tips = [];
   let memos = [];
@@ -39,7 +40,6 @@ export function createCases({ paperwork, rootEl, dialog, images, can, sees, text
   let purchases = [];
   let agents = [];
   let notice = LOADING;
-  let origin;
   const views = new Map();
 
   const codeOf = (category, code) => codes.of(category, code);
@@ -207,8 +207,7 @@ export function createCases({ paperwork, rootEl, dialog, images, can, sees, text
   }
 
   function linkedCard(item, other) {
-    const back = origin?.key === item.code ? origin : undefined;
-    return toned(card({ label: `${other.code} · ${other.statusOf.label}`, title: other.title, description: other.reason, action: "Open case", onClick: () => follow(other.id, { label: item.code, open: () => follow(item.id, back) }) }), other.statusOf.tone);
+    return toned(card({ label: `${other.code} · ${other.statusOf.label}`, title: other.title, description: other.reason, action: "Open case", onClick: () => openCase(other.id) }), other.statusOf.tone);
   }
 
   function openEntry(item, kind) {
@@ -474,7 +473,6 @@ export function createCases({ paperwork, rootEl, dialog, images, can, sees, text
     detailEl.hidden = !row;
     if (!row) return detailEl.replaceChildren();
     (row.code ? renderCase : renderTip)(row);
-    if (origin && origin.key === row.code) detailEl.prepend(trailOf([origin, { label: row.code }]));
   }
 
   const caseEntry = (item) => codedPick({
@@ -504,26 +502,16 @@ export function createCases({ paperwork, rootEl, dialog, images, can, sees, text
     });
   }
 
-  function reveal(id, from) {
+  keepRecord(rootEl, picker, (key) => {
     searchEl.value = "";
     say("");
-    origin = from && { ...from, key: caseCode(id) };
-    picker.select(caseCode(id));
-  }
-
-  function follow(id, from) {
-    reveal(id, from);
-    render();
-    toTop();
-    focusPressed(listEl);
-  }
+    picker.select(key);
+  });
 
   for (const [control, event, handler] of [[searchEl, "input", render], [addEl, "click", () => openCaseForm()]]) control.addEventListener(event, handler);
 
   return {
     render,
-    reveal,
-    focus: () => focusPressed(listEl),
     all: () => cases,
     awaiting: () => cases.filter(({ status }) => status === CASE_STATUS.REFERRED).length,
     async setData(data) {

@@ -10,7 +10,7 @@ const SECTIONS = [
   { id: "correspondence", icon: "requests", label: "CORRESPONDENCE", capability: "documents.view", starts: [["Write letter", "letters.write", "add"]] },
   { id: "badges", icon: "badges", label: "BADGE CUSTOMIZER", capability: "badges.view" }
 ];
-export function createCollator({ paperwork, rootEl, navEl, dialog, rpc, getAccess, can, clearance, text, letters, documents: feed }) {
+export function createCollator({ paperwork, rootEl, dialog, rpc, getAccess, can, clearance, text, letters, documents: feed }) {
   const sections = sectionsOf(rootEl);
   const forms = paperwork.mount(sections.forms, "collator", true);
   const places = OPEN_NODES.map((node) => ({ value: node.id, label: `${shortCode(node.code)} ${node.title}` }));
@@ -31,11 +31,6 @@ export function createCollator({ paperwork, rootEl, navEl, dialog, rpc, getAcces
       badges.reset();
       switcher.reset();
     },
-    pending: switcher.pending,
-    pages: switcher.pages,
-    path: () => [switcher.active],
-    openDocument: documents.open,
-    show: (id) => switcher.show(navEl, id),
-    hide: () => navEl.replaceChildren()
+    nav: switcher
   };
 }

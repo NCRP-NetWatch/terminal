@@ -20,6 +20,6 @@
 .slot-grid .slot { grid-template: auto 1fr auto auto / minmax(0, 1fr); }
 .pick > .pip { grid-row: span 2; }
 
-@media (max-width: 800px) {
+@container page (width < 640px) {
   .slot-grid { grid-template-columns: repeat(auto-fill, minmax(min(145px, 100%), 1fr)); --item-visual: 54px; }
 }

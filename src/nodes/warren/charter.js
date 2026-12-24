@@ -38,8 +38,6 @@ export function createCharter({ rootEl, rpc, getAccess, program, forms, open, ma
       return manual.popup(code);
     },
     hide: manual.hide,
-    reveal() {},
-    focus() {},
     reset() {
       loadId += 1;
       manual.reset();

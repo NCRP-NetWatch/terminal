@@ -2,7 +2,7 @@ import { actionBar, blockHeading as heading, codedPick, compose, countStrip, ele
 import { documentBlock, documentSheet, passage } from "../../ui/markdown.js";
 import { documentField, excerpt } from "../../rules/markdown.js";
 import { classificationField, readMark, recordMark } from "../../ui/classification.js";
-import { createPicker, focusPressed } from "../../ui/navigation.js";
+import { createPicker, keepRecord } from "../../ui/navigation.js";
 import { createComposer } from "../../ui/composer.js";
 import { historyBlock, notesList, timeline } from "../../ui/dialog.js";
 import { NODES } from "../../access.js";
@@ -27,7 +27,7 @@ export function createMissions({ rootEl, dialog, can, text, write, wt, data, cod
   const detailEl = part(rootEl, "detail");
   const openForm = dialog.formIn(kickerOf(rootEl));
   const composer = createComposer();
-  const picker = createPicker({ keyOf: (mission) => mission.id, onPick: renderMission });
+  const picker = createPicker({ keyOf: (mission) => mission.id, nameOf: (mission) => mission.code, onPick: renderMission });
   const canPlan = () => can("bridewell.view") && !can("oversight");
   const startLabel = (mission) => getWorldDateTimeLabel(mission.starts_at, "Not set");
 
@@ -190,13 +190,13 @@ export function createMissions({ rootEl, dialog, can, text, write, wt, data, cod
     });
   }
 
-  function reveal(key) {
+  keepRecord(rootEl, picker, (key) => {
     searchEl.value = "";
     picker.select(key);
-  }
+  });
 
   searchEl.addEventListener("input", render);
   addEl.addEventListener("click", () => openPlan());
 
-  return { render, reveal, canPlan, plan: (preset) => openPlan(null, preset), focus: () => focusPressed(listEl), reset() { searchEl.value = ""; composer.reset(); render(); } };
+  return { render, canPlan, plan: (preset) => openPlan(null, preset), reset() { searchEl.value = ""; composer.reset(); render(); } };
 }

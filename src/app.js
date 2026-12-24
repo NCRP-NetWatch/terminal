@@ -4,6 +4,7 @@ import { createAnnouncements } from "./announcements.js";
 import { createHome } from "./home.js";
 import { createLocate } from "./locate.js";
 import { createMaintenance } from "./maintenance.js";
+import { createNavigation } from "./navigation.js";
 import { createPersonnel } from "./personnel.js";
 import { createRoster } from "./roster.js";
 import { createPaperwork } from "./ui/paperwork.js";
@@ -11,9 +12,9 @@ import { createDialog, noticeBlock } from "./ui/dialog.js";
 import { createFileViewer } from "./ui/dossier.js";
 import { createImages } from "./ui/images.js";
 import { createHistory } from "./ui/history.js";
-import { linkButton, part, toTop, writeTo } from "./ui/dom.js";
+import { linkButton, part, writeTo } from "./ui/dom.js";
 import { installClassification } from "./ui/classification.js";
-import { installPlacement, renderNavButtons } from "./ui/navigation.js";
+import { installShell } from "./ui/navigation.js";
 import { createDocumentFeed, createPlacedDocuments } from "./nodes/collator/documents.js";
 import { editTemplate } from "./nodes/collator/form-editor.js";
 import { installIntros, installTips } from "./ui/tips.js";
@@ -26,7 +27,6 @@ import { affects } from "./rules/changes.js";
 import { getWorldDateTimeLabel } from "./rules/dates.js";
 import { paperCode } from "./rules/paperwork.js";
 import { recordCode } from "./rules/format.js";
-import { hashOf, placeIn } from "./rules/place.js";
 import { createAcademyNode } from "./nodes/academy/index.js";
 import { createBridewellNode } from "./nodes/bridewell/index.js";
 import { createCommandNode } from "./nodes/command/index.js";
@@ -57,10 +57,7 @@ const saveAgentNameBtn = $("saveAgentName");
 const terminalAppEl = $("terminalApp");
 const fullscreenButtons = terminalAppEl.querySelectorAll(".fullscreen");
 const homeViewEl = $("homeView");
-const nodeNavEl = $("nodeNav");
-const subNavEl = $("subNav");
-const subnodeNavEl = $("subnodeNav");
-const ncpdNavEl = $("ncpdNav");
+const noticeEl = $("pageNotice");
 const HOSTS = NODES.filter((node) => !node.parent);
 
 let access = NO_ACCESS;
@@ -115,7 +112,10 @@ const lists = createLists({ dialog, rpc, getAccess: () => access, reload: (list)
 const documents = createDocumentFeed(() => supabaseClient);
 const manuals = createDocumentFeed(() => supabaseClient, true);
 const images = createImages({ getSupabaseClient: () => supabaseClient, rpc });
-installPlacement((rootEl) => [paperwork.placement(rootEl), createPlacedDocuments({ rootEl, dialog, feed: documents, rpc, getAccess: () => access })]);
+installShell({
+  placed: (rootEl) => [paperwork.placement(rootEl), createPlacedDocuments({ rootEl, dialog, feed: documents, rpc, getAccess: () => access })],
+  changed: () => navigation.changed()
+});
 const nodeContext = {
   lists,
   documents,
@@ -123,9 +123,6 @@ const nodeContext = {
   images,
   history: createHistory(rpc),
   paperwork,
-  subNavEl,
-  subnodeNavEl,
-  ncpdNavEl,
   dialog,
   files,
   activeNodeNames: HOSTS.map((node) => node.label),
@@ -145,7 +142,8 @@ const nodeContext = {
     if (!isFresh(page)) await loadPage(id, section);
     track(...pageReads.get(page) ?? []);
   },
-  open: (...target) => void renderNode(...target)
+  open: (...target) => void navigation.follow(placeOf(...target)),
+  openRecord: (key, ...target) => void navigation.follow(placeOf(...target), key)
 };
 const fromIntel = (find, show, missing) => async (id) => {
   await nodeContext.ensure("watchtower", "main");
@@ -171,12 +169,23 @@ for (const node of NODES) {
 const nodes = {};
 for (const node of HOSTS) {
   const viewEl = $(`${node.id}View`);
-  const subnodes = NODES.filter((child) => child.parent === node.id).map(({ id, icon, code, title }) => ({ id, icon, code, label: title, capability: `node.${id}`, node: id }));
+  const subnodes = NODES.filter((child) => child.parent === node.id).map(({ id, icon, code, title, restricted }) => ({ id, icon, code, label: title, restricted, capability: `node.${id}`, node: id, inner: true }));
   nodes[node.id] = { viewEl, controller: NODE_FACTORIES[node.id]({ ...nodeContext, viewEl, subnodes }) };
 }
 for (const { controller } of Object.values(nodes)) controller.connect?.();
 const controllerOf = (nodeId) => nodeId === hostOf(nodeId) ? nodes[nodeId].controller : nodes[hostOf(nodeId)].controller.subnodes[nodeId];
-const home = createHome({ viewEl: homeViewEl, getAccess: nodeContext.getAccess, getController: controllerOf, openNode: (...target) => void renderNode(...target), reload: () => void loadHome(), openProfile: () => void nodeContext.personnel.open() });
+const placeOf = (nodeId, ...path) => nodeId === hostOf(nodeId) ? [nodeId, ...path] : [hostOf(nodeId), nodeId, ...path];
+const navigation = createNavigation({
+  barEl: $("nodeNav"), indexEl: $("nodeIndex"), trailEl: $("trail"), files,
+  getNodes: () => access.nodes.filter((node) => !node.parent),
+  getActive: () => activeNodeId,
+  getHolder: () => `${access.userId}:${access.signature}`,
+  navOf: (nodeId) => nodes[nodeId]?.controller.nav,
+  render: (nodeId, ...path) => nodeId === "home" ? showHome() : renderNode(nodeId, ...path),
+  isReady: () => Boolean(access.userId) && !terminalAppEl.hidden
+});
+const openPlace = (...target) => navigation.visit(placeOf(...target));
+const home = createHome({ viewEl: homeViewEl, getAccess: nodeContext.getAccess, getController: controllerOf, openNode: (...target) => void openPlace(...target), reload: () => void loadHome(), openProfile: () => void nodeContext.personnel.open() });
 const announcements = createAnnouncements({ ...nodeContext, rootEl: part(homeViewEl, "announcements") });
 const roster = createRoster(nodeContext);
 const rosterButton = part(homeViewEl, "roster");
@@ -187,7 +196,6 @@ let activeNodeId = "home";
 let sessionRequestId = 0;
 let nodeRenderRequestId = 0;
 let sessionGeneration = 0;
-let returning = false;
 
 const say = writeTo(authMessageEl);
 
@@ -233,57 +241,18 @@ function clearTerminalData() {
   hideNodes();
   for (const { controller } of Object.values(nodes)) controller.reset();
   announcements.reset();
-  for (const navEl of [nodeNavEl, subNavEl, subnodeNavEl, ncpdNavEl]) navEl.replaceChildren();
-}
-
-function renderNodeNav(activeId) {
-  renderNavButtons(nodeNavEl, [{ id: "home", lead: true, label: "HOME", icon: "gatehouse" }, ...access.nodes.filter((node) => !node.parent).map((node) => ({ ...node, node: node.id, label: node.title }))], {
-    activeId,
-    onSelect: (nodeId) => nodeId === "home" ? showHome() : void renderNode(nodeId)
-  });
+  navigation.clear();
 }
 
 function showHome() {
-  if (!access.userId) return;
   nodeRenderRequestId += 1;
-  if (activeNodeId !== "home") toTop();
   activeNodeId = "home";
   hideNodes();
-  for (const navEl of [subNavEl, subnodeNavEl, ncpdNavEl]) navEl.replaceChildren();
+  noticeEl.replaceChildren();
   home.show();
   rosterButton.hidden = !access.can("roster.view");
   announcements.render();
-  recordPlace();
   refreshHome();
-}
-
-const placeNow = () => activeNodeId === "home" ? ["home"] : [activeNodeId, ...nodes[activeNodeId].controller.path()].filter(Boolean);
-function recordPlace() {
-  const place = placeNow();
-  const key = place.join("/");
-  if (history.state?.place === key) return;
-  history[history.state?.place && !returning ? "pushState" : "replaceState"]({ place: key }, "", hashOf(place));
-}
-
-function returnTo(place) {
-  returning = true;
-  if (place && access.nodes.some((node) => node.id === place[0])) void renderNode(...place);
-  else showHome();
-  returning = false;
-}
-
-const placeHeld = () => history.state?.place?.split("/") ?? placeIn(location.hash);
-function onHistory() {
-  if (!access.userId || terminalAppEl.hidden) return;
-  const openEl = document.activeElement?.closest("dialog") ?? document.querySelector("dialog[open]");
-  if (!openEl) return returnTo(placeHeld());
-  const place = placeNow();
-  history.pushState({ place: place.join("/") }, "", hashOf(place));
-  openEl.requestClose?.();
-}
-
-function forgetPlace() {
-  if (placeHeld()) history.replaceState(null, "", location.pathname + location.search);
 }
 
 function refreshHome() {
@@ -345,7 +314,7 @@ async function reloadAfterChange(list) {
   await loading.get(pageKey(nodeId))?.catch(console.error);
   if (requestId !== nodeRenderRequestId) return;
   await loadPage(nodeId);
-  if (requestId === nodeRenderRequestId) nodes[nodeId].controller.show();
+  if (requestId === nodeRenderRequestId) nodes[nodeId].controller.nav.show();
 }
 
 function refreshIfStale() {
@@ -367,36 +336,30 @@ async function openPage() {
   const key = pageKey(nodeId);
   const { viewEl, controller } = nodes[nodeId];
   viewEl.removeAttribute("data-failed");
+  noticeEl.replaceChildren();
   if (loadedAt.has(key)) return refreshIfStale();
 
   const requestId = nodeRenderRequestId;
   const left = () => requestId !== nodeRenderRequestId || key !== pageKey(nodeId);
   try {
     await loadPage(nodeId);
-    if (!left()) controller.show();
+    if (!left()) controller.nav.show();
   } catch (error) {
     if (left()) return;
     console.error(error);
     viewEl.setAttribute("data-failed", "");
-    subNavEl.replaceChildren(`Could not load ${nodeId.toUpperCase()}. ${error.message ?? error}`, " ", linkButton("Retry", `Retry loading ${nodeId}`, () => { controller.show(); void openPage(); }));
+    noticeEl.replaceChildren(`Could not load ${nodeId.toUpperCase()}. ${error.message ?? error}`, " ", linkButton("Retry", `Retry loading ${nodeId}`, () => { controller.nav.show(); void openPage(); }));
   }
 }
 
-function renderNode(nodeId, ...target) {
-  if (!access.nodes.some((node) => node.id === nodeId)) return;
-
+function renderNode(nodeId, ...path) {
   nodeRenderRequestId += 1;
-  const hostId = hostOf(nodeId);
-  const { viewEl, controller } = nodes[hostId];
-  if (activeNodeId !== hostId) toTop();
-  activeNodeId = hostId;
+  const { viewEl, controller } = nodes[nodeId];
+  activeNodeId = nodeId;
   homeViewEl.hidden = true;
-  renderNodeNav(hostId);
-  hideNodes(hostId);
-
+  hideNodes(nodeId);
   viewEl.hidden = false;
-  controller.show(...(hostId === nodeId ? target : [nodeId, ...target]));
-  recordPlace();
+  controller.nav.show(...path);
   return openPage();
 }
 
@@ -407,7 +370,7 @@ async function activateSession(session) {
     clearTerminalData();
     activeUserId = undefined;
     maintenance.update(null);
-    forgetPlace();
+    navigation.forget();
     return showAuthGate("Authenticate with Discord to access the NetWatch Terminal.", { signIn: true });
   }
 
@@ -455,8 +418,7 @@ async function activateSession(session) {
 
   authGateEl.hidden = true;
   terminalAppEl.hidden = false;
-  if (verified && access.nodes.some((node) => node.id === activeNodeId)) return renderNode(activeNodeId);
-  returnTo(placeHeld());
+  navigation.restore();
 }
 
 async function saveAgentName(event) {
@@ -529,11 +491,11 @@ function toggleFullscreen() {
 
 const canReadSop = () => access.nodes.some((node) => node.id === "academy") && access.can("documents.view");
 
-const pageOf = (node) => ({ id, label, intro, within = node.title, path = [id], starts = [] }) => ({
-  title: label, code: within, detail: intro, open: () => renderNode(node.id, ...path),
-  actions: starts.filter(({ capability }) => access.can(capability) && !access.can("oversight")).map((action) => ({ title: action.label, code: within, detail: label, open: async () => { await renderNode(node.id, ...path); action.run(); } }))
+const pageOf = (node) => ({ label, intro, within = node.title, path, starts }) => ({
+  title: label, code: within, detail: intro, open: () => openPlace(node.id, ...path),
+  actions: starts.filter(({ capability }) => access.can(capability) && !access.can("oversight")).map((action) => ({ title: action.label, code: within, detail: label, open: async () => { await openPlace(node.id, ...path); action.run(); } }))
 });
-const pagesOf = (node) => node.restricted ? [{ title: node.title, code: hostOf(node.id).toUpperCase(), actions: [], open: () => renderNode(node.id) }] : controllerOf(node.id).pages().map(pageOf(node));
+const pagesOf = (node) => node.restricted ? [{ title: node.title, code: hostOf(node.id).toUpperCase(), actions: [], open: () => openPlace(node.id) }] : controllerOf(node.id).nav.pages().map(pageOf(node));
 const ownPost = ({ id }) => [access.homeNode, access.subnodeAssignment].indexOf(id);
 const sourcesNow = () => [
   ...access.nodes.filter((node) => !node.parent).flatMap(({ id }) => (nodes[id].controller.finds ?? []).map((source) => ({ ...source, node: id }))),
@@ -585,9 +547,6 @@ async function init() {
   rosterButton.addEventListener("click", () => void roster.open(rosterButton));
   document.addEventListener("fullscreenchange", syncFullscreen);
   syncFullscreen();
-  for (const nav of [subNavEl, subnodeNavEl, ncpdNavEl]) nav.addEventListener("click", () => { recordPlace(); void openPage(); });
-  history.scrollRestoration = "manual";
-  window.addEventListener("popstate", onHistory);
   for (const button of document.querySelectorAll(".locate-button")) button.addEventListener("click", locate.open);
   document.addEventListener("keydown", (event) => {
     if (event.key.toLowerCase() !== "k" || !(event.ctrlKey || event.metaKey) || terminalAppEl.hidden || document.querySelector("dialog[open]")) return;

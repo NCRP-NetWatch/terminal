@@ -1,6 +1,6 @@
 import { actionBar, cell, element, part, pick, portrait, sheetHead } from "../../ui/dom.js";
 import { createDaemonDetails } from "../../ui/daemons.js";
-import { createPicker } from "../../ui/navigation.js";
+import { createPicker, keepRecord } from "../../ui/navigation.js";
 import { createStockSection } from "../../ui/stock-section.js";
 import { compareText, formatCount, titleCase } from "../../rules/format.js";
 import { DAEMON_CATEGORY, RIG_VIEWS, daemonRows, serialLabel, unitLabel, viewStats } from "../../rules/armory.js";
@@ -13,7 +13,7 @@ export function createDaemonsSection(context) {
   const listEl = part(rootEl, "list");
   const detailEl = part(rootEl, "detail");
   const registerEl = part(rootEl, "register");
-  const daemons = createPicker({ keyOf: (row) => row.key, onPick: renderDaemon });
+  const daemons = createPicker({ keyOf: (row) => row.key, nameOf: (row) => nameOf(row), onPick: renderDaemon });
   const section = createStockSection({
     ...context,
     noun: "daemons",
@@ -54,6 +54,10 @@ export function createDaemonsSection(context) {
 
   registerEl?.addEventListener("click", openRegister);
 
+  keepRecord(rootEl, daemons, (key) => {
+    section.showAll();
+    daemons.select(key);
+  });
   return {
     ...section,
     render() {

@@ -1,5 +1,5 @@
 import { actionBar, blockHeading, codedPick, kickerOf, linkButton, part, recordHead, writeTo } from "../../ui/dom.js";
-import { createPicker } from "../../ui/navigation.js";
+import { createPicker, keepRecord } from "../../ui/navigation.js";
 import { createComposer } from "../../ui/composer.js";
 import { timeline } from "../../ui/dialog.js";
 import { removalForm } from "../../ui/forms.js";
@@ -23,7 +23,7 @@ export function createMemoranda({ linkedCase, rootEl, dialog, can, getAccess, ge
   const composer = createComposer();
   const openForm = dialog.formIn(kickerOf(rootEl));
   const say = writeTo(part(rootEl, "status"));
-  const picker = createPicker({ keyOf: (memo) => memo.id, onPick: renderMemo });
+  const picker = createPicker({ keyOf: (memo) => memo.id, nameOf: memoCode, onPick: renderMemo });
   const statusOf = (code) => getCodes().of("memo_status", code);
   const kindOf = (code) => getCodes().of("memo_kind", code);
   let memos = [];
@@ -99,11 +99,14 @@ export function createMemoranda({ linkedCase, rootEl, dialog, can, getAccess, ge
 
   addEl.addEventListener("click", () => openMemo());
   tipEl.addEventListener("click", () => openMemo(null, TIP));
+  keepRecord(rootEl, picker, (id) => {
+    searchEl.value = "";
+    picker.select(id);
+  });
   searchEl.addEventListener("input", render);
 
   return {
     render,
-    reveal(id) { searchEl.value = ""; picker.select(id); render(); },
     setData(rows) {
       memos = rows;
       notice = "";

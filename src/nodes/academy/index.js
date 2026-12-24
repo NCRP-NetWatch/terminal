@@ -12,11 +12,11 @@ const SECTIONS = [
   { id: "instruction", icon: "instruction", label: "PROBATIONARY AGENT INSTRUCTION", capability: "instruction.view" }
 ];
 
-export function createAcademyNode({ viewEl, subNavEl, getAccess, can, clearance, text, open, documents, manuals: { feed, prepare, guideDialog }, images, dialog, rpc }) {
+export function createAcademyNode({ viewEl, getAccess, can, clearance, text, open, openRecord, documents, manuals: { feed, prepare, guideDialog }, images, dialog, rpc }) {
   const sections = sectionsOf(viewEl);
   const sop = createSop({ documents, rootEl: sections.sop, getAccess, canManage: () => can("command.override"), onEdit: documents.edit, openNode: (id) => open(id) });
   documents.listen((docs) => sop.update(docs.find((doc) => doc.id === SOP_ID)));
-  const manuals = createManuals({ feed, prepare, guideDialog, images, rootEl: sections.manuals, dialog, rpc, getAccess, text, open });
+  const manuals = createManuals({ feed, prepare, guideDialog, images, rootEl: sections.manuals, dialog, rpc, getAccess, text, open, openRecord });
   const switcher = createSectionSwitcher({
     sections,
     items: SECTIONS,
@@ -24,6 +24,7 @@ export function createAcademyNode({ viewEl, subNavEl, getAccess, can, clearance,
     onShow: (id) => {
       sop.hide();
       if (id === "sop") sop.show();
+      if (id === "manuals") manuals.render();
     }
   });
   const modulesOf = (source) => source.includes("## ") ? source.split(/^## /m).filter((chunk) => chunk.trim()).map((chunk) => chunk.split("\n")) : source.split("\n").filter(Boolean).map((title) => [title]);
@@ -46,10 +47,7 @@ export function createAcademyNode({ viewEl, subNavEl, getAccess, can, clearance,
       manuals.reset();
       switcher.reset();
     },
-    pending: switcher.pending,
-    pages: switcher.pages,
-    path: () => [switcher.active],
-    show: (id) => switcher.show(subNavEl, id),
+    nav: switcher,
     hide: sop.hide,
     popup: sop.popup,
     guide: manuals.guide

@@ -1,7 +1,7 @@
 import { actionBar, codedPick, part, recordHead, stage } from "../../ui/dom.js";
 import { createDecisions, isPending, requestStatus } from "../../ui/requests.js";
 import { reloadIfRefused } from "../../db.js";
-import { createPicker } from "../../ui/navigation.js";
+import { createPicker, keepRecord } from "../../ui/navigation.js";
 import { documentSheet, passage } from "../../ui/markdown.js";
 import { REQUEST_VIEWS, categoryName, mayHold, modelUnits, requesterName, viewCounts } from "../../rules/armory.js";
 import { getWorldDateLabel, getWorldDateTimeLabel } from "../../rules/dates.js";
@@ -18,7 +18,7 @@ export function createRequestsSection(context) {
   const listEl = part(rootEl, "list");
   const detailEl = part(rootEl, "detail");
   const decisions = createDecisions();
-  const picker = createPicker({ keyOf: (request) => request.id, onPick: renderRequest });
+  const picker = createPicker({ keyOf: (request) => request.id, nameOf: (request) => `Request for ${request.item_name}`, onPick: renderRequest });
   const isOwn = (request) => request.requested_by === getAccess().userId;
 
   const section = createStockSection({
@@ -81,12 +81,12 @@ export function createRequestsSection(context) {
     await section.settle(done);
   }
 
+  keepRecord(rootEl, picker, (id) => {
+    section.showAll();
+    picker.select(id);
+  });
   return {
     ...section,
-    reveal(request) {
-      section.showAll();
-      if (request) picker.select(request.id);
-    },
     reset() {
       decisions.reset();
       section.reset();

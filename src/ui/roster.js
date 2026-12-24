@@ -1,5 +1,5 @@
 import { cell, compose, element, fillGroups, flagSpec, flagTags, linkButton, rowGroup, tag, toned } from "./dom.js";
-import { createSortHead, renderNavButtons, shortCode } from "./navigation.js";
+import { createSortHead, renderViews, shortCode } from "./navigation.js";
 import { NODES, hostOf } from "../access.js";
 import { getRankTone } from "../badges/badges.js";
 import { compareText, formatCount, personLabel, textMatcher } from "../rules/format.js";
@@ -36,7 +36,7 @@ export function createRosterView({ label, columns, rows: initial = [], grouped =
   const specs = columns.map((column) => typeof column === "string" ? { key: column, ...ROSTER_COLUMNS[column] } : column);
   const view = { onOpen, canOpen, badges };
   const headEl = element("tr");
-  const tabsEl = element("nav", "sub-nav");
+  const tabsEl = element("div", "views");
   const searchEl = Object.assign(element("input", "field-search"), { type: "search", name: `${label.toLowerCase().replace(/\W+/g, "_")}_search`, autocomplete: "off", placeholder: search ?? "" });
   const countEl = element("span", "data-label");
   let rows = initial;
@@ -53,9 +53,9 @@ export function createRosterView({ label, columns, rows: initial = [], grouped =
 
   function drawTabs() {
     const tabs = [...GROUPS.filter((group) => !group.code), ...NODES.map(({ id, icon, title }) => ({ id, icon, label: title, node: id }))]
-      .map(({ id, icon, label: name, node }) => ({ id, icon, node, name, count: rows.filter(inPlace(id)).length })).filter(({ count }) => count);
+      .map((tab) => ({ ...tab, count: rows.filter(inPlace(tab.id)).length })).filter(({ count }) => count);
     if (!tabs.some(({ id }) => id === shown)) shown = "";
-    renderNavButtons(tabsEl, [{ id: "", lead: true, icon: "personnel", name: "All", count: rows.length }, ...tabs].map(({ name, count, ...tab }) => ({ ...tab, label: `${name} (${formatCount(count)})` })), { activeId: shown, onSelect: (id) => { shown = id; draw(); } });
+    renderViews(tabsEl, [{ id: "", lead: true, icon: "personnel", label: "All", count: rows.length }, ...tabs], { activeId: shown, onSelect: (id) => { shown = id; draw(); } });
   }
 
   const row = (person) => toned(compose("tr", "", ...specs.map((spec) => {

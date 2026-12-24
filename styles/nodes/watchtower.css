@@ -44,7 +44,7 @@ td.latest-trace > * { display: block; }
 .case-brief > summary > .tag { grid-column: 3; }
 .case-brief > summary > small { grid-column: 1 / -1; }
 .case-brief .note-text { font-size: var(--type-meta); line-height: var(--lh-body); }
-@media (max-width: 1360px) {
+@container page (width < 1200px) {
   .intel-board { --rail-flow: horizontal-tb; grid-template-columns: minmax(0, 1fr); }
   .intel-board > aside { order: 1; }
 }

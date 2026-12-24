@@ -1,9 +1,9 @@
-import { actionBar, blockHeading, codedPick, compose, element, listOr, part, sheetHead, stage, tagList } from "../../ui/dom.js";
+import { actionBar, blockHeading, codedPick, compose, element, listOr, part, recordHead, stage } from "../../ui/dom.js";
 import { sendEach } from "../../db.js";
 import { createPicker } from "../../ui/navigation.js";
 import { documentSheet, passage } from "../../ui/markdown.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
-import { agentLabel, formatCount } from "../../rules/format.js";
+import { agentLabel, formatCount, plural } from "../../rules/format.js";
 import { ORDER_KINDS, ORDER_VIEWS, holderLabel, isBuild, isOpen, orderCode, orderTitle, serialLabel, viewCounts, withCount, withSerial } from "../../rules/armory.js";
 import { SERIAL_FIELD, itemLink, partThumbnail, pip, serialsField, serialsOf, placeOf, thumbnail } from "./item-fields.js";
 import { openOrderForm, orderArgs, orderFields } from "./order-form.js";
@@ -57,7 +57,7 @@ export function createOrdersSection(context) {
     const reopens = isBuild(order) ? order.status === "CANCELLED" : item;
     const choices = !canManage() ? [] : open ? [["Parts", openParts], ["Complete", openComplete], ["Edit", openEdit], ["Cancel", openCancel]] : reopens ? [["Reopen", openReopen]] : [];
     detailEl.replaceChildren(
-      sheetHead([orderCode(order), order.kind, several ? `${order.units.length} UNITS` : order.item_serial && `SN ${order.item_serial}`].filter(Boolean).join(" // "), several ? orderTitle(order) : itemLink(item, order.item_name, openItem), tagList([{ label, tone }])),
+      recordHead({ icon: "workshop", kicker: `DEPOT // ${order.kind} ORDER`, title: several ? orderTitle(order) : itemLink(item, order.item_name, openItem), code: orderCode(order), meta: several ? plural(order.units.length, "unit") : order.item_serial && `SN ${order.item_serial}`, mark: { label, tone } }),
       ...actionBar(choices.map(([text, act]) => [text, () => act(order)])),
       documentSheet({
         key: "order-facts",

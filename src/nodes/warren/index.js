@@ -67,10 +67,7 @@ export function createWarren({ rootEl, navEl, dialog, files, personnel, recordOf
     return writes && (entry.own || entry.certainty || can("warren.manage")) ? { ...note, onOpen: () => forms.openChange(entry, note), openLabel: `Open ${entry.label}` } : note;
   }
 
-  function markOf() {
-    const marking = text("warren.marking");
-    return marking && { marking, audience: text("warren.audience"), tone: "warning" };
-  }
+  const markOf = () => getAccess().clearance("node.warren");
 
   const discussion = createDiscussion({ write, noteOf });
   const forms = createForms({ dialog, kicker, rpc, can, text, images, program, write, reveal });

@@ -1,4 +1,4 @@
-import { button, classify, compose, element, marking, part } from "../../ui/dom.js";
+import { button, classify, compose, element, marking, orEmpty, part } from "../../ui/dom.js";
 import { rail } from "../../ui/rails.js";
 import { plural } from "../../rules/format.js";
 
@@ -22,13 +22,11 @@ function snippet(text, words) {
   return `${from ? "… " : ""}${text.slice(from, to)}${more ? " …" : ""}`;
 }
 
-export function createReader({ rootEl, missing, groupName, footer, tools }) {
-  const hostEl = part(rootEl, "manual");
-  const searchEl = Object.assign(element("input", "field-search"), { type: "search", name: "manuals_search", autocomplete: "off", placeholder: "Search every manual…" });
-  searchEl.setAttribute("aria-label", "Search the training manuals");
-  const overviewButton = button("All manuals", () => go());
-  const toolsEl = element("div", "button-row manual-actions");
-  const bodyEl = element("div", "manual-body");
+export function createReader({ rootEl, missing, groupName, footer }) {
+  const searchEl = part(rootEl, "search");
+  const overviewEl = part(rootEl, "overview");
+  const bodyEl = part(rootEl, "manual");
+  let notice = "Loading…";
   let manuals = [];
   let place = {};
   let searchId;
@@ -42,7 +40,7 @@ export function createReader({ rootEl, missing, groupName, footer, tools }) {
     place = { manual: manual?.id, task: task?.title };
     draw();
     if (rootEl.hidden) return;
-    if (hostEl.getBoundingClientRect().top < parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop)) hostEl.scrollIntoView({ block: "start", behavior: "instant" });
+    if (bodyEl.getBoundingClientRect().top < parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop)) bodyEl.scrollIntoView({ block: "start", behavior: "instant" });
     bodyEl.querySelector(".manual-title")?.focus({ preventScroll: true });
   }
 
@@ -111,24 +109,21 @@ export function createReader({ rootEl, missing, groupName, footer, tools }) {
     const words = wordsOf(searchEl.value);
     const manual = manualAt();
     classify(rootEl, words.length ? null : manual?.clearance);
-    overviewButton.hidden = !words.length && !manual;
-    toolsEl.replaceChildren(...tools());
-    bodyEl.replaceChildren(...(words.length ? results(words) : manual ? [page(manual)] : overview()));
-    if (!manuals.length) bodyEl.replaceChildren(element("p", "panel intro", missing));
+    overviewEl.hidden = !words.length && !manual;
+    bodyEl.replaceChildren(...(!manuals.length ? orEmpty([], notice) : words.length ? results(words) : manual ? [page(manual)] : overview()));
   }
 
   searchEl.addEventListener("input", () => {
     clearTimeout(searchId);
     searchId = setTimeout(draw, 120);
   });
-  const showLoading = () => hostEl.replaceChildren(element("p", "panel intro", "Loading…"));
-  showLoading();
+  overviewEl.addEventListener("click", () => go());
 
   return {
     go,
     update(next) {
       manuals = next;
-      if (!hostEl.contains(bodyEl)) hostEl.replaceChildren(compose("div", "filter-bar manual-bar", searchEl, overviewButton, toolsEl), bodyEl);
+      notice = missing;
       draw();
     },
     reset() {
@@ -136,7 +131,8 @@ export function createReader({ rootEl, missing, groupName, footer, tools }) {
       manuals = [];
       place = {};
       searchEl.value = "";
-      showLoading();
+      notice = "Loading…";
+      draw();
     }
   };
 }

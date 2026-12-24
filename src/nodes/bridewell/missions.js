@@ -1,6 +1,7 @@
-import { actionBar, blockHeading as heading, codedPick, compose, countStrip, element, kickerOf, listOr, part, phases, sheetHead, tagList } from "../../ui/dom.js";
+import { actionBar, blockHeading as heading, codedPick, compose, countStrip, element, kickerOf, listOr, part, phases, recordHead } from "../../ui/dom.js";
 import { documentBlock, documentSheet, passage } from "../../ui/markdown.js";
 import { documentField, excerpt } from "../../rules/markdown.js";
+import { classificationField, readMark, recordMark } from "../../ui/classification.js";
 import { createPicker, focusPressed } from "../../ui/navigation.js";
 import { createComposer } from "../../ui/composer.js";
 import { historyBlock, notesList, timeline } from "../../ui/dialog.js";
@@ -58,6 +59,7 @@ export function createMissions({ rootEl, dialog, can, text, write, wt, data, cod
           options: [{ value: "", label: "Assess the operation" }, ...["ordinary", "covered", "approval"].map((value) => ({ value, label: text(`bridewell.missions.${value}`) }))] },
         { name: "chiefs", label: "NODES whose people or equipment it commits", type: "checkboxes", value: mission?.chiefs ?? [],
           options: NODES.filter((node) => !node.parent).map(({ id, title }) => ({ value: id, label: title })) },
+        ...(mission ? [] : [classificationField("missions")]),
         documentField("briefing", "Plan, outside parties and risks", { value: mission?.briefing ?? "" })
       ],
       onChange({ coverage, case: id, targets, groups }, form) {
@@ -76,7 +78,7 @@ export function createMissions({ rootEl, dialog, can, text, write, wt, data, cod
         return write("bridewell_mission_save", {
           p_id: mission?.id ?? null, p_title: values.title, p_objective: values.objective, p_briefing: values.briefing, p_district: values.district, p_location: values.location,
           p_starts: fromWorldInputKeeping(values.starts, mission?.starts_at), p_lead: values.lead || null, p_team: values.team, p_targets: [...new Set(listed.map((name) => wt().findTarget(name).id))],
-          p_chiefs: values.coverage === "ordinary" ? [] : values.chiefs, p_approval: values.coverage === "approval", p_groups: values.groups.map(Number), p_case: idOrNull(values.case), p_seen: mission?.updated_at ?? null
+          p_chiefs: values.coverage === "ordinary" ? [] : values.chiefs, p_approval: values.coverage === "approval", p_groups: values.groups.map(Number), p_case: idOrNull(values.case), p_classification: readMark(values.classification) ?? null, p_seen: mission?.updated_at ?? null
         }, (id) => picker.select(id));
       }
     });
@@ -125,7 +127,7 @@ export function createMissions({ rootEl, dialog, can, text, write, wt, data, cod
     const log = (mission.notes ?? []).filter((note) => LOG_KINDS.has(note.kind)).map((note) => ({ ...note, title: codeOf("mission_log", note.kind).label, meta: note.details?.post, tone: note.kind === "UPDATE" ? undefined : "case" }));
     const notified = mission.chiefs ?? [];
     detailEl.replaceChildren(
-      sheetHead(`${mission.code} // OPERATION ORDER`, mission.title, tagList([{ label: mission.statusOf.label, tone: mission.statusOf.tone }])),
+      recordHead({ icon: "bridewell", kicker: "BRIDEWELL // OPERATION ORDER", title: mission.title, code: mission.code, mark: mission.statusOf }),
       phases(steps(mission.status), mission.status),
       ...actionBar([
         ...(mission.can_edit ? [["Edit", () => openPlan(mission)]] : []),
@@ -142,6 +144,7 @@ export function createMissions({ rootEl, dialog, can, text, write, wt, data, cod
           { term: "Where", description: placeOf(mission) },
           { term: "Lead", description: personnel.link(mission.lead, mission.lead_name, mission.lead_name ?? "Unassigned") },
           { term: "Team", description: personnel.links(mission.team) },
+          { term: "Classification", description: recordMark("missions", mission, mission.code, (args) => write("reclassify", args)) },
           ...(item ? [{ term: "Case", description: caseLinkButton(item, openCase) }] : []),
           { term: "Planned by", description: agentLabel(mission.filer_name) },
           ...(notified.length ? [{ term: "Notice to", description: notified.map((node) => node.toUpperCase()).join(" · ") }] : []),

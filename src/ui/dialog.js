@@ -1,6 +1,7 @@
 import { getWorldStampPresentation } from "../rules/dates.js";
 import { inTabOrder } from "../rules/format.js";
 import { actionBar, button, classify, compose, element, linkButton, part, timeTag, toned } from "./dom.js";
+import { markTag } from "./classification.js";
 import { renderForm } from "./forms.js";
 import { prose } from "./markdown.js";
 
@@ -17,6 +18,7 @@ function renderNote(note) {
   }
   item.append(prose(note.text, "note-text"));
   if (note.visual) item.append(note.visual);
+  if (note.classification) item.append(markTag(note.classification));
   const details = [note.author, note.meta].filter(Boolean).join(" · ");
   if (details) item.append(element("span", "note-meta", details));
   return item;

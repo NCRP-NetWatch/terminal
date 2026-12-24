@@ -1,134 +1,84 @@
 import { renderNavButtons } from "../../ui/navigation.js";
-import { element, linkButton, part } from "../../ui/dom.js";
-import { createControl } from "../../ui/fields.js";
+import { compose, element, part, writeTo } from "../../ui/dom.js";
+import { renderField } from "../../ui/forms.js";
+import { verifiedDownload } from "../../ui/markdown.js";
 import { withBuildings, getBadgeFields, loadBadgeEntries, renderBadgeSvg } from "../../badges/badges.js";
 import { downloadPng } from "../../badges/export.js";
 import { NODES } from "../../access.js";
+import { titleCase } from "../../rules/format.js";
 
-export function createBadgeSection({ rootEl, canExport, text, getAccess }) {
-  const badgeNavEl = part(rootEl, "groups");
-  const badgePromptEl = part(rootEl, "intro");
-  const badgeWorkspaceEl = part(rootEl, "badge-workspace");
+const PLACES = [["badge_node", "Home NODE", false], ["badge_subnode", "SUBNODE", true]].map(([name, label, isSubnode]) => ({ name, label, nodes: NODES.filter((node) => Boolean(node.parent) === isSubnode) }));
+
+export function createBadgeSection({ rootEl, canExport, getAccess }) {
+  const navEl = part(rootEl, "groups");
+  const workspaceEl = part(rootEl, "badge-workspace");
   const previewEl = part(rootEl, "preview");
-  const placeholderFieldsEl = part(rootEl, "badge-fields");
-  const downloadBtn = part(rootEl, "download");
+  const formEl = part(rootEl, "badge-fields");
+  const say = writeTo(part(rootEl, "status"));
   let entries = [];
   let activeIndex = -1;
   let loading;
 
-  const getRenderedSvg = (item) => renderBadgeSvg(item.buildings ? withBuildings(item.template, item.buildings, item.nodes) : item.svgText, item.fieldValues);
-  const renderPreview = (item) => { previewEl.innerHTML = getRenderedSvg(item); };
-
-  function renderFields(item) {
-    const tokens = getBadgeFields(item.svgText);
-    if (!tokens.length) return placeholderFieldsEl.replaceChildren(element("p", "form-note", "This badge has no fields to complete."));
-
-    item.fieldValues ??= {};
-    placeholderFieldsEl.replaceChildren(...tokens.map((token) => {
-      item.fieldValues[token] ??= "";
-      const name = token.slice(1, -1);
-      const label = element("label", "field", name);
-      const input = createControl({
-        name: name.toLowerCase().replace(/[^a-z0-9]+/g, "_"),
-        maxLength: 80,
-        placeholder: `Enter ${name.toLowerCase()}`,
-        value: item.fieldValues[token]
-      });
-      input.disabled = !canExport();
-      input.addEventListener("input", () => {
-        item.fieldValues[token] = input.value;
-        renderPreview(item);
-      });
-      label.append(input);
-      return label;
-    }));
-    if (item.buildings) {
-      item.nodes ??= [...getAccess().badgeNodes];
-      const fields = [["Home NODE", false], ["SUBNODE", true]].map(([name, isSubnode]) => {
-        const nodes = NODES.filter((node) => Boolean(node.parent) === isSubnode);
-        const label = element("label", "field", name);
-        const input = createControl({ name: isSubnode ? "badge_subnode" : "badge_node", type: "select", value: nodes.find(({ id }) => item.nodes.includes(id))?.id ?? "", options: [{ value: "", label: "None" }, ...nodes.map(({ id, title }) => ({ value: id, label: title }))] });
-        input.disabled = !canExport();
-        label.append(input);
-        return { label, input };
-      });
-      for (const { label, input } of fields) {
-        input.addEventListener("change", () => {
-          item.nodes = fields.map(({ input }) => input.value).filter(Boolean);
-          renderPreview(item);
-        });
-        placeholderFieldsEl.append(label);
-      }
-    }
-  }
+  const svgOf = (item) => renderBadgeSvg(item.buildings ? withBuildings(item.template, item.buildings, item.nodes) : item.svgText, item.values);
+  const renderPreview = (item) => { previewEl.innerHTML = svgOf(item); };
 
   function selectEntry(index) {
     const item = entries[index];
     activeIndex = item ? index : -1;
-    downloadBtn.hidden = !canExport();
-    badgePromptEl.textContent = text("collator.badges");
-    badgePromptEl.hidden = Boolean(item);
-    badgeWorkspaceEl.hidden = !item;
+    workspaceEl.hidden = !item;
     if (!item) return;
-    renderFields(item);
+    const tokens = getBadgeFields(item.svgText);
+    item.values ??= Object.fromEntries(tokens.map((token) => [token, ""]));
+    item.nodes ??= [...getAccess().badgeNodes];
+    const fields = [
+      ...tokens.map((token) => ({ name: token, label: titleCase(token.slice(1, -1)), maxLength: 80, value: item.values[token], wide: true })),
+      ...(item.buildings ? PLACES.map(({ name, label, nodes }) => ({ name, label, type: "select", value: nodes.find(({ id }) => item.nodes.includes(id))?.id, options: [{ value: "", label: "None" }, ...nodes.map(({ id, title }) => ({ value: id, label: title }))] })) : [])
+    ];
+    const grid = compose("div", "field-grid", ...fields.map(renderField));
+    const controls = [...grid.querySelectorAll("[name]")];
+    for (const control of controls) control.disabled = !canExport();
+    grid.addEventListener("input", () => {
+      const chosen = Object.fromEntries(controls.map(({ name, value }) => [name, value]));
+      item.values = Object.fromEntries(tokens.map((token) => [token, chosen[token]]));
+      if (item.buildings) item.nodes = PLACES.map(({ name }) => chosen[name]).filter(Boolean);
+      renderPreview(item);
+    });
+    formEl.replaceChildren(...[fields.length ? grid : element("p", "form-note", "This badge has no fields to complete."), canExport() && verifiedDownload("Download badge", () => downloadPng(svgOf(item), item.id))].filter(Boolean));
     renderPreview(item);
   }
 
   function renderEntries() {
     if (activeIndex < 0 && entries.length) activeIndex = Math.max(0, entries.findIndex((item) => item.id === getAccess().rankKey));
-    renderNavButtons(badgeNavEl, entries.map((item, index) => ({ id: String(index), label: item.label })), {
-      activeId: String(activeIndex),
-      onSelect: (id) => selectEntry(Number(id))
-    });
+    renderNavButtons(navEl, entries.map((item, index) => ({ id: String(index), label: item.label })), { activeId: String(activeIndex), onSelect: (id) => selectEntry(Number(id)) });
     selectEntry(activeIndex);
   }
 
-  function loadEntries() {
+  async function loadEntries() {
     if (loading) return;
-    const request = loadBadgeEntries();
-    loading = request;
-    request.then((items) => {
+    const request = loading = loadBadgeEntries();
+    say("Loading badges…");
+    try {
+      const items = await request;
       if (loading !== request) return;
       entries = items;
+      say("");
       renderEntries();
-    }).catch((error) => {
+    } catch (error) {
       if (loading !== request) return;
       console.error(error);
       loading = undefined;
-      badgePromptEl.replaceChildren(`Could not load the badges. ${error.message ?? ""} `, linkButton("Retry", "Retry loading badges", loadEntries));
-    });
+      say(`Could not load the badges. ${error.message ?? "Try again."}`);
+    }
   }
 
-  downloadBtn.addEventListener("click", async () => {
-    const item = entries[activeIndex];
-    if (!canExport() || !item) return;
-
-    const request = loading;
-    downloadBtn.disabled = true;
-    try {
-      await downloadPng(getRenderedSvg(item), item.id);
-    } catch (error) {
-      console.error(error);
-      if (request !== loading || item !== entries[activeIndex]) return;
-      badgePromptEl.textContent = `Could not download the badge. ${error.message ?? "Try again."}`;
-      badgePromptEl.hidden = false;
-    } finally {
-      if (request === loading) downloadBtn.disabled = false;
-    }
-  });
-
   return {
-    show() {
-      renderEntries();
-      loadEntries();
-    },
+    show: loadEntries,
     reset() {
       entries = [];
       activeIndex = -1;
       loading = undefined;
-      downloadBtn.disabled = false;
-      previewEl.replaceChildren();
-      placeholderFieldsEl.replaceChildren();
+      say("");
+      for (const el of [previewEl, formEl]) el.replaceChildren();
       renderEntries();
     }
   };

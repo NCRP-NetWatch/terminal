@@ -1,3 +1,5 @@
+import { createMarks } from "./rules/classification.js";
+
 export const NODES = [
   { id: "command", icon: "command", code: "NODE-0X", title: "COMMAND" },
   { id: "commission", icon: "commission", code: "NODE-0X1", title: "COMMISSION", parent: "command" },
@@ -19,7 +21,8 @@ function createAccess(record) {
   const capabilities = new Set(record.capabilities);
   const can = (capability) => capabilities.has(capability);
   const sees = (capability) => can(capability) || can("oversight");
-  const classifications = record.classifications ?? [];
+  const text = (key, values = {}) => (record.texts?.[key] ?? "").replace(/\{(\w+)\}/g, (token, name) => values[name] ?? token);
+  const marks = createMarks(record.classification, text, hostOf);
   return Object.freeze({
     signature: record.signature,
     userId: record.user_id,
@@ -46,11 +49,9 @@ function createAccess(record) {
     lists: record.lists ?? [],
     can,
     sees,
-    clearance: (capability) => record.clearances?.[capability] ?? null,
-    classifications,
-    classified: record.classified ?? {},
-    classification: (key) => classifications.find((entry) => entry.key === key) ?? null,
-    text: (key, values = {}) => (record.texts?.[key] ?? "").replace(/\{(\w+)\}/g, (token, name) => values[name] ?? token),
+    marks,
+    clearance: marks.page,
+    text,
     nodes: NODES.filter((node) => can(`node.${node.id}`) && can(`node.${hostOf(node.id)}`))
   });
 }

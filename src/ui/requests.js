@@ -1,29 +1,24 @@
-import { cell, compose, element, statusCell } from "./dom.js";
-import { createControl } from "./fields.js";
-import { attempt } from "./forms.js";
-import { RELOAD_FAILED, reloadIfRefused, reloaded } from "../db.js";
-import { getWorldDateTimePresentation } from "../rules/dates.js";
+import { blockHeading } from "./dom.js";
+import { createComposer } from "./composer.js";
+import { notesList } from "./dialog.js";
+import { titleCase } from "../rules/format.js";
 
-const STATUS_TONES = { PENDING: "warning", APPROVED: "case", REJECTED: "danger", WITHDRAWN: "neutral" };
+const TONES = { PENDING: "warning", APPROVED: "case", REJECTED: "danger", WITHDRAWN: "neutral" };
+const NOTE_LENGTH = 500;
 
 export const isPending = ({ status }) => status === "PENDING";
-export const submittedCell = ({ submitted_at: submittedAt }) => cell(getWorldDateTimePresentation(submittedAt)?.label ?? "Unknown date");
-export const reviewNote = (placeholder, label) => createControl({ name: "review_note", maxLength: 500, placeholder }, { label });
+export const requestStatus = ({ status }) => ({ label: titleCase(status), tone: TONES[status] });
 
-export function reviewCell(reason, reviewer, note, control) {
-  const node = cell(reason ?? "");
-  if (reviewer || note) node.append(element("small", "", `${reviewer ? `Reviewed by ${reviewer}` : "Review"}${note ? `: ${note}` : ""}`));
-  if (control) node.append(control);
-  return node;
-}
+export function createDecisions() {
+  const composer = createComposer();
 
-export function decisionCell(status, ...actions) {
-  const node = statusCell(status, STATUS_TONES[status]);
-  if (actions.length) node.append(compose("div", "button-row", ...actions));
-  return node;
-}
+  function draw(request, { placeholder, reviewer, decides, approve, reject }) {
+    if (!isPending(request)) return [blockHeading("DECISION"), notesList([{ title: requestStatus(request).label, tone: TONES[request.status], author: reviewer, addedAt: request.reviewed_at, text: request.review_note ?? "" }])];
+    return decides ? [blockHeading("DECISION"), composer.draw({
+      key: request.id, maxLength: NOTE_LENGTH, placeholder, missing: "A rejection must state its reason.",
+      actions: [["Approve", approve, true], ["Reject", reject]]
+    })] : [];
+  }
 
-export async function decide(control, { say, reload, verb: [present, infinitive], call, done }) {
-  if (!await attempt([control], say, `${present} the request…`, `Could not ${infinitive} the request.`, () => call().catch(reloadIfRefused(reload)))) return;
-  say(await reloaded(reload) ? done : RELOAD_FAILED);
+  return { draw, reset: composer.reset };
 }

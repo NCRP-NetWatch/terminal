@@ -114,34 +114,16 @@
       <section data-section="groups" data-heading="CYBERINTELLIGENCE" data-intro data-search="Search organization, individual, place, or intel…" data-show data-add="Add organization" data-status hidden>
         <datalist id="watchtowerDistrictSuggestions" data-part="district-suggestions"></datalist>
         <nav data-bar class="trail" data-part="trail" aria-label="Path to this file" hidden></nav>
-        <label data-bar>Sort by <select class="field-compact" data-part="sort" name="group_sort" autocomplete="off">
-          <option value="activity-desc">Latest development</option>
-          <option value="threat-desc">Highest threat</option>
-          <option value="members-desc">Most individuals</option>
-          <option value="name-asc">Name (A–Z)</option>
-        </select></label>
         <div data-part="body"></div>
       </section>
       <section data-section="recorder" data-heading="TRACE RECORDER" data-intro hidden></section>
       <section data-section="database" data-heading="TRACE DATABASE" data-intro="watchtower.database" data-search="Search name, affiliation, status, or notes…" hidden>
         <p class="data-label" data-part="file-note" data-text="watchtower.database.file" hidden></p>
-        <label data-bar>Sort by <select class="field-compact" data-part="sort" name="trace_sort" autocomplete="off">
-          <option value="name-asc">Name (A–Z)</option>
-          <option value="name-desc">Name (Z–A)</option>
-          <option value="affiliation-asc">Affiliation (A–Z)</option>
-          <option value="affiliation-desc">Affiliation (Z–A)</option>
-          <option value="status-asc">Status (key order)</option>
-          <option value="status-desc">Status (key order, reversed)</option>
-          <option value="traces-desc">Traces (most first)</option>
-          <option value="traces-asc">Traces (fewest first)</option>
-          <option value="last-desc">Last trace (newest first)</option>
-          <option value="last-asc">Last trace (oldest first)</option>
-        </select></label>
         <span data-bar class="data-label" data-part="count" aria-live="polite"></span>
         <div class="chip-row" data-part="totals" role="group" aria-label="Filter targets by status"></div>
         <div class="table-wrap roster">
           <table aria-label="Trace database">
-            <thead><tr><th scope="col">Name</th><th scope="col">Affiliation</th><th scope="col">Status</th><th scope="col" class="ledger-end">Traces</th><th scope="col">Last trace</th></tr></thead>
+            <thead><tr data-part="head"></tr></thead>
             <tbody data-part="body"></tbody>
           </table>
         </div>
@@ -206,14 +188,7 @@
           </table>
         </div>
       </section>
-      <section data-section="requests" data-heading="REQUESTS" data-intro data-stats data-search="Search item, agent, or reason…" data-show data-status hidden>
-        <div class="table-wrap">
-          <table aria-label="Depot requests">
-            <thead><tr><th scope="col">Item</th><th scope="col">Request</th><th scope="col">Requester</th><th scope="col">Reason / Review</th><th scope="col">Submitted</th><th scope="col">Status / Action</th></tr></thead>
-            <tbody data-part="list"></tbody>
-          </table>
-        </div>
-      </section>
+      <section data-section="requests" data-heading="REQUESTS" data-intro data-stats data-search="Search item, agent, or reason…" data-show data-status data-journal="request list" hidden></section>
       <section data-section="evidence" data-heading="EVIDENCE" data-intro data-stats data-search="Search item, runner, agent, or case…" data-show data-add="Submit evidence" data-status data-journal="evidence list" hidden></section>
       <section data-section="workshop" data-heading="WORKSHOP" data-intro data-stats data-search="Search order, item, work, or agent…" data-show data-add="Open work order" data-status data-journal="order list" hidden></section>
     </section>
@@ -223,8 +198,9 @@
       <section data-section="sop" data-heading="STANDARD OPERATING PROCEDURES" hidden>
         <div data-part="manual"></div>
       </section>
-      <section data-section="manuals" data-heading="TRAINING MANUALS" data-intro="academy.manuals" hidden>
-        <div data-part="manual"></div>
+      <section data-section="manuals" data-heading="TRAINING MANUALS" data-intro="academy.manuals" data-search="Search every manual…" data-add="Add manual" hidden>
+        <button data-bar type="button" data-part="overview" hidden>All manuals</button>
+        <div class="manual-body" data-part="manual"></div>
       </section>
       <section data-section="instruction" data-heading="PROBATIONARY AGENT INSTRUCTION" data-intro="academy.instruction" hidden>
         <ol class="syllabus" data-part="topics"></ol>
@@ -262,89 +238,25 @@
 
       <section data-section="register" data-heading="REGISTER" data-intro="command.register" data-search="Search decisions, agents or cases…" data-show data-add="File entry" data-journal="register" hidden></section>
 
-      <section data-section="budget" data-heading="BUDGET" data-intro="command.budget" data-stats hidden>
-        <div class="split-layout budget-layout">
-          <div class="stack" data-part="funds">
-            <datalist id="budgetFundSuggestions" data-part="fund-suggestions"></datalist>
-            <div class="filter-bar">
-              <label>Fund <input class="field-compact" data-part="budget-fund" name="fund_filter" list="budgetFundSuggestions" autocomplete="off" placeholder="All funds" /></label>
-              <input class="field-search" data-part="budget-search" name="fund_search" type="search" autocomplete="off" aria-label="Search budget funds" placeholder="Search fund or NODE…" />
-              <label>Sort by <select class="field-compact" data-part="budget-sort" name="budget_sort" autocomplete="off">
-                <option value="fund_code-asc">Fund (A–Z)</option>
-                <option value="available-asc">Available Funds (lowest first)</option>
-                <option value="available-desc">Available Funds (highest first)</option>
-              </select></label>
-            </div>
-            <div class="table-wrap">
-              <table aria-label="Funds">
-                <thead><tr><th scope="col">Fund</th><th scope="col">NODE</th><th scope="col">Cash Balance</th><th scope="col">Held Funds</th><th scope="col">Available Funds</th><th scope="col">Status</th></tr></thead>
-                <tbody data-part="budget-body"></tbody>
-              </table>
-            </div>
-          </div>
-          <aside class="panel" aria-labelledby="budgetActionTitle">
-            <h3 id="budgetActionTitle" class="block-heading">BUDGET ACTION</h3>
-            <form data-part="budget-form">
-              <datalist id="budgetObjectSuggestions" data-part="object-suggestions"></datalist>
-              <datalist id="purchaseFundSuggestions" data-part="purchase-fund-suggestions"></datalist>
-              <div class="field-grid">
-                <label class="field field-wide">Action
-                  <select name="budget_action" autocomplete="off">
-                    <option value="commit" data-note="Set funds aside for future purchases, including purchases paid on delivery.">Hold funds</option>
-                    <option value="payNow" data-note="Record a purchase already paid from the fund.">Record paid purchase</option>
-                    <option value="pay" data-note="Pay an open hold and record the payment.">Pay held funds</option>
-                    <option value="cancel" data-note="Release an open hold without recording a purchase.">Cancel held funds</option>
-                    <option value="addMoney" data-note="Add money to a fund.">Add money</option>
-                    <option value="credit" data-note="Take money directly out of a fund.">Withdraw money</option>
-                    <option value="openFund" data-note="Open a new fund under a NODE with its first cash balance. A fund is opened once and cannot be reopened.">Open fund</option>
-                    <option value="setCash" data-note="Correct a fund's cash balance before held funds are deducted.">Set cash balance</option>
-                  </select>
-                </label>
-                <p class="form-note field-wide" data-part="action-note"></p>
-                <label class="field field-wide">Fund <input name="fund_code" list="purchaseFundSuggestions" autocomplete="off" maxlength="40" required /></label>
-                <label class="field">NODE <select class="field-compact" name="division" autocomplete="off" required></select></label>
-                <label class="field">OBJCODE <input class="field-compact" name="object_code" list="budgetObjectSuggestions" autocomplete="off" maxlength="80" required /></label>
-                <label class="field field-wide" hidden>Open Hold <select name="open_purchase" autocomplete="off" disabled required></select></label>
-                <label class="field">Amount (€$) <input class="field-compact" name="amount" type="number" autocomplete="off" min="0" step="0.01" required /></label>
-                <label class="field field-wide">Reason <input name="reason" autocomplete="off" maxlength="500" required /></label>
-              </div>
-              <p class="status-line" data-part="purchase-summary" role="status"></p>
-              <div class="form-actions">
-                <button class="button-primary" data-part="purchase-submit" type="submit">Hold funds</button>
-              </div>
-              <p class="status-line" data-part="purchase-message" role="status"></p>
-            </form>
-          </aside>
-        </div>
-        <section class="log-block" aria-labelledby="budgetRequestsTitle">
-          <h3 id="budgetRequestsTitle" class="block-heading">BUDGET REQUESTS</h3>
-          <p class="status-line" data-part="request-message" role="status"></p>
-          <div class="table-wrap">
-            <table aria-label="Budget requests">
-              <thead><tr><th scope="col">Submitted</th><th scope="col">Requester</th><th scope="col">Purchase</th><th scope="col">Fund / NODE</th><th scope="col">OBJCODE</th><th scope="col">Amount</th><th scope="col">Reason / Review</th><th scope="col">Status / Action</th></tr></thead>
-              <tbody data-part="purchase-requests"></tbody>
-            </table>
-          </div>
-        </section>
+      <section data-section="budget" data-heading="BUDGET" data-intro="command.budget" data-stats data-search="Search fund, NODE, Purchase ID, or reason…" data-show data-add="File purchase" data-status data-journal="fund list" hidden>
+        <datalist id="budgetObjectSuggestions" data-part="object-suggestions"></datalist>
+        <button data-bar type="button" data-part="open-fund" hidden>Open fund</button>
       </section>
 
-      <section data-section="classifications" data-list-editor data-heading="CLASSIFICATIONS" data-intro="command.classifications" data-stats hidden>
-        <div class="stat-row">
-          <h3 class="block-heading">MARKINGS</h3>
-          <button class="button-primary" data-part="add" type="button">Add classification</button>
-        </div>
+      <section data-section="classifications" data-list-editor data-heading="CLASSIFICATIONS" data-intro="command.classifications" hidden>
+        <h3 class="block-heading">LEVELS</h3>
         <div class="table-wrap">
-          <table aria-label="Classifications">
-            <thead><tr><th scope="col">Marking</th><th scope="col">Who may read it</th><th scope="col">Offered for</th><th scope="col">In use</th></tr></thead>
-            <tbody data-part="catalog"></tbody>
+          <table aria-label="Classification levels">
+            <thead><tr><th scope="col">Level</th><th scope="col">Who may read the record</th></tr></thead>
+            <tbody data-part="levels"></tbody>
           </table>
         </div>
-        <section class="log-block" aria-labelledby="classifiedTitle">
-          <h3 id="classifiedTitle" class="block-heading">RECORD TYPES</h3>
+        <section class="log-block" aria-labelledby="recordKindsTitle">
+          <h3 id="recordKindsTitle" class="block-heading">KINDS OF RECORD</h3>
           <div class="table-wrap">
-            <table aria-label="Record types">
-              <thead><tr><th scope="col">Record type</th><th scope="col">Default classification</th><th scope="col">Classification</th></tr></thead>
-              <tbody data-part="types"></tbody>
+            <table aria-label="Kinds of record">
+              <thead><tr><th scope="col">Record</th><th scope="col">Starts as</th><th scope="col">Also read by</th></tr></thead>
+              <tbody data-part="kinds"></tbody>
             </table>
           </div>
         </section>
@@ -392,36 +304,26 @@
           <p class="status-line" data-part="roster-status" role="status"></p>
           <div data-part="roster"></div>
         </section>
-        <section data-section="badge" data-heading="BADGE" data-intro="commission.badge" hidden>
-          <div class="stat-row">
-            <h3 class="block-heading">YOUR BADGE</h3>
-            <button class="button-primary" type="button" data-part="download" data-icon="download" hidden>Download badge</button>
-          </div>
-          <p class="status-line" data-part="status" role="status"></p>
+        <section data-section="badge" data-heading="BADGE" data-intro="commission.badge" data-status hidden>
+          <div class="button-row" data-part="tools"></div>
           <div class="panel preview" data-part="preview"></div>
         </section>
       </section>
 
       <section id="collatorView" data-section="collator" data-title="COLLATOR" data-subnode hidden>
         <h1 class="node-title">COLLATOR</h1>
-        <section data-section="forms" data-heading="FORMS" hidden>
-          <div class="stack" data-part="catalog"></div>
+        <section data-section="forms" data-heading="FORMS" data-search="Search forms and filed documents…" data-show data-add="Create form" hidden>
+          <select data-bar class="field-compact" name="forms_workspace" autocomplete="off" aria-label="Workspace" data-part="workspace"></select>
+          <select data-bar class="field-compact" name="forms_state" autocomplete="off" aria-label="Availability" data-part="state"></select>
+          <div class="paper-library" data-part="catalog"></div>
         </section>
-        <section data-section="documents" data-heading="DOCUMENTS" hidden>
-          <div data-part="documents"></div>
-        </section>
-        <section data-section="correspondence" data-heading="LETTERHEAD &amp; CORRESPONDENCE" data-intro="collator.correspondence" hidden>
-          <div data-part="documents"></div>
-        </section>
-        <section data-section="badges" data-heading="BADGE CUSTOMIZER" data-intro hidden>
+        <section data-section="documents" data-heading="DOCUMENTS" data-search="Search title, text or NODE…" data-add="Add document" data-journal="document list" hidden></section>
+        <section data-section="correspondence" data-heading="LETTERHEAD &amp; CORRESPONDENCE" data-intro="collator.correspondence" data-search="Search subject, sender, text or agreement…" data-add="Write letter" data-journal="letter list" hidden></section>
+        <section data-section="badges" data-heading="BADGE CUSTOMIZER" data-intro="collator.badges" data-status hidden>
           <nav data-bar class="sub-nav" data-part="groups" aria-label="Badges"></nav>
           <div class="split-layout badge-layout" data-part="badge-workspace" hidden>
             <div class="panel preview" data-part="preview"></div>
-            <section class="panel stack" aria-labelledby="placeholderTitle">
-              <h3 id="placeholderTitle" class="block-heading">PERSONALIZE BADGE</h3>
-              <div class="field-grid" data-part="badge-fields"></div>
-              <button class="button-primary" type="button" data-part="download" data-icon="download">Download badge</button>
-            </section>
+            <div class="panel stack" data-part="badge-fields"></div>
           </div>
         </section>
       </section>

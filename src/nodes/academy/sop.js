@@ -10,7 +10,7 @@ export const createSop = ({ documents, rootEl, getAccess, canManage, onEdit, ope
   missing: "The Standard Operating Procedures are not on file.",
   getAccess,
   openNode,
-  clearanceOf: (doc) => getAccess().classification(doc.classification),
+  clearanceOf: (doc) => getAccess().marks.of(doc.classification),
   tools: (doc) => [
     markdownDownload(() => documents.source(doc, getAccess()), "standard-operating-procedures"),
     canManage() && button("Edit", () => onEdit(doc))

@@ -1,9 +1,10 @@
 import { underInvestigation } from "../../rules/cases.js";
 import { tag, cell, compose, element, fillDatalist, fillRows, linkButton, part, statusCell, toned } from "../../ui/dom.js";
-import { compareText, foldText, formatCount, sortByControl, textMatcher } from "../../rules/format.js";
+import { compareText, foldText, formatCount, textMatcher } from "../../rules/format.js";
 import { excerpt } from "../../rules/markdown.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
 import { traceText } from "../../rules/watchtower.js";
+import { createSortHead } from "../../ui/navigation.js";
 import { describe } from "../../ui/tips.js";
 import { affiliationTag } from "./groups.js";
 
@@ -36,10 +37,18 @@ export function createWatchtowerDatabase({
 }) {
   const totalsEl = part(rootEl, "totals");
   const searchEl = part(rootEl, "search");
-  const sortEl = part(rootEl, "sort");
   const bodyEl = part(rootEl, "body");
   const countEl = part(rootEl, "count");
   const fileNoteEl = part(rootEl, "file-note");
+  const byName = (a, b) => compareText(a.name, b.name);
+  const lastTraced = (row) => Date.parse(row.lastTrace?.addedAt) || 0;
+  const head = createSortHead(part(rootEl, "head"), [
+    { key: "name", label: "Name", sort: byName },
+    { key: "affiliation", label: "Affiliation", sort: (a, b) => compareText(a.affiliation, b.affiliation) },
+    { key: "status", label: "Status", sort: (a, b) => (getStatuses().get(a.status)?.sort_order ?? 0) - (getStatuses().get(b.status)?.sort_order ?? 0) },
+    { key: "traces", label: "Traces", className: "ledger-end", sort: (a, b) => b.traces - a.traces },
+    { key: "last", label: "Last trace", sort: (a, b) => lastTraced(b) - lastTraced(a) }
+  ], () => renderRows(), "name");
   let records = [];
   let shown = "";
   const findByName = (name, except) => records.find((record) => record !== except && foldText(record.name) === foldText(name));
@@ -63,7 +72,7 @@ export function createWatchtowerDatabase({
       agreements: agreements(),
       actions: {
         onUpdateTarget: (values) => onUpdateTarget(row, values),
-        onAddEntry: (kind, text, details) => onAddNote(row, text, kind, details),
+        onAddEntry: (...entry) => onAddNote(row, ...entry),
         onMerge(name) {
           const duplicate = findByName(name, row);
           if (!duplicate) throw new Error(foldText(name) === foldText(row.name) ? "Choose a different target file to merge." : "No target file has that name.");
@@ -79,14 +88,13 @@ export function createWatchtowerDatabase({
 
   const targetLink = (row) => personnel.canOpen(row.personnel) ? linkButton(row.name, `Open personnel file for ${row.name}`, () => void personnel.open(row.personnel)) : can("watchtower.file") ? linkButton(row.name, `Open target file for ${row.name}`, () => onOpenTarget(row)) : element("span", "", row.name);
 
-  const latest = (row) => row.lastTrace;
   const since = () => Date.now() - RECENT_DAYS * 86_400_000;
   const FILTERS = {
     "": () => true,
     [CASE_FILTER]: (row) => row.openCases.length > 0,
     [WANTED_FILTER]: (row) => Boolean(row.wanted),
     [PERSONNEL_FILTER]: (row) => Boolean(row.personnel),
-    [RECENT_FILTER]: (row) => Date.parse(latest(row)?.addedAt) >= since()
+    [RECENT_FILTER]: (row) => lastTraced(row) >= since()
   };
   const inFilter = (row) => (FILTERS[shown] ?? ((record) => record.status === shown))(row);
 
@@ -118,7 +126,7 @@ export function createWatchtowerDatabase({
   }
 
   function latestCell(row) {
-    const note = latest(row);
+    const note = row.lastTrace;
     if (!note) return cell("—", "data-label");
     const text = traceText(note);
     return compose("td", "latest-trace", element("b", "", getWorldDateLabel(note.addedAt, "—")), text && element("span", "", excerpt(text, LATEST_LENGTH)), note.route && element("small", "data-label", note.route));
@@ -126,11 +134,7 @@ export function createWatchtowerDatabase({
 
   function renderRows() {
     const matches = textMatcher(searchEl.value);
-    const rows = sortByControl(records.filter((row) => inFilter(row) && matches([row.name, row.affiliation, row.roleLabel, row.traces, row.status, row.personnel && "Personnel", wantedOf(row)?.label, ...underInvestigation(row.openCases), ...row.written.map((note) => note.text)])), sortEl.value, {
-      numericFields: ["traces", "status", "last"],
-      valueOf: { status: (row) => getStatuses().get(row.status)?.sort_order, last: (row) => Date.parse(latest(row)?.addedAt) },
-      tiebreak: (a, b) => compareText(a.name, b.name)
-    });
+    const rows = records.filter((row) => inFilter(row) && matches([row.name, row.affiliation, row.roleLabel, row.traces, row.status, row.personnel && "Personnel", wantedOf(row)?.label, ...underInvestigation(row.openCases), ...row.written.map((note) => note.text)])).sort((a, b) => head.compare(a, b) || byName(a, b));
     countEl.textContent = rows.length === records.length ? "" : `Showing ${formatCount(rows.length)} of ${formatCount(records.length)}`;
 
     fillRows(bodyEl, rows.map((row) => {
@@ -160,13 +164,13 @@ export function createWatchtowerDatabase({
     }
   }
 
-  for (const control of [searchEl, sortEl]) control.addEventListener("input", renderRows);
+  searchEl.addEventListener("input", renderRows);
 
   function setData(data, extra = {}, reset = false) {
     if (reset) {
       shown = "";
       searchEl.value = "";
-      sortEl.selectedIndex = 0;
+      head.reset();
     }
     records = data;
     fileNoteEl.hidden = can("watchtower.file");

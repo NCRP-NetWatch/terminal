@@ -2,7 +2,6 @@ import { focusPressed, renderNavButtons } from "./navigation.js";
 import { button, countStrip, element, kickerOf, linkButton, part, writeTo } from "./dom.js";
 import { setOptions } from "./fields.js";
 import { RELOAD_FAILED, reloadIfRefused, reloaded } from "../db.js";
-import { decide as settleRequest } from "./requests.js";
 import { noneShown } from "../rules/format.js";
 import { filterStock, toHistoryNote } from "../rules/armory.js";
 
@@ -63,8 +62,6 @@ export function createStockSection({ rootEl, dialog, data, rpc, canManage, canAd
       }]
     });
   }
-
-  const decide = (control, verb, call, done) => settleRequest(control, { say: setStatus, reload: refresh, verb, call, done });
 
   async function openHistory(title, id) {
     try {
@@ -142,7 +139,6 @@ export function createStockSection({ rootEl, dialog, data, rpc, canManage, canAd
   return {
     focusSelected,
     openChange,
-    decide,
     openHistory,
     purchaseRows,
     render,

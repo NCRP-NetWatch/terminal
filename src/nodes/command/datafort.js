@@ -8,7 +8,7 @@ import { ACTION_TONES, LOG_VIEWS, categoryName, logChanges, logReason, mergeLog,
 
 export const DATAFORT_READERS = ["personnel.view", "armory.manage", "watchtower.control", "bridewell.control", "affairs.manage", "ncpd.manage", "affairs.internal", "affairs.officer", "budget.manage", "codex.manage", "documents.manage", "announcements.manage", "classifications.manage", "command.override"];
 
-const TONES = { ...ACTION_TONES, RETIRED: "warning", RESTORED: "case", RECLASSIFIED: "danger", ENDED: "warning", CLOSED: "warning", SANCTION: "warning", RANK: "case", FLAGS: "case", POST: "case", NODE: "case", SUBNODE: "case", STATUS: "warning", TRACE: "neutral", SENT: "case", FAILED: "danger", PENDING: "warning", SENDING: "neutral" };
+const TONES = { ...ACTION_TONES, RETIRED: "warning", RESTORED: "case", RECLASSIFIED: "danger", SHARED: "case", ENDED: "warning", CLOSED: "warning", SANCTION: "warning", RANK: "case", FLAGS: "case", POST: "case", NODE: "case", SUBNODE: "case", STATUS: "warning", TRACE: "neutral", SENT: "case", FAILED: "danger", PENDING: "warning", SENDING: "neutral" };
 const ALL = { value: "", label: "All", match: () => true };
 const PERIODS = [ALL, ...[["Last 24 hours", 1], ["Last 7 days", 7], ["Last 30 days", 30]].map(([label, days]) => ({ value: String(days), label, match: (row) => Date.now() - Date.parse(row.at) <= days * 86400000 }))];
 
@@ -77,7 +77,7 @@ export function createDatafort({ rootEl, rpc, can, sees, peer, ensure, openCase,
   const SOURCES = [
     {
       id: "changes", label: "Changes", capability: DATAFORT_READERS, at: "at",
-      stats: counts([["Added", "ADDED"], ["Edited", "EDITED"], ["Reclassified", "RECLASSIFIED"], ["Retired", "RETIRED"], ["Removed", "REMOVED"]]),
+      stats: counts([["Added", "ADDED"], ["Edited", "EDITED"], ["Reclassified", "RECLASSIFIED"], ["Shared", "SHARED"], ["Retired", "RETIRED"], ["Removed", "REMOVED"]]),
       views: (rows) => valuesOf(rows, (row) => row.area),
       row: changeRow
     },

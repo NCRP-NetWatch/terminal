@@ -17,6 +17,9 @@ export function getEntryLabel(row) {
   return { [INITIAL_DEPOSIT]: "INITIAL DEPOSIT", ACTUAL: "CASH BALANCE", CREDIT: "WITHDRAWAL", ENCUMBRANCE: "HOLD", LIQUIDATION: "HOLD RELEASED" }[row.entry_type] ?? row.entry_type;
 }
 
+export const ENTRY_TONES = { [INITIAL_DEPOSIT]: "case", DEPOSIT: "case", ENCUMBRANCE: "warning", PURCHASE: "warning", CREDIT: "warning" };
+export const FUND_TONES = { "OVER COMMITTED": "danger", "NEAR LIMIT": "warning", "FULLY COMMITTED": "warning", AVAILABLE: "case", "NO INITIAL DEPOSIT": "neutral" };
+
 const commitmentMapKey = (row) => JSON.stringify([
   normalizeCode(row.fund_code),
   String(row.division ?? "").trim(),
@@ -80,18 +83,7 @@ export function aggregateBudgetRows(rows) {
   return { rows: summary, ...summarizeFunds(summary) };
 }
 
-export function filterBudgetSummary(summary, fundCode) {
-  const selectedFund = normalizeCode(fundCode);
-  if (!selectedFund) return summary;
-
-  const rows = summary.rows.filter((row) => row.fund_code === selectedFund);
-  return { rows, ...summarizeFunds(rows) };
-}
-
-export function getAuditTrail(rows, fundCode) {
-  const fund = normalizeCode(fundCode);
-  return rows.filter((row) => normalizeCode(row.fund_code) === fund);
-}
+export const ofFund = (rows, fundCode) => rows.filter((row) => normalizeCode(row.fund_code) === fundCode);
 
 export function validateLedgerBatch(entries, existing, activeNodeNames) {
   const errors = [];

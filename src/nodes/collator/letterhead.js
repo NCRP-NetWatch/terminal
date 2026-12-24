@@ -173,7 +173,7 @@ function grow(svg, extra) {
 function placeMarking(slot, spec) {
   if (!spec) return;
   const ink = inkOf(spec.tone);
-  const label = spec.marking.toUpperCase();
+  const label = spec.label.toUpperCase();
   const width = measurer(styleOf(slot))(label) + 32;
   slot.append(
     svgElement("rect", { x: -width, y: -17, width, height: 34, fill: ink, "fill-opacity": 0.1, stroke: ink, "stroke-width": 1.5 }),

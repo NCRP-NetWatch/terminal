@@ -1,8 +1,9 @@
-import { actionBar, cell, classify, element, kickerOf, meter, part, pick, portion, portrait, readout, sheetHead, strictest, tagsOr, writeTo } from "../../ui/dom.js";
+import { actionBar, cell, classify, element, kickerOf, meter, part, pick, portion, portrait, readout, sheetHead, tagsOr, writeTo } from "../../ui/dom.js";
 import { createPicker, focusPressed, renderNavButtons } from "../../ui/navigation.js";
 import { editTabs } from "../../ui/dialog.js";
 import { removalForm } from "../../ui/forms.js";
 import { prose } from "../../ui/markdown.js";
+import { strictest } from "../../rules/classification.js";
 import { formatCount, textMatcher, titleCase } from "../../rules/format.js";
 import { codexFields, codexImageOf, codexSearchFields, groupsOf, headOf, scaleOf, specOf, valueLabel } from "../../rules/codex.js";
 

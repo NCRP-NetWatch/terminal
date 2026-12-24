@@ -54,9 +54,6 @@
 .sop-heading:focus-visible { box-shadow: var(--focus-outer); }
 .sop-section[data-flash], .sop-part[data-flash] > .sop-part-head { animation: sop-flash 1.6s ease-out; }
 @keyframes sop-flash { from { background-color: var(--tint); box-shadow: inset var(--bar) 0 var(--blue-hi); } }
-.manual-bar > .field-search { flex: 1 1 24ch; max-width: 72ch; }
-.manual-bar > .manual-actions { margin-left: auto; }
-.manual-bar > button:not([hidden]) + .manual-actions { margin-left: 0; }
 .manual-group + .manual-group { margin-top: var(--sp-6); }
 .manual-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: var(--sp-4); }
 .manual-card { display: grid; align-content: start; gap: var(--sp-3); padding: var(--sp-4); }
@@ -149,5 +146,5 @@
   .sop-rail { display: none; }
   .sop-manual { margin-bottom: 0; padding: 0; }
   .manual-layout { display: block; }
-  :is(.manual-rail, .manual-bar, .manual-turn, .manual-footer) { display: none; }
+  :is(.manual-rail, .manual-turn, .manual-footer) { display: none; }
 }

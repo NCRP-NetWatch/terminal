@@ -1,5 +1,5 @@
-import { classificationField, reclassifyForm } from "./classification.js";
-import { actionBar, blockHeading as heading, button, card, cell, codedPick, compose, countStrip, dataTable, element, gauge, kickerOf, linkButton, listOr, marking, part, readout, sheetHead, tag, timeTag, toned, writeTo } from "./dom.js";
+import { classificationField, isProtected, markTag, protectedField, readMark, recordMark } from "./classification.js";
+import { actionBar, blockHeading as heading, button, card, cell, codedPick, compose, countStrip, dataTable, element, gauge, kickerOf, linkButton, listOr, part, readout, recordHead, tag, timeTag, toned, writeTo } from "./dom.js";
 import { createPicker, focusPressed } from "./navigation.js";
 import { editTabs, historyBlock, notesList } from "./dialog.js";
 import { createChecklist } from "./checklist.js";
@@ -10,6 +10,7 @@ import { removalForm, revisionForm, showField } from "./forms.js";
 import { fromWorldDateInput, getWorldDateLabel, getWorldDateTimeLabel, getWorldStampPresentation, toWorldDateInput } from "../rules/dates.js";
 import { NONE, agentLabel, clipText, codedTitle, formatCount, formatEddies, groupByChoice, noneShown, personOptions, plural, recordCode, sumOf, textMatcher, toOptions } from "../rules/format.js";
 import { CASE_STATUS, EVIDENCE, SITREP, TIP, caseCode, caseSearchFields, entryCode, memoCode, prepareCases } from "../rules/cases.js";
+import { PROTECTED_ENTRY } from "../rules/classification.js";
 import { createCodeBook, entryField, noteField, provenanceFields, readProvenance, revisionOf } from "../rules/watchtower.js";
 import { documentBlock, documentSheet, prose } from "./markdown.js";
 import { documentField, excerpt } from "../rules/markdown.js";
@@ -17,11 +18,11 @@ import { documentField, excerpt } from "../rules/markdown.js";
 const LOADING = "Loading cases…";
 const SUBJECT_KINDS = [{ value: "target", label: "Target file" }, { value: "group", label: "Organization" }, { value: "name", label: "Name not on file" }];
 const SUBJECT_LISTS = { target: "watchtowerTargetSuggestions", group: "watchtowerGroupSuggestions", name: "" };
-const ENTRY_ONLY = ["subject", "reliability", "source", "occurred", "disciplines", "cites", "image"];
+const ENTRY_ONLY = ["subject", "reliability", "source", "occurred", "disciplines", "cites", "image", "restricted"];
 const keyOf = (row) => row.code ?? memoCode(row.id);
 const ids = (members) => members.map((member) => member.user_id);
 
-export function createCases({ paperwork, rootEl, dialog, images, can, sees, clearance, text, getAccess, write, joint = false, linkedMemo, findTargetById = () => null, findGroupById = () => null, openTarget, openGroup, related = () => [], personnel }) {
+export function createCases({ paperwork, rootEl, dialog, images, can, sees, text, getAccess, write, joint = false, linkedMemo, findTargetById = () => null, findGroupById = () => null, openTarget, openGroup, related = () => [], personnel }) {
   const searchEl = part(rootEl, "search");
   const addEl = part(rootEl, "add");
   const referEl = button("Refer report", () => openReport());
@@ -80,7 +81,7 @@ export function createCases({ paperwork, rootEl, dialog, images, can, sees, clea
 
   const caseForm = (item, tip) => ({
     submitLabel: item ? "Save case" : "Open case",
-    note: item ? "Every change is entered in the case history. The case document is edited from the case file." : tip ? "The case takes the tip’s classification and is linked to the original report." : text("watchtower.cases.open"),
+    note: item ? "Every change is entered in the case history. The case document is edited from the case file." : tip ? "The case is linked to the original report." : text("watchtower.cases.open"),
     fields: [
       { name: "title", label: "Title", maxLength: 120, required: true, wide: true, value: item?.title ?? tip?.subject ?? "" },
       { name: "grounds", label: "Grounds", type: "checkboxes", options: options("case_ground", item?.grounds), value: item?.grounds ?? [], required: true },
@@ -89,7 +90,7 @@ export function createCases({ paperwork, rootEl, dialog, images, can, sees, clea
       { name: "budget", label: "Budget (€$)", type: "number", min: 1, step: 0.01, value: item?.budget ?? "" },
       { name: "team", label: "Case team", type: "checkboxes", options: memberOptions(false), value: ids(item?.agents ?? []) },
       ...(item && can("ncpd.manage") ? [{ name: "ncpd", label: "NCPD team", type: "checkboxes", options: memberOptions(true), value: ids(item?.ncpd ?? []) }] : []),
-      ...(!item && !tip && can("classify.watchtower") ? [classificationField(getAccess(), "cases")] : []),
+      ...(!item && !tip && can("classify.watchtower") ? [classificationField("cases")] : []),
       ...(item ? [] : [documentField("summary", "Source report and case document", { required: true, value: tip?.body ?? "" })])
     ],
     run: (values) => write("watchtower_case_save", {
@@ -97,7 +98,7 @@ export function createCases({ paperwork, rootEl, dialog, images, can, sees, clea
         p_id: item?.id ?? null,
         p_title: values.title,
         p_grounds: values.grounds,
-        ...(values.classification !== undefined && { p_classification: values.classification }),
+        p_classification: readMark(values.classification) ?? null,
         p_summary: item ? null : values.summary,
         p_due: fromWorldDateInput(values.due),
         p_budget: values.budget ? Number(values.budget) : null,
@@ -212,6 +213,7 @@ export function createCases({ paperwork, rootEl, dialog, images, can, sees, clea
 
   function openEntry(item, kind) {
     const cited = item.entries.filter((note) => note.kind !== SITREP).toReversed();
+    const protects = kind !== SITREP && !item.joint && !joint;
     openForm(item.code, kind === SITREP ? "Update situation" : "Log entry", {
       submitLabel: "Add entry",
       again: kind !== SITREP && ["text", "seized", "cites", "image"],
@@ -222,6 +224,7 @@ export function createCases({ paperwork, rootEl, dialog, images, can, sees, clea
         ...provenanceFields(codes, text),
         { name: "seized", label: "Item seized", maxLength: 120 },
         { name: "quantity", label: "Quantity", type: "number", min: 1, max: 9999, step: 1, value: "1" },
+        ...(protects ? [protectedField(PROTECTED_ENTRY, "case")] : []),
         entryField("Entry", { required: true }),
         ...(cited.length ? [{ name: "cites", label: "Based on entries", type: "checkboxes", options: cited.map((note) => ({ value: note.id, label: `${note.title}: ${excerpt(note.text, 60)}` })) }] : []),
         images.field()
@@ -232,7 +235,8 @@ export function createCases({ paperwork, rootEl, dialog, images, can, sees, clea
       },
       run: async ({ kind: chosen, subject, seized, quantity, text: body, image, cites = [], ...values }) => {
         const entry = chosen !== SITREP;
-        const imageId = entry && image ? await images.upload({ kind: "case", id: item.id, file: image }) : null;
+        const hidden = entry && isProtected(values);
+        const imageId = entry && image ? await images.upload({ kind: "case", id: item.id, file: image, ...(hidden && { purpose: "restricted" }) }) : null;
         return write("watchtower_case_entry", {
           p_case: item.id,
           p_kind: chosen,
@@ -241,7 +245,8 @@ export function createCases({ paperwork, rootEl, dialog, images, can, sees, clea
           p_item: seized || null,
           p_quantity: quantity ? Number(quantity) : null,
           p_image: imageId,
-          p_details: entry ? { ...readProvenance(values), cites } : null
+          p_details: entry ? { ...readProvenance(values), cites } : null,
+          p_restricted: hidden
         });
       }
     });
@@ -314,7 +319,7 @@ export function createCases({ paperwork, rootEl, dialog, images, can, sees, clea
       return toned(compose("tr", "",
         compose("td", "ledger-name", title),
         compose("td", "", note.addedAt && timeTag(date?.label ?? note.addedAt, date?.iso ?? note.addedAt), note.author && element("span", "note-meta", note.author)),
-        compose("td", "case-log-entry", prose(note.text, "note-text"), note.visual, note.meta && element("span", "note-meta", note.meta))
+        compose("td", "case-log-entry", prose(note.text, "note-text"), note.visual, markTag(note.classification), note.meta && element("span", "note-meta", note.meta))
       ), note.tone);
     });
     return dataTable(["Entry", "Logged at / by", "Details"], rows, { className: "ledger case-log", emptyText: "No entries recorded." });
@@ -397,22 +402,22 @@ export function createCases({ paperwork, rootEl, dialog, images, can, sees, clea
   function renderCase(item) {
     const linked = linkedCases(item);
     detailEl.replaceChildren(
-      sheetHead(item.code, item.title, compose("div", "tag-list", tag({ label: item.statusOf.label, tone: item.statusOf.tone }), marking(getAccess().classification(item.classification) ?? clearance(item.joint ? "ncpd.view" : "watchtower.note")))),
+      recordHead({ icon: joint ? "commission" : "watchtower", kicker: joint ? "COMMISSION // JOINT CASE" : "WATCHTOWER // CASE FILE", title: item.title, code: item.code, meta: `Updated ${getWorldDateLabel(item.updated_at)}`, mark: item.statusOf }),
       compose("div", "record-actions",
-        ...actionBar([...caseActions(item), ...(item.can_classify ? [["Reclassify", () => openForm(item.code, "Classification", reclassifyForm(getAccess(), "cases", item, (args) => write("reclassify", args)))]] : [])]),
+        ...actionBar(caseActions(item)),
         paperwork.contextBar("case", item.id, item.code + " · " + item.title, { readOnly: !item.can_log, parentMark: item.classification })),
       documentSheet({
         key: "case-file",
         label: "CASE FILE",
         facts: [
           { term: "Lead", description: personnel.link(item.lead, item.lead_name, item.lead_name ?? "Unassigned") },
+          { term: "Classification", description: recordMark("cases", item, item.code, (args) => write("reclassify", args)) },
           { term: "Deadline", description: item.due_on ? compose("span", "", getWorldDateLabel(item.due_on), item.overdue && element("small", "", "Overdue")) : "None", tone: item.overdue ? "danger" : undefined },
           { term: "Grounds", description: compose("span", "", ...item.grounds.map((ground) => element("small", "", codeOf("case_ground", ground).label))) },
           { term: "Team", description: personnel.links(item.agents) },
           { term: "NCPD team", description: item.ncpd.length ? compose("span", "", ...item.ncpd.map(releasedMember)) : "Not shared" },
           { term: item.status === CASE_STATUS.REFERRED ? "Referred by" : "Filed by", description: compose("span", "", agentLabel(item.filer_name), element("small", "", getWorldDateLabel(item.created_at))) },
-          ...(item.closed_at ? [{ term: "Closed", description: getWorldDateLabel(item.closed_at) }] : []),
-          { term: "Last activity", description: getWorldDateLabel(item.updated_at) }
+          ...(item.closed_at ? [{ term: "Closed", description: getWorldDateLabel(item.closed_at) }] : [])
         ],
         more: [
           heading(`OBJECTIVES (${item.done}/${item.objectives.length})`),
@@ -445,12 +450,12 @@ export function createCases({ paperwork, rootEl, dialog, images, can, sees, clea
 
   function renderTip(memo) {
     detailEl.replaceChildren(
-      sheetHead(`${memoCode(memo.id)} // ${codeOf("memo_kind", memo.kind).label}`, memo.subject, compose("div", "tag-list", tag(codeOf("memo_status", memo.status)), marking(getAccess().classification(memo.classification)))),
+      recordHead({ icon: "commission", kicker: `COMMISSION // ${codeOf("memo_kind", memo.kind).label.toUpperCase()}`, title: memo.subject, code: memoCode(memo.id), meta: `Filed ${getWorldDateLabel(memo.created_at)}`, mark: codeOf("memo_status", memo.status) }),
       ...actionBar([...(can("watchtower.investigate") ? [["Open case", () => openCaseForm(null, memo)]] : []), ...(linkable().length ? [["Link to case", () => openLinkTip(memo)]] : [])]),
       documentSheet({
         key: "case-file",
         label: "TIP",
-        facts: [{ term: "From", description: agentLabel(memo.filer_name) }, { term: "Filed", description: getWorldDateLabel(memo.created_at) }],
+        facts: [{ term: "From", description: agentLabel(memo.filer_name) }, { term: "Classification", description: recordMark("memos", memo, memoCode(memo.id), (args) => write("reclassify", args)) }],
         main: [documentBlock({ label: "REPORT", title: memo.subject, text: memo.body })]
       })
     );

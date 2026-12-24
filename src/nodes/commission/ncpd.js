@@ -6,7 +6,7 @@ import { createMemoranda } from "./memoranda.js";
 import { createTraining } from "./training.js";
 import { createBadge } from "./badge.js";
 
-export function createNcpd({ sections, show, dialog, images, rpc, getAccess, can, sees, clearance, text, paperwork, personnel }) {
+export function createNcpd({ sections, show, dialog, images, rpc, getAccess, can, sees, text, paperwork, personnel }) {
   let codes = createCodeBook();
   let memos;
   let loadId = 0;
@@ -29,7 +29,7 @@ export function createNcpd({ sections, show, dialog, images, rpc, getAccess, can
   }
 
   const write = writer(rpc, refresh);
-  const context = { dialog, can, sees, clearance, text, getAccess, getCodes, write };
+  const context = { dialog, can, sees, text, getAccess, getCodes, write };
   const memoranda = createMemoranda({ ...context, rootEl: sections.memoranda, linkedCase: (id) => cases.all().some((row) => row.joint && row.id === id) && (() => { cases.reveal(id); show("cases"); }) });
   const cases = createCases({ ...context, paperwork, rootEl: sections.cases, images, personnel, joint: true, linkedMemo: (id) => memos?.some((m) => m.id === id) && (() => { memoranda.reveal(id); show("memoranda"); }) });
   const training = createTraining({ ...context, rootEl: sections.training });

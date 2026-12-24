@@ -15,7 +15,7 @@ export const workflows = [
   { value: "review", label: "Findings", node: "commission", link: "parent_id", internal: true },
   { value: "decision", label: "Decision", node: "commission", link: "parent_id", internal: true, releasable: true },
   { value: "appeal", label: "Request for reconsideration", node: "commission", link: "parent_id", internal: true, response: true }
-].map((flow) => ({ ...flow, label: flow.node ? flow.node.toUpperCase() + " · " + flow.label : flow.label }));
+].map((flow) => ({ ...flow, name: flow.label, label: flow.node ? flow.node.toUpperCase() + " · " + flow.label : flow.label }));
 export const workflowOf = (key) => workflows.find((flow) => flow.value === key);
 export const paperDecisions = [{ value: "ACCEPTED", label: "Accepted", action: "Accept", tone: "case" }, { value: "DECLINED", label: "Declined", action: "Decline", tone: "warning" }];
 export function paperStanding(row) {

@@ -1,7 +1,7 @@
 import { OPEN_NODES } from "../../access.js";
 import { asOptions, choices } from "../../rules/format.js";
 import { choicesFor, fieldTypes, validateTemplate, workflowOf, workflows } from "../../rules/paperwork.js";
-import { classificationField } from "../../ui/classification.js";
+import { classificationField, readMark } from "../../ui/classification.js";
 import { button, compose, element } from "../../ui/dom.js";
 import { setOptions } from "../../ui/fields.js";
 import { renderForm, showField } from "../../ui/forms.js";
@@ -15,7 +15,7 @@ const columns = [
 
 export function editTemplate({ dialog, access, template, save, preview }) {
   const values = template ?? {};
-  const classification = classificationField(access, "papers", values.classification);
+  const classFor = (node) => classificationField("papers", { value: values.classification ?? null, owner: node });
   const used = new Set(values.fields?.map((f) => f.key));
   let serial = 0;
   const conditions = (rows) => {
@@ -44,31 +44,28 @@ export function editTemplate({ dialog, access, template, save, preview }) {
     { name: "workflow", label: "Use in", type: "select", options: workflows, value: values.workflow },
     { name: "node", label: "Workspace", type: "select", value: values.node, options: [...OPEN_NODES.map(({ id, title }) => ({ value: id, label: title })), { value: "collator", label: "COLLATOR" }] },
     { name: "state", label: "Availability", type: "select", value: values.state ?? "disabled", options: asOptions(["enabled", "disabled", "archived"]) },
-    { ...classification, label: "Default classification" },
+    { ...classFor(values.node), label: "Default classification" },
     { name: "shared", label: "The agent concerned", type: "select", value: values.shared ? "yes" : "", options: [{ value: "", label: "Reads it once COMMAND or ACADEMY releases it" }, { value: "yes", label: "Reads it as soon as it is filed" }] },
     { name: "fields", label: "Fields in document order", type: "rows", reorder: true, columns, onRowsChange: conditions, value: values.fields, addLabel: "Add field" }
   ];
-  let previousClass = classification.value ?? "";
   const sample = element("div", "stack");
   const form = renderForm({
     fields, submitLabel: "Save form",
     note: "Separate choices with |. A later field may depend on an earlier choice. In the document wording, {value} marks the place of the answer. Where the wording is blank, the label serves as the heading.",
-    onChange: ({ workflow }, form) => {
+    onChange: ({ workflow, node }, form) => {
       const { node: fixed, internal, releasable } = workflowOf(workflow);
       showField(form, "shared", Boolean(releasable));
       form.elements.node.disabled = Boolean(fixed);
       if (fixed) form.elements.node.value = fixed;
-      const mark = form.elements.classification;
-      if (!mark.disabled) previousClass = mark.value;
-      mark.value = internal ? "internal" : previousClass;
-      mark.disabled = Boolean(internal);
+      showField(form, "classification", !internal);
+      setOptions(form.elements.classification, classFor(fixed ?? node).options);
       sample.replaceChildren();
     },
     onSubmit: async (values) => {
       for (const field of values.fields) if (field.type !== "choice") delete field.choices;
       const issue = validateTemplate(values.fields);
       if (issue) throw new Error(issue);
-      const definition = { ...values, classification: values.classification || null, shared: values.shared === "yes" || Boolean(workflowOf(values.workflow).shared) };
+      const definition = { ...values, classification: readMark(values.classification) ?? null, shared: values.shared === "yes" || Boolean(workflowOf(values.workflow).shared) };
       if (form.dataset.preview) {
         sample.replaceChildren(preview(definition));
         sample.scrollIntoView({ block: "nearest" });

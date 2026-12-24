@@ -5,8 +5,7 @@ const nameOf = (el) => `${el.closest("[data-title]")?.dataset.title} › ${el.da
 const pageKey = (name) => name.toUpperCase().split(/\s*[›>]\s*/, 2).join(" › ").trim();
 const pagesNow = () => [...document.querySelectorAll("[data-section][data-heading]")].filter((el) => el.closest("[data-title]"));
 
-export const ANY_NODE = "ANY NODE";
-export const pageName = nameOf;
+const ANY_NODE = "ANY NODE";
 export const covers = (place, el) => [pageKey(nameOf(el)), `${ANY_NODE} › ${el.dataset.heading}`].includes(pageKey(place));
 
 export function pageTarget(place) {

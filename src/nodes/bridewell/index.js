@@ -14,7 +14,7 @@ import { arrestNote, missionNote } from "./field.js";
 
 const SECTIONS = [
   { id: "wanted", icon: "personnel", label: "MOST WANTED", capability: "bridewell.view", starts: [["Add to Most Wanted", "bridewell.wanted", "add"]] },
-  { id: "missions", icon: "logistics", label: "MISSION PLANNING", capability: "bridewell.view", starts: [["Plan mission", "bridewell.view", "add"]] },
+  { id: "missions", icon: "logistics", label: "MISSION PLANNING", marked: true, capability: "bridewell.view", starts: [["Plan mission", "bridewell.view", "add"]] },
   { id: "arrests", icon: "requests", label: "ARREST REPORTS", capability: "bridewell.view" },
   { id: "charges", icon: "instruction", label: "CHARGES", capability: "watchtower.record" }
 ];

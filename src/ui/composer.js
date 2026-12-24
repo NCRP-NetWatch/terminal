@@ -6,7 +6,7 @@ export function createComposer() {
   const drafts = new Map();
   const lines = new Map();
 
-  function draw({ key, placeholder, actions, maxLength = ENTRY_LIMIT }) {
+  function draw({ key, placeholder, actions, missing = "Write an entry first.", maxLength = ENTRY_LIMIT }) {
     const input = Object.assign(element("textarea"), { name: "message", rows: 3, maxLength, placeholder, value: drafts.get(key) ?? "" });
     const message = lines.get(key) ?? statusLine();
     lines.set(key, message);
@@ -14,7 +14,7 @@ export function createComposer() {
     input.setAttribute("aria-label", placeholder);
     input.addEventListener("input", () => drafts.set(key, input.value));
     const send = (run, bare) => async () => {
-      if (!bare && !input.value.trim()) return say("Write an entry first.");
+      if (!bare && !input.value.trim()) return say(missing);
       const sent = await attempt(controls, say, "Posting…", "Not posted.", () => run(input.value.trim(), () => {
         drafts.delete(key);
         input.value = "";

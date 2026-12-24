@@ -78,7 +78,7 @@ export function createArrestReports({ rootEl, dialog, can, write, wt, data, raw,
     const status = target && wt().getStatuses().get(target.status);
     const reason = sanctionReason(arrest.text);
     detailEl.replaceChildren(
-      recordHead({ icon: "bridewell", kicker: "NETWATCH // BRIDEWELL // ARREST REPORT", title: nameOf(arrest), code: report && arrest.code, meta: getWorldDateLabel(arrest.trace_at), mark: markOf(arrest) }),
+      recordHead({ icon: "bridewell", kicker: "BRIDEWELL // ARREST REPORT", title: nameOf(arrest), code: report && arrest.code, meta: getWorldDateLabel(arrest.trace_at), mark: markOf(arrest) }),
       ...actionBar([...(target ? [["Open target file", () => wt().openTarget(target)]] : []), ...(!report && canFile() ? [["File report", () => openReport(arrest)]] : []), ...(target && canFile() ? submitEvidence({ case: report?.case_id, source: target.name, seized: report?.occurred_at ?? arrest.trace_at }) : []), ...(report?.can_edit ? [["Edit report", () => openReport(arrest)], ["Remove report", () => openRemove(arrest)]] : [])]),
       documentSheet({
         key: "arrest-record",

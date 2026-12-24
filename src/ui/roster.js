@@ -1,5 +1,5 @@
-import { button, cell, compose, element, fillGroups, flagSpec, flagTags, linkButton, rowGroup, tag, toned } from "./dom.js";
-import { renderNavButtons, shortCode } from "./navigation.js";
+import { cell, compose, element, fillGroups, flagSpec, flagTags, linkButton, rowGroup, tag, toned } from "./dom.js";
+import { createSortHead, renderNavButtons, shortCode } from "./navigation.js";
 import { NODES, hostOf } from "../access.js";
 import { getRankTone } from "../badges/badges.js";
 import { compareText, formatCount, personLabel, textMatcher } from "../rules/format.js";
@@ -41,8 +41,6 @@ export function createRosterView({ label, columns, rows: initial = [], grouped =
   const countEl = element("span", "data-label");
   let rows = initial;
   let shown = "";
-  let order = "rank";
-  let descending = false;
   searchEl.setAttribute("aria-label", `Search ${label}`);
   tabsEl.setAttribute("aria-label", `Filter ${label}`);
 
@@ -50,6 +48,7 @@ export function createRosterView({ label, columns, rows: initial = [], grouped =
   table.setAttribute("aria-label", label);
   const el = compose("div", "agent-roster", search && compose("div", "filter-bar", grouped && tabsEl, searchEl, countEl), compose("div", "table-wrap roster", table));
 
+  const head = createSortHead(headEl, specs, draw, "rank");
   const inPlace = (id) => (person) => groupOf(person) === id || person.subnode_assignment === id;
 
   function drawTabs() {
@@ -59,19 +58,6 @@ export function createRosterView({ label, columns, rows: initial = [], grouped =
     renderNavButtons(tabsEl, [{ id: "", lead: true, icon: "personnel", name: "All", count: rows.length }, ...tabs].map(({ name, count, ...tab }) => ({ ...tab, label: `${name} (${formatCount(count)})` })), { activeId: shown, onSelect: (id) => { shown = id; draw(); } });
   }
 
-  function drawHead() {
-    headEl.replaceChildren(...specs.map((spec) => {
-      const th = Object.assign(element("th", spec.className), { scope: "col" });
-      if (!spec.sort) th.textContent = spec.label;
-      else {
-        const active = order === spec.key;
-        th.append(button(spec.label, () => { descending = active && !descending; order = spec.key; draw(); headEl.children[specs.indexOf(spec)].firstChild.focus(); }, "sort-button"));
-        th.setAttribute("aria-sort", active ? (descending ? "descending" : "ascending") : "none");
-      }
-      return th;
-    }));
-  }
-
   const row = (person) => toned(compose("tr", "", ...specs.map((spec) => {
     const td = spec.cell(person, view);
     if (spec.className) td.className = spec.className;
@@ -79,10 +65,8 @@ export function createRosterView({ label, columns, rows: initial = [], grouped =
   })), toneOf(person, badges(person)));
 
   function draw() {
-    drawHead();
     const matches = textMatcher(searchEl.value);
-    const by = specs.find((spec) => spec.key === order).sort;
-    const visible = rows.filter((person) => (!shown || inPlace(shown)(person)) && matches(searchFields(person))).sort((a, b) => (descending ? by(b, a) : by(a, b)) || ROSTER_COLUMNS.rank.sort(a, b) || ROSTER_COLUMNS.agent.sort(a, b));
+    const visible = rows.filter((person) => (!shown || inPlace(shown)(person)) && matches(searchFields(person))).sort((a, b) => head.compare(a, b) || ROSTER_COLUMNS.rank.sort(a, b) || ROSTER_COLUMNS.agent.sort(a, b));
     const whole = visible.length === rows.length;
     const vacant = vacantPosts(posts(), rows);
     const members = Map.groupBy(visible, groupOf);

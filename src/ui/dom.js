@@ -48,11 +48,11 @@ export const noteRow = (text, columns) => element("tr", "", Object.assign(cell(t
 export const fillRows = (bodyEl, rows, emptyText) => bodyEl.replaceChildren(...(rows.length ? rows : [noteRow(emptyText, columnsOf(bodyEl.closest("table")))]));
 export const fillGroups = (tableEl, groups, emptyText) => tableEl.replaceChildren(tableEl.tHead, ...(groups.length ? groups : [compose("tbody", "", noteRow(emptyText, columnsOf(tableEl)))]));
 export const headRow = (labels) => compose("tr", "", ...labels.map((label) => Object.assign(element("th", "", label), { scope: "col" })));
-export const tableWrap = (labels, bodyEl) => compose("div", "table-wrap", compose("table", "", compose("thead", "", headRow(labels)), bodyEl));
+export const tableWrap = (head, bodyEl) => compose("div", "table-wrap", compose("table", "", compose("thead", "", Array.isArray(head) ? headRow(head) : head), bodyEl));
 
-export function dataTable(labels, rows, { name, className, emptyText }) {
+export function dataTable(head, rows, { name, className, emptyText }) {
   const body = element("tbody");
-  const wrap = tableWrap(labels, body);
+  const wrap = tableWrap(head, body);
   if (className) wrap.classList.add(...className.split(" "));
   if (name) body.parentElement.setAttribute("aria-label", name);
   fillRows(body, rows, emptyText);
@@ -101,9 +101,8 @@ export function tag({ label, tone, visual, onClick, ariaLabel }, tagName = "span
   return toned(node, tone);
 }
 
-export const strictest = (specs) => specs.filter(Boolean).sort((a, b) => b.level - a.level)[0] ?? null;
-export const marking = (spec, label = spec?.marking) => spec && Object.assign(tag({ label, tone: spec.tone }), { title: `${spec.marking}: ${spec.audience}` });
-export const portion = (label, spec, within) => spec && spec.level > (within?.level ?? 0) ? compose("span", "", marking(spec, spec.code), " ", label) : label;
+export const marking = (spec, onClick) => spec && Object.assign(tag({ label: spec.label, tone: spec.tone, onClick }), { title: spec.readers });
+export const portion = (label, spec, within) => spec && spec.label !== within?.label ? compose("span", "", marking(spec), " ", label) : label;
 
 const headingOf = (rootEl) => rootEl.querySelector(".section-head-title > h2");
 export const kickerOf = (rootEl) => `${rootEl.closest("[data-title]").dataset.title} // ${headingOf(rootEl).textContent}`;
@@ -155,7 +154,7 @@ export function stage({ title, meta, code, visual, variant }) {
 
 export const sheetHead = (code, title, ...extra) => compose("header", "sheet-head", element("span", "data-label", code), element("h3", "", title), ...extra);
 export const stamp = ({ label, tone }) => toned(element("span", "stamp", label), tone);
-export const recordHead = ({ icon, kicker, title, code, meta, mark }) => compose("header", "record-head", itemVisual({ icon }), compose("div", "record-title", element("p", "kicker", kicker), element("h3", "", title)), compose("div", "record-ref", code && element("b", "", code), meta && element("span", "data-label", meta)), mark && stamp(mark));
+export const recordHead = ({ icon, kicker, title, code, meta, mark }) => compose("header", "record-head", itemVisual({ icon }), compose("div", "record-title", element("p", "kicker", `NETWATCH // ${kicker}`), element("h3", "", title)), compose("div", "record-ref", code && element("b", "", code), meta && element("span", "data-label", meta)), mark && stamp(mark));
 export function phases(steps, current) {
   const at = steps.findIndex((step) => step.value === current);
   return compose("ol", "phases", ...steps.map((step, index) => {
@@ -209,7 +208,7 @@ export function checkItem({ id, text, done, disabled, note, tone, onToggle, acti
   return compose("div", "objective", compose("label", "", input, ` ${text}`, toned(element("small", "data-label", note), tone)), action && button(...action));
 }
 
-export const actionBar = (actions) => actions.length ? [compose("div", "action-bar", ...actions.map(([text, onClick]) => button(text, onClick)))] : [];
+export const actionBar = (actions) => actions.length ? [compose("div", "action-bar", ...actions.map((action) => action instanceof Node ? action : button(...action)))] : [];
 
 export function card({ label, title, description, action, onClick }) {
   const node = button("", onClick, "node-card");

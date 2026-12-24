@@ -1,4 +1,5 @@
 import { actionBar, blockHeading, card, codedPick, compose, countStrip, element, listOr, part, sheetHead, tag, tagList, toned, writeTo } from "../../ui/dom.js";
+import { markTag } from "../../ui/classification.js";
 import { createPicker, focusPressed } from "../../ui/navigation.js";
 import { historyBlock, notesList, timeline } from "../../ui/dialog.js";
 import { trailOf } from "../../ui/dossier.js";
@@ -26,7 +27,6 @@ export function createRecordSection({ rootEl, kind, rpc, text, history, getAcces
   const kindOf = () => program().kinds.get(kind);
   const label = (category, code) => program().codes.of(category, code).label;
 
-  const markOf = (record) => record.compartment && tag({ label: label("compartment", record.compartment), tone: program().codes.of("compartment", record.compartment).tone });
   const marked = (name) => compose("span", "", name, " ", tag({ label: "Restricted", tone: "warning" }));
 
   function valueOf(field, value) {
@@ -76,7 +76,7 @@ export function createRecordSection({ rootEl, kind, rpc, text, history, getAcces
     const writes = record.can_write;
     detailEl.replaceChildren(
       ...(origin?.key === record.id ? [trailOf([origin, { label: record.code }])] : []),
-      sheetHead(`${record.code} // ${label(`${kind}_type`, record.type)}`, record.title, compose("div", "tag-list", tag(statusOf), markOf(record))),
+      sheetHead(`${record.code} // ${label(`${kind}_type`, record.type)}`, record.title, compose("div", "tag-list", tag(statusOf), record.compartment && markTag(record.classification))),
       ...actionBar(forms.actions(record)),
       ...(record.attention ? [toned(compose("div", "callout", element("span", "data-label", "Waiting for program leadership"), element("p", "", record.attention)), "warning")] : []),
       ...(record.disciplines.length ? [tagList(disciplineLabels(program().codes, record.disciplines).map((name) => ({ label: name })))] : []),

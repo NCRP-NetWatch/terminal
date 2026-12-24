@@ -1,57 +1,24 @@
-import { button, cell, compose, countStrip, element, fillRows, part, tag } from "../../ui/dom.js";
-import { plural } from "../../rules/format.js";
+import { cell, compose, element, fillRows, marking, part, tag } from "../../ui/dom.js";
 
-const LISTS = ["classifications", "classified"];
-const usageOf = (row) => Object.values(row.usage).reduce((sum, count) => sum + count, 0);
-
-export function createClassifications({ rootEl, rpc, can, lists }) {
-  const catalogEl = part(rootEl, "catalog");
-  const typesEl = part(rootEl, "types");
-  const addEl = part(rootEl, "add");
-  let data = null;
-  let notice = "Loading classifications…";
-
-  const canEdit = () => can("classifications.manage");
-  const editTag = (list, row, label = row.label, tone = row.tone) => tag({ label, tone, ...(canEdit() && { onClick: () => void lists.edit(list, row.key), ariaLabel: `Edit ${label}` }) });
-  const typeLabel = (key) => data.record_types.find(({ value }) => value === key)?.label ?? key;
-
-  function render() {
-    addEl.hidden = !canEdit();
-    const classes = data?.classifications ?? [];
-    const markingOf = (key) => classes.find((row) => row.key === key);
-    countStrip([["Classifications", classes.filter((row) => !row.retired).length], ["Retired", classes.filter((row) => row.retired).length], ["Records classified", classes.reduce((sum, row) => sum + usageOf(row), 0)]], part(rootEl, "stats"));
-    fillRows(catalogEl, classes.map((row) => compose("tr", "",
-      cell(editTag("classifications", row)),
-      cell(compose("div", "ledger-name", element("span", "", row.audience), element("small", "", row.retired ? "Retired" : `Level ${row.level} · ${row.code}`))),
-      cell(row.applies_to.length ? row.applies_to.map(typeLabel).join(", ") : "—"),
-      cell(plural(usageOf(row), "record"), "ledger-fit")
-    )), notice || "No classifications on file.");
-    fillRows(typesEl, (data?.classified ?? []).map((row) => compose("tr", "",
-      cell(element("strong", "", row.label)),
-      cell(markingOf(row.default) ? editTag("classified", row, markingOf(row.default).label, markingOf(row.default).tone) : canEdit() ? button("Unclassified", () => void lists.edit("classified", row.key)) : "Unclassified"),
-      cell(row.optional ? "Optional" : "Required", "ledger-fit")
-    )), notice || "No record types on file.");
-  }
-
-  let generation = 0;
-  async function load() {
-    const current = ++generation;
-    const result = await rpc("config_rows", { p_lists: LISTS });
-    if (current !== generation) return;
-    data = result;
-    notice = "";
-    render();
-  }
-
-  addEl.addEventListener("click", () => void lists.edit("classifications", null));
+export function createClassifications({ rootEl, getAccess, can, lists }) {
+  const edit = (list, key, { label, tone }) => tag({ label, tone, onClick: () => void lists.edit(list, key), ariaLabel: `Edit ${label}` });
 
   return {
-    render: () => load().catch((error) => { notice = `Could not load classifications. ${error.message}`; render(); }),
-    reset() {
-      generation++;
-      data = null;
-      notice = "Loading classifications…";
-      render();
+    render() {
+      const { marks } = getAccess();
+      const maySet = ({ node, nodes }) => nodes.length > 0 && lists.can("classified") && (can("classifications.manage") || can(`chief.${node}`));
+      fillRows(part(rootEl, "levels"), marks.levels.map((level) => compose("tr", "",
+        cell(lists.can("classifications") ? edit("classifications", level.key, level) : tag(level)),
+        cell(level.meaning)
+      )));
+      fillRows(part(rootEl, "kinds"), Object.entries(marks.records).filter(([, record]) => !record.program).sort(([, a], [, b]) => a.sort - b.sort).map(([key, record]) => {
+        const start = marks.of(record.default) ?? marks.open;
+        return compose("tr", "",
+          cell(compose("div", "ledger-name", element("strong", "", record.label), element("small", "", marks.groupLabel(record.node)))),
+          cell(maySet(record) ? edit("classified", key, start) : marking(start)),
+          cell(record.readers ?? "—")
+        );
+      }));
     }
   };
 }

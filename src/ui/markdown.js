@@ -69,7 +69,7 @@ export function documentPage(source, label, empty = "") {
 export function verifiedDownload(label, run) {
   const control = button(label, async () => {
     control.disabled = true;
-    control.textContent = "Checking access…";
+    control.textContent = "Preparing…";
     try {
       await run();
       control.textContent = label;
@@ -95,7 +95,7 @@ export function markdownDownload(read, name) {
 
 export const documentBlock = ({ label, title = label, text, empty, stamp, actions = [] }) => compose("section", "document-block", blockHeading(label, ...actions), documentPage(text, title, empty), stamp && element("p", "data-label document-stamp", stamp));
 export const documentSheet = ({ key, label, facts, more = [], main, side = [] }) => compose("div", "document-sheet",
-  rail({ key, label: label.toLowerCase() }, "stack document-facts", blockHeading(label), readout(facts.filter(({ description }) => description !== "—"), "readout readout-stack"), ...more),
+  rail({ key, label: label.toLowerCase() }, "stack document-facts", blockHeading(label), readout(facts.filter(({ description }) => description && description !== "—"), "readout readout-stack"), ...more),
   compose("div", "stack document-main", ...main),
   side.some(Boolean) && compose("div", "stack document-side", ...side)
 );

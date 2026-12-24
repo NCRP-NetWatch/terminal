@@ -109,7 +109,7 @@ export function createWatchtowerNode({ paperwork, viewEl, subNavEl, subnodeNavEl
   })));
   const updateTarget = (row, values) => updateTargets([[row, values]]);
 
-  const addTargetNote = (row, text, kind, details) => write("watchtower_add_note", { p_trace_id: row.id, p_text: text, p_kind: kind, p_details: details });
+  const addTargetNote = (row, kind, text, details, restricted = false) => write("watchtower_add_note", { p_trace_id: row.id, p_text: text, p_kind: kind, p_details: details, p_restricted: restricted });
 
   async function submitTraceBatch(entries) {
     if (!can("watchtower.record")) throw new Error("Your rank cannot record traces.");
@@ -157,7 +157,7 @@ export function createWatchtowerNode({ paperwork, viewEl, subNavEl, subnodeNavEl
     fileContext: database.fileContext,
     wantedOf: database.wantedOf,
     updateTargets,
-    addTargetNote: (row, text, details) => addTargetNote(row, text, NOTE_KINDS.NOTE, details),
+    addTargetNote: (row, ...entry) => addTargetNote(row, NOTE_KINDS.NOTE, ...entry),
     write,
     getCases: () => cases.all(),
     openCase,

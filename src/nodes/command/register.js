@@ -1,9 +1,9 @@
-import { actionBar, blockHeading as heading, codedPick, compose, element, kickerOf, linkButton, marking, part, readout, recordHead, toned } from "../../ui/dom.js";
+import { actionBar, blockHeading as heading, codedPick, compose, element, kickerOf, linkButton, part, readout, recordHead, toned } from "../../ui/dom.js";
 import { postLabel } from "../../access.js";
 import { setOptions } from "../../ui/fields.js";
 import { showField } from "../../ui/forms.js";
 import { historyBlock } from "../../ui/dialog.js";
-import { classificationField } from "../../ui/classification.js";
+import { classificationField, readMark, recordMark } from "../../ui/classification.js";
 import { documentBlock, documentSheet, markdownDownload } from "../../ui/markdown.js";
 import { createPicker, focusPressed } from "../../ui/navigation.js";
 import { writer } from "../../db.js";
@@ -11,8 +11,7 @@ import { createCodeBook, entryField } from "../../rules/watchtower.js";
 import { byDay, fromWorldInputKeeping, getRelativeLabel, getWorldDateLabel, getWorldDateTimeLabel, toWorldInput } from "../../rules/dates.js";
 import { NONE, agentLabel, noneShown, personOptions, recordCode, textMatcher, toOptions } from "../../rules/format.js";
 
-const EMPTY = { codes: [], entries: [], agents: [], cases: [], filing_kinds: [], fixed_classifications: {} };
-const UNCLASSIFIED = "unclassified:";
+const EMPTY = { codes: [], entries: [], agents: [], cases: [], filing_kinds: [], fixed_kinds: [] };
 const VIEWS = [
   { value: "", label: "In effect", match: (entry) => entry.in_effect },
   { value: "ended", label: "Ended or expired", match: (entry) => !entry.in_effect },
@@ -71,16 +70,11 @@ export function createRegister({ rootEl, dialog, rpc, can, text, getAccess, open
       if (value && !options.some((option) => option.value === value)) options.push({ value, label: caption || value });
       return { name, label, type: "select", value, options: [NONE, ...options] };
     };
-    const classification = classificationField(access, "register", entry ? entry.classification : null);
-    const defaultClass = entry ? entry.classification : access.classified.register.default;
-    classification.options = classification.options.map((option) => option.value ? option : { ...option, value: UNCLASSIFIED });
-    classification.options.unshift({ value: "", label: "Choose an audience" });
-    classification.value = defaultClass === null ? UNCLASSIFIED : defaultClass;
     const fields = [
       { name: "kind", label: "Kind", type: "select", value: entry?.kind ?? preset?.kind ?? (kinds.length === 1 ? kinds[0].value : ""), options: kinds.length === 1 ? kinds : [{ value: "", label: "Choose a kind" }, ...kinds], required: true },
       linked("office", "Office", selectedOffice?.key ?? historicalOffice, entry?.title, offices.map((post) => ({ value: post.key, label: postLabel(post) }))),
       entryField("Decision", { name: "body", value: entry?.body ?? "", required: true }),
-      classification,
+      ...(entry ? [] : [classificationField("register")]),
       linked("subject", "Agent concerned", entry?.subject ?? preset?.subject, entry?.subject_name, personOptions(data.agents)),
       linked("case", "Case", entry?.case_id, entry && caseLabel(entry), toOptions(data.cases, (row) => `${row.code} · ${row.title}`)),
       { name: "ends", label: "Ends (Pacific)", type: "datetime-local", value: entry?.ends_at ? toWorldInput(entry.ends_at) : "" },
@@ -88,9 +82,8 @@ export function createRegister({ rootEl, dialog, rpc, can, text, getAccess, open
       ...(entry ? [{ name: "reason", label: "Reason for the correction", maxLength: 300, required: true, wide: true }] : [])
     ];
     let previousKind;
-    let previousClass;
     const update = ({ kind }, form) => {
-      const { office, classification, appointment } = form.elements;
+      const { office, appointment } = form.elements;
       if (previousKind !== kind) {
         const release = kind === RELEASE;
         const term = needsEnd(kind);
@@ -117,11 +110,7 @@ export function createRegister({ rootEl, dialog, rpc, can, text, getAccess, open
       for (const option of office.options) option.disabled = Boolean(option.value && option.value !== historicalOffice && !eligible.some((post) => post.key === option.value));
       if (office.selectedOptions[0]?.disabled) office.value = "";
       if (eligible.length === 1 && office.value !== historicalOffice) office.value = eligible[0].key;
-      const fixed = Object.hasOwn(data.fixed_classifications, kind) ? data.fixed_classifications[kind] ?? UNCLASSIFIED : undefined;
-      if (!classification.disabled) previousClass = classification.value;
-      classification.value = fixed ?? previousClass;
-      classification.disabled = Boolean(fixed);
-      classification.required = !fixed;
+      if (!entry) showField(form, "classification", !data.fixed_kinds.includes(kind));
       if (appointment) {
         const immediate = kind === "APPOINTMENT";
         showField(form, "appointment", immediate);
@@ -130,14 +119,13 @@ export function createRegister({ rootEl, dialog, rpc, can, text, getAccess, open
       }
     };
     return { fields, onChange: update, run: (values) => {
-      if (!values.classification) throw new Error("Choose an available classification for this entry.");
-      const audience = values.classification === UNCLASSIFIED ? null : values.classification;
+      const classification = readMark(values.classification) ?? null;
       if (values.appointment === "appoint") return appoint("file_chief_appointment", {
-        p_post: values.office, p_subject: values.subject, p_body: values.body, p_classification: audience
+        p_post: values.office, p_subject: values.subject, p_body: values.body, p_classification: classification
       }, (id) => picker.select(id));
       const office = offices.find((post) => post.key === values.office);
       const title = officeKind(values.kind) ? (office ? postLabel(office) : entry?.title) : null;
-      return save(entry)({ ...values, classification: audience, title });
+      return save(entry)({ ...values, classification, title });
     } };
   }
 
@@ -145,7 +133,7 @@ export function createRegister({ rootEl, dialog, rpc, can, text, getAccess, open
     p_id: entry?.id ?? null, p_kind: values.kind, p_title: values.title, p_body: values.body,
     p_subject: values.subject || null, p_case: values.kind === RELEASE ? Number(values.case) || null : null,
     p_ends: needsEnd(values.kind) ? fromWorldInputKeeping(values.ends, entry?.ends_at) : null,
-    p_classification: values.classification || null, p_reason: values.reason ?? null, p_seen: entry?.updated_at ?? null
+    p_classification: values.classification, p_reason: values.reason ?? null, p_seen: entry?.updated_at ?? null
   }, (id) => picker.select(id ?? entry.id));
 
   const openNew = () => openForm("File register entry", { submitLabel: "File entry", ...entryForm() });
@@ -168,9 +156,7 @@ export function createRegister({ rootEl, dialog, rpc, can, text, getAccess, open
     const { entries } = await rpc("command_register");
     const current = entries.find((row) => row.id === entry.id && row.updated_at === entry.updated_at);
     if (!current) throw new Error("Reopen the appointment to check its current status and access.");
-    const mark = getAccess().classification(current.classification);
-    if (current.classification && !mark) throw new Error("Refresh to load the current classification.");
-    return [mark?.marking, "# Notice of appointment", entryCode(current) + " · " + current.title,
+    return [getAccess().marks.of(current.classification)?.label, "# Notice of appointment", entryCode(current) + " · " + current.title,
       current.subject_name + " · Effective " + when(current.effective_at), current.body,
       "Authority — " + current.authority, "Filed by " + agentLabel(current.filer_name) + " · " + when(current.created_at),
       standing(current).label + " · " + standing(current).note].filter(Boolean).join("\n\n");
@@ -181,13 +167,14 @@ export function createRegister({ rootEl, dialog, rpc, can, text, getAccess, open
     if (!entry) return;
     const type = kindOf(entry);
     const state = standing(entry);
-    const spec = entry.classification && getAccess().classification(entry.classification);
     const corrections = (entry.notes ?? []).filter((note) => note.kind === "CORRECTED");
     const caseItem = entry.case_id && (entry.case_title ? linkButton(caseLabel(entry), `Open ${entry.case_code}`, () => void openCase(entry.case_id).catch(console.error)) : entry.case_code);
     detailEl.replaceChildren(
-      recordHead({ icon: "command", kicker: `NETWATCH // COMMAND // ${type.label.toUpperCase()}`, title: entry.title, code: entryCode(entry), meta: [`Effective ${when(entry.effective_at)}`, entry.ended_at ? state.note : entry.ends_at && `Ends ${when(entry.ends_at)}`].filter(Boolean).join(" · "), mark: state }),
-      ...actionBar(entry.can_edit && can("register.write") ? [...(!data.filing_kinds.includes(entry.kind) || !entry.can_correct ? [] : [["Correct", () => openCorrect(entry)]]), ["End", () => openEnd(entry)]] : []),
-      ...(entry.kind === "APPOINTMENT" ? [markdownDownload(() => appointmentNotice(entry), entryCode(entry))] : []),
+      recordHead({ icon: "command", kicker: `COMMAND // ${type.label.toUpperCase()}`, title: entry.title, code: entryCode(entry), meta: [`Effective ${when(entry.effective_at)}`, entry.ended_at ? state.note : entry.ends_at && `Ends ${when(entry.ends_at)}`].filter(Boolean).join(" · "), mark: state }),
+      ...actionBar([
+        ...(entry.can_edit && can("register.write") ? [...(!data.filing_kinds.includes(entry.kind) || !entry.can_correct ? [] : [["Correct", () => openCorrect(entry)]]), ["End", () => openEnd(entry)]] : []),
+        ...(entry.kind === "APPOINTMENT" ? [markdownDownload(() => appointmentNotice(entry), entryCode(entry))] : [])
+      ]),
       ...(entry.kind === RELEASE && entry.case_id ? [toned(compose("div", "callout", element("span", "data-label", `NCPD release · ${entry.case_code} · ${state.label}`), element("p", "", text("command.register.release"))), entry.in_effect ? "danger" : "neutral")] : []),
       documentSheet({
         key: "register-record",
@@ -196,7 +183,7 @@ export function createRegister({ rootEl, dialog, rpc, can, text, getAccess, open
           { term: "Authority", description: entry.authority },
           ...(entry.subject_name ? [{ term: "Agent concerned", description: personnel.canOpen(entry.subject) && !data.agents.some((person) => person.user_id === entry.subject && person.ncpd) ? linkButton(entry.subject_name, `Open personnel file for ${entry.subject_name}`, () => void personnel.open(entry.subject)) : agentLabel(entry.subject_name) }] : []),
           ...(caseItem ? [{ term: "Case", description: caseItem }] : []),
-          ...(spec ? [{ term: "Classification", description: marking(spec) }] : []),
+          { term: "Classification", description: recordMark("register", entry, entryCode(entry), (args) => write("reclassify", args)) },
           { term: "Filed by", description: `${agentLabel(entry.filer_name)} · ${when(entry.created_at)}` }
         ],
         main: [documentBlock({ label: "ENTRY", title: `${entryCode(entry)} entry`, text: entry.body })],

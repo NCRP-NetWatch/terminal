@@ -132,7 +132,7 @@ export function createInternal({ rootEl, dialog, rpc, history, paperwork, getAcc
     }));
 
     detailEl.append(
-      recordHead({ icon: "commission", kicker: "NETWATCH // COMMISSION // INTERNAL AFFAIRS", title: agent || "Former agent", code, meta: `Reported ${getWorldDateLabel(matter.reported_at)}`, mark: { label: stage.label, tone: stage.tone } }),
+      recordHead({ icon: "commission", kicker: "COMMISSION // INTERNAL AFFAIRS", title: agent || "Former agent", code, meta: `Reported ${getWorldDateLabel(matter.reported_at)}`, mark: { label: stage.label, tone: stage.tone } }),
       facing({ role: matter.appealed_at ? "Officer reconsidering" : "Officer", name: personnel.link(seat.id, seat.name, seat.name ?? "Not assigned"), detail: seat.id ? undefined : matter.appealed_at ? "The COMMAND Chief or the SAC names one" : "COMMISSION takes the matter, or the COMMAND Chief names an officer" }, { role: "Agent concerned", name: agent || "Former agent", detail: matter.answered_at ? `Answered ${getWorldDateLabel(matter.answered_at)}` : matter.notified_at ? `Notified ${getWorldDateLabel(matter.notified_at)}` : "Not yet notified" }),
       ...(stage.step ? [phases(PROCEEDING, stage.step)] : []),
       nextStep(matter, ctx, attempt),

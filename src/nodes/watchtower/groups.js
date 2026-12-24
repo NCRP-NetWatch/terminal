@@ -1,9 +1,11 @@
 import { element, itemVisual, tag } from "../../ui/dom.js";
+import { isProtected, protectedField } from "../../ui/classification.js";
 import { revisionForm, removalForm } from "../../ui/forms.js";
 import { editTabs } from "../../ui/dialog.js";
 import { ENTRY_LIMIT, documentField } from "../../rules/markdown.js";
 import { formatList, toOptions } from "../../rules/format.js";
 import { NETWATCH } from "../../rules/groups.js";
+import { PROTECTED_NOTE } from "../../rules/classification.js";
 import { MEMBER_ROLE, TARGET_FIELDS, entryField, isKnownAffiliation, isNetWatch, noteField, provenanceFields, readProvenance } from "../../rules/watchtower.js";
 
 const NOT_ASSESSED = { label: "Not assessed", tone: "neutral" };
@@ -32,7 +34,7 @@ export function createGroupForms({ kicker, dialog, text, getCodes, write, say, f
     return notice;
   } });
   const openForm = (title, block) => dialog.formIn(kicker)(title, confirmed(block));
-  const entryArgs = (group, kind, text, details) => ({ p_group_id: group.id, p_kind: kind, p_text: text, p_details: details });
+  const entryArgs = (group, kind, text, details, restricted = false) => ({ p_group_id: group.id, p_kind: kind, p_text: text, p_details: details, p_restricted: restricted });
   const addEntry = (...entry) => write("watchtower_group_add_note", entryArgs(...entry));
 
   function edit(group, preset = {}) {
@@ -78,14 +80,15 @@ export function createGroupForms({ kicker, dialog, text, getCodes, write, say, f
       { ...TARGET_FIELDS.name, name: "about", label: "Individual (optional)", wide: true },
       { name: "kind", label: "Entry type", type: "select", options: listOf("intel") },
       ...provenanceFields(getCodes(), text),
+      protectedField(PROTECTED_NOTE, "file"),
       entryField("Entry", { required: true })
     ],
     done: ({ about }) => about ? `Intel filed on ${findTarget(about)?.name ?? about}.` : `Intel logged to ${group.name}.`,
     run: ({ kind, about, text, ...values }) => {
-      if (!about) return addEntry(group, kind, text, readProvenance(values));
+      if (!about) return addEntry(group, kind, text, readProvenance(values), isProtected(values));
       const record = findTarget(about);
       if (!record) throw new Error("No target file has that name. Choose one on file, or leave Individual empty.");
-      return addTargetNote(record, text, readProvenance(values));
+      return addTargetNote(record, text, readProvenance(values), isProtected(values));
     }
   });
 

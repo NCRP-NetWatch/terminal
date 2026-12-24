@@ -1,10 +1,11 @@
 import { NODES, OPEN_NODES } from "../access.js";
 import { RELOAD_FAILED, reloadIfRefused } from "../db.js";
 import { TONES, formatCount, plural } from "../rules/format.js";
+import { CONFIDENTIAL, UNCLASSIFIED } from "../rules/classification.js";
 import { excerpt } from "../rules/markdown.js";
 import { VALUE_CHOICES } from "../rules/watchtower.js";
 import { editTabs, noticeBlock } from "./dialog.js";
-import { blockHeading, button, compose, element, keyList, kickerOf, tag } from "./dom.js";
+import { blockHeading, button, compose, element, keyList, kickerOf, marking, tag } from "./dom.js";
 import { showField } from "./forms.js";
 
 const RETIRE_NOTE = "A retired entry stays on every record that already uses it and is no longer offered.";
@@ -56,25 +57,24 @@ const KINDS = {
     describe: (row) => element("span", "data-label", [nodeTitle(row.node), row.seats ? plural(row.seats, "seat") : "Any number", plural(row.holders, "holder")].join(" · "))
   },
   classification: {
-    fields: (row, extra) => [
-      { name: "marking", label: "Marking", maxLength: 60, value: row?.marking ?? "", required: true, wide: true },
-      { name: "code", label: "Short code", maxLength: 12, value: row?.code ?? "", required: true },
-      toneField(row?.tone ?? "warning"),
-      { name: "level", label: "Sensitivity (1–9)", type: "number", min: 1, max: 9, step: 1, value: row?.level ?? 2, required: true },
-      { name: "audience", label: "Who may read it", type: "textarea", rows: 2, maxLength: 300, value: row?.audience ?? "", required: true },
-      { name: "capabilities", label: "Readers hold any of", type: "checkboxes", value: row?.capabilities ?? [], options: extra.capability_options.map((name) => ({ value: name, label: name })) },
-      { name: "applies_to", label: "Offered for", type: "checkboxes", value: row?.applies_to ?? [], options: extra.record_types }
-    ],
-    retireNote: "A retired classification stays on every record that carries it, continues to protect it and is no longer offered.",
-    describe: (row, extra) => compose("span", "", row.audience, element("small", "", [`Level ${row.level}`, row.applies_to.length ? `Offered for ${row.applies_to.map((key) => extra.record_types.find(({ value }) => value === key)?.label ?? key).join(", ")}` : "Not offered for records", `${plural(Object.values(row.usage).reduce((sum, count) => sum + count, 0), "record")} classified`].join(" · ")))
+    fields: (row) => [{ name: "meaning", label: "Meaning", type: "textarea", rows: 3, maxLength: 400, value: row.meaning, required: true }],
+    describe: (row) => element("span", "", row.meaning)
   },
   text: {
     fields: (row) => [{ name: "body", label: "Text", type: "textarea", rows: 12, maxLength: 10000, value: row.body, required: true }],
     describe: (row) => element("span", "", excerpt(row.body, 160))
   },
   classified: {
-    fields: (row, extra) => [{ name: "default", label: "Default classification", type: "select", value: row.default ?? "", wide: true, options: [...(row.optional ? [{ value: "", label: "Unclassified" }] : []), ...extra.classification_options.filter(({ applies_to: types, value }) => types.includes(row.key) || value === row.default)] }],
-    describe: (row, extra) => element("span", "data-label", `Default: ${extra.classification_options.find(({ value }) => value === row.default)?.label ?? (row.default ? row.default : "Unclassified")}`)
+    fields: (row, { marks }) => {
+      const { optional, nodes } = marks.records[row.key];
+      return [
+        { name: "level", label: "Starts as", type: "select", value: row.default?.level ?? UNCLASSIFIED, options: marks.levels.filter(({ key }) => key === CONFIDENTIAL || (key === UNCLASSIFIED && optional)).map(({ key, label }) => ({ value: key, label })) },
+        { name: "nodes", label: "Limit to", type: "checkboxes", value: row.default?.nodes ?? [], options: marks.groups.filter(({ key }) => nodes.includes(key)).map(({ key, label }) => ({ value: key, label })) }
+      ];
+    },
+    onChange: () => ({ level }, form) => showField(form, "nodes", level !== UNCLASSIFIED),
+    read: ({ level, nodes }) => ({ default: { level, nodes } }),
+    describe: (row, { marks }) => marking(marks.of(row.default) ?? marks.open)
   }
 };
 
@@ -123,7 +123,7 @@ export function createLists({ dialog, rpc, getAccess, reload }) {
   }
 
   function listView(list, data, sectionKey) {
-    const extra = { ...data, rows: data[list.key] };
+    const extra = { ...data, rows: data[list.key], marks: getAccess().marks };
     const entry = (row) => ({ term: tag({ label: row.label, tone: row.tone ?? undefined, onClick: () => edit(list, row, extra, sectionKey), ariaLabel: `Edit ${row.label}` }), description: KINDS[list.kind].describe(row, extra) });
     const retired = extra.rows.filter((row) => row.retired);
     return compose("div", "stack",
@@ -152,7 +152,7 @@ export function createLists({ dialog, rpc, getAccess, reload }) {
     const list = listOf(key);
     const data = list && await rowsOf([list], list.label.toUpperCase());
     const row = data?.[key].find((entry) => entry.key === code);
-    if (row || (data && code === null && list.open)) edit(list, row ?? null, { ...data, rows: data[key] });
+    if (row || (data && code === null && list.open)) edit(list, row ?? null, { ...data, rows: data[key], marks: getAccess().marks });
   }
 
   function sync() {

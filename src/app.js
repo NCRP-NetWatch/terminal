@@ -12,6 +12,7 @@ import { createFileViewer } from "./ui/dossier.js";
 import { createImages } from "./ui/images.js";
 import { createHistory } from "./ui/history.js";
 import { linkButton, part, writeTo } from "./ui/dom.js";
+import { installClassification } from "./ui/classification.js";
 import { installPlacement, renderNavButtons } from "./ui/navigation.js";
 import { createDocumentFeed, createPlacedDocuments } from "./nodes/collator/documents.js";
 import { editTemplate } from "./nodes/collator/form-editor.js";
@@ -572,6 +573,7 @@ async function init() {
   supabaseClient = createTerminalClient(window.supabase);
   installRefs(document.body, { sop: canReadSop, charter: canReadCharter });
   installTips();
+  installClassification({ dialog: secondaryDialog("classificationDialog"), rpc, getAccess: () => access });
   installIntros(canReadSop);
   document.addEventListener("sop-ref", (event) => void openRef(event.detail));
   installRails();

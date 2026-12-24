@@ -1,4 +1,5 @@
-import { button, cell, classify, compose, element, fillGroups, groupHead, headRow, orEmpty, part, rowGroup, showOnly, strictest } from "./dom.js";
+import { button, cell, classify, compose, element, fillGroups, groupHead, headRow, orEmpty, part, rowGroup, showOnly } from "./dom.js";
+import { strictest } from "../rules/classification.js";
 import { formatCount, inTabOrder } from "../rules/format.js";
 
 const mark = (node, active) => {
@@ -70,6 +71,31 @@ export function createPicker({ keyOf, onPick }) {
   return { select: (key) => { selected = key; }, draw, drawTable, drawList };
 }
 
+export function createSortHead(rowEl, columns, onSort, first) {
+  let order = first;
+  let descending = false;
+  const columnOf = () => columns.find(({ key }) => key === order);
+
+  function sortBy(key) {
+    descending = order === key && !descending;
+    order = key;
+    draw();
+    onSort();
+    rowEl.children[columns.indexOf(columnOf())].firstChild.focus();
+  }
+
+  function draw() {
+    rowEl.replaceChildren(...columns.map(({ key, label, className, sort }) => {
+      const th = Object.assign(element("th", className, sort ? button(label, () => sortBy(key), "sort-button") : label), { scope: "col" });
+      if (sort) th.setAttribute("aria-sort", order !== key ? "none" : descending ? "descending" : "ascending");
+      return th;
+    }));
+  }
+
+  draw();
+  return { compare: (a, b) => (descending ? -1 : 1) * columnOf().sort(a, b), reset() { order = first; descending = false; draw(); } };
+}
+
 let placement = () => undefined;
 export const installPlacement = (provider) => { placement = provider; };
 
@@ -88,7 +114,7 @@ export function createSectionSwitcher({ sections, items, can, clearance, getCoun
     const item = options.find((option) => option.id === id) ?? options[0];
     active = item?.id;
     showOnly(sections, active);
-    if (item && !item.node && !item.group) classify(sections[active], strictest(held(item).map(clearance)));
+    if (item && !item.node && !item.group) classify(sections[active], item.marked ? null : strictest(held(item).map(clearance)));
     for (const section of placed) active === section.item.id ? section.show() : section.hide?.();
     onShow(active, page);
   }

@@ -1,4 +1,4 @@
-import { actionBar, blockHeading, cell, codedPick, compose, dataTable, element, linkButton, part, sheetHead, tag, tagList } from "../../ui/dom.js";
+import { actionBar, blockHeading, cell, codedPick, compose, dataTable, element, linkButton, part, recordHead, tag } from "../../ui/dom.js";
 import { timeline } from "../../ui/dialog.js";
 import { documentSheet } from "../../ui/markdown.js";
 import { sendEach } from "../../db.js";
@@ -142,13 +142,14 @@ export function createEvidenceSection(context) {
     const status = codes().of("evidence_status", row.status);
     const photos = images.of("evidence", row.id);
     detailEl.replaceChildren(
-      sheetHead(`${evidenceCode(row)} // ${codes().of("evidence_kind", row.kind).label.toUpperCase()}`, titleOf(row), tagList([status, ...(row.outcome ? [codes().of("evidence_outcome", row.outcome)] : [])].map(({ label, tone }) => ({ label, tone })))),
+      recordHead({ icon: "evidence", kicker: `DEPOT // EVIDENCE // ${codes().of("evidence_kind", row.kind).label.toUpperCase()}`, title: titleOf(row), code: evidenceCode(row), mark: status }),
       ...actionBar(stepsFor(row).map(([label, act]) => [label, () => act(row)])),
       documentSheet({
         key: "evidence-record",
         label: "RECORD",
         facts: [
           { term: "Held by", description: personnel.link(row.status === CUSTODY.CLOSED ? null : row.holder, row.holder_name, custodian(row)), tone: handoverLapsed(row) ? "danger" : undefined },
+          ...(row.outcome ? [{ term: "Outcome", description: tag(codes().of("evidence_outcome", row.outcome)) }] : []),
           { term: "Quantity", description: formatCount(row.quantity) },
           { term: "Taken from", description: row.target_id && can("watchtower.file") ? linkButton(row.source, `Open target file for ${row.source}`, () => openTarget(row.target_id).catch((error) => section.setStatus(error.message))) : row.source ?? "—" },
           { term: "Taken at", description: getWorldDateTimeLabel(row.seized_at) },

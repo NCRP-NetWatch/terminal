@@ -1,8 +1,10 @@
 import { formTab, imageTab } from "../../ui/dossier.js";
+import { isProtected, protectedField } from "../../ui/classification.js";
 import { showField } from "../../ui/forms.js";
 import { getWorldStampPresentation } from "../../rules/dates.js";
 import { titleCase } from "../../rules/format.js";
 import { excerpt } from "../../rules/markdown.js";
+import { PROTECTED_NOTE } from "../../rules/classification.js";
 import { MEMBER_ROLE, NOTE_KINDS, TARGET_FIELDS, VALUE_FIELDS, entryField, isLogNote, needsAgreement, noteField, provenanceFields, readProvenance, traceBody, traceMeta, traceText } from "../../rules/watchtower.js";
 
 const kindLabel = (kind) => kind === NOTE_KINDS.EDIT ? "Record edit" : titleCase(kind);
@@ -18,7 +20,7 @@ export function traceLog(notes, charges) {
   });
 }
 
-const noteTab = (codes, actions, text) => formTab("note", "Add note", "Add note", { fields: [entryField("Note", { required: true }), ...provenanceFields(codes, text)], onSubmit: ({ text, ...values }) => actions.onAddEntry(NOTE_KINDS.NOTE, text, readProvenance(values)) });
+const noteTab = (codes, actions, text) => formTab("note", "Add note", "Add note", { fields: [entryField("Note", { required: true }), ...provenanceFields(codes, text), protectedField(PROTECTED_NOTE, "file")], onSubmit: ({ text, ...values }) => actions.onAddEntry(NOTE_KINDS.NOTE, text, readProvenance(values), isProtected(values)) });
 
 export const traceOptions = (row) => row.traceNotes.toReversed().map((note) => ({ value: note.addedAt, label: [getWorldStampPresentation(note.addedAt)?.label ?? note.addedAt, excerpt(traceText(note) || "No notes", 60)].join(" · ") }));
 

@@ -1,11 +1,13 @@
 import { OPEN_NODES } from "../../access.js";
 import { reloaded, writer } from "../../db.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
+import { setOptions } from "../../ui/fields.js";
 import { documentField } from "../../rules/markdown.js";
 import { hasFigure, placeFigure } from "../../rules/manuals.js";
-import { classificationField, reclassifyForm } from "../../ui/classification.js";
+import { classificationField, readMark, recordMark } from "../../ui/classification.js";
 import { noticeBlock } from "../../ui/dialog.js";
-import { button, compose, element, kickerOf, readout, strictest } from "../../ui/dom.js";
+import { actionBar, button, compose, element, kickerOf, part, readout } from "../../ui/dom.js";
+import { strictest } from "../../rules/classification.js";
 import { removalForm } from "../../ui/forms.js";
 import { renderMarkdown } from "../../ui/markdown.js";
 import { covers, pageTarget } from "../../ui/pages.js";
@@ -44,9 +46,10 @@ export function createManuals({ feed, prepare, guideDialog, images, rootEl, dial
     rootEl,
     missing: "No training manual is on file.",
     groupName: (group) => groupNames()[group - 1] ?? "Other manuals",
-    footer: footerOf,
-    tools: () => owners().length ? [button("Add manual", () => openEditor())] : []
+    footer: footerOf
   });
+  const addEl = part(rootEl, "add");
+  addEl.addEventListener("click", () => openEditor());
   const follow = (entry) => reader.go(entry.manual ?? entry, entry.manual && entry);
 
   function whereOf(value) {
@@ -89,7 +92,7 @@ export function createManuals({ feed, prepare, guideDialog, images, rootEl, dial
 
   function compile(onFollow) {
     const compiled = docs.map((doc) => {
-      const manual = { ...placeOf(doc), id: doc.id, doc, description: doc.description, clearance: getAccess().classification(doc.classification), blocks: [], tasks: [], places: [] };
+      const manual = { ...placeOf(doc), id: doc.id, doc, description: doc.description, clearance: getAccess().marks.of(doc.classification), blocks: [], tasks: [], places: [] };
       for (const node of [...renderMarkdown(doc.body, 2).children]) {
         if (Number(node.dataset.level) <= 2) manual.tasks.push({ title: node.textContent.trim(), places: [], blocks: [], manual });
         else (manual.tasks.at(-1) ?? manual).blocks.push(node);
@@ -109,14 +112,15 @@ export function createManuals({ feed, prepare, guideDialog, images, rootEl, dial
   }
 
   function footerOf({ doc }) {
-    const actions = canEdit(doc) ? [["Edit", openEditor], ["Pictures", openPictures], ["Reclassify", openReclassify], ["Remove", openRemove]] : [];
-    return compose("footer", "manual-footer", element("span", "data-label", `Kept by ${nodeTitle(ownerOf(doc))} · Revised ${getWorldDateLabel(doc.updated_at)}`), ...actions.map(([label, run]) => button(label, () => run(doc))));
+    const actions = canEdit(doc) ? [["Edit", openEditor], ["Pictures", openPictures], ["Remove", openRemove]] : [];
+    return compose("footer", "manual-footer", element("span", "data-label", `Kept by ${nodeTitle(ownerOf(doc))} · Revised ${getWorldDateLabel(doc.updated_at)}`), ...(canEdit(doc) ? [recordMark("documents", doc, placeOf(doc).title, (args) => change("reclassify", args, doc.id))] : []), ...actions.map(([label, run]) => button(label, () => run(doc))));
   }
 
   function refresh() {
     const stamp = JSON.stringify([groupNames(), docs.map((doc) => [doc.id, doc.updated_at, doc.places, pictures(doc).map((image) => image.id)])]);
     if (stamp === shown) return;
     shown = stamp;
+    addEl.hidden = !owners().length;
     reader.update(compile(openReference));
   }
 
@@ -128,8 +132,10 @@ export function createManuals({ feed, prepare, guideDialog, images, rootEl, dial
     if (id == null && docs.some((doc) => doc.id === saved)) reader.go({ id: saved });
   }
 
-  const save = (doc, { title, description, body, places, classification = doc?.classification }) => change("schoolhouse_document_save", { p_id: doc?.id ?? null, p_title: title, p_description: description || null, p_body: body, p_classification: classification || null, p_seen: doc?.updated_at ?? null, p_places: places });
+  const save = (doc, { title, description, body, places, classification }) => change("schoolhouse_document_save", { p_id: doc?.id ?? null, p_title: title, p_description: description || null, p_body: body, p_classification: readMark(classification) ?? null, p_seen: doc?.updated_at ?? null, p_places: places });
   const openForm = dialog.formIn(kicker);
+
+  const manualClass = (owner = "academy") => classificationField("documents", { owner });
 
   function openEditor(doc) {
     const names = groupNames();
@@ -143,9 +149,10 @@ export function createManuals({ feed, prepare, guideDialog, images, rootEl, dial
         { name: "owner", label: "Kept by", type: "select", value: doc ? ownerOf(doc) : (owners().find(({ id }) => id === "academy") ?? owners()[0]).id, options: owners().map(({ id, title: label }) => ({ value: id, label })) },
         { name: "title", label: "Title", maxLength: 110, value: current.title, required: true, wide: true },
         { name: "description", label: "What it covers", maxLength: 200, value: doc?.description ?? "", wide: true },
-        ...(doc ? [] : [classificationField(getAccess(), "documents")]),
+        ...(doc ? [] : [manualClass()]),
         documentField("body", "Manual", { value: doc?.body ?? "", required: true })
       ],
+      onChange: ({ owner }, form) => { if (!doc) setOptions(form.elements.classification, manualClass(owner).options); },
       run: ({ group, position, owner, title, ...values }) => save(doc, { ...values, title: `${group}.${Number(position)} ${title.trim()}`, places: [owner, PLACE] })
     });
   }
@@ -179,7 +186,6 @@ export function createManuals({ feed, prepare, guideDialog, images, rootEl, dial
     ] });
   }
 
-  const openReclassify = (doc) => openForm(placeOf(doc).title, reclassifyForm(getAccess(), "documents", doc, (args) => change("reclassify", args, doc.id)));
   const openRemove = (doc) => openForm(placeOf(doc).title, removalForm("manual", "Training Manuals", () => change("schoolhouse_document_remove", { p_id: doc.id, p_seen: doc.updated_at })));
 
   function showGuide(title, tasks, back) {
@@ -188,7 +194,7 @@ export function createManuals({ feed, prepare, guideDialog, images, rootEl, dial
       if (tasks.length === 1 && task.title === title) return page;
       return Object.assign(compose("details", "guide-entry", element("summary", "", task.title), page), { open: !index });
     });
-    const content = compose("div", "stack", back && compose("div", "document-toolbar", button(`← ${back.title}`, back.run)), ...entries);
+    const content = compose("div", "stack", ...(back ? actionBar([[`← ${back.title}`, back.run]]) : []), ...entries);
     guideDialog.open({ kicker: "TRAINING MANUALS", title, clearance: strictest(tasks.map((task) => task.manual.clearance)), blocks: entries.length ? [{ type: "content", content }] : [noticeBlock("No manual covers this page yet", "ACADEMY keeps the manuals. Ask them to add one.")] });
   }
 

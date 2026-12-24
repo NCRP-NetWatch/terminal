@@ -11,10 +11,10 @@ const MATTERS = ["affairs.internal", "affairs.officer"];
 const SECTIONS = [
   { id: "docket", icon: "requests", label: "DOCKET", capability: ["affairs.view", ...MATTERS] },
   { id: "internal", icon: "command", label: "INTERNAL AFFAIRS", capability: MATTERS },
-  { id: "external", icon: "commission", label: "EXTERNAL AFFAIRS", capability: "affairs.view", starts: [["File agreement", "affairs.manage", "add"]] },
+  { id: "external", icon: "commission", label: "EXTERNAL AFFAIRS", marked: true, capability: "affairs.view", starts: [["File agreement", "affairs.manage", "add"]] },
   { id: "correspondence", icon: "documents", label: "CORRESPONDENCE", capability: "affairs.view" },
-  { id: "memoranda", row: 1, icon: "documents", label: "MEMORANDA", capability: "ncpd.view", starts: [["File memo", "ncpd.file", "add"], ["File tip", "ncpd.view", "tip"]] },
-  { id: "cases", row: 1, icon: "database", label: "JOINT CASES", capability: "ncpd.view" },
+  { id: "memoranda", row: 1, icon: "documents", label: "MEMORANDA", marked: true, capability: "ncpd.view", starts: [["File memo", "ncpd.file", "add"], ["File tip", "ncpd.view", "tip"]] },
+  { id: "cases", row: 1, icon: "database", label: "JOINT CASES", marked: true, capability: "ncpd.view" },
   { id: "training", row: 1, icon: "instruction", label: "TRAINING SCHEDULE", capability: "ncpd.view", starts: [["Schedule shift", "ncpd.manage", "add"]] },
   { id: "roster", row: 1, icon: "personnel", label: "NCPD ROSTER", capability: "ncpd.manage" },
   { id: "badge", row: 1, icon: "badges", label: "BADGE", capability: "ncpd.view" }
@@ -37,10 +37,7 @@ export function createCommission({ letters, affairs, register, pendingIn, open, 
     sections: main, items: SECTIONS, can: sees, clearance,
     pendingIn: () => pendingIn("commission"),
     getCount: (id) => ({ memoranda: ncpd.awaiting, external: affairs.pending, internal: internal.pending })[id]?.(),
-    onShow(id) {
-      if (id !== "correspondence") letters.hide();
-      pages[id]?.render?.();
-    }
+    onShow: (id) => pages[id]?.render?.()
   });
 
   function openRecord(section, id) {
@@ -54,7 +51,6 @@ export function createCommission({ letters, affairs, register, pendingIn, open, 
     openRecord,
     openMatter(id, documentId) { internal.reveal(id, documentId); open("commission", "internal"); },
     openLetter(id) { open("commission", "correspondence"); letters.open(id); },
-    composeLetter(id) { open("commission", "correspondence"); letters.compose({ agreement_id: id }); },
     get section() { return LOADS[switcher.active] ?? "affairs"; },
     loadInternal: () => Promise.all([sees("register.view") && register.load(), internal.load()]),
     loadNcpd: ncpd.load,
@@ -80,6 +76,6 @@ export function createCommission({ letters, affairs, register, pendingIn, open, 
       { label: "Memoranda and tips", capability: "ncpd.view", section: "ncpd", list: () => ncpd.memos().map((memo) => ({ title: memo.subject, code: memoCode(memo.id), detail: memo.filer_name, open: () => openRecord("memoranda", memo.id) })) }
     ],
     show: (id) => switcher.show(navEl, id),
-    hide() { letters.hide(); for (const row of navEl) row.replaceChildren(); }
+    hide() { for (const row of navEl) row.replaceChildren(); }
   };
 }

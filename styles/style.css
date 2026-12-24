@@ -987,6 +987,8 @@ span.sop-ref:not(:has(:nth-child(3))) { white-space: nowrap; }
 [data-tone="case"] { --tone: var(--blue-hi); --tone-ink: var(--blue-hi); --tone-tint: var(--tint); }
 [data-tone="warning"] { --tone: var(--warning); --tone-ink: var(--warning); --tone-tint: var(--warning-tint); }
 [data-tone="danger"] { --tone: var(--danger); --tone-ink: var(--danger); --tone-tint: var(--danger-tint); }
+[data-tone="alarm"] { --tone: var(--danger); --tone-ink: var(--black); --tone-tint: var(--danger); }
+[data-tone="void"] { --tone: var(--text); --tone-ink: var(--text); --tone-tint: var(--black); }
 :is([data-tone="neutral"], [data-tone="log"]) { --tone: var(--line); --tone-ink: var(--muted); --tone-tint: var(--tint-faint); }
 [data-tone="6th-street"] { --tone: #a11b2f; --tone-ink: #feba05; --tone-tint: #34335b; --tone-face: Stencil, Impact, sans-serif; }
 [data-tone="aldecaldos"] { --tone: #994d32; --tone-ink: #cf8c32; --tone-tint: #4d1012; --tone-face: Rockwell, "Roboto Slab", serif; }

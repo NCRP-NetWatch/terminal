@@ -1,4 +1,4 @@
-import { UNCLASSIFIED, isShare, sameMark } from "../rules/classification.js";
+import { UNCLASSIFIED, byName, isShare, listsNodes, sameMark } from "../rules/classification.js";
 import { formatList } from "../rules/format.js";
 import { compose, element, marking, readout } from "./dom.js";
 import { showField } from "./forms.js";
@@ -40,13 +40,13 @@ function changeForm(type, record, data, save) {
   const held = data.classification;
   const open = new Set([...nodes, ...held?.nodes ?? []]);
   const preview = element("p", "form-note");
-  const markFrom = ({ level, nodes: chosen, agents = [] }) => level === UNCLASSIFIED ? null : marks.resolve(type, { level, nodes: chosen, agents }, data.node);
+  const markFrom = ({ level, nodes: chosen = [], agents = [] }) => level === UNCLASSIFIED ? null : marks.resolve(type, { level, nodes: chosen, agents }, data.node);
   return {
     heading: "Change classification",
     submitLabel: "Save classification",
     note: text("classification.change"),
     fields: [
-      { name: "level", label: "Level", type: "select", value: held?.level ?? UNCLASSIFIED, options: marks.levels.filter(({ key }) => key === held?.level || (key === UNCLASSIFIED ? optional : key !== "secret" || named)).map(({ key, label }) => ({ value: key, label })) },
+      { name: "level", label: "Level", type: "select", value: held?.level ?? UNCLASSIFIED, options: marks.levels.filter(({ key }) => key === held?.level || (key === UNCLASSIFIED ? optional : !byName(key) || named)).map(({ key, label }) => ({ value: key, label })) },
       { name: "nodes", label: "Limit to", type: "checkboxes", value: held?.nodes ?? [], options: marks.groups.filter(({ key }) => open.has(key)).map(({ key, label }) => ({ value: key, label })) },
       ...(named ? [{ name: "agents", label: "Named agents", type: "checkboxes", value: held?.agents ?? [], options: data.agents.map(({ user_id: value, agent_name: label }) => ({ value, label })) }] : []),
       { name: "reason", label: "Reason", maxLength: 300, required: true, wide: true }
@@ -54,7 +54,8 @@ function changeForm(type, record, data, save) {
     onChange(values, form) {
       const next = markFrom(values);
       const same = sameMark(held, next);
-      for (const name of ["nodes", ...(named ? ["agents"] : [])]) showField(form, name, values.level !== UNCLASSIFIED);
+      showField(form, "nodes", listsNodes(values.level));
+      if (named) showField(form, "agents", values.level !== UNCLASSIFIED);
       showField(form, "reason", !same && !isShare(held, next));
       preview.hidden = same;
       preview.replaceChildren(described(marks.of(next) ?? marks.open));

@@ -178,7 +178,7 @@ const controllerOf = (nodeId) => nodeId === hostOf(nodeId) ? nodes[nodeId].contr
 const placeOf = (nodeId, ...path) => nodeId === hostOf(nodeId) ? [nodeId, ...path] : [hostOf(nodeId), nodeId, ...path];
 const navigation = createNavigation({
   barEl: $("nodeNav"), indexEl: $("nodeIndex"), trailEl: $("trail"), files,
-  getNodes: () => access.nodes.filter((node) => !node.parent),
+  getNodes: () => access.nodes,
   getActive: () => activeNodeId,
   getHolder: () => `${access.userId}:${access.signature}`,
   navOf: (nodeId) => nodes[nodeId]?.controller.nav,

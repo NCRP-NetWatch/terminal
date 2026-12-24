@@ -376,11 +376,12 @@ fieldset.field > legend { margin-bottom: var(--sp-1); padding: 0; }
 
 .terminal-logo { flex: none; width: var(--logo-size); height: var(--logo-size); margin-right: var(--sp-3); object-fit: contain; }
 .node-nav { display: flex; flex: 1 1 auto; align-self: stretch; gap: var(--sp-1); min-width: 0; }
-.node-link { --icon-size: clamp(1.25em, 1.6vw, 1.5em); flex: 0 1 auto; padding-inline: clamp(var(--sp-1), 1vw, var(--sp-4)); border-bottom: 1px solid var(--rule); }
+.node-link { --icon-size: clamp(1.25em, 1.6vw, 1.5em); flex: 0 1 auto; padding-inline: clamp(var(--sp-1), .6vw, 10px); border-bottom: 1px solid var(--rule); }
 :is(.node-link, .index-link, .index-head) { color: var(--muted); font-size: var(--type-meta); font-weight: 700; letter-spacing: var(--track-tight); line-height: var(--lh-tight); text-decoration: none; text-transform: uppercase; }
 :is(.node-link, .index-link, a.index-head):hover { background: var(--tint); color: var(--text); }
 :is(.node-link, .index-link)[aria-current] { color: var(--blue-hi); }
 .node-link[aria-current] { border-bottom-color: var(--line); background: linear-gradient(var(--blue-hi), var(--blue-hi)) center bottom / calc(100% - 2 * var(--sp-3)) 2px no-repeat, var(--tint); }
+.subnode-link { --icon-size: 1.25em; margin-left: calc(-1 * var(--sp-1)); font-size: var(--type-micro); }
 .terminal-header > .disconnect { min-width: 0; }
 .disconnect { flex: 0 0 auto; min-width: 96px; }
 
@@ -401,10 +402,13 @@ fieldset.field > legend { margin-bottom: var(--sp-1); padding: 0; }
 
 .views { display: flex; flex-wrap: wrap; gap: var(--sp-1); min-width: 0; }
 
-@media (max-width: 1440px) {
-  .node-link > .nav-code, .terminal-header > button > span { display: none; }
+@media (max-width: 1840px) { .node-link > .nav-code { display: none; } }
+@media (max-width: 1600px) {
+  .terminal-header > button > span { display: none; }
   .terminal-header > button { --icon-size: 1lh; padding-inline: var(--sp-1); }
 }
+@media (max-width: 1400px) { .node-link::before { display: none; } }
+@media (max-width: 1100px) { .terminal-logo { display: none; } }
 :is(.terminal-header, .bulletin .count-line) > :is(.background-button, .fullscreen, .ncfo-roster, .locate-button:empty), .section-head-title > .lists-button { --icon-size: 1lh; flex: 0 0 auto; padding-inline: var(--sp-1); }
 :is(.disconnect, .background-button, .fullscreen, .ncfo-roster, .lists-button, .locate-button):not(:hover, :active, [aria-pressed="true"]) { color: var(--muted); }
 .ncfo-roster[data-tone] { --edge: var(--tone); background: var(--tone-tint); color: var(--tone-ink); }
@@ -1046,7 +1050,6 @@ span.sop-ref:not(:has(:nth-child(3))) { white-space: nowrap; }
 
 @media (max-width: 800px) {
   .terminal-header { padding-inline: var(--sp-2); }
-  .terminal-logo, .node-link::before { display: none; }
   #terminalApp > .node-index, #terminalApp > section { grid-column: 1 / -1; }
   .node-index { grid-row: 3; }
   .node-index:not([data-collapsed]) { position: relative; top: 0; width: auto; max-height: none; margin: 0 0 var(--app-gap); }

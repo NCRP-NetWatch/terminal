@@ -52,8 +52,12 @@ export function createNavigation({ barEl, indexEl, trailEl, getNodes, getActive,
   function draw() {
     const active = getActive();
     const node = getNodes().find(({ id }) => id === active);
-    const bar = [HOME, ...getNodes().map((entry) => ({ ...entry, path: [entry.id] }))].map((entry) => ({ ...entry, label: entry.title, active: entry.id === active }));
-    const groups = node ? navOf(active).groups().map((group, index) => ({ ...group, ...(!index && { label: node.title, icon: node.icon }), ...(group.path && { path: [active, ...group.path] }), pages: group.pages.map((page) => ({ ...page, path: [active, ...page.path] })) })) : [];
+    const inner = getNodes().find(({ id, parent }) => parent === active && id === navOf(active).path()[0]);
+    const listed = node ? navOf(active).groups() : [];
+    const front = inner && listed.flatMap(({ pages }) => pages)[0]?.path;
+    const pathOf = ({ id, parent }) => parent ? [parent, id] : id === active && front ? [id, ...front] : [id];
+    const bar = [HOME, ...getNodes()].map((entry) => ({ ...entry, path: pathOf(entry), label: entry.title, active: entry === (inner ?? node ?? HOME) }));
+    const groups = listed.map((group, index) => ({ ...group, ...(!index && { label: node.title, icon: node.icon }), ...(group.path && { path: [active, ...group.path] }), pages: group.pages.map((page) => ({ ...page, path: [active, ...page.path] })) }));
     const steps = now?.trail ?? [];
     indexEl.hidden = !node;
     trailEl.hidden = !steps.length;
@@ -63,7 +67,7 @@ export function createNavigation({ barEl, indexEl, trailEl, getNodes, getActive,
     drawn = next;
     const focused = [barEl, groupsEl].find((el) => el.contains(document.activeElement));
     const path = focused && document.activeElement.dataset.path;
-    barEl.replaceChildren(...bar.map((entry) => linkTo(entry, "node-link")));
+    barEl.replaceChildren(...bar.map((entry) => linkTo(entry, entry.parent ? "node-link subnode-link" : "node-link")));
     groupsEl.replaceChildren(...groups.map(groupOf));
     if (path) focused.querySelector(`[data-path="${path}"]`)?.focus({ preventScroll: true });
   }
@@ -110,7 +114,7 @@ export function createNavigation({ barEl, indexEl, trailEl, getNodes, getActive,
     const at = history.state?.at ?? (now ? now.at + 1 : 0);
     const { path, record = null, trail = [] } = history.state?.path && history.state.holder === getHolder() ? history.state : placeIn(location.hash) ?? HOME;
     if (now) leave();
-    if (getNodes().some(({ id }) => id === path[0])) show(path, record?.key ?? null);
+    if (getNodes().some(({ id, parent }) => !parent && id === path[0])) show(path, record?.key ?? null);
     else render(...HOME.path);
     hold({ ...here(), at, trail }, "replaceState");
     draw();

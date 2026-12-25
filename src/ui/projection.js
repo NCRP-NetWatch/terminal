@@ -1,9 +1,9 @@
 import { actionBar, button, compose, element, itemVisual, linkButton, readout, tag, toned } from "./dom.js";
 import { formatCount, plural } from "../rules/format.js";
-import { centeredOn, neighbour, nodesIn, projectionOf, roomiest, routeBetween, structureOf } from "../rules/projection.js";
+import { centeredOn, neighbour, nodesIn, otherEnd, projectionOf, roomiest, routeBetween, structureOf } from "../rules/projection.js";
 import { createCamera } from "./camera.js";
-import { createDrawing, GLIDE } from "./drawing.js";
-import { isCalm } from "./engine.js";
+import { createDrawing } from "./drawing.js";
+import { GLIDE, isCalm } from "./engine.js";
 
 const NS = "http://www.w3.org/2000/svg";
 const ENTRANCE = 60;
@@ -155,14 +155,15 @@ export function createProjection({ label, noun = ["record"], emptyText = "Nothin
   let byId = new Map();
   let drawn = new Map();
   let near = new Set();
-  let linked = new Map();
+  let structure;
+  let toolset;
 
   sideEl.setAttribute("aria-live", "polite");
   nodesEl.setAttribute("role", "group");
   nodesEl.setAttribute("aria-label", label);
   nodesEl.setAttribute("aria-description", "Arrow keys move between records. Enter selects a record, and opens it when it is selected.");
 
-  const linksOf = (id) => linked.get(id) ?? [];
+  const linksOf = (id) => plan.near.get(id) ?? [];
   const buttonOf = (id) => drawn.get(id)?.control;
   const follow = (id) => {
     const open = byId.get(id)?.open;
@@ -178,7 +179,7 @@ export function createProjection({ label, noun = ["record"], emptyText = "Nothin
   }
 
   function spotlight(id) {
-    const route = id && selected && id !== selected && routeBetween(plan.links, selected, id);
+    const route = id && selected && id !== selected && routeBetween(plan.near, selected, id);
     if (route) return { links: route.links, ids: new Set(route.ids), route };
     if (id) {
       const links = reachOf(id);
@@ -189,7 +190,7 @@ export function createProjection({ label, noun = ["record"], emptyText = "Nothin
     return { links, ids: new Set(kept.kind ? links.flatMap(({ from, to }) => [from, to]) : [...plan.at.keys()].filter((key) => byId.get(key).glyph === kept.glyph)) };
   }
 
-  function light(id) {
+  function light(id, quiet) {
     clearTimeout(timer);
     lit = id;
     const spot = spotlight(id);
@@ -198,8 +199,8 @@ export function createProjection({ label, noun = ["record"], emptyText = "Nothin
     for (const key of ids) if (!near.has(key)) buttonOf(key)?.setAttribute("data-near", "");
     near = ids;
     const focus = model.focus?.id;
-    const sectors = new Set((spot?.links ?? []).filter(({ from, to }) => from === focus || to === focus).map(({ from, to }) => plan.at.get(from === focus ? to : from).sector));
-    drawing.light({ links: spot?.links ?? [], sectors: [...sectors], id: spot?.route ? selected : id, route: spot?.route?.links });
+    const sectors = new Set((spot?.links ?? []).filter(({ from, to }) => from === focus || to === focus).map((link) => plan.at.get(otherEnd(link, focus)).sector));
+    drawing.light({ links: spot?.links ?? [], sectors: [...sectors], from: !quiet && id && (spot?.route ? selected : id), to: id });
     const text = spot?.route ? routeText(spot.route) : counted();
     if (countEl.textContent !== text) countEl.textContent = text;
     rootEl.toggleAttribute("data-focused", Boolean(spot));
@@ -216,7 +217,7 @@ export function createProjection({ label, noun = ["record"], emptyText = "Nothin
 
   function lightSoon(id, delay) {
     clearTimeout(timer);
-    if (id !== lit) timer = setTimeout(() => plan && light(id), delay);
+    if (id !== lit) timer = setTimeout(() => plan && light(id, id === selected), delay);
   }
 
   function keyOf() {
@@ -272,7 +273,7 @@ export function createProjection({ label, noun = ["record"], emptyText = "Nothin
       ...(node.facts?.length ? [readout(node.facts)] : []),
       ...actionBar(actions),
       ...[...groups].map(([word, links]) => compose("section", "proj-links", element("h4", "block-heading", `${word} (${formatCount(links.length)})`), compose("ul", "", ...links.map((link) => {
-        const other = byId.get(link.from === node.id ? link.to : link.from);
+        const other = byId.get(otherEnd(link, node.id));
         return compose("li", "", linkButton(other.name, `Show ${other.name}`, () => select(other.id, true)), (link.note || other.detail) && element("small", "", link.note ?? other.detail));
       }))))
     ];
@@ -283,13 +284,13 @@ export function createProjection({ label, noun = ["record"], emptyText = "Nothin
     for (const [key, { control }] of drawn) control.tabIndex = key === stop ? 0 : -1;
   }
 
-  function select(id, focus) {
+  function select(id, focus, quiet) {
     buttonOf(selected)?.setAttribute("aria-pressed", "false");
     selected = plan?.at.has(id) ? id : null;
     if (selected) kept = null;
     buttonOf(selected)?.setAttribute("aria-pressed", "true");
     rove(selected);
-    light(selected);
+    light(selected, quiet);
     rootEl.toggleAttribute("data-selected", Boolean(selected));
     sideEl.replaceChildren(...(selected ? recordOf(byId.get(selected)) : keyOf()));
     if (!focus) return;
@@ -342,9 +343,8 @@ export function createProjection({ label, noun = ["record"], emptyText = "Nothin
   }
 
   function arrange(fresh, moving) {
-    plan = projectionOf(model, width, open);
-    linked = Map.groupBy(plan.links.flatMap((link) => link.from === link.to ? [[link.from, link]] : [[link.from, link], [link.to, link]]), ([id]) => id);
-    for (const [id, pairs] of linked) linked.set(id, pairs.map(([, link]) => link));
+    plan = camera.on ? roomiest(model, frame(), open) : projectionOf(model, width, open);
+    width = plan.width;
     fieldEl.style.setProperty("--height", `${Math.ceil(plan.height)}px`);
     fieldEl.style.setProperty("--width", `${width}px`);
     const { x, y, far } = drawing.arrange({ ...plan, scope: model.layout }, width, (id) => byId.get(id).tone, { fresh: fresh && plan.at.size <= ENTRANCE, moving });
@@ -359,7 +359,7 @@ export function createProjection({ label, noun = ["record"], emptyText = "Nothin
   }
 
   function glide(control, from, to) {
-    if (!from) return control.animate([{ opacity: 0 }, { opacity: 0, offset: 0.4 }, { opacity: getComputedStyle(control).opacity }], { duration: GLIDE });
+    if (!from) return control.animate([{ opacity: 0 }, { opacity: 0, offset: 0.4 }, {}], { duration: GLIDE });
     const [x, y] = [from.x - to.x, from.y - to.y];
     if (Math.abs(x) + Math.abs(y) > 1) control.animate([{ transform: `translate(${x}px, ${y}px)` }, { transform: "none" }], { duration: GLIDE, easing: EASE });
   }
@@ -388,23 +388,22 @@ export function createProjection({ label, noun = ["record"], emptyText = "Nothin
     if (focused && !nodesEl.contains(document.activeElement)) buttonOf(focused)?.focus({ preventScroll: true });
   }
 
-  const shapeOf = () => `${width} ${JSON.stringify([...open])} ${structureOf(model)}`;
+  const frame = () => ({ width: frameEl.clientWidth, height: frameEl.clientHeight });
+  const shapeOf = () => `${camera.on ? Object.values(frame()) : width} ${JSON.stringify([...open])} ${structure}`;
   const fade = () => { for (const [id, { control }] of drawn) control.toggleAttribute("data-faded", Boolean(byId.get(id).faded)); };
 
   function layout(moving) {
-    if (camera.on) width = roomiest(model, { width: frameEl.clientWidth, height: frameEl.clientHeight }, open);
-    const fresh = !plan;
-    const key = shapeOf();
-    const held = lit;
-    const glides = moving && !fresh && key !== shapeKey && !isCalm() && byId.size <= GLIDERS;
-    if (key !== shapeKey) arrange(fresh, glides);
+    const [fresh, key, held] = [!plan, shapeOf(), lit];
+    const changed = key !== shapeKey;
+    const glides = moving && changed && !fresh && !isCalm() && byId.size <= GLIDERS;
+    if (changed) arrange(fresh, glides);
     populate(glides);
-    if (camera.on && key !== shapeKey) camera.fit(width, plan.height, glides);
+    if (camera.on && changed) camera.fit(width, plan.height, glides);
     shapeKey = key;
     fade();
     fieldEl.toggleAttribute("data-fresh", fresh && plan.at.size <= ENTRANCE);
-    select(selected);
-    if (held !== selected && plan.at.has(held)) light(held);
+    select(selected, false, true);
+    if (held !== selected && plan.at.has(held)) light(held, true);
   }
 
   function refresh(moving) {
@@ -422,6 +421,10 @@ export function createProjection({ label, noun = ["record"], emptyText = "Nothin
   }
 
   function tools() {
+    titleEl.textContent = center ? `${label} › ${byId.get(center).name}` : label;
+    const wanted = [Boolean(center), camera.on, byId.size > 1].join();
+    if (wanted === toolset) return;
+    toolset = wanted;
     const named = (text, title, act) => Object.assign(button(text, act), { title, ariaLabel: title });
     const full = button("Full view", enter);
     full.dataset.icon = "fullscreen";
@@ -431,7 +434,6 @@ export function createProjection({ label, noun = ["record"], emptyText = "Nothin
         ? [named("−", "Zoom out", () => camera.zoom(1 / STEP)), named("+", "Zoom in", () => camera.zoom(STEP)), button("Fit", () => camera.fit(width, plan.height, true)), button("Close", () => fullEl.close())]
         : [byId.size > 1 && full])
     ].filter(Boolean));
-    titleEl.textContent = center ? `${label} › ${byId.get(center).name}` : label;
   }
 
   function enter() {
@@ -516,7 +518,7 @@ export function createProjection({ label, noun = ["record"], emptyText = "Nothin
   function clear() {
     clearTimeout(timer);
     [plan, shapeKey, selected, kept, lit] = [undefined, undefined, null, null, null];
-    [drawn, near, linked] = [new Map(), new Set(), new Map()];
+    [drawn, near] = [new Map(), new Set()];
     drawing.clear();
     for (const node of [signsEl, nodesEl, moreEl, sideEl]) node.replaceChildren();
     for (const name of ["data-selected", "data-focused"]) rootEl.removeAttribute(name);
@@ -539,6 +541,7 @@ export function createProjection({ label, noun = ["record"], emptyText = "Nothin
     if (center && !nodesIn(given).some(({ id }) => id === center)) center = null;
     model = center ? centeredOn(given, center, wordOf) : given;
     const same = contentOf(model);
+    structure = structureOf(model);
     byId = new Map(nodesIn(model).map((node) => [node.id, node]));
     tools();
     if (same === content && !stale && plan && shapeOf() === shapeKey) return fade();

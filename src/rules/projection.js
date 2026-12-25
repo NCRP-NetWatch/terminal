@@ -14,6 +14,18 @@ const TAIL = 34;
 const CAPTION = 36;
 const LANE = 9;
 
+export const otherEnd = (link, id) => link.from === id ? link.to : link.from;
+
+export function linksBy(links) {
+  const near = new Map();
+  const add = (id, link) => near.has(id) ? near.get(id).push(link) : near.set(id, [link]);
+  for (const link of links) {
+    add(link.from, link);
+    if (link.to !== link.from) add(link.to, link);
+  }
+  return near;
+}
+
 const radiusOf = (node) => RADIUS[node?.size ?? "node"];
 const pitchOf = (node) => Math.max(PITCH, 2 * radiusOf(node) + 10);
 const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
@@ -67,8 +79,8 @@ function sideways(a, b) {
 }
 
 function busesOf(links, order) {
-  const count = Map.groupBy(links.flatMap(({ from, to }) => [from, to]), (id) => id);
-  const hubOf = ({ from, to }) => count.get(from).length > count.get(to).length ? from : to;
+  const near = linksBy(links);
+  const hubOf = ({ from, to }) => near.get(from).length > near.get(to).length ? from : to;
   const buses = [...Map.groupBy(links, (link) => `${hubOf(link)} ${link.kind}`).values()].map((group) => {
     const rows = group.flatMap(({ from, to }) => [order.get(from), order.get(to)]);
     return { group, hub: hubOf(group[0]), low: Math.min(...rows), high: Math.max(...rows) };
@@ -259,14 +271,14 @@ function columns({ columns: groups, links }, width, open) {
   const more = [];
   const shown = groups.filter(({ nodes }) => nodes.length).map((group) => shownOf(group, open, LISTED));
   const place = new Map();
-  const near = Map.groupBy(links.flatMap(({ from, to }) => [[from, to], [to, from]]), ([id]) => id);
+  const near = linksBy(links);
   const rank = (nodes) => nodes.forEach((node, index) => place.set(node.id, (index + 0.5) / nodes.length));
   shown.forEach(({ nodes }) => rank(nodes));
   for (let pass = 0; pass < 4; pass += 1) {
     for (const group of pass % 2 ? shown.toReversed() : shown) {
       if (group.fixed) continue;
       const weight = new Map(group.nodes.map((node) => {
-        const linked = (near.get(node.id) ?? []).map(([, other]) => place.get(other)).filter((value) => value !== undefined);
+        const linked = (near.get(node.id) ?? []).map((link) => place.get(otherEnd(link, node.id))).filter((value) => value !== undefined);
         return [node.id, linked.length ? sumOf(linked, (value) => value) / linked.length : place.get(node.id)];
       }));
       group.nodes = group.nodes.toSorted((a, b) => weight.get(a.id) - weight.get(b.id));
@@ -387,8 +399,8 @@ function settle(spots, springs, { cx, cy, rx, ry }, passes) {
 function net({ nodes, links }, width) {
   const tall = clamp(160 + nodes.length * 21, 360, 940);
   const bounds = { cx: width / 2, cy: tall / 2 + EDGE, rx: width / 2 - 80, ry: tall / 2 - 44 };
-  const count = Map.groupBy(links.flatMap(({ from, to }) => [from, to]), (id) => id);
-  const spots = nodes.toSorted((a, b) => (count.get(b.id)?.length ?? 0) - (count.get(a.id)?.length ?? 0)).map((node, index) => {
+  const near = linksBy(links);
+  const spots = nodes.toSorted((a, b) => (near.get(b.id)?.length ?? 0) - (near.get(a.id)?.length ?? 0)).map((node, index) => {
     const reach = Math.sqrt((index + 0.5) / nodes.length) * 0.9;
     return { id: node.id, r: radiusOf(node), x: bounds.cx + Math.cos(index * 2.399963) * bounds.rx * reach, y: bounds.cy + Math.sin(index * 2.399963) * bounds.ry * reach };
   });
@@ -417,9 +429,9 @@ function ring({ rim, inner = [], links }, width) {
     const side = Math.abs(cos) < 0.24 ? sin < 0 ? "above" : "below" : cos > 0 ? "right" : "left";
     at.set(node.id, { x: cx + shape(cos) * reach.x, y: cy + shape(sin) * reach.y, r: radiusOf(node), side, w: side === "above" || side === "below" ? 190 : label });
   });
-  const near = Map.groupBy(links.flatMap(({ from, to }) => [[from, to], [to, from]]), ([id]) => id);
+  const near = linksBy(links);
   const placed = inner.map((node, index) => {
-    const linked = (near.get(node.id) ?? []).map(([, other]) => at.get(other)).filter(Boolean);
+    const linked = (near.get(node.id) ?? []).map((link) => at.get(otherEnd(link, node.id))).filter(Boolean);
     const angle = index * 2.399963;
     const drift = Math.sqrt((index + 0.5) / inner.length);
     const free = { x: cx + Math.cos(angle) * reach.x * 0.55 * drift, y: cy + Math.sin(angle) * reach.y * 0.55 * drift };
@@ -453,29 +465,25 @@ const STRUCTURE = ["layout", "focus", "sectors", "roots", "branches", "office", 
 const LIMITED = ["core", "tiers", "columns"];
 export const structureOf = (model) => JSON.stringify(model, LIMITED.includes(model.layout) ? [...STRUCTURE, "faded"] : STRUCTURE);
 
-const UNSURE = 1.01;
 const ONWARD = "One step further";
 
-export function routeBetween(links, start, end) {
-  const near = Map.groupBy(links.flatMap((link) => [[link.from, link], [link.to, link]]), ([id]) => id);
-  const best = new Map([[start, { cost: 0 }]]);
-  const open = new Set([start]);
-  while (open.size) {
-    const at = [...open].reduce((least, id) => best.get(id).cost < best.get(least).cost ? id : least);
-    if (at === end) break;
-    open.delete(at);
-    for (const [, link] of near.get(at) ?? []) {
-      const other = link.from === at ? link.to : link.from;
-      const cost = best.get(at).cost + (link.kind === "suspected" ? UNSURE : 1);
-      if (cost >= (best.get(other)?.cost ?? Infinity)) continue;
-      best.set(other, { cost, link, back: at });
-      open.add(other);
+export function routeBetween(near, start, end) {
+  const best = new Map([[start, { unsure: 0 }]]);
+  let edge = [start];
+  while (edge.length && !best.has(end)) {
+    const next = new Map();
+    for (const at of edge) for (const link of near.get(at) ?? []) {
+      const other = otherEnd(link, at);
+      const unsure = best.get(at).unsure + (link.kind === "suspected" ? 1 : 0);
+      if (!best.has(other) && unsure < (next.get(other)?.unsure ?? Infinity)) next.set(other, { unsure, link, at });
     }
+    for (const [id, step] of next) best.set(id, step);
+    edge = [...next.keys()];
   }
   if (start === end || !best.has(end)) return null;
   const route = { ids: [end], links: [] };
-  for (let step = best.get(end); step.link; step = best.get(step.back)) {
-    route.ids.unshift(step.back);
+  for (let step = best.get(end); step.link; step = best.get(step.at)) {
+    route.ids.unshift(step.at);
     route.links.unshift(step.link);
   }
   return route;
@@ -501,13 +509,9 @@ export function centeredOn(model, id, wordOf) {
 
 export function roomiest(model, { width, height }, open) {
   const least = Math.max(480, width);
-  if (model.layout !== "tiers") return least;
-  const sizes = [1, 1.3, 1.6, 2, 2.5].map((times) => Math.round(least * times));
-  const fitOf = (across) => Math.min(width / across, height / projectionOf(model, across, open).height);
-  return sizes.reduce((best, across) => {
-    const fit = fitOf(across);
-    return fit > best.fit * 1.04 ? { across, fit } : best;
-  }, { across: least, fit: 0 }).across;
+  const plans = (model.layout === "tiers" ? [1, 1.3, 1.6, 2, 2.5] : [1]).map((times) => projectionOf(model, Math.round(least * times), open));
+  const fitOf = (plan) => Math.min(width / plan.width, height / plan.height);
+  return plans.reduce((best, plan) => fitOf(plan) > fitOf(best) * 1.04 ? plan : best);
 }
 
 const NUMBER = /-?\d+(?:\.\d+)?/g;
@@ -537,5 +541,5 @@ export function projectionOf(model, width, open = new Map()) {
   const links = model.links.filter(({ from, to }) => held.has(from) && held.has(to));
   const plan = LAYOUTS[model.layout]({ ...model, links }, Math.max(480, width), open);
   const drawn = links.filter(({ from, to }) => plan.at.has(from) && plan.at.has(to));
-  return { ...plan, focus: model.focus?.id, links: drawn, paths: drawn.map(plan.path) };
+  return { ...plan, width, focus: model.focus?.id, links: drawn, near: linksBy(drawn), paths: drawn.map(plan.path) };
 }

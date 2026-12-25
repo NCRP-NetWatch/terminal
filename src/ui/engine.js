@@ -27,6 +27,7 @@ const SHARPEST = 3;
 const CURVED = 14;
 const COMMANDS = /([MLCSQ])([^MLCSQ]*)/g;
 const NUMBER = /-?\d+(?:\.\d+)?/g;
+export const GLIDE = 460;
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 
 export const isCalm = () => calm.matches;
@@ -71,9 +72,16 @@ export function traceOf(d) {
 
 export const reversed = (points) => points.map((_, index) => points[points.length - 2 - index + 2 * (index % 2)]);
 
-export function resampled(points, count) {
+function distances(points) {
   const along = [0];
   for (let index = 2; index < points.length; index += 2) along.push(along.at(-1) + Math.hypot(points[index] - points[index - 2], points[index + 1] - points[index - 1]));
+  return along;
+}
+
+export const lengthOf = (points) => distances(points).at(-1);
+
+export function resampled(points, count) {
+  const along = distances(points);
   const even = new Float32Array(count * 2);
   let part = 1;
   for (let index = 0; index < count; index += 1) {
@@ -150,10 +158,15 @@ export function draw(ctx, path, { stroke, fill, width, dash, alpha }, strength =
   ctx.stroke(path);
 }
 
-export function canvasLayer(name, paint, onShow) {
+export function overlay(name) {
   const el = document.createElement("div");
   el.className = name;
   el.setAttribute("aria-hidden", "true");
+  return el;
+}
+
+export function canvasLayer(name, paint, onShow) {
+  const el = overlay(name);
   const tiles = new Map();
   let zoom = 1;
 

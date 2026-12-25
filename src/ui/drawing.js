@@ -1,17 +1,15 @@
-import { tipOf } from "../rules/projection.js";
-import { between, boxOf, canvasLayer, draw, easeOut, inkReader, isCalm, meets, motion, resampled, reversed, traceOf } from "./engine.js";
-import { lengthOf, signalLayer } from "./signals.js";
+import { otherEnd, tipOf } from "../rules/projection.js";
+import { between, boxOf, canvasLayer, draw, easeOut, GLIDE, inkReader, isCalm, lengthOf, meets, motion, resampled, reversed, traceOf } from "./engine.js";
+import { signalLayer } from "./signals.js";
 
-export const GLIDE = 460;
 const REACH = 12;
 const CROWD = 420;
 const PACE = 0.85;
 const RUN = { least: 200, most: 620 };
-const HOPS = 3;
-const FADES = [1, 0.5, 0.26];
+const FADES = [0.5, 0.25, 0.13];
 const REST = 5200;
-const SOON = 760;
 const GROW = 520;
+const FRAME = 24;
 const SAMPLES = 28;
 const BROKEN = new Set(["suspected", "former", "hostile", "strained"]);
 
@@ -52,7 +50,7 @@ export function createDrawing(rootEl, frameEl, kinds) {
     paint(ctx, ground, box);
     ctx.restore();
   });
-  const over = canvasLayer("proj-layer proj-lights", (ctx, box) => { if (share === 1) paint(ctx, lit, box); }, () => { if (!signals.running) rest(); });
+  const over = canvasLayer("proj-layer proj-lights", (ctx, box) => { if (share === 1) paint(ctx, lit, box, { look: "bright" }); }, () => { if (!signals.running) rest(); });
   const signals = signalLayer("proj-layer proj-lights", frameEl, () => rest());
   const growth = motion((time) => {
     front = Math.min(1, time / GROW);
@@ -65,7 +63,7 @@ export function createDrawing(rootEl, frameEl, kinds) {
     if (share < 1) return true;
     before = undefined;
     over.paint();
-    fire();
+    send();
     return false;
   });
   let plan;
@@ -73,7 +71,6 @@ export function createDrawing(rootEl, frameEl, kinds) {
   let lit = [];
   let marks = new Map();
   let axons = new Map();
-  let near = new Map();
   let before;
   let waiting = 0;
   let front = 1;
@@ -81,18 +78,17 @@ export function createDrawing(rootEl, frameEl, kinds) {
   let source;
   let signal;
   let sent;
-  let early = false;
-  let next = 0;
+  let due = 0;
 
-  function paint(ctx, list, box, strength) {
-    for (const mark of list) if (meets(mark.box, box)) for (const [path, look] of mark.parts) draw(ctx, path, look, strength);
+  function paint(ctx, list, box, { strength, look = "parts" } = {}) {
+    for (const mark of list) if (meets(mark.box, box)) for (const [path, style] of mark[look]) draw(ctx, path, style, strength);
   }
 
   function glide(ctx, box) {
     const moved = easeOut(share);
     const leaving = Math.max(0, 1 - share * 2.5);
-    if (leaving) paint(ctx, before.gone, box, leaving);
-    paint(ctx, before.fresh, box, moved);
+    if (leaving) paint(ctx, before.gone, box, { strength: leaving });
+    paint(ctx, before.fresh, box, { strength: moved });
     for (const { from, to, parts, span } of before.pairs) {
       if (!meets(span, box)) continue;
       const path = between(from, to, moved);
@@ -100,27 +96,28 @@ export function createDrawing(rootEl, frameEl, kinds) {
     }
   }
 
-  const lookOf = (link, part, on) => ink([on ? "traces traces-lit" : "traces"], ["trace", { kind: link.kind, tone: link.tone, quiet: link.quiet ? "" : undefined }], [part]);
+  const styled = (shapes, ...chain) => [false, true].map((on) => shapes.map(([path, part]) => [path, ink([on ? "traces traces-lit" : "traces"], ...chain, [part])]));
 
   function markOf(link, d) {
-    const kind = kinds[link.kind];
+    const { inner, arrow } = kinds[link.kind];
     const path = new Path2D(d);
     const trace = traceOf(d);
-    const tip = kind.arrow && new Path2D();
-    if (tip) {
+    const shapes = [[path, "trace-case"], [path, "trace-line"], ...(inner ? [[path, "trace-inner"]] : [])];
+    const lines = shapes.length;
+    if (arrow) {
       const { x, y, turn } = tipOf(d);
+      const tip = new Path2D();
       tip.addPath(new Path2D("M-5 -5L1 0L-5 5"), new DOMMatrix().translate(x, y).rotate(turn));
+      shapes.push([tip, "trace-arrow"]);
     }
-    const partsOf = (on) => [[path, "trace-case"], [path, "trace-line"], kind.inner && [path, "trace-inner"], tip && [tip, "trace-arrow"]].filter(Boolean).map(([shape, name]) => [shape, lookOf(link, name, on)]);
-    const parts = partsOf(false);
-    return { trace, parts, lines: parts.slice(0, tip ? -1 : undefined), bright: partsOf(true), box: boxOf(trace, REACH) };
+    const [parts, bright] = styled(shapes, ["trace", { kind: link.kind, tone: link.tone, quiet: link.quiet ? "" : undefined }]);
+    return { trace, parts, bright, lines: parts.slice(0, lines), color: bright[1][1], box: boxOf(trace, REACH) };
   }
 
   function axonMark(axon) {
     const { body, strands, core, end } = axonOf(axon);
-    const parts = [new Path2D(body), ...strands.map((d) => new Path2D(d)), circleAt(end.x, end.y, 4.5)];
-    const partsOf = (on) => parts.map((path, index) => [path, ink([on ? "traces traces-lit" : "traces"], [index === 0 ? "axon" : index < parts.length - 1 ? "axon-strand" : "axon-joint"])]);
-    return { trace: traceOf(core), parts: partsOf(false), bright: partsOf(true), box: boxOf(traceOf(body.slice(0, -1)), REACH * 2) };
+    const [parts, bright] = styled([[new Path2D(body), "axon"], ...strands.map((d) => [new Path2D(d), "axon-strand"]), [circleAt(end.x, end.y, 4.5), "axon-joint"]]);
+    return { trace: traceOf(core), parts, bright, box: boxOf(traceOf(body.slice(0, -1)), REACH * 2) };
   }
 
   function guides(width, toneOf) {
@@ -141,92 +138,86 @@ export function createDrawing(rootEl, frameEl, kinds) {
   }
 
   function wireOf(link, id) {
-    const { trace } = marks.get(link);
-    const other = link.from === id ? link.to : link.from;
-    const outer = [link.from, link.to].includes(plan.focus) && axons.get(plan.at.get(link.from === plan.focus ? link.to : link.from).sector);
-    const [spot, far] = [plan.at.get(id), plan.at.get(other)];
-    const onward = facing(spot, far, trace);
-    if (!outer) return onward;
-    return id === plan.focus ? [...outer.trace, ...onward] : [...onward, ...reversed(outer.trace)];
+    const other = otherEnd(link, id);
+    const wire = facing(plan.at.get(id), plan.at.get(other), marks.get(link).trace);
+    const axon = plan.focus === id ? axons.get(plan.at.get(other).sector) : plan.focus === other && axons.get(plan.at.get(id).sector);
+    if (!axon) return wire;
+    return plan.focus === id ? [...axon.trace, ...wire] : [...wire, ...reversed(axon.trace)];
   }
 
-  function cascade(id, among, hops, strength) {
+  function spread(id, { within, fades = [1] }) {
     const runs = [];
-    const ripples = [];
     const reached = new Map([[id, 0]]);
     const used = new Set();
     let edge = [id];
-    for (let hop = 0; hop < hops && edge.length; hop += 1) {
+    for (let hop = 0; edge.length && runs.length < CROWD && (within || hop < fades.length); hop += 1) {
+      const strength = fades[hop] ?? 1;
       const next = [];
-      for (const at of edge) for (const link of near.get(at) ?? []) {
-        if (used.has(link) || BROKEN.has(link.kind) || among && !among.has(link)) continue;
-        const other = link.from === at ? link.to : link.from;
+      for (const at of edge) for (const link of plan.near.get(at) ?? []) {
+        if (used.has(link) || BROKEN.has(link.kind) || within && !within.has(link)) continue;
         used.add(link);
-        if (reached.has(other) && !among) continue;
+        const other = otherEnd(link, at);
         const points = wireOf(link, at);
         const length = lengthOf(points);
         const time = Math.min(RUN.most, Math.max(RUN.least, length / PACE));
         const delay = reached.get(at);
-        const power = strength * (among ? 1 : FADES[hop]);
-        runs.push({ points, color: lookOf(link, "trace-line", true).stroke || signal.stroke, strength: power, delay, speed: length / time });
+        runs.push({ points, length, color: marks.get(link).color.stroke, strength, delay, speed: length / time });
         if (reached.has(other)) continue;
         reached.set(other, delay + time);
         next.push(other);
-        const { x, y, r } = plan.at.get(other);
-        if (among || hop < 2) ripples.push({ x, y, r, color: signal.stroke, strength: power * 0.8, delay: delay + time });
       }
       edge = next;
-      if (runs.length > CROWD) return { runs: runs.slice(0, CROWD), ripples: [] };
     }
-    return { runs, ripples };
-  }
-
-  function fire() {
-    cancelAnimationFrame(next);
-    if (sent) next = requestAnimationFrame(() => setTimeout(send));
-    else rest();
+    return { runs, reached };
   }
 
   function send() {
-    if (share < 1) return;
-    if (!sent || !plan?.at.has(sent.id) || !signals.able) return rest();
-    const { runs, ripples } = cascade(sent.id, sent.route && new Set(sent.route), sent.route ? sent.route.length : HOPS, 1);
-    if (!signals.send(runs, ripples)) rest();
+    clearTimeout(due);
+    if (!sent) return rest();
+    const { from, to, links } = sent;
+    due = setTimeout(() => {
+      if (!signals.able) return;
+      const { runs, reached } = spread(from, { within: new Set(links) });
+      const { x, y, r } = plan.at.get(to);
+      signals.send(runs, reached.has(to) ? [{ x, y, r, color: signal.stroke, strength: 0.8, delay: reached.get(to) }] : []);
+    }, FRAME);
   }
 
   function rest() {
     clearTimeout(waiting);
     if (lit.length || !plan || isCalm()) return;
     waiting = setTimeout(() => {
-      if (!over.shown || lit.length) return;
+      if (!over.shown) return;
       if (document.hidden) return rest();
       const firm = plan.links.filter(({ kind }) => !BROKEN.has(kind));
       const hub = plan.focus ?? firm[Math.floor(Math.random() * firm.length)]?.from;
-      if (!hub || !signals.able) return;
-      const { runs, ripples } = cascade(hub, null, HOPS, early ? 0.9 : 0.5);
-      early = false;
-      signals.send(runs, ripples);
-    }, early ? SOON : REST);
+      if (hub && signals.able) signals.send(spread(hub, { fades: FADES }).runs, []);
+    }, REST);
+  }
+
+  function hush() {
+    for (const timer of [waiting, due]) clearTimeout(timer);
+    signals.stop();
   }
 
   const keyOf = ({ from, to, kind }) => [...[from, to].sort(), kind].join("\n");
 
   function glideFrom(old, lines) {
     const known = new Map(old.plan.links.map((link) => [keyOf(link), old.marks.get(link)]));
-    const kept = new Set();
     const pairs = [];
     const fresh = [...axons.values(), ...lines];
     for (const link of plan.links) {
-      const [mark, past] = [marks.get(link), known.get(keyOf(link))];
+      const [mark, key] = [marks.get(link), keyOf(link)];
+      const past = known.get(key);
       if (!past) {
         fresh.push(mark);
         continue;
       }
-      kept.add(past);
+      known.delete(key);
       const [from, to] = [[old.plan, past], [plan, mark]].map(([{ at }, { trace }]) => resampled(facing(at.get(link.from), at.get(link.to), trace), SAMPLES));
       pairs.push({ from, to, parts: mark.lines, span: boxOf([...from, ...to], REACH) });
     }
-    return { pairs, fresh, gone: [...old.past, ...[...old.marks.values()].filter((mark) => !kept.has(mark))] };
+    return { pairs, fresh, gone: [...old.past, ...known.values()] };
   }
 
   return {
@@ -236,8 +227,6 @@ export function createDrawing(rootEl, frameEl, kinds) {
       const old = moving && !isCalm() && plan && { plan, marks, past: ground.slice(0, ground.length - marks.size) };
       this.clear();
       plan = next;
-      near = Map.groupBy(plan.links.flatMap((link) => [[link.from, link], [link.to, link]]), ([id]) => id);
-      for (const [id, pairs] of near) near.set(id, [...new Set(pairs.map(([, link]) => link))]);
       inks.scope(plan.scope);
       signal = ink(["trace-signal"]);
       const { x, y } = plan.at.get(plan.focus) ?? (plan.orbit ? { x: plan.orbit.cx, y: plan.orbit.cy } : { x: width / 2, y: 0 });
@@ -255,27 +244,26 @@ export function createDrawing(rootEl, frameEl, kinds) {
       for (const layer of [under, over]) layer.size(width, Math.ceil(plan.height));
       under.paint();
       over.paint();
-      early = front < 1 || share < 1;
       if (front < 1) growth.start();
       if (share < 1) gliding.start();
       rest();
       return source;
     },
-    light({ links, sectors, id, route }) {
-      clearTimeout(waiting);
-      signals.stop();
-      lit = [...sectors.map((sector) => axons.get(sector)).filter(Boolean), ...links.map((link) => marks.get(link))].map(({ bright, box }) => ({ parts: bright, box }));
-      sent = id && { id, route };
+    light({ links, sectors, from, to }) {
+      const next = [...sectors.map((sector) => axons.get(sector)).filter(Boolean), ...links.map((link) => marks.get(link))];
+      if (next.length === lit.length && next.every((mark, index) => mark === lit[index])) return;
+      hush();
+      lit = next;
+      sent = from && { from, to, links };
       if (share < 1) return;
       over.paint();
-      fire();
+      send();
     },
     sharpen(scale) { for (const layer of [under, over]) layer.sharpen(scale); },
     clear() {
-      clearTimeout(waiting);
-      signals.stop();
+      hush();
       for (const moving of [growth, gliding]) moving.stop();
-      [plan, ground, lit, marks, axons, near, before, share, sent] = [undefined, [], [], new Map(), new Map(), new Map(), undefined, 1, undefined];
+      [plan, ground, lit, marks, axons, before, share, sent] = [undefined, [], [], new Map(), new Map(), undefined, 1, undefined];
       over.paint();
     }
   };

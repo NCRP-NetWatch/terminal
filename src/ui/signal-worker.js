@@ -1,5 +1,6 @@
 const STRIDE = 14;
 const TAIL = 64;
+const RIPPLE = 460;
 
 const VERTEX = `#version 300 es
 layout(location = 0) in vec2 corner;
@@ -63,6 +64,38 @@ void main() {
   shade = vec4(mix(color.rgb, vec3(1.0), heat) * alpha, alpha);
 }`;
 
+const shades = new Map();
+let palette;
+function rgbOf(color) {
+  if (!shades.has(color)) {
+    palette ??= new OffscreenCanvas(1, 1).getContext("2d", { willReadFrequently: true });
+    palette.fillStyle = color;
+    palette.fillRect(0, 0, 1, 1);
+    shades.set(color, [...palette.getImageData(0, 0, 1, 1).data.slice(0, 3)].map((value) => value / 255));
+  }
+  return shades.get(color);
+}
+
+function marksOf({ runs, ripples }) {
+  const marks = [];
+  let ends = 0;
+  for (const { points, length, color, strength, delay, speed } of runs) {
+    let along = 0;
+    for (let index = 2; index < points.length; index += 2) {
+      const [ax, ay, bx, by] = points.slice(index - 2, index + 2);
+      const next = along + Math.hypot(bx - ax, by - ay);
+      marks.push(ax, ay, bx, by, along, next, length, delay, ...rgbOf(color), strength, speed, 0);
+      along = next;
+    }
+    ends = Math.max(ends, delay + (length + TAIL) / speed);
+  }
+  for (const { x, y, r, color, strength, delay } of ripples) {
+    marks.push(x, y, r, 0, 0, 0, 0, delay, ...rgbOf(color), strength, 1 / RIPPLE, 1);
+    ends = Math.max(ends, delay + RIPPLE);
+  }
+  return { marks: new Float32Array(marks), ends };
+}
+
 let gl;
 let canvas;
 let uniforms;
@@ -111,25 +144,22 @@ function draw(now) {
   run.began ??= now;
   const time = now - run.began;
   gl.clear(gl.COLOR_BUFFER_BIT);
-  if (time >= run.ends) {
-    frame = 0;
-    postMessage({ done: run.turn });
-    return;
-  }
+  if (time >= run.ends) return postMessage({ done: run.turn });
   gl.uniform1f(uniforms.time, time);
   gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, run.count);
+  if (!time) postMessage({ began: run.turn });
   frame = requestAnimationFrame(draw);
 }
 
 self.onmessage = ({ data }) => {
   if (data.surface) return postMessage({ able: begin(data.surface) });
   cancelAnimationFrame(frame);
-  if (!data.marks) return gl.clear(gl.COLOR_BUFFER_BIT);
-  const { marks, view, across, down } = data;
-  run = { ends: data.ends, turn: data.turn, count: marks.length / STRIDE };
-  Object.assign(canvas, { width: across, height: down });
-  gl.viewport(0, 0, across, down);
+  if (!data.runs) return gl.clear(gl.COLOR_BUFFER_BIT);
+  const { marks, ends } = marksOf(data);
+  run = { ends, turn: data.turn, count: marks.length / STRIDE };
+  Object.assign(canvas, { width: data.across, height: data.down });
+  gl.viewport(0, 0, data.across, data.down);
   gl.bufferData(gl.ARRAY_BUFFER, marks, gl.DYNAMIC_DRAW);
-  gl.uniform4f(uniforms.view, ...view);
+  gl.uniform4f(uniforms.view, ...data.view);
   frame = requestAnimationFrame(draw);
 };

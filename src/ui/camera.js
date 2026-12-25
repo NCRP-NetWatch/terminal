@@ -1,6 +1,5 @@
-import { easeOut, isCalm, motion } from "./engine.js";
+import { easeOut, GLIDE, isCalm, motion } from "./engine.js";
 
-const FLIGHT = 460;
 const SETTLED = 140;
 const NEAREST = 2.5;
 const DRAG = 4;
@@ -16,7 +15,7 @@ export function createCamera(frameEl, fieldEl, gridEl, onSettle) {
   let dragged = false;
   const held = new Map();
   const flight = motion((time) => {
-    const share = Math.min(1, time / FLIGHT);
+    const share = Math.min(1, time / GLIDE);
     const [moved, { from, to }] = [easeOut(share), path];
     const z = from.z * (to.z / from.z) ** moved;
     const part = Math.abs(to.z - from.z) < 0.001 ? moved : (z - from.z) / (to.z - from.z);

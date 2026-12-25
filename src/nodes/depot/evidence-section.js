@@ -5,7 +5,8 @@ import { sendEach } from "../../db.js";
 import { recordRemoval, showField } from "../../ui/forms.js";
 import { createPicker, keepRecord } from "../../ui/navigation.js";
 import { fromWorldInputKeeping, getWorldDateLabel, getWorldDateTimeLabel, toWorldInput } from "../../rules/dates.js";
-import { NONE, agentLabel, codedTitle, formatCount, formatList, groupByChoice, personOptions, plural, toOptions } from "../../rules/format.js";
+import { caseChoices, outsideCommission } from "../../rules/cases.js";
+import { agentLabel, codedTitle, formatCount, formatList, groupByChoice, personOptions, plural, toOptions } from "../../rules/format.js";
 import { entryField, noteField } from "../../rules/watchtower.js";
 import { CUSTODY, EVIDENCE_VIEWS, evidenceCode, handoverLapsed, withCount } from "../../rules/armory.js";
 import { createStockSection, wholeNumber } from "../../ui/stock-section.js";
@@ -13,12 +14,14 @@ import { createStockSection, wholeNumber } from "../../ui/stock-section.js";
 const SOURCES = "depotEvidenceSources";
 
 export function createEvidenceSection(context) {
-  const { rootEl, data, rpc, text, can, images, canManage, openCase, openTarget, personnel } = context;
+  const { rootEl, data, rpc, text, can, sees, images, canManage, openCase, openTarget, personnel } = context;
   const listEl = part(rootEl, "list");
   const detailEl = part(rootEl, "detail");
   const codes = () => data.evidence.codes;
   const picker = createPicker({ keyOf: (row) => row.id, nameOf: evidenceCode, onPick: renderRecord });
-  const caseOf = (row) => data.evidence.cases.find((entry) => entry.id === row.case_id);
+  const cases = () => outsideCommission(data.evidence.cases, sees);
+  const findCase = (id) => [...cases(), ...data.evidence.moved].find((entry) => entry.id === id);
+  const caseOf = (row) => findCase(row.case_id);
   const custodian = (row) => row.status === CUSTODY.CLOSED ? "—" : row.holder ? agentLabel(row.holder_name) : "DEPOT";
   const titleOf = (row) => withCount(row.title, row.quantity);
 
@@ -40,9 +43,9 @@ export function createEvidenceSection(context) {
   const openChange = (row, change) => section.openChange(titleOf(row), { code: evidenceCode(row), reasonLabel: null, ...change });
 
   const caseField = (row, preset) => {
-    const open = data.evidence.cases.filter((entry) => entry.status !== "CLOSED" || entry.id === row?.case_id);
-    const held = String(open.find((entry) => entry.id === (row?.case_id ?? preset?.case))?.id ?? "");
-    return { name: "case", label: "Case", type: "select", wide: true, value: held, options: [row?.linked && !row.case_id ? { value: "", label: "Linked to a case you cannot open" } : NONE, ...toOptions(open, codedTitle)] };
+    const held = row?.case_id ?? preset?.case;
+    const [none, ...options] = caseChoices(cases().filter((entry) => entry.status !== "CLOSED"), held, findCase);
+    return { name: "case", label: "Case", type: "select", wide: true, value: String(held ?? ""), options: [row?.linked && !row.case_id ? { value: "", label: "Linked to a case you cannot open" } : none, ...options] };
   };
   const itemColumns = (row) => [
     { name: "kind", label: "Type", type: "select", required: true, value: row?.kind ?? "", options: [{ value: "", label: "Choose type" }, ...codes().list("evidence_kind", row?.kind)] },
@@ -153,7 +156,7 @@ export function createEvidenceSection(context) {
           { term: "Quantity", description: formatCount(row.quantity) },
           { term: "Taken from", description: row.target_id && can("watchtower.file") ? linkButton(row.source, `Open target file for ${row.source}`, () => openTarget(row.target_id).catch((error) => section.setStatus(error.message))) : row.source ?? "—" },
           { term: "Taken at", description: getWorldDateTimeLabel(row.seized_at) },
-          { term: "Case", description: item ? linkButton(codedTitle(item), `Open ${item.code}`, () => openCase(item.id).catch((error) => section.setStatus(error.message))) : row.linked ? "On a case you cannot open" : "—" },
+          { term: "Case", description: item ? linkButton(codedTitle(item), `Open ${item.code}`, () => openCase(item.id).catch((error) => section.setStatus(error.message))) : row.case_id ? "Held by COMMISSION" : row.linked ? "On a case you cannot open" : "—" },
           { term: "Submitted by", description: agentLabel(row.filer_name) }
         ],
         main: [

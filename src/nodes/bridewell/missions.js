@@ -33,7 +33,7 @@ export function createMissions({ rootEl, dialog, can, text, getAccess, write, wt
   const startLabel = (mission) => getWorldDateTimeLabel(mission.starts_at, "Not set");
 
   function subjectsOf(caseId) {
-    const subjects = caseLink(Number(caseId))?.subjects.filter(({ involvement }) => involvement !== UNVERIFIED) ?? [];
+    const subjects = wt().readCase(Number(caseId))?.subjects.filter(({ involvement }) => involvement !== UNVERIFIED) ?? [];
     return { targets: subjects.map((subject) => subject.target_id && wt().findTargetById(subject.target_id)?.name).filter(Boolean), groups: subjects.filter((subject) => subject.group_id).map((subject) => String(subject.group_id)) };
   }
 
@@ -51,7 +51,7 @@ export function createMissions({ rootEl, dialog, can, text, getAccess, write, wt
         ...(mission?.lead ? [] : [{ name: "lead", label: "Lead", type: "select", options: [{ value: "", label: "Myself" }, ...agentOptions((agent) => agent.can_lead)] }]),
         { name: "district", label: "District", value: mission?.district ?? "", maxLength: 80, list: "watchtowerDistrictSuggestions" },
         { name: "location", label: "Location", value: mission?.location ?? "", maxLength: 160 },
-        { name: "case", label: "Case", type: "select", value: heldCase, options: caseOptions() },
+        { name: "case", label: "Case", type: "select", value: heldCase, options: caseOptions(heldCase) },
         noteField("Objective", { name: "objective", value: mission?.objective ?? "", required: true }),
         { name: "targets", label: "Targets", type: "rows", columns: [{ ...TARGET_FIELDS.name, label: "Target name" }], value: names.map((name) => ({ name })), addLabel: "Add target", maxRows: Infinity },
         { name: "groups", label: "Groups", type: "checkboxes", value: mission?.group_ids.map(String) ?? from.groups, options: toOptions(wt().groups(), (group) => group.name) },

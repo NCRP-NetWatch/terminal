@@ -11,7 +11,7 @@ import { recordRemoval, removalForm, revisionForm, showField } from "./forms.js"
 import { handover, lapsed } from "./responsibility.js";
 import { fromWorldDateInput, getRelativeLabel, getWorldDateLabel, getWorldDateTimeLabel, getWorldStampPresentation, toWorldDateInput } from "../rules/dates.js";
 import { NONE, agentLabel, clipText, codedTitle, formatCount, formatEddies, groupByChoice, noneShown, personOptions, plural, recordCode, sumOf, textMatcher, toOptions } from "../rules/format.js";
-import { CASE_HOLDERS, CASE_STATUS, EVIDENCE, SITREP, TIP, TRANSFERRED, caseSearchFields, entryCode, holderLabel, memoCode, prepareCases, prepareMoved } from "../rules/cases.js";
+import { CASE_HOLDERS, CASE_STATUS, EVIDENCE, SITREP, TIP, TRANSFERRED, caseSearchFields, entryCode, holderLabel, memoCode, outsideCommission, prepareCases, prepareMoved } from "../rules/cases.js";
 import { protectedEntry } from "../rules/classification.js";
 import { createCodeBook, entryField, noteField, provenanceFields, readProvenance, revisionOf } from "../rules/watchtower.js";
 import { documentBlock, documentSheet, prose } from "./markdown.js";
@@ -21,13 +21,13 @@ const LOADING = "Loading cases…";
 const SUBJECT_KINDS = [{ value: "target", label: "Target file" }, { value: "group", label: "Organization" }, { value: "name", label: "Name not on file" }];
 const SUBJECT_LISTS = { target: "watchtowerTargetSuggestions", group: "watchtowerGroupSuggestions", name: "" };
 const ACCESS_AFTER = [{ value: "keep", label: "The new NODE, and everyone who reads the case now" }, { value: "", label: "The new NODE only" }];
-const HELD = "HELD";
+const ASSIGNED = "ASSIGNED";
 const INBOX = "INBOX";
 const ENTRY_ONLY = ["subject", "concerned", "reliability", "source", "occurred", "disciplines", "cites", "image", "restricted"];
 const isPast = (due) => due?.length > 10 && Date.parse(due) < Date.now();
 const ids = (members) => members.map((member) => member.user_id);
 
-export function createCases({ paperwork, rootEl, dialog, images, can, sees, text, getAccess, write, node = "watchtower", joint = false, office, linkedMemo, findTargetById = () => null, findGroupById = () => null, openTarget, openGroup, openCase, related = () => [], personnel }) {
+export function createCases({ paperwork, rootEl, dialog, images, can, sees, text, getAccess, write, node = "watchtower", joint = false, office, linkedMemo, findTargetById = () => null, findGroupById = () => null, openTarget, openGroup, openCase, openRecord, related = () => [], personnel }) {
   const searchEl = part(rootEl, "search");
   const addEl = part(rootEl, "add");
   const triages = node === "watchtower" && !joint;
@@ -55,8 +55,9 @@ export function createCases({ paperwork, rootEl, dialog, images, can, sees, text
   const formIn = dialog.formIn(kicker);
   const openForm = (title, heading, block) => formIn(title, { heading, ...block });
   const opens = () => !joint && can(CASE_HOLDERS[node]);
-  const reachable = () => joint ? cases.filter((item) => item.joint) : cases;
+  const reachable = () => joint ? cases.filter((item) => item.joint) : triages ? outsideCommission(cases, sees) : cases;
   const listed = () => joint || triages ? reachable() : cases.filter((item) => item.node === node);
+  const notices = () => moved.filter(({ id }) => !listed().some((item) => item.id === id));
 
   const objectives = createChecklist({
     dialog, kicker, noun: "objective", label: "Objective", maxLength: 200,
@@ -132,6 +133,7 @@ export function createCases({ paperwork, rootEl, dialog, images, can, sees, text
   const closeAction = (item) => item.may.includes("close") ? [["Close case", () => statusChange(item, CASE_STATUS.CLOSED, "Close case", { label: "Closing summary", required: true, note: text(`${item.node}.cases.close`) })]] : [];
 
   const linkable = (except) => cases.filter((other) => other !== except && other.status !== CASE_STATUS.CLOSED && other.can_manage);
+  const holdable = () => linkable().filter((other) => other.node === node);
   const caseOptions = (rows) => toOptions(rows, codedTitle);
 
   function openTransfer(item) {
@@ -220,7 +222,7 @@ export function createCases({ paperwork, rootEl, dialog, images, can, sees, text
     ), subject.involvementOf.tone);
   }
 
-  const linkedCases = (item) => reachable().flatMap((other) => item.links.filter(({ id }) => id === other.id).map(({ reason }) => ({ ...other, reason })));
+  const linkedCases = (item) => [...reachable(), ...notices()].flatMap((other) => item.links.filter(({ id }) => id === other.id).map(({ reason }) => ({ ...other, reason })));
 
   const openLinker = (item, spec) => openLinks(dialog, { kicker, title: item.code, ...spec });
 
@@ -236,13 +238,13 @@ export function createCases({ paperwork, rootEl, dialog, images, can, sees, text
         columns: [{ name: "reason", label: "Connection", maxLength: 240 }],
         run: (rows) => write("case_link", rows.map(({ ref, reason }) => ({ p_case: item.id, p_linked: Number(ref), p_reason: reason || null })))
       }],
-      linked: caseOptions(linked),
+      linked: caseOptions(linked.filter((other) => !other.moved)),
       unlink: (ids) => write("case_link", ids.map((id) => ({ p_case: item.id, p_linked: Number(id), p_remove: true })))
     });
   }
 
   function linkedCard(item, other) {
-    return toned(card({ label: `${other.code} · ${other.statusOf.label}`, title: other.title, description: other.reason, action: "Open case", onClick: () => openCase(other.id) }), other.statusOf.tone);
+    return toned(card({ label: `${other.code} · ${other.statusOf.label}`, title: other.title, description: other.reason, action: other.moved ? "Read the notice" : "Open case", onClick: () => openCase(other.id) }), other.statusOf.tone);
   }
 
   function openEntry(item, kind) {
@@ -341,7 +343,7 @@ export function createCases({ paperwork, rootEl, dialog, images, can, sees, text
       id: "case-memo",
       heading: "Memos and tips",
       emptyText: "There is no memo or tip to link.",
-      sources: [{ id: "link", label: "Memo or tip", submitLabel: "Link memos", note: "Linking an NCPD tip that is awaiting review marks it acknowledged.", options: memoOptions(memos.filter((memo) => !memo.case_id)), run: (rows) => call(rows.map(({ ref }) => ref), false) }],
+      sources: [{ id: "link", label: "Memo or tip", submitLabel: "Link memos", note: "Linking an NCPD tip that is awaiting review marks it acknowledged.", options: memoOptions(memos.filter((memo) => !memo.linked)), run: (rows) => call(rows.map(({ ref }) => ref), false) }],
       linked: memoOptions(item.memos),
       unlink: (ids) => call(ids, true)
     });
@@ -494,7 +496,7 @@ export function createCases({ paperwork, rootEl, dialog, images, can, sees, text
   function renderTip(memo) {
     detailEl.replaceChildren(
       recordHead({ icon: "commission", kicker: `COMMISSION // ${codeOf("memo_kind", memo.kind).label.toUpperCase()}`, title: memo.subject, code: memoCode(memo.id), meta: `Filed ${getWorldDateLabel(memo.created_at)}`, mark: codeOf("memo_status", memo.status) }),
-      ...actionBar([...(opens() ? [["Open case", () => openCaseForm(null, { heading: `Open case from ${memoCode(memo.id)}`, note: "The case is linked to the original report.", title: memo.subject, body: memo.body, args: { p_memo: memo.id } })]] : []), ...(linkable().length ? [["Link to case", () => openLinkTip(memo)]] : [])]),
+      ...actionBar([...(opens() ? [["Open case", () => openCaseForm(null, { heading: `Open case from ${memoCode(memo.id)}`, note: "The case is linked to the original report.", title: memo.subject, body: memo.body, args: { p_memo: memo.id } })]] : []), ...(holdable().length ? [["Link to case", () => openLinkTip(memo)]] : [])]),
       documentSheet({
         key: "case-file",
         label: "TIP",
@@ -508,7 +510,7 @@ export function createCases({ paperwork, rootEl, dialog, images, can, sees, text
     openForm(memoCode(memo.id), "Link to case", {
       submitLabel: "Link tip",
       note: "Linking a tip that is awaiting review marks it acknowledged.",
-      fields: [{ name: "case", label: "Case", type: "select", options: caseOptions(linkable()), wide: true }],
+      fields: [{ name: "case", label: "Case", type: "select", options: caseOptions(holdable()), wide: true }],
       run: ({ case: id }) => write("case_memo", { p_case: Number(id), p_memo: memo.id, p_remove: false }, () => picker.select(id))
     });
   }
@@ -516,7 +518,7 @@ export function createCases({ paperwork, rootEl, dialog, images, can, sees, text
   function renderDetail(row) {
     detailEl.hidden = !row;
     if (!row) return detailEl.replaceChildren();
-    if (row.moved) return detailEl.replaceChildren(...transferredSheet(row));
+    if (row.moved) return detailEl.replaceChildren(...transferredSheet(row, text, cases.some(({ id }) => id === row.id) && (() => openRecord(row.id, "commission", "cases"))));
     (row.code ? renderCase : inbox.draw)(row);
   }
 
@@ -533,7 +535,7 @@ export function createCases({ paperwork, rootEl, dialog, images, can, sees, text
     search: (memo) => [memoCode(memo.id), memo.subject, memo.body, memo.filer_name]
   };
   const introOf = () => joint ? "commission.joint" : !triages ? "commission.cases" : can("watchtower.lead") ? "watchtower.cases.manage" : "watchtower.cases";
-  const groupOf = (row) => !row.code ? INBOX : joint || row.node === node ? row.status : HELD;
+  const groupOf = (row) => !row.code ? INBOX : joint || row.node === node ? row.status : ASSIGNED;
 
   function render() {
     const waiting = inbox.rows();
@@ -541,13 +543,13 @@ export function createCases({ paperwork, rootEl, dialog, images, can, sees, text
     referEl.hidden = !can("watchtower.refer");
     addEl.hidden = !opens();
     const matches = textMatcher(searchEl.value);
-    const rows = [...listed(), ...moved];
+    const rows = [...listed(), ...notices()];
     const shown = [...rows.filter((item) => matches(item.moved ? [item.code, TRANSFERRED] : caseSearchFields(item))), ...(waiting ?? []).filter((row) => matches(inbox.search(row)))];
     const statuses = options("case_status");
     const received = { value: INBOX, label: inbox.label };
     countStrip([...statuses.map(({ value, label }) => [label, rows.filter((item) => groupOf(item) === value).length]), ...(waiting ? [[inbox.label, waiting.length]] : [])], part(rootEl, "stats"));
     picker.drawList(listEl, {
-      groups: groupByChoice(triages ? [...statuses, { value: HELD, label: "Held by COMMISSION" }, received] : [received, ...statuses], shown, groupOf),
+      groups: groupByChoice(triages ? [{ value: ASSIGNED, label: "Assigned to you by COMMISSION" }, ...statuses, received] : [received, ...statuses], shown, groupOf),
       entry: (row) => row.moved ? transferredEntry(row) : row.code ? caseEntry(row) : inbox.entry(row),
       emptyText: noneShown("cases", rows.length + (waiting?.length ?? 0), notice)
     });
@@ -567,6 +569,7 @@ export function createCases({ paperwork, rootEl, dialog, images, can, sees, text
     render,
     listed,
     all: () => cases,
+    refs: () => [...listed(), ...notices()],
     responsibilities: (id) => cases.filter((item) => item.node === node && item.lead === id && item.may.includes("assign")).map(responsibility),
     async setData(data) {
       office?.setData(data);
@@ -574,7 +577,7 @@ export function createCases({ paperwork, rootEl, dialog, images, can, sees, text
       cases = prepareCases(data?.cases ?? [], codes);
       moved = joint ? [] : prepareMoved(data?.moved ?? []).filter((row) => row.node === node);
       memos = data?.memos ?? [];
-      tips = memos.filter((memo) => memo.kind === TIP && !memo.case_id);
+      tips = memos.filter((memo) => memo.kind === TIP && !memo.linked);
       purchases = data?.purchases ?? [];
       agents = data?.agents ?? [];
       notice = "";

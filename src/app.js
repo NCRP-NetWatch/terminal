@@ -157,7 +157,7 @@ const fromIntel = (find, show, missing) => async (id) => {
 };
 nodeContext.openTarget = fromIntel((intel, id) => intel.findTargetById(id), (intel, target) => intel.openTarget(target), "This target file is no longer on record.");
 nodeContext.openGroup = fromIntel((intel, id) => intel.groupById(id), (intel, group) => intel.openGroup(group), "This organization is no longer on file.");
-nodeContext.openCase = fromIntel((intel, id) => intel.cases().find((row) => row.id === id), (intel, { id }) => intel.openCase(id), "This case is not open to you.");
+nodeContext.openCase = fromIntel((intel, id) => intel.findCase(id) ?? intel.readCase(id), (intel, { id }) => intel.openCase(id), "This case is not open to you.");
 nodeContext.personnel = createPersonnel({ ...nodeContext, prepare: () => Promise.all([loadShared("paperwork", paperwork), images.load()]) });
 function applyAccess() {
   document.querySelectorAll("[data-text]").forEach((el) => { el.textContent = access.text(el.dataset.text); });
@@ -528,7 +528,7 @@ const pagesOf = (node) => node.restricted ? [{ title: node.title, code: hostOf(n
 const ownPost = ({ id }) => [access.homeNode, access.subnodeAssignment].indexOf(id);
 const sourcesNow = () => [
   ...access.nodes.filter((node) => !node.parent).flatMap(({ id }) => (nodes[id].controller.finds ?? []).map((source) => ({ ...source, node: id }))),
-  { label: "Filed documents", capability: "forms.use", load: () => loadShared("paperwork", paperwork), list: () => paperwork.records().map((row) => ({ title: row.title, code: paperCode(row.id), detail: [row.context, row.author.name].filter(Boolean).join(" · "), open: () => paperwork.read(row) })) },
+  { label: "Filed documents", capability: "forms.use", load: () => loadShared("paperwork", paperwork), list: () => paperwork.records().filter((row) => !row.held).map((row) => ({ title: row.title, code: paperCode(row.id), detail: [row.context, row.author.name].filter(Boolean).join(" · "), open: () => paperwork.read(row) })) },
   { label: "Documents", capability: "node.collator", load: () => loadShared("documents", documents), list: () => documents.all().map((doc) => ({ title: doc.title, code: recordCode(doc.letterhead ? "LTR" : "DOC", doc.id), detail: doc.description, open: () => nodes.command.controller.openDocument(doc) })) }
 ].filter(({ capability }) => [capability].flat().some(access.sees));
 const locate = createLocate({

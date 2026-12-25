@@ -3,6 +3,7 @@ import { fillDatalist, part, sectionsOf } from "../../ui/dom.js";
 import { rowsIf } from "../../db.js";
 import { ITEM_VIEWS, categoriesOf, categoryName, daemonRows, evidenceCode, isOpen, itemSearchFields, orderCode, orderTitle, prepareItems, sectionOf, typeLabel, unitLabel, viewStats } from "../../rules/armory.js";
 import { personOptions, titleCase } from "../../rules/format.js";
+import { prepareMoved } from "../../rules/cases.js";
 import { createCodex, loadCodex } from "../../rules/codex.js";
 import { createCodeBook } from "../../rules/watchtower.js";
 import { createEvidenceSection } from "./evidence-section.js";
@@ -22,7 +23,7 @@ const SECTIONS = [
   { id: "parts", icon: "parts", label: "PARTS", capability: "armory.view", starts: [["Receive parts", "armory.manage", "add"]] }
 ];
 const CODE_COLUMNS = "category, code, label, tone, sort_order, retired_at";
-const EMPTY = { items: [], models: [], codes: createCodeBook(), parts: [], orders: [], requests: [], purchases: [], ranks: [], control: false, assignees: [], daemons: [], tuning: { tunes: [], specialists: [], items: [] }, evidence: { rows: [], cases: [], agents: [], targets: [], codes: createCodeBook() }, codex: createCodex() };
+const EMPTY = { items: [], models: [], codes: createCodeBook(), parts: [], orders: [], requests: [], purchases: [], ranks: [], control: false, assignees: [], daemons: [], tuning: { tunes: [], specialists: [], items: [] }, evidence: { rows: [], cases: [], moved: [], agents: [], targets: [], codes: createCodeBook() }, codex: createCodex() };
 const LOADING = "Loading the depot…";
 const STOCK = ["items", "models", "codes", "pictures", "orders", "requests", "purchases", "assignees"];
 const NEEDS = {
@@ -68,7 +69,7 @@ export function createDepotNode({ viewEl, dialog, rpc, readRows, getAccess, can,
     codex: () => loadCodex(rpc, can("codex.view")),
     evidence: async () => {
       const [evidence] = await Promise.all([rpc("depot_evidence_records"), images.load().catch(console.error)]);
-      return { ...evidence, codes: createCodeBook(evidence.codes) };
+      return { ...evidence, moved: prepareMoved(evidence.moved), codes: createCodeBook(evidence.codes) };
     }
   };
 
@@ -105,6 +106,7 @@ export function createDepotNode({ viewEl, dialog, rpc, readRows, getAccess, can,
     dialog,
     images,
     can,
+    sees,
     data,
     rpc,
     text,

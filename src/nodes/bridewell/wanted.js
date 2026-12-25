@@ -40,7 +40,7 @@ export function createMostWanted({ rootEl, dialog, files, can, text, write, wt, 
       fields: [
         ...(entry ? [] : [{ ...TARGET_FIELDS.name, value: preset.name ?? "", required: true }]),
         { name: "priority", label: "Priority", type: "select", value: entry?.priority, options: options("wanted_priority", entry?.priority) },
-        { name: "case", label: "Case", type: "select", value: String(entry?.case_id ?? preset.case ?? ""), options: caseOptions() },
+        { name: "case", label: "Case", type: "select", value: String(entry?.case_id ?? preset.case ?? ""), options: caseOptions(entry?.case_id ?? preset.case) },
         noteField("Why NetWatch wants this target", { name: "reason", value: entry?.reason ?? "", required: true }),
         noteField("Identification: appearance, vehicles, crew, habits", { name: "identifiers", value: entry?.identifiers ?? "" })
       ],

@@ -3,7 +3,8 @@ import { setOptions } from "../../ui/fields.js";
 import { recordRemoval } from "../../ui/forms.js";
 import { editTabs } from "../../ui/dialog.js";
 import { prose } from "../../ui/markdown.js";
-import { NONE, agentLabel, codedTitle, formatCount, formatList, noneShown, plural, recordCode, sumOf, textMatcher, toOptions } from "../../rules/format.js";
+import { agentLabel, codedTitle, formatCount, formatList, noneShown, plural, recordCode, sumOf, textMatcher } from "../../rules/format.js";
+import { caseChoices } from "../../rules/cases.js";
 import { noteField } from "../../rules/watchtower.js";
 import { codexOptions } from "../../rules/codex.js";
 import { fromWorldInputKeeping, getWorldDateLabel, toWorldInput } from "../../rules/dates.js";
@@ -12,7 +13,7 @@ const LOADING = "Loading the breach log…";
 const breachCode = (breach) => recordCode("BR", breach.id);
 const agentNames = (breach) => breach.agents.map(({ agent_name: name }) => agentLabel(name));
 
-export function createBreachLog({ rootEl, dialog, can, text, getCodes, getCodex, getCases, openCase, getUserId, write, personnel, openRelay, onShow }) {
+export function createBreachLog({ rootEl, dialog, can, text, getCodes, getCodex, getCases, findCase, openCase, getUserId, write, personnel, openRelay, onShow }) {
   const searchEl = part(rootEl, "search");
   const viewEl = part(rootEl, "view");
   const tableEl = part(rootEl, "list");
@@ -24,14 +25,9 @@ export function createBreachLog({ rootEl, dialog, can, text, getCodes, getCodex,
   let notice = LOADING;
 
   const canEdit = (breach) => breach.recorded_by === getUserId() || can("watchtower.investigate");
-  const caseOptions = (breach) => {
-    const open = toOptions(getCases().filter((item) => item.status !== "CLOSED" || item.id === breach?.case_id), codedTitle);
-    const kept = breach?.case_id && !open.some(({ value }) => value === String(breach.case_id)) ? [{ value: String(breach.case_id), label: breach.case_code }] : [];
-    return [NONE, ...kept, ...open];
-  };
   const linkFields = (breach) => [
     { name: "occurred", label: "Incident time (Pacific)", type: "datetime-local", required: true, value: toWorldInput(breach?.occurred_at ?? new Date().toISOString()) },
-    { name: "case", label: "WATCHTOWER case", type: "select", value: breach?.case_id ? String(breach.case_id) : "", options: caseOptions(breach) }
+    { name: "case", label: "WATCHTOWER case", type: "select", value: breach?.case_id ? String(breach.case_id) : "", options: caseChoices(getCases().filter((item) => item.status !== "CLOSED"), breach?.case_id, findCase) }
   ];
 
   function fields(breach, relay = breach?.relay) {
@@ -72,6 +68,7 @@ export function createBreachLog({ rootEl, dialog, can, text, getCodes, getCodex,
   }
 
   function breachRow(breach) {
+    const item = breach.case_id && findCase(breach.case_id);
     const { label, tone } = outcome(breach.outcome);
     return compose("tr", "",
       logTimeCell(breach.occurred_at, tone),
@@ -80,7 +77,7 @@ export function createBreachLog({ rootEl, dialog, can, text, getCodes, getCodex,
       cell(openRelay(breach.relay) ?? breach.relay),
       cell(formatCount(breach.hostiles), "ledger-count ledger-mid"),
       cell(personnel.links(breach.agents)),
-      cell(compose("div", "", breach.case_code && linkButton(breach.case_code, `Open ${breach.case_code}`, () => openCase(breach.case_id)), prose(breach.notes))),
+      cell(compose("div", "", item && linkButton(item.moved ? codedTitle(item) : item.code, `Open ${item.code}`, () => openCase(item.id)), prose(breach.notes))),
       cell(agentLabel(breach.recorder_name), "ledger-fit")
     );
   }

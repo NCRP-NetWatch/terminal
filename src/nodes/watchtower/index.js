@@ -1,8 +1,7 @@
 import { codedTitle, plural, recordCode, toOptions } from "../../rules/format.js";
 import { agreementTitle } from "../../rules/agreements.js";
 import { groupCode } from "../../rules/groups.js";
-import { CASE_STATUS } from "../../rules/cases.js";
-import { CASE_READERS } from "../../rules/commission.js";
+import { CASE_STATUS, caseFind } from "../../rules/cases.js";
 import { aliasesOf } from "../../rules/intel.js";
 import { createSectionSwitcher } from "../../ui/navigation.js";
 import { compose, element, fillDatalist, keyList, part, sectionsOf, tag } from "../../ui/dom.js";
@@ -89,8 +88,8 @@ export function createWatchtowerNode({ paperwork, viewEl, subnodes, dialog, file
   const write = (name, ...args) => writer(rpc, () => can("forms.use") && ["reclassify", "watchtower_merge_targets", "case_status", "case_save", "case_transfer", "record_remove"].includes(name)
     ? Promise.all([load(), paperwork.load()]) : load())(name, ...args);
 
-  const placeOfCase = (id) => cases.all().find((row) => row.id === id)?.node === "commission" && CASE_READERS.some(sees) ? "commission" : "watchtower";
-  const openCase = (id) => openRecord(id, placeOfCase(id), "cases");
+  const findCase = (id) => cases.refs().find((row) => row.id === id);
+  const openCase = (id) => openRecord(id, findCase(id) ? "watchtower" : "commission", "cases");
 
   const updateTargets = (changes) => write("watchtower_update_runner", changes.map(([row, values]) => ({
     p_trace_id: row.id,
@@ -154,7 +153,7 @@ export function createWatchtowerNode({ paperwork, viewEl, subnodes, dialog, file
     updateTargets,
     addTargetNote: (row, ...entry) => addTargetNote(row, NOTE_KINDS.NOTE, ...entry),
     write,
-    getCases: () => cases.all(),
+    getCases: () => cases.listed(),
     openCase,
     personnel,
     groupBlocks: extras("group", "blocks"),
@@ -180,7 +179,8 @@ export function createWatchtowerNode({ paperwork, viewEl, subnodes, dialog, file
     related: caseTabs,
     personnel,
     write,
-    openCase
+    openCase,
+    openRecord
   });
   function recordTrace(record) {
     open("watchtower", "recorder");
@@ -194,7 +194,7 @@ export function createWatchtowerNode({ paperwork, viewEl, subnodes, dialog, file
     };
   };
   const recorder = createTraceRecorder({ rootEl: sections.recorder, intro: "watchtower.recorder", submitLabel: "Submit traces", followUp, text, images, getCodes, getCharges, renderStatusKey, renderChargeKey, findRecord: database.findByName, recentTraces: database.traces, linkOf: (record) => can("watchtower.file") ? { onOpen: () => intel.openPerson(record), openLabel: `Open target file for ${record.name}` } : {}, getStatuses, getCodex, canLookup: () => can("watchtower.view"), canReview: () => can("watchtower.file"), onSubmitTraceBatch: submitTraceBatch });
-  const wellhouse = createWellhouse({ rootEl: sections.wellhouse, dialog, rpc, getAccess, can, sees, clearance, text, getCodes, getCodex, getCases: () => cases.all(), openCase, write, open, openRecord, personnel });
+  const wellhouse = createWellhouse({ rootEl: sections.wellhouse, dialog, rpc, getAccess, can, sees, clearance, text, getCodes, getCodex, getCases: () => cases.listed(), findCase, openCase, write, open, openRecord, personnel });
   const warren = createWarren({
     rootEl: sections.warren, dialog, files, personnel, rpc, pendingIn, getAccess, can, text, images, history, open, openRecord, openCase: revealCase, openTarget, openGroup,
     recordOf: (agent) => ensure("watchtower", "main").then(() => database.findByAgent(agent))
@@ -217,7 +217,7 @@ export function createWatchtowerNode({ paperwork, viewEl, subnodes, dialog, file
 
   const assignments = (id) => sees("watchtower.refer") ? [{
     heading: "OPEN CASES",
-    notes: cases.all().filter((item) => item.status !== CASE_STATUS.CLOSED && (item.lead === id || item.agents.some((member) => member.user_id === id))).map((item) => ({ title: codedTitle(item), meta: [item.lead === id ? "Case lead" : "Case team", item.statusOf.label].join(" · "), tone: item.statusOf.tone, onOpen: () => openCase(item.id), openLabel: `Open ${item.code}` })),
+    notes: cases.listed().filter((item) => item.status !== CASE_STATUS.CLOSED && (item.lead === id || item.agents.some((member) => member.user_id === id))).map((item) => ({ title: codedTitle(item), meta: [item.lead === id ? "Case lead" : "Case team", item.statusOf.label].join(" · "), tone: item.statusOf.tone, onOpen: () => openCase(item.id), openLabel: `Open ${item.code}` })),
     open: cases.responsibilities(id)
   }] : [];
 
@@ -245,7 +245,7 @@ export function createWatchtowerNode({ paperwork, viewEl, subnodes, dialog, file
     finds: [
       { label: "Targets", capability: "watchtower.file", section: "main", list: () => database.all().map((row) => ({ title: row.name, code: recordCode("TGT", row.id), detail: [row.affiliation, row.status].filter(Boolean).join(" · "), tone: row.wanted ? "danger" : statuses.toneOf(row.status), words: aliasesOf(row), open: () => intel.openPerson(row) })) },
       { label: "Organizations", capability: "watchtower.view", section: "main", list: () => intel.all().map((group) => ({ title: group.name, code: groupCode(group.id), detail: codes.label("kind", group.kind), words: group.aliases, open: () => intel.openGroup(group) })) },
-      { label: "Cases", capability: "watchtower.refer", section: "main", list: () => cases.all().map((item) => ({ title: item.title, code: item.code, detail: [item.statusOf.label, item.lead_name].filter(Boolean).join(" · "), tone: item.statusOf.tone, words: item.subjects.map(({ name }) => name), open: () => openCase(item.id) })) },
+      { label: "Cases", capability: "watchtower.refer", section: "main", list: () => cases.refs().map((item) => caseFind(item, openRecord, "watchtower")) },
       ...wellhouse.finds
     ],
     subnodes: hosted,
@@ -266,7 +266,9 @@ export function createWatchtowerNode({ paperwork, viewEl, subnodes, dialog, file
       groups: () => intel.all(),
       groupFor: (name) => intel.groupFor(name),
       groupById: (id) => intel.byId(id),
-      cases: () => cases.all(),
+      cases: () => cases.listed(),
+      findCase,
+      readCase: (id) => cases.all().find((row) => row.id === id),
       caseTabs,
       prepareCases,
       openCase,

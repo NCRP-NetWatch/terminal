@@ -47,7 +47,7 @@ export function createArrestReports({ rootEl, dialog, can, text, write, wt, data
         { name: "district", label: "District", value: report?.district ?? "", maxLength: 80, list: "watchtowerDistrictSuggestions" },
         { name: "location", label: "Location", value: report?.location ?? "", maxLength: 160 },
         { name: "mission", label: "Mission", type: "select", value: String(report?.mission_id ?? mission?.id ?? ""), options: missionOptions() },
-        { name: "case", label: "Case", type: "select", value: String(caseId ?? ""), options: caseOptions() },
+        { name: "case", label: "Case", type: "select", value: String(caseId ?? ""), options: caseOptions(report?.case_id) },
         { name: "officers", label: "Arresting agents", type: "checkboxes", value: report?.officers.map(({ user_id: id }) => id) ?? [recorder], options: agentOptions() },
         noteField("Seized: shards, cyberware, weapons, eddies", { name: "seized", value: report?.seized ?? "" }),
         ...(wanted ? [{ name: "apprehend", label: `${wanted.code} is on Most Wanted`, type: "checkboxes", value: ["yes"], options: [{ value: "yes", label: "Take them off the list as apprehended" }] }] : []),

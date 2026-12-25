@@ -8,7 +8,6 @@ const TIP_REFERRAL = 24 * HOUR;
 const PACIFIC_DAY_END = 32 * HOUR;
 const deadline = (due) => Date.parse(due) + (due.length === 10 ? PACIFIC_DAY_END : 0);
 
-export const CASE_READERS = ["affairs.internal", "affairs.officer"];
 export const DOCKET_VIEWS = [
   { label: "All work", match: () => true },
   { label: "Assigned to me", match: (row, userId) => row.holder === userId },

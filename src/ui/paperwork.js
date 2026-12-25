@@ -1,5 +1,6 @@
 import { writer } from "../db.js";
 import { byDay, getWorldDateTimeLabel, getWorldTimeLabel } from "../rules/dates.js";
+import { outsideCommission } from "../rules/cases.js";
 import { asOptions, formatCount, NONE, noneShown, personOptions, textMatcher, toOptions } from "../rules/format.js";
 import { answersFor, choicesFor, initialAnswer, paperCode, paperDecisions, paperStanding, paperText, workflowOf } from "../rules/paperwork.js";
 import { classificationField, markTag, readMark, recordMark } from "./classification.js";
@@ -12,7 +13,7 @@ import { documentPage, markdownDownload } from "./markdown.js";
 const EMPTY = { templates: [], records: [], people: [], cases: [] };
 const content = (node) => ({ type: "content", content: node });
 const restricted = (flow) => workflowOf(flow)?.internal;
-const listed = (row) => row.is_mine || !restricted(row.workflow);
+const listed = (row) => !row.held && (row.is_mine || !restricted(row.workflow));
 const workspaceFlow = (flow) => workflowOf(flow)?.workspace;
 const contextName = (flow) => workflowOf(flow)?.label;
 const fieldOf = (field, draft) => ({
@@ -74,7 +75,7 @@ export function createPaperwork({ dialog, rpc, getAccess, editTemplate }) {
     const fields = [
       ...(ctx.traces ? [{ name: "trace", label: "Trace", type: "select", searchable: true, required: true, wide: true, value: draft.trace, options: ctx.traces }] : []),
       ...(subject ? [{ name: "subject", label: "Agent concerned", type: "select", searchable: true, value: draft.subject, required: true, options: [{ value: "", label: "Choose an agent" }, ...personOptions(data.people)] }] : []),
-      ...(template.workflow === "intake" && !ctx.case && !ctx.agreement && !ctx.memo ? [{ name: "related", label: "Supporting case (optional)", type: "select", searchable: true, value: draft.related, options: [NONE, ...toOptions(data.cases, (row) => row.code + " · " + row.title)] }] : []),
+      ...(template.workflow === "intake" && !ctx.case && !ctx.agreement && !ctx.memo ? [{ name: "related", label: "Supporting case (optional)", type: "select", searchable: true, value: draft.related, options: [NONE, ...toOptions(outsideCommission(data.cases, access.sees), (row) => row.code + " · " + row.title)] }] : []),
       ...template.fields.map((field) => fieldOf(field, draft.answers ?? {})),
       ...(!ia && (sample || template.can_classify) ? [classificationField("papers", { value: template.classification, owner: template.node })] : [])
     ];

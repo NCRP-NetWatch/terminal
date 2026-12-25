@@ -4,7 +4,7 @@ import { notesList } from "../../ui/dialog.js";
 import { writer } from "../../db.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
 import { NONE, codedTitle, personOptions, plural, toOptions } from "../../rules/format.js";
-import { CASE_STATUS } from "../../rules/cases.js";
+import { CASE_STATUS, caseChoices } from "../../rules/cases.js";
 import { ACTIVE, MISSION_ENDS, arrestCode, arrestKey, missionCode, wantedCode } from "../../rules/bridewell.js";
 import { createMostWanted } from "./wanted.js";
 import { createArrestReports } from "./arrests.js";
@@ -50,10 +50,10 @@ export function createBridewellNode({ viewEl, dialog, files, rpc, getAccess, can
   const reload = () => peer("watchtower").load();
   const write = writer(rpc, reload);
 
-  const caseOptions = () => [NONE, ...toOptions(wt().cases().filter((item) => item.status !== "CLOSED"), codedTitle)];
+  const caseOptions = (held) => caseChoices(wt().cases().filter((item) => item.status !== "CLOSED"), held, wt().findCase);
   const missionOptions = () => [NONE, ...toOptions(data.missions, codedTitle)];
   const agentOptions = (filter = () => true) => personOptions(raw.agents.filter(filter));
-  const caseLink = (id) => wt().cases().find((item) => item.id === id);
+  const caseLink = (id) => wt().findCase(id);
   const openCase = (id) => wt().openCase(id);
   const openGroup = (group) => wt().openGroup(group);
 

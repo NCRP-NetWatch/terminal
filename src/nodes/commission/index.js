@@ -1,8 +1,7 @@
 import { createSectionSwitcher } from "../../ui/navigation.js";
 import { sectionsOf } from "../../ui/dom.js";
 import { agreementCode } from "../../rules/agreements.js";
-import { memoCode } from "../../rules/cases.js";
-import { CASE_READERS } from "../../rules/commission.js";
+import { CASE_READERS, caseFind, memoCode } from "../../rules/cases.js";
 import { writer } from "../../db.js";
 import { createCases } from "../../ui/cases.js";
 import { createConduct } from "./conduct.js";
@@ -31,7 +30,8 @@ export function createCommission({ letters, affairs, register, pendingIn, openRe
   const conduct = createConduct({ ...context, openEntry, entries: (id) => sees("register.view") && id ? register.forMember(id) : [] });
   const intel = () => peer("watchtower").intel;
   const cases = createCases({
-    ...context, rootEl: main.cases, node: "commission", office: conduct, openCase, openTarget, openGroup,
+    ...context, rootEl: main.cases, node: "commission", office: conduct, openRecord, openTarget, openGroup,
+    openCase: (id) => cases.listed().some((item) => item.id === id) ? openRecord(id, "commission", "cases") : openCase(id),
     write: writer(rpc, () => Promise.all([loadCases(), paperwork.load()])),
     findTargetById: (id) => intel().findTargetById(id), findGroupById: (id) => intel().groupById(id), related: (item) => intel().caseTabs(item),
     linkedMemo: (id) => sees("ncpd.view") && (() => openRecord(id, "commission", "memoranda"))
@@ -83,6 +83,7 @@ export function createCommission({ letters, affairs, register, pendingIn, openRe
     nav: switcher,
     finds: [
       { label: "Agreements", capability: "affairs.view", section: "affairs", list: () => affairs.rows().map((row) => ({ title: row.title, code: agreementCode(row.id), detail: row.party, words: [row.contact, row.lead_name], open: () => openRecord(row.id, "commission", "external") })) },
+      { label: "COMMISSION cases", capability: CASE_READERS, section: "cases", list: () => cases.listed().map((item) => caseFind(item, openRecord, "commission")) },
       { label: "Memoranda and tips", capability: "ncpd.view", section: "ncpd", list: () => ncpd.memos().map((memo) => ({ title: memo.subject, code: memoCode(memo.id), detail: memo.filer_name, open: () => openRecord(memo.id, "commission", "memoranda") })) }
     ]
   };

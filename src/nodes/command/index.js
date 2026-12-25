@@ -1,7 +1,7 @@
 import { createSectionSwitcher } from "../../ui/navigation.js";
 import { sectionsOf } from "../../ui/dom.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
-import { CASE_READERS } from "../../rules/commission.js";
+import { CASE_READERS } from "../../rules/cases.js";
 import { formatCents, personLabel, recordCode } from "../../rules/format.js";
 import { paperCode } from "../../rules/paperwork.js";
 import { createBudget } from "./budget.js";
@@ -32,7 +32,7 @@ export function createCommandNode({ viewEl, subnodes, dialog, activeNodeNames, t
   });
   const classifications = createClassifications({ rootEl: sections.classifications, getAccess, can, lists });
   const datafort = createDatafort({ rootEl: sections.datafort, rpc, can, sees, peer, ensure, openCase, openTarget, dialog, text, personnel: files, openers: {
-    internal: openCase,
+    internal: (id) => openRecord(id, "commission", "cases"),
     register: (id) => openRegister(id),
     async agreement(id) { await ensure("command", "affairs"); openRecord(id, "commission", "external"); }
   } });
@@ -101,7 +101,7 @@ export function createCommandNode({ viewEl, subnodes, dialog, activeNodeNames, t
       });
       for (const flow of ["intake", "notice", "answer", "review", "decision", "appeal"]) paperwork.connect(flow, {
         destination: () => CASE_READERS.some(sees) && flow !== "intake" && { label: "Choose case", open: () => open("commission", "cases") },
-        source: (row) => row.internal_id ? { label: "Open case", open: () => openCase(row.internal_id) }
+        source: (row) => row.internal_id ? { label: "Open case", open: () => openRecord(row.internal_id, "commission", "cases") }
           : row.subject !== getAccess().userId && flow === "intake" && sees("affairs.internal") && { label: "Open report", open: () => openRecord(paperCode(row.id), "commission", "cases") }
       });
       paperwork.connect("case", {

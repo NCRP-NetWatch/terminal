@@ -1,6 +1,6 @@
 import { isOverdue, olderThan } from "./dates.js";
 import { conductOf } from "./conduct.js";
-import { recordCode, sumOf } from "./format.js";
+import { NONE, codedTitle, recordCode, sumOf, toOptions } from "./format.js";
 import { UNSETTLED, provenanceOf } from "./watchtower.js";
 
 export const memoCode = (id) => recordCode("MEMO", id);
@@ -8,6 +8,8 @@ export const CASE_STATUS = Object.freeze({ REFERRED: "REFERRED", OPEN: "OPEN", C
 export const CASE_HOLDERS = Object.freeze({ watchtower: "watchtower.investigate", commission: "affairs.internal" });
 export const holderLabel = (item) => item.node.toUpperCase();
 export const TRANSFERRED = "Transferred to COMMISSION";
+export const CASE_READERS = ["affairs.internal", "affairs.officer"];
+export const outsideCommission = (rows, sees) => CASE_READERS.some(sees) ? rows.filter(({ node }) => node !== "commission") : rows;
 export const EVIDENCE = "EVIDENCE";
 export const SITREP = "SITREP";
 export const TIP = "TIP";
@@ -90,6 +92,15 @@ export function prepareCases(rows, codes) {
   });
 }
 
-export const prepareMoved = (rows) => rows.map((row) => ({ ...row, moved: true, status: CASE_STATUS.CLOSED }));
+export const prepareMoved = (rows) => rows.map((row) => ({ ...row, moved: true, title: TRANSFERRED, status: CASE_STATUS.CLOSED, statusOf: { label: "Closed", tone: "neutral" } }));
+
+export const caseFind = (item, openRecord, node) => ({ title: item.title, code: item.code, detail: [item.statusOf.label, item.lead_name].filter(Boolean).join(" · "), tone: item.statusOf.tone, words: item.subjects?.map(({ name }) => name), open: () => openRecord(item.id, node, "cases") });
+
+export function caseChoices(rows, held, findCase) {
+  const options = [NONE, ...toOptions(rows, codedTitle)];
+  const item = held && findCase(Number(held));
+  if (held && !options.some(({ value }) => value === String(held))) options.push({ value: String(held), label: item ? codedTitle(item) : "Held by COMMISSION" });
+  return options;
+}
 
 export const caseSearchFields = (item) => [item.code, item.title, item.summary, item.lead_name, item.statusOf.label, ...item.concerned.map(({ label }) => label), ...item.team.map(({ agent_name: name }) => name), ...item.subjects.map(({ name }) => name), ...item.notes.flatMap(({ text, meta }) => [text, meta])];

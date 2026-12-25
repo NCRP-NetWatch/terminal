@@ -69,7 +69,7 @@ export function createWarren({ rootEl, dialog, files, personnel, recordOf, rpc, 
   const openLink = async (link) => OPENERS[link.kind](link);
   const openProgram = (id) => open("warren", keyOf(id), "overview");
   const programForms = createProgramForms({ dialog, kicker, can, text, images, program, write, reload: load, openProgram });
-  const shared = { dialog, kicker, rpc, can, may, text, images, history, getAccess, program, write, forms, programForms, discussion, noteOf, assignments, reveal, visits, reload: load, openLink, openProgram, openCase, open, files, personnel, recordOf, markOf };
+  const shared = { dialog, kicker, rpc, can, may, text, images, history, getAccess, program, write, forms, programForms, discussion, noteOf, assignments, reveal, visits, reload: load, openLink, openProgram, openRecord, open, files, personnel, recordOf, markOf };
   const directive = createDirective(shared);
   const spaces = {};
 

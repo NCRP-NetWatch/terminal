@@ -17,13 +17,13 @@ const RELAY = "relay";
 const LATEST = 5;
 const EMPTY = { items: [], daemons: [], control: false, notice: "Loading daemons…" };
 
-export function createWellhouse({ rootEl, dialog, rpc, getAccess, can, sees, clearance, text, getCodes, getCodex, getCases, openCase, write, open, openRecord, personnel }) {
+export function createWellhouse({ rootEl, dialog, rpc, getAccess, can, sees, clearance, text, getCodes, getCodex, getCases, findCase, openCase, write, open, openRecord, personnel }) {
   const sections = sectionsOf(rootEl);
   const data = { ...EMPTY, codex: getCodex() };
   let log;
   let loadId = 0;
   const openEntry = (kind, name) => openRecord(`${kind}:${name}`, "wellhouse", "codex");
-  const breaches = createBreachLog({ rootEl: sections.blackwall, dialog, can, text, getCodes, getCodex, getCases, openCase, getUserId: () => getAccess().userId, write, personnel, openRelay: relayLink, onShow: () => open("wellhouse", "blackwall") });
+  const breaches = createBreachLog({ rootEl: sections.blackwall, dialog, can, text, getCodes, getCodex, getCases, findCase, openCase, getUserId: () => getAccess().userId, write, personnel, openRelay: relayLink, onShow: () => open("wellhouse", "blackwall") });
   const codex = createCodexSection({ rootEl: sections.codex, dialog, can, clearance, text, getCodex, write, openEntry, related: relayBreaches, actionsOf: (entry) => entry.kind === RELAY && entry.breach && can("watchtower.record") ? [["Record breach", () => breaches.record(entry.name)]] : [] });
   const daemons = createDaemonsSection({ rootEl: sections.daemons, dialog, data, rpc, text, getAccess, refresh: load, canManage: () => can("armory.manage"), canRig: () => can("armory.rig"), intro: () => "wellhouse.daemons" });
   const switcher = createSectionSwitcher({

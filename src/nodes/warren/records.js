@@ -13,7 +13,7 @@ import { MESSAGE, SYNTHESIS, VIEWS, listedIn, mayFile, movedFilter, prepareEntry
 const LOADING = "Loading…";
 const LINK_LABELS = { target: "Target file", group: "Organization", case: "Case", evidence: "Evidence", breach: "WELLHOUSE record" };
 
-export function createRecordSection({ rootEl, kind, scope, rpc, can, text, history, getAccess, program, forms, discussion, noteOf, assignments, openLink, openCase, visits }) {
+export function createRecordSection({ rootEl, kind, scope, rpc, can, text, history, getAccess, program, forms, discussion, noteOf, assignments, openLink, openRecord, visits }) {
   const searchEl = part(rootEl, "search");
   const viewEl = part(rootEl, "view");
   const addEl = part(rootEl, "add");
@@ -115,7 +115,7 @@ export function createRecordSection({ rootEl, kind, scope, rpc, can, text, histo
     }
     if (row.at) {
       shown = undefined;
-      return detailEl.replaceChildren(...transferredSheet(row, openCase));
+      return detailEl.replaceChildren(...transferredSheet(row, text, row.case && (() => openRecord(row.case, "commission", "cases"))));
     }
     if (shown?.id !== row.id) {
       shown = { id: row.id, code: row.code };

@@ -34,7 +34,7 @@ export function createRacksSection(context) {
       columns: [
         { id: "types", label: "Category", nodes: ARMORY_CATEGORIES.filter(({ id }) => rows.some((model) => model.category === id)).map(({ id, label }) => ({ id: `type-${id}`, glyph: "program", icon: categoryIcon(id), name: titleCase(label), detail: plural(shown.filter((item) => item.category === id).length, "item"), size: "lead" })) },
         { id: "models", label: "Item", nodes: rankGroups(rows, data.ranks, data.codes).flatMap((group) => group.rows).map((model) => ({
-          id: `model-${model.id}`, glyph: "item", name: model.name, code: model.type_label, detail: `${model.available} of ${model.units.length} in depot`, tone: stockTone(model), visual: () => thumbnail(images, model), text: model.notes,
+          id: `model-${model.id}`, glyph: "item", name: model.name, code: model.type_label, detail: `${model.available} of ${model.units.length} in depot`, tone: stockTone(model), picture: images.portraitOf("model", model.id)?.id, visual: () => thumbnail(images, model), text: model.notes,
           facts: factsOf([["Maker", model.maker], ["Work orders", model.units.flatMap((item) => item.orders.map(orderCode)).join(", ")]]),
           open: () => context.openModel(model), openLabel: "Open item"
         })) },

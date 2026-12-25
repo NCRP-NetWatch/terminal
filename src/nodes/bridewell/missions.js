@@ -230,7 +230,7 @@ export function createMissions({ rootEl, dialog, can, text, getAccess, write, wt
         ...(mission.can_hold && mission.status !== HELD ? [["Place on hold", () => openHold(mission)]] : []),
         ...(mission.can_remove ? [["Remove", () => openRemove(mission)]] : [])
       ]),
-      fileTabs(view, [{ id: "orders", lead: true, label: "Orders", draw: () => [orders()] }, { id: "picture", label: "Operation picture", draw: () => [projected({ label: `Operation picture of ${mission.code}` }, pictureOf(mission, item))] }])
+      fileTabs(view, [{ id: "orders", lead: true, label: "Orders", draw: () => [orders()] }, { id: "picture", label: "Operation picture", draw: () => [projected(view, { label: `Operation picture of ${mission.code}` }, pictureOf(mission, item))] }])
     );
   }
 
@@ -258,5 +258,5 @@ export function createMissions({ rootEl, dialog, can, text, getAccess, write, wt
   searchEl.addEventListener("input", render);
   addEl.addEventListener("click", () => openPlan());
 
-  return { render, canPlan, plan: (preset) => openPlan(null, preset), responsibilities: (id) => data().missions.filter((mission) => mission.lead === id && mission.can_assign).map(responsibility), reset() { searchEl.value = ""; composer.reset(); render(); } };
+  return { render, canPlan, plan: (preset) => openPlan(null, preset), responsibilities: (id) => data().missions.filter((mission) => mission.lead === id && mission.can_assign).map(responsibility), reset() { delete view.projections; searchEl.value = ""; composer.reset(); render(); } };
 }

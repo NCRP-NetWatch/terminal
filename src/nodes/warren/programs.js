@@ -20,9 +20,15 @@ export function insignia(images, program) {
   return node;
 }
 
+function drawnIcon(drawing) {
+  const node = itemVisual({ icon: "badges" });
+  node.style.setProperty("--icon", `url("data:image/svg+xml,${encodeURIComponent(drawing)}")`);
+  return node;
+}
+
 export function indexMark(images, program) {
-  const key = images.portraitOf("program", program.id)?.path ?? program.insignia;
-  return key ? { key, draw: () => insignia(images, program) } : undefined;
+  const key = program.icon ?? images.portraitOf("program", program.id)?.path ?? program.insignia;
+  return key ? { key, draw: () => program.icon ? drawnIcon(program.icon) : insignia(images, program) } : undefined;
 }
 
 export function createProgramForms({ dialog, kicker, can, text, images, program, write, reload, openProgram }) {
@@ -107,7 +113,7 @@ export function createProgramFile({ rootEl, scope, can, text, images, history, p
 
   function structureOf(row) {
     const data = program();
-    const focus = { id: "program", glyph: "program", size: "core", name: row.name, detail: row.designation, visual: () => insignia(images, row) };
+    const focus = { id: "program", glyph: "program", size: "core", name: row.name, detail: row.designation, picture: images.portraitOf("program", row.id)?.path, visual: () => insignia(images, row) };
     const members = data.people.filter((person) => person.programs.some(({ id }) => id === scope)).map((person) => ({ ...person, leads: person.programs.some(({ id, lead }) => id === scope && lead) })).toSorted((a, b) => b.leads - a.leads);
     const records = data.records.filter((record) => record.program === scope && !record.closed);
     const role = data.codes.of("role", "LEAD").label;

@@ -1,5 +1,5 @@
 import { NODES } from "../../access.js";
-import { countStrip, part } from "../../ui/dom.js";
+import { countStrip, element, part, writeTo } from "../../ui/dom.js";
 import { renderViews } from "../../ui/navigation.js";
 import { agentNode, caseNode, dayTicks, factsOf, instantOf, missionNode, nowIn } from "../../ui/projected.js";
 import { createProjection } from "../../ui/projection.js";
@@ -9,10 +9,11 @@ import { isOpen, orderCode, orderTitle } from "../../rules/armory.js";
 import { ACTIVE, MISSION_ENDS } from "../../rules/bridewell.js";
 import { CASE_READERS, CASE_STATUS } from "../../rules/cases.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
-import { plural, titleCase } from "../../rules/format.js";
+import { formatList, plural, titleCase } from "../../rules/format.js";
 
 const VIEWS = [{ id: "time", label: "Timeline" }, { id: "people", label: "Responsibility" }];
 const UNASSIGNED = "open-lead";
+const GATHER = 80;
 const officeOf = (id) => NODES.find((node) => node.id === id);
 
 export function createOverview({ rootEl, rpc, can, sees, peer, ensure, openRecord, openCase, personnel, affairs, commissionCases }) {
@@ -22,7 +23,13 @@ export function createOverview({ rootEl, rpc, can, sees, peer, ensure, openRecor
   let view = VIEWS[0].id;
   let orders = [];
   let ready = false;
-  part(rootEl, "body").append(projection.el);
+  let notice = "";
+  let loadId = 0;
+  let timer;
+  const statusEl = element("p", "status-line");
+  const say = writeTo(statusEl);
+  statusEl.setAttribute("role", "status");
+  part(rootEl, "body").append(statusEl, projection.el);
 
   function workOf() {
     const intel = peer("watchtower").intel;
@@ -85,24 +92,40 @@ export function createOverview({ rootEl, rpc, can, sees, peer, ensure, openRecor
     if (!ready) return;
     const work = workOf();
     countStrip([...inOrder(work).map((node) => [node.title, work.filter((entry) => entry.node === node.id).length]), ["Unassigned", work.filter((entry) => entry.led !== false && !entry.lead).length]], statsEl);
-    projection.draw((view === "time" ? timeline : responsibility)(work));
+    projection.draw({ ...(view === "time" ? timeline : responsibility)(work), ...(notice && { emptyText: notice }) });
+    say(work.length ? notice : "");
+  }
+
+  function gather() {
+    ready = true;
+    clearTimeout(timer);
+    timer = setTimeout(() => { if (rootEl.checkVisibility()) draw(); }, GATHER);
   }
 
   return {
     render,
     async load() {
-      const [rows] = await Promise.all([
-        rowsIf(sees("armory.view"), () => rpc("armory_orders")),
-        (sees("watchtower.refer") || can("bridewell.view")) && ensure("watchtower", "main"),
-        can("bridewell.view") && ensure("bridewell"),
-        affairs.load(),
-        CASE_READERS.some(sees) && ensure("command", "cases")
-      ]);
-      orders = rows;
-      ready = true;
-      if (rootEl.checkVisibility()) draw();
+      const id = ++loadId;
+      if (!ready) notice = "Loading the remaining records…";
+      const sources = [
+        ["work orders", async () => { orders = await rowsIf(sees("armory.view"), () => rpc("armory_orders")); }],
+        ["cases", async () => { if (sees("watchtower.refer") || can("bridewell.view")) await ensure("watchtower", "main"); }],
+        ["missions and Most Wanted", async () => { if (can("bridewell.view")) await ensure("bridewell"); }],
+        ["agreements", () => affairs.load()],
+        ["internal cases", async () => { if (CASE_READERS.some(sees)) await ensure("command", "cases"); }]
+      ];
+      const results = await Promise.allSettled(sources.map(([, read]) => read().then(() => { if (id === loadId) gather(); })));
+      if (id !== loadId) return;
+      const failed = results.filter(({ status }) => status === "rejected");
+      failed.forEach(({ reason }) => console.error(reason));
+      if (failed.length === sources.length) throw failed[0].reason;
+      notice = failed.length ? `Could not load ${formatList(sources.filter((_, index) => results[index].status === "rejected").map(([name]) => name))}. Refresh the page to try again.` : "";
+      gather();
     },
     reset() {
+      loadId += 1;
+      clearTimeout(timer);
+      notice = "";
       orders = [];
       ready = false;
       projection.reset();

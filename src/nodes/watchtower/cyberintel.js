@@ -312,7 +312,10 @@ export function createCyberintel({ rootEl, dialog, files, images, can, clearance
     };
   }
 
-  const connections = (name, model) => ({ id: "connections", label: "Connections", draw: () => [model.links.length ? projected({ label: `Connections of ${name}` }, model) : none("No connections recorded.")] });
+  const connections = (view, name, modelOf) => ({ id: "connections", label: "Connections", draw() {
+    const model = modelOf();
+    return [model.links.length ? projected(view, { label: `Connections of ${name}` }, model) : none("No connections recorded.")];
+  } });
 
   function renderDirectory(view) {
     const { events } = overview();
@@ -401,7 +404,7 @@ export function createCyberintel({ rootEl, dialog, files, images, can, clearance
         documentBlock({ label: "ASSESSMENT", title: `${group.name} assessment`, text: group.overview, empty: "No assessment recorded. The file history below states what is on record.", stamp: revisionOf(group.notes), actions: [canEdit() && ["Edit assessment", () => forms.assess(group)]] }),
         fileTabs(view, [
           { id: "developments", label: "Developments", count: events.length, draw: () => [feed(view, events, { since: view.since, action: can("watchtower.note") && ["Log intel", () => forms.intel(group)], emptyText: `No intel, traces or case activity in the last ${RECENT_DAYS} days.` })] },
-          connections(group.name, groupModel(group)),
+          connections(view, group.name, () => groupModel(group)),
           { id: "members", label: "Individuals", count: group.members.length, draw: () => [canEdit() && compose("div", "button-row", button(...recordMember)), table(MEMBER_COLUMNS, group.members.map(memberRow), `${group.name} individuals on file`, "No target files name this organization.")] },
           { id: "history", label: "File history", count: history.length, draw: () => [timeline(history.toReversed(), "No changes recorded.")] }
         ])
@@ -454,7 +457,7 @@ export function createCyberintel({ rootEl, dialog, files, images, can, clearance
         fieldNotes(record, operation("note")),
         fileTabs(view, [
           { id: "developments", label: "Developments", count: changes.length, draw: () => [feed(view, changes, { emptyText: `No status, affiliation or case changes in the last ${RECENT_DAYS} days.` })] },
-          connections(record.name, personModel(record)),
+          connections(view, record.name, () => personModel(record)),
           { id: "traces", label: "Traces and sanctions", count: traces.length, draw: () => [timeline(traceLog(traces, context.charges).reverse(), "No traces recorded.")] },
           { id: "history", label: "File history", count: history.length, draw: () => [timeline(traceLog(history, context.charges).reverse(), "No changes recorded.")] }
         ])

@@ -86,8 +86,7 @@ export function createReader({ rootEl, missing, groupName, footer, keeper, open 
       ...manuals.slice(1).flatMap((manual, index) => manual.group === manuals[index].group ? [{ from: String(manuals[index].id), to: String(manual.id), kind: "sequence", words: ["Next", "Previous"] }] : []),
       ...manuals.flatMap((manual) => [...manual.refs].map(([target, title]) => ({ from: String(manual.id), to: String(target.id), kind: "cites", quiet: true, note: title })))
     ],
-    names: { paper: "Manual", sequence: "Next manual" },
-    note: "Choose a manual to follow what it refers to."
+    names: { paper: "Manual", sequence: "Next manual" }
   });
 
   function results(words) {

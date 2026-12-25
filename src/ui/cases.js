@@ -503,8 +503,8 @@ export function createCases({ paperwork, rootEl, dialog, images, can, sees, text
     const evidence = added.filter(({ id }) => id === "evidence");
     return fileTabs(viewOf(item), [
       { id: "log", label: "Case log", count: item.entries.length, draw: () => [item.can_log && compose("div", "button-row", button("Log entry", () => openEntry(item))), caseLogTable(item)] },
-      { id: "chronology", label: "Chronology", draw: () => [projected({ label: `Chronology of ${item.code}`, noun: ["event"], emptyText: "No entries recorded." }, chronologyOf(item))] },
-      { id: "connections", label: "Connections", draw: () => [projected({ label: `Connections of ${item.code}` }, connectionsOf(item))] },
+      { id: "chronology", label: "Chronology", draw: () => [projected(viewOf(item), { label: `Chronology of ${item.code}`, noun: ["event"], emptyText: "No entries recorded." }, chronologyOf(item))] },
+      { id: "connections", label: "Connections", draw: () => [projected(viewOf(item), { label: `Connections of ${item.code}` }, connectionsOf(item))] },
       { id: "evidence", label: "Evidence", count: item.evidence.length + sumOf(evidence, ({ count }) => count), draw: () => [
         ...evidence.flatMap(({ draw }) => draw()),
         evidence.length > 0 && item.evidence.length > 0 && heading("LOGGED ON THE CASE"),

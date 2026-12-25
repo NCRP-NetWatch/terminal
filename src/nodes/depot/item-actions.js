@@ -50,7 +50,7 @@ export function createItemActions({ groups, data, rpc, images, text, canManage, 
     const field = modelPick(data, scope);
     openChange(item, {
       submitLabel: "Save item",
-      note: "These details belong to this unit alone. The name, type, rank limit and picture belong to its model. Changes are recorded in the depot log.",
+      note: "These details belong to this unit alone. The name, type, rank limit, and picture belong to its model. Changes are recorded in the depot log.",
       reasonLabel: null,
       fields: [{ ...field, options: field.options.filter(({ value }) => Number(value)) }, SERIAL_FIELD, purchaseField(data.purchases), NOTES_FIELD].map((entry) => ({ ...entry, value: entry.name === "model" ? String(item.model_id) : item[entry.name] ?? "" })),
       async run(values) {

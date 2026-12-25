@@ -7,7 +7,7 @@ export function emergencySacBlock(access, { rpc, refreshAccess, dialog }) {
   if (acting && !acting.emergency) return null;
   const end = Boolean(acting);
   const note = end
-    ? `${acting.ends_at ? `Acting SAC authority ends ${getWorldDateTimeLabel(acting.ends_at)} unless relinquished earlier.` : "Acting SAC authority remains in effect until relinquished or revoked."} Your own rank and post are unchanged. Hand over open decisions in writing within 24 hours (SOP B.6.3).`
+    ? `${acting.ends_at ? `Acting SAC authority ends ${getWorldDateTimeLabel(acting.ends_at)} unless relinquished earlier.` : "Acting SAC authority remains in effect until relinquished or revoked."} Your own rank and post are unchanged. Open decisions shall be handed over in writing within 24 hours (SOP B.6.3).`
     : access.text("command.personnel.emergency");
   const ahead = end ? [] : access.officersAhead;
   return {

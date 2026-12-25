@@ -125,7 +125,7 @@ export function createDocumentsSection({ afterSave, openAgreement, rootEl, dialo
     let drawId = 0;
     const form = renderForm({
       submitLabel: doc ? "Save letter" : "File letter",
-      note: "Your name, rank and badge are taken from your personnel record. A letter linked to an agreement may be read only by those cleared for external affairs.",
+      note: "Your name, rank, and badge are taken from your personnel record. A letter linked to an agreement may be read only by those cleared for external affairs.",
       fields: [
         { name: "title", label: "Subject", maxLength: 120, value: start.title ?? "", required: true, wide: true },
         ...(doc ? [] : [classificationField(type, { value: start.classification })]),

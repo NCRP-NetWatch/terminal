@@ -60,7 +60,7 @@ export function createExternal({ paperwork, personnel, getAccess, rootEl, dialog
     { name: "review", label: "Review by", type: "date", value: toWorldDateInput(row?.review_on) },
     ...(!row?.id && can("classify.commission") ? [classificationField("agreements")] : []),
     noteField(isProtective(row) ? "Basis" : "Purpose or basis", { name: "purpose", value: row?.purpose ?? "", maxLength: 2000, rich: true }),
-    documentField("terms", "Terms, scope and period of authority", { value: row?.terms ?? "" })
+    documentField("terms", "Terms, scope, and period of authority", { value: row?.terms ?? "" })
   ];
   const showKind = (values, form) => {
     const protective = isProtective(values);
@@ -104,7 +104,7 @@ export function createExternal({ paperwork, personnel, getAccess, rootEl, dialog
     return { title, addedAt: at, meta, text: note?.text, author: note?.author ?? report?.author.name,
       visual: markTag(report?.classification ?? letter?.classification), openLabel: `Open ${title}`,
       onOpen: letter ? () => openLetter(letter.id) : report && (() => paperwork.read(report)) };
-  }), "No contacts, letters or reports on file.");
+  }), "No contacts, letters, or reports on file.");
 
   function agreementRecord(row, party) {
     const group = groupOf(row);
@@ -175,7 +175,7 @@ export function createExternal({ paperwork, personnel, getAccess, rootEl, dialog
           facts: factsOf([["Type", codeOf("agreement_type", row.kind).label], ["In force from", row.effective_on && dateLabel(row.effective_on)], ["Review by", row.review_on && dateLabel(row.review_on)]]),
           open: () => openRecord(row.id, "commission", "external"), openLabel: "Open agreement"
         })) },
-        { id: "parties", label: "Other party", nodes: parties.map((party) => ({ id: `party-${party.key}`, glyph: party.rows.every(isProtective) ? "runner" : "organization", name: party.name, detail: party.contacts.join(" · "), size: "lead", facts: factsOf([["Point of contact", party.contacts.join(", ")], ["Group on file", party.rows.map((row) => groupOf(row)?.name).find(Boolean)], ["Contacts, letters and reports", party.events.length && formatCount(party.events.length)]]) })) }
+        { id: "parties", label: "Other party", nodes: parties.map((party) => ({ id: `party-${party.key}`, glyph: party.rows.every(isProtective) ? "runner" : "organization", name: party.name, detail: party.contacts.join(" · "), size: "lead", facts: factsOf([["Point of contact", party.contacts.join(", ")], ["Group on file", party.rows.map((row) => groupOf(row)?.name).find(Boolean)], ["Contacts, letters, and reports", party.events.length && formatCount(party.events.length)]]) })) }
       ],
       links: rows.flatMap(({ row, party }) => [
         ...(row.lead || isActive(row) ? [{ from: row.lead ? `agent-${row.lead}` : "open-lead", to: `agreement-${row.id}`, kind: "assigned", tone: row.lead ? undefined : "warning", words: ["Leads", "NetWatch lead"] }] : []),

@@ -28,7 +28,7 @@ export function chainOf(people, posts, { groups, groupOf, describe }) {
     links.push(...members.map((person) => leads(person)
       ? { from: person.user_id, to: office.id, kind: "command", beside: true, words: ["Leads", "Led by"] }
       : { from: office.id, to: person.user_id, kind: "assigned", words: ["Assigned agents", "Assigned to"] }));
-    links.push(...inner.map((branch) => ({ from: office.id, to: branch.office.id, kind: "command", words: ["SUBNODEs", "Under"] })));
+    links.push(...inner.map((branch) => ({ from: office.id, to: branch.office.id, kind: "command", words: ["SUBNODES", "Under"] })));
     links.push(...empty.map((post, index) => ({ from: `open-${post.key}-${index}`, to: office.id, kind: "suspected", beside: true, words: ["Leads", "Open post"] })));
     return { office, rows: [...empty.map(open), ...members.map((person) => agent(person))], inner };
   }

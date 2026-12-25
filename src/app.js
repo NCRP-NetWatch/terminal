@@ -49,7 +49,7 @@ const COUNTS = "home_pending";
 const RECOUNT_AFTER = 300;
 const WARM_AFTER = 1_500;
 const READ_ONLY_RECORD = "Your personnel record is read-only. COMMAND must set your agent name.";
-const restrictionNotice = ({ scope, review_due: due, grounds }) => `Your ${scope.toLowerCase()} is restricted pending review by ${getWorldDateTimeLabel(due)}. ${grounds ? `Grounds: ${grounds}` : "The grounds are withheld and will be given when the risk has passed (SOP F.4.1)."} You may answer, or request reconsideration, through COMMAND on a secure channel outside the Terminal. The suspension decides nothing about guilt, and you keep your rank, flags and post (SOP F.4.1).`;
+const restrictionNotice = ({ scope, review_due: due, grounds }) => `Your ${scope.toLowerCase()} is restricted pending review by ${getWorldDateTimeLabel(due)}. ${grounds ? `Grounds: ${grounds}` : "The grounds are withheld and will be given when the risk has passed (SOP F.4.1)."} You may answer, or request reconsideration, through COMMAND on a secure channel outside the Terminal. The suspension decides nothing about guilt, and you keep your rank, flags, and post (SOP F.4.1).`;
 
 const $ = (id) => document.getElementById(id);
 const authGateEl = $("authGate");

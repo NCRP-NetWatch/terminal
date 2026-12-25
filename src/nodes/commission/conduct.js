@@ -101,7 +101,7 @@ export function createConduct({ rpc, paperwork, getAccess, can, sees, text, pers
         const label = `Register entry · ${getWorldDateLabel(entry.effective_at)} · ${entry.title}`;
         return linkButton(label, `Open ${label}`, () => openEntry(entry));
       })
-    ]) : [element("p", "form-note", "No notice, answer, findings or decision filed.")];
+    ]) : [element("p", "form-note", "No notice, answer, findings, or decision filed.")];
   }
 
   function drawReport(report) {
@@ -158,7 +158,7 @@ export function createConduct({ rpc, paperwork, getAccess, can, sees, text, pers
     facts: (item) => item.recused.length ? [{ term: "Recused", description: personnel.links(item.recused) }] : [],
     blocks: (item) => item.concerned.length || item.may.includes("agents") ? [
       blockHeading(`AGENTS CONCERNED (${formatCount(item.concerned.length)})`, item.may.includes("agents") && ["Add agents", () => openAgents(item)]),
-      ...(item.concerned.length ? item.concerned.map((agent) => agentLine(item, agent)) : [element("p", "form-note", "No agent named. Name an agent only where the case concerns their conduct (SOP F.1.3).")])
+      ...(item.concerned.length ? item.concerned.map((agent) => agentLine(item, agent)) : [element("p", "form-note", "No agent named. An agent shall be named only where the case concerns their conduct (SOP F.1.3).")])
     ] : [],
     tabs(item) {
       const papers = papersOf(item);

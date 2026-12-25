@@ -143,7 +143,7 @@ export function createPersonnelRecord({ rpc, getAccess }) {
       ], onSubmit: save("access_restrict", (values) => ({ p_target: person.user_id, p_kind: values.kind, p_grounds: values.grounds, p_scope: values.scope, p_withhold: values.withhold || null }), "Access restricted") })] : [];
     }
     const decisions = [{ value: "LIFT", label: restriction.expired ? "Record the expiry" : "Lift the restriction" }, ...(!restriction.expired ? [{ value: "CONTINUE", label: "Continue for 24 hours" }] : [])];
-    const reviews = restriction.notes.map((note) => ({ ...note, title: note.details?.decision ?? "Review", meta: [note.details?.response && `Member's response: ${note.details.response}`, note.details?.next_review && `Next review ${getWorldDateTimeLabel(note.details.next_review)}`].filter(Boolean).join(" · ") }));
+    const reviews = restriction.notes.map((note) => ({ ...note, title: note.details?.decision ?? "Review", meta: [note.details?.response && `Agent’s response: ${note.details.response}`, note.details?.next_review && `Next review ${getWorldDateTimeLabel(note.details.next_review)}`].filter(Boolean).join(" · ") }));
     return [
       renderBlock({ type: "facts", heading: "Access restriction", items: [
         { label: "Restriction", value: RESTRICTION_KINDS[restriction.kind] },
@@ -155,7 +155,7 @@ export function createPersonnelRecord({ rpc, getAccess }) {
       restriction.can_review && panel({ heading: "Review", submitLabel: "Record review", note: getAccess().text("command.personnel.review"), fields: [
         { name: "decision", label: "Decision", type: "select", value: decisions[0].value, options: decisions, wide: true },
         { name: "reasons", label: "Reasons", type: "textarea", rows: 3, maxLength: 1000, required: true },
-        { name: "response", label: "Agent's response, if any", type: "textarea", rows: 2, maxLength: 1000 },
+        { name: "response", label: "Agent’s response, if any", type: "textarea", rows: 2, maxLength: 1000 },
         ...(restriction.withheld ? [{ name: "disclose", label: "Notice", type: "checkboxes", value: [], options: [{ value: "yes", label: "The risk has passed: show the grounds to the agent" }] }] : [])
       ], onSubmit: save("access_review", (values) => ({ p_id: restriction.id, p_decision: values.decision, p_reasons: values.reasons, p_response: values.response || null, p_disclose: Boolean(values.disclose?.length) }), "Review recorded") }),
       reviews.length > 0 && historyBlock("REVIEWS", reviews)

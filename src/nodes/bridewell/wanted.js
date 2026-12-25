@@ -36,7 +36,7 @@ export function createMostWanted({ rootEl, dialog, files, can, text, write, wt, 
   function openEntryForm(entry, preset = {}) {
     openForm(entry ? titleOf(entry) : "Add to Most Wanted", {
       submitLabel: entry ? "Save entry" : "Add to Most Wanted",
-      note: entry ? "A priority change is logged to the target file." : "Select a target on file. A file is opened when a trace is recorded. The notice must state why the target is wanted and how to identify them (SOP D.3.4), and is logged to the target file.",
+      note: entry ? "A priority change is logged to the target file." : "Select a target on file. A file is opened when a trace is recorded. The notice shall state why the target is wanted and how to identify them (SOP D.3.4), and is logged to the target file.",
       fields: [
         ...(entry ? [] : [{ ...TARGET_FIELDS.name, value: preset.name ?? "", required: true }]),
         { name: "priority", label: "Priority", type: "select", value: entry?.priority, options: options("wanted_priority", entry?.priority) },
@@ -127,7 +127,7 @@ export function createMostWanted({ rootEl, dialog, files, can, text, write, wt, 
       ],
       main: [
         documentBlock({ label: "WANTED FOR", text: entry.reason, empty: "No reason recorded." }),
-        documentBlock({ label: "DESCRIPTION", text: entry.identifiers, empty: "No identification recorded. A notice must state how to identify the target, such as by appearance, vehicles, crew or habits (SOP D.3.4)." }),
+        documentBlock({ label: "DESCRIPTION", text: entry.identifiers, empty: "No identification recorded. A notice shall state how to identify the target, such as by appearance, vehicles, crew, or habits (SOP D.3.4)." }),
         section("LAST SEEN", timeline(lastSeen(target, 5), "No traces recorded.")),
         section(`OFFENSES ON FILE (${formatCount(offenses.length)})`, timeline(offenses, "No sanctions recorded."))
       ]

@@ -110,7 +110,7 @@ export function createBridewellNode({ viewEl, dialog, files, rpc, getAccess, can
     const actions = item.status === CASE_STATUS.OPEN ? planAction({ case: item.id }) : [];
     return [{ id: "operations", label: "Operations", count: notes.length, draw: () => [
       actions.length > 0 && compose("div", "button-row", ...actions.map(([label, run]) => button(label, run))),
-      notesList(notes, "No mission, arrest or Most Wanted entry on this case.")
+      notesList(notes, "No mission, arrest, or Most Wanted entry on this case.")
     ] }];
   }
 

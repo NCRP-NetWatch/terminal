@@ -66,7 +66,7 @@ export function createGroupForms({ kicker, dialog, text, getCodes, write, say, f
 
   const assess = (group) => openForm(group.name, { done: "Assessment saved.", ...revisionForm({
     submitLabel: "Save assessment",
-    note: "The organization’s identity, methods, leadership, territory and history, under headings. Later developments are entered as intel.",
+    note: "The organization’s identity, methods, leadership, territory, and history, under headings. Later developments are entered as intel.",
     field: documentField("text", "Assessment"),
     base: group.overview ?? "",
     save: (text, base) => write("watchtower_group_document", { p_id: group.id, p_text: text, p_base: base })
@@ -130,7 +130,7 @@ export function createGroupForms({ kicker, dialog, text, getCodes, write, say, f
         { type: "notes", notes: [current.note] },
         editTabs("group-location", "Location",
           dialog.form(confirmed({ submitLabel: "Save location", fields: [...locationColumns(current), noteField("Notes")], done: ({ place }) => `${place} saved.`, run: (values) => write("watchtower_group_add_note", locationArgs(group, values)) })),
-          dialog.form(confirmed({ submitLabel: "Clear location", note: `Take ${current.place} off ${group.name}'s file? It stays in the file history.`, fields: [noteField("Reason", { required: true })], done: `${current.place} cleared.`, run: ({ text }) => addEntry(group, "LOCATION_CLEARED", text, { place: current.place }) })), "Clear")
+          dialog.form(confirmed({ submitLabel: "Clear location", note: `Take ${current.place} off ${group.name}’s file? It stays in the file history.`, fields: [noteField("Reason", { required: true })], done: `${current.place} cleared.`, run: ({ text }) => addEntry(group, "LOCATION_CLEARED", text, { place: current.place }) })), "Clear")
       ]
     });
   }

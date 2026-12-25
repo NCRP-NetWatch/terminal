@@ -158,7 +158,7 @@ export function createRegister({ rootEl, dialog, rpc, can, text, getAccess, open
     if (!current) throw new Error("Reopen the appointment to check its current status and access.");
     return [getAccess().marks.of(current.classification)?.label, "# Notice of appointment", entryCode(current) + " · " + current.title,
       current.subject_name + " · Effective " + when(current.effective_at), current.body,
-      "Authority — " + current.authority, "Filed by " + agentLabel(current.filer_name) + " · " + when(current.created_at),
+      "Authority: " + current.authority, "Filed by " + agentLabel(current.filer_name) + " · " + when(current.created_at),
       standing(current).label + " · " + standing(current).note].filter(Boolean).join("\n\n");
   }
 

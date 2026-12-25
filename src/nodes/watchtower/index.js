@@ -192,7 +192,7 @@ export function createWatchtowerNode({ paperwork, viewEl, subnodes, dialog, file
   const followUp = (results) => {
     const arrests = results.filter((result) => result.sanction === ARREST).length;
     return {
-      lines: arrests && can("bridewell.view") ? [`${plural(arrests, "arrest")} recorded. File an arrest report as well if lethal force was used, someone was hurt or a case depends on it.`] : [],
+      lines: arrests && can("bridewell.view") ? [`${plural(arrests, "arrest")} recorded. File an arrest report as well if lethal force was used, someone was hurt, or a case depends on it.`] : [],
       actions: extras("trace", "actions")(results)
     };
   };

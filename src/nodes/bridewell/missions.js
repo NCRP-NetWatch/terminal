@@ -65,7 +65,7 @@ export function createMissions({ rootEl, dialog, can, text, getAccess, write, wt
         { name: "chiefs", label: "NODES whose people or equipment it commits", type: "checkboxes", value: mission?.chiefs ?? [],
           options: NODES.filter((node) => !node.parent).map(({ id, title }) => ({ value: id, label: title })) },
         ...(mission ? [] : [classificationField("missions")]),
-        documentField("briefing", "Plan, outside parties and risks", { value: mission?.briefing ?? "" })
+        documentField("briefing", "Plan, outside parties, and risks", { value: mission?.briefing ?? "" })
       ],
       onChange({ coverage, case: id, targets, groups }, form) {
         showField(form, "chiefs", ["covered", "approval"].includes(coverage));
@@ -91,7 +91,7 @@ export function createMissions({ rootEl, dialog, can, text, getAccess, write, wt
 
   const openStatus = (mission) => openForm(codedTitle(mission), {
     submitLabel: "Change status",
-    note: "A mission completed or aborted requires a debrief: what was achieved, what went wrong and what remains to be done (SOP D.7.3).",
+    note: "A mission completed or aborted requires a debrief: what was achieved, what went wrong, and what remains to be done (SOP D.7.3).",
     fields: [{ name: "status", label: "Status", type: "select", value: mission.status, options: options("mission_status").filter(({ value }) => ![mission.status, HELD].includes(value) && (mission.status !== HELD || mission.can_hold || value === "ABORTED")) }, entryField("Debrief or reason")],
     run: ({ status, text: entry }) => write("bridewell_mission_status", { p_id: mission.id, p_status: status, p_text: entry, p_seen: mission.updated_at })
   });
@@ -154,7 +154,7 @@ export function createMissions({ rootEl, dialog, can, text, getAccess, write, wt
         { id: "targets", label: "Targets", nodes: [...targets, ...(targets.length || groups.length ? [] : open("targets", "No targets", "Who"))] },
         { id: "team", label: "Team", nodes: team },
         { id: "groups", label: "Organizations", nodes: groups },
-        { id: "nodes", label: "NODEs committed", nodes },
+        { id: "nodes", label: "NODES committed", nodes },
         { id: "when", label: "Clearance and timing", nodes: [...approval, ...start] },
         { id: "where", label: "Where", nodes: [...places, ...[...listed].map((id) => known.find(({ node }) => node.id === id).node)] },
         { id: "origin", label: "Case", nodes: item ? [caseNode(item, { open: () => openCase(item.id) })] : [] },

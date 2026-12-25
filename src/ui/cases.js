@@ -78,7 +78,7 @@ export function createCases({ paperwork, rootEl, dialog, images, can, sees, text
         { name: "title", label: "Report title", maxLength: 120, required: true, wide: true },
         { name: "grounds", label: "Grounds", type: "checkboxes", options: options("case_ground"), required: true },
         { name: "source", label: "Source and event time", maxLength: 240, required: true, wide: true },
-        entryField("What you saw, did and hold as evidence", { required: true, maxLength: 9000 })
+        entryField("What you saw, did, and hold as evidence", { required: true, maxLength: 9000 })
       ],
       run: ({ title, grounds, source, text: details }) => write("case_refer", {
         p_target: null, p_trace_at: null, p_grounds: grounds, p_text: [title, source, details].join("\n\n")

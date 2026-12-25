@@ -133,7 +133,7 @@ export function validateLedgerBatch(entries, existing, activeNodeNames) {
         initialFunds.add(fund);
       }
     } else if (!existingInitialFunds.has(fund)) {
-      fail("post the fund's initial deposit in a separate batch before recording other activity.");
+      fail("post the fund’s initial deposit in a separate batch before recording other activity.");
     }
   });
 
@@ -162,7 +162,7 @@ export function validateLedgerBatch(entries, existing, activeNodeNames) {
     const openAmount = state.commitments.get(key) || 0;
     const heldAmountApplied = type === "PURCHASE" ? Math.min(amount, openAmount) : 0;
     if (["ENCUMBRANCE", "PURCHASE", "CREDIT"].includes(type) && amount > available + heldAmountApplied) {
-      fail(type === "CREDIT" ? "withdrawal exceeds the fund's available balance." : "amount exceeds the fund's available balance.");
+      fail(type === "CREDIT" ? "withdrawal exceeds the fund’s available balance." : "amount exceeds the fund’s available balance.");
     }
     if (type === "ENCUMBRANCE") {
       state.commitments.set(key, openAmount + amount);

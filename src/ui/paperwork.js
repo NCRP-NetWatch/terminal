@@ -115,7 +115,7 @@ export function createPaperwork({ dialog, rpc, getAccess, editTemplate }) {
       const source = paperText({ template, answers, author, context, created_at: new Date(), trace_at: values.trace, marking });
       const required = fields.filter((field) => field.required && !form.elements[field.name].disabled);
       const missing = required.filter((field) => !values[field.name].trim());
-      progress.textContent = missing.length ? `${required.length - missing.length} / ${required.length} required · Next — ${missing[0].label}` : "Required answers complete";
+      progress.textContent = missing.length ? `${required.length - missing.length} / ${required.length} required · Next: ${missing[0].label}` : "Required answers complete";
       preview.replaceChildren(compose("div", "paper-preview-head", blockHeading("DOCUMENT PREVIEW"), progress), documentPage(source, template.title));
     };
     form.addEventListener("input", draw);

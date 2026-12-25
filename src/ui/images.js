@@ -2,7 +2,7 @@ import { button, compose, element, itemVisual, toned } from "./dom.js";
 
 const MB = 1048576;
 const INPUT_LIMIT = 100 * MB;
-const UNREADABLE = "This file is not an image the browser can read. Choose a PNG, JPEG or WebP image.";
+const UNREADABLE = "This file is not an image the browser can read. Choose a PNG, JPEG, or WebP image.";
 const THUMB = { edge: 320, quality: 0.78 };
 const PROFILES = {
   portrait: { edge: 1024, quality: 0.82, budget: 0.4 * MB },

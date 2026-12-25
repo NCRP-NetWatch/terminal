@@ -42,7 +42,7 @@ export function validateTemplate(fields) {
   if (!fields.length || fields.length > 20) return "Use 1 to 20 fields.";
   const previous = new Map();
   for (const [i, field] of fields.entries()) {
-    if (!/^[a-z][a-z0-9_]{0,30}$/.test(field.key) || previous.has(field.key)) return `Row ${i + 1} needs a unique key. Start with a lowercase letter and use letters, digits or underscores.`;
+    if (!/^[a-z][a-z0-9_]{0,30}$/.test(field.key) || previous.has(field.key)) return `Row ${i + 1} needs a unique key. Start with a lowercase letter and use letters, digits, or underscores.`;
     if (!field.label || !fieldTypes.includes(field.type)) return `Give ${field.key} a label and type.`;
     if (field.output && !field.output.includes("{value}")) return `Include {value} in the wording for ${field.label}.`;
     if (field.type === "choice") {

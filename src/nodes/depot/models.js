@@ -82,7 +82,7 @@ export function createModelActions({ rootEl, dialog, data, rpc, images, groups, 
     section.openChange(model.label, {
       code: "MODEL",
       submitLabel: "Retire model",
-      note: "Retire this model? It stays on every work order, request and log entry that names it, and is no longer offered. Adding the same model again restores it.",
+      note: "Retire this model? It stays on every work order, request, and log entry that names it, and is no longer offered. Adding the same model again restores it.",
       reasonLabel: null,
       run: () => rpc("armory_model_retire", { p_id: model.id }),
       done: () => `${model.label} retired.`
@@ -109,7 +109,7 @@ export function createModelActions({ rootEl, dialog, data, rpc, images, groups, 
     dialog.open({
       kicker: `${kickerOf(rootEl)} // MODELS`,
       title: "Item models",
-      blocks: [{ type: "content", content: compose("div", "stack", element("p", "form-note", "Each model holds the name, type, rank limit and picture of all its units. A model with no units and no open work order may be retired."), dataTable(["Model", "Rank limit", "Units", "Action"], rows, { name: "Item models", className: "ledger", emptyText: "No models recorded." })) }]
+      blocks: [{ type: "content", content: compose("div", "stack", element("p", "form-note", "Each model holds the name, type, rank limit, and picture of all its units. A model with no units and no open work order may be retired."), dataTable(["Model", "Rank limit", "Units", "Action"], rows, { name: "Item models", className: "ledger", emptyText: "No models recorded." })) }]
     });
   }
 

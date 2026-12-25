@@ -337,7 +337,7 @@ export function createCyberintel({ rootEl, dialog, files, images, can, clearance
         intel),
       compose("div", "stack",
         compose("section", "stack", blockHeading(`ORGANIZATIONS (${formatCount(orgs.length)})`), fieldSwitch.on ? field.el : table(orgHeadEl, orgs.map(orgRow), "Organizations on file", noneShown("organizations", groups.length, notice))),
-        peopleList(view, people, query ? "INDIVIDUALS" : "PERSONS OF INTEREST", query ? "No individuals match." : "No key figures, wanted individuals or case subjects on file."),
+        peopleList(view, people, query ? "INDIVIDUALS" : "PERSONS OF INTEREST", query ? "No individuals match." : "No key figures, wanted individuals, or case subjects on file."),
         unfiled.length > 0 && compose("section", "stack", blockHeading("AFFILIATIONS WITHOUT A FILE"), none("Reported on target files, but no organization here uses the name."), compose("div", "tag-list", ...unfiled.map(({ name, count }) => tag({ label: `${name} (${formatCount(count)})`, ariaLabel: `Show individuals affiliated with ${name}`, onClick: () => { searchEl.value = name; view.people = undefined; render(); scrollTo({ top: 0, behavior: "instant" }); } }))), query && canEdit() && compose("div", "button-row", ...unfiled.slice(0, 3).map(({ name }) => button(`Open a file for ${name}`, () => forms.edit(null, { name })))))
       )
     )];
@@ -403,7 +403,7 @@ export function createCyberintel({ rootEl, dialog, files, images, can, clearance
       main: [
         documentBlock({ label: "ASSESSMENT", title: `${group.name} assessment`, text: group.overview, empty: "No assessment recorded. The file history below states what is on record.", stamp: revisionOf(group.notes), actions: [canEdit() && ["Edit assessment", () => forms.assess(group)]] }),
         fileTabs(view, [
-          { id: "developments", label: "Developments", count: events.length, draw: () => [feed(view, events, { since: view.since, action: can("watchtower.note") && ["Log intel", () => forms.intel(group)], emptyText: `No intel, traces or case activity in the last ${RECENT_DAYS} days.` })] },
+          { id: "developments", label: "Developments", count: events.length, draw: () => [feed(view, events, { since: view.since, action: can("watchtower.note") && ["Log intel", () => forms.intel(group)], emptyText: `No intel, traces, or case activity in the last ${RECENT_DAYS} days.` })] },
           connections(view, group.name, () => groupModel(group)),
           { id: "members", label: "Individuals", count: group.members.length, draw: () => [canEdit() && compose("div", "button-row", button(...recordMember)), table(MEMBER_COLUMNS, group.members.map(memberRow), `${group.name} individuals on file`, "No target files name this organization.")] },
           { id: "history", label: "File history", count: history.length, draw: () => [timeline(history.toReversed(), "No changes recorded.")] }
@@ -412,7 +412,7 @@ export function createCyberintel({ rootEl, dialog, files, images, can, clearance
       side: [
         ...investigations(view, involved.get(group.id), () => null, addToCase("group", group)),
         heading(`KEY FIGURES (${formatCount(group.figures.length)})`, ["Add", () => forms.members(group, LEAD)]),
-        ...(group.figures.length ? group.figures.map(({ record, roleLabel }) => personLine(record, [roleLabel, plural(record.traces, "trace")].join(" · "))) : [none("No leader, lieutenant or netrunner identified.")]),
+        ...(group.figures.length ? group.figures.map(({ record, roleLabel }) => personLine(record, [roleLabel, plural(record.traces, "trace")].join(" · "))) : [none("No leader, lieutenant, or netrunner identified.")]),
         heading("RELATIONS", ["Record", () => forms.relations(group)]),
         group.relations.length ? readout(group.relations.map(({ group: other, stance }) => { const { label: term, tone } = getCodes().of("stance", stance); return { term, tone, description: orgTag(other) }; })) : none("No relations recorded."),
         heading("LOCATIONS", ["Add", () => forms.locations(group)]),
@@ -456,7 +456,7 @@ export function createCyberintel({ rootEl, dialog, files, images, can, clearance
       main: [
         fieldNotes(record, operation("note")),
         fileTabs(view, [
-          { id: "developments", label: "Developments", count: changes.length, draw: () => [feed(view, changes, { emptyText: `No status, affiliation or case changes in the last ${RECENT_DAYS} days.` })] },
+          { id: "developments", label: "Developments", count: changes.length, draw: () => [feed(view, changes, { emptyText: `No status, affiliation, or case changes in the last ${RECENT_DAYS} days.` })] },
           connections(view, record.name, () => personModel(record)),
           { id: "traces", label: "Traces and sanctions", count: traces.length, draw: () => [timeline(traceLog(traces, context.charges).reverse(), "No traces recorded.")] },
           { id: "history", label: "File history", count: history.length, draw: () => [timeline(traceLog(history, context.charges).reverse(), "No changes recorded.")] }

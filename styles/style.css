@@ -376,21 +376,21 @@ fieldset.field > legend { margin-bottom: var(--sp-1); padding: 0; }
 
 .terminal-logo { flex: none; width: var(--logo-size); height: var(--logo-size); margin-right: var(--sp-3); object-fit: contain; }
 .node-nav { display: flex; flex: 1 1 auto; align-self: stretch; min-width: 0; }
-.node-family { --node-icon: clamp(24px, 2vw, 32px); --node-pad: clamp(6px, .7vw, 14px); --subnode-h: 24px; display: grid; align-items: end; border-left: 1px solid var(--rule); }
+.node-family { --node-icon: clamp(24px, 2vw, 32px); --node-pad: clamp(6px, .7vw, 14px); display: flex; border-left: 1px solid var(--rule); }
 .node-family:last-child { border-right: 1px solid var(--rule); }
-.node-family > * { grid-area: 1 / 1; }
 .node-link { padding-inline: var(--node-pad); }
-.node-family > .node-link { --icon-size: var(--node-icon); align-self: stretch; color: var(--text); }
-.node-family > .node-link:not(:last-child) > * { margin-bottom: calc(var(--subnode-h) + var(--sp-0)); }
-.node-subs { z-index: 1; display: flex; margin: 0 var(--sp-1) var(--sp-0) calc(var(--node-icon) + var(--node-pad) + var(--sp-2)); border-left: 2px solid var(--line); }
-.node-subs > .node-link { --node-pad: var(--sp-2); min-height: var(--subnode-h); font-size: var(--type-micro); }
-.node-subs > .node-link::before { display: none; }
+.node-family > .node-link { --icon-size: var(--node-icon); color: var(--text); }
+.node-subs { display: flex; align-items: center; gap: var(--sp-2); padding-right: var(--node-pad); }
+.node-subs > .node-link { --icon-size: 22px; --node-pad: var(--sp-1); position: relative; height: 34px; border: 1px solid var(--rule); background: var(--inset-fill); }
+.node-subs > .node-link::after { position: absolute; right: calc(100% + 1px); width: var(--sp-2); height: 1px; background: var(--line); content: ""; }
+.node-family:has([aria-current]) > .node-subs > .node-link { --node-pad: var(--sp-2); }
+.node-family:not(:has([aria-current])) > .node-subs > .node-link > * { display: none; }
 :is(.node-link, .index-link, .index-head) { color: var(--muted); font-size: var(--type-meta); font-weight: 700; letter-spacing: var(--track-tight); line-height: var(--lh-tight); text-decoration: none; text-transform: uppercase; }
 :is(.node-link, .index-link, a.index-head):hover { background: var(--tint); color: var(--text); }
 :is(.node-link, .index-link)[aria-current] { color: var(--blue-hi); }
-.node-family:has([aria-current]) { background: linear-gradient(var(--blue-hi), var(--blue-hi)) center bottom / 100% 2px no-repeat, var(--tint); }
-.node-family > [aria-current] { color: var(--blue-hi); }
-.node-subs > [aria-current] { background: var(--tint); box-shadow: inset var(--bar-thin) 0 var(--blue-hi); }
+.node-family:has([aria-current]) { background: var(--tint); }
+.node-family > [aria-current] { background: linear-gradient(var(--blue-hi), var(--blue-hi)) center bottom / calc(100% - 2 * var(--node-pad)) 2px no-repeat; color: var(--blue-hi); }
+.node-subs > [aria-current] { border-color: var(--blue-hi); background: var(--tint); }
 .terminal-header > .disconnect { min-width: 0; }
 .disconnect { flex: 0 0 auto; min-width: 96px; }
 
@@ -411,12 +411,14 @@ fieldset.field > legend { margin-bottom: var(--sp-1); padding: 0; }
 
 .views { display: flex; flex-wrap: wrap; gap: var(--sp-1); min-width: 0; }
 
-@media (max-width: 1600px) {
+@media (max-width: 1840px) {
   .node-link > .nav-code { display: none; }
   .terminal-header > button > span { display: none; }
   .terminal-header > button { --icon-size: 1lh; padding-inline: var(--sp-1); }
 }
-@media (max-width: 1100px) { .terminal-logo { display: none; } }
+@media (max-width: 1350px) { .node-subs > .node-link > * { display: none; } .node-family:has([aria-current]) > .node-subs > .node-link { --node-pad: var(--sp-1); } }
+@media (max-width: 1200px) { .terminal-logo { display: none; } }
+@media (max-width: 1100px) { .node-family:first-child > .node-link > * { display: none; } }
 :is(.terminal-header, .bulletin .count-line) > :is(.background-button, .fullscreen, .ncfo-roster, .locate-button:empty), .section-head-title > .lists-button { --icon-size: 1lh; flex: 0 0 auto; padding-inline: var(--sp-1); }
 :is(.disconnect, .background-button, .fullscreen, .ncfo-roster, .lists-button, .locate-button):not(:hover, :active, [aria-pressed="true"]) { color: var(--muted); }
 .ncfo-roster[data-tone] { --edge: var(--tone); background: var(--tone-tint); color: var(--tone-ink); }

@@ -3,6 +3,7 @@ import { formatCount } from "./rules/format.js";
 import { compose, element, part, toTop } from "./ui/dom.js";
 import { markReadButton } from "./ui/forms.js";
 import { drawTrail } from "./ui/dossier.js";
+import { describe } from "./ui/tips.js";
 import { focusRecord, recordAt, selectRecord, shortCode } from "./ui/navigation.js";
 
 const HOME = Object.freeze({ id: "home", title: "HOME", icon: "gatehouse", path: ["home"] });
@@ -39,6 +40,12 @@ export function createNavigation({ barEl, indexEl, trailEl, getNodes, getActive,
     return node;
   }
 
+  function barLink(entry) {
+    const link = linkTo(entry, "node-link");
+    link.setAttribute("aria-label", entry.label);
+    return link;
+  }
+
   function groupOf({ label, code, icon, path, pages }, index) {
     const id = `indexGroup${index}`;
     const head = path ? linkTo({ label, code, icon, path }, "index-head") : compose("h2", "index-head", code && element("small", "nav-code", shortCode(code)), element("span", "", label));
@@ -65,7 +72,7 @@ export function createNavigation({ barEl, indexEl, trailEl, getNodes, getActive,
     const listed = node ? navOf(active).groups() : [];
     const front = inner && listed.flatMap(({ pages }) => pages)[0]?.path;
     const pathOf = ({ id, parent }) => parent ? [parent, id] : id === active && front ? [id, ...front] : [id];
-    const bar = [HOME, ...getNodes()].map((entry) => ({ ...entry, path: pathOf(entry), label: entry.title, active: entry === (inner ?? node ?? HOME) }));
+    const bar = [HOME, ...getNodes()].map((entry) => ({ ...entry, path: pathOf(entry), label: entry.title, name: entry.label, active: entry === (inner ?? node ?? HOME) }));
     const groups = listed.map((group, index) => ({ ...group, ...(!index && { label: node.title, icon: node.icon }), ...(group.path && { path: [active, ...group.path] }), pages: group.pages.map((page) => ({ ...page, path: [active, ...page.path] })) }));
     const steps = now?.trail ?? [];
     indexEl.hidden = !node;
@@ -77,8 +84,8 @@ export function createNavigation({ barEl, indexEl, trailEl, getNodes, getActive,
     const focused = [barEl, groupsEl].find((el) => el.contains(document.activeElement));
     const path = focused && document.activeElement.dataset.path;
     barEl.replaceChildren(...bar.filter(({ parent }) => !parent).map((host) => {
-      const subnodes = bar.filter(({ parent }) => parent === host.id).map((entry) => linkTo(entry, "node-link"));
-      return compose("div", "node-family", linkTo(host, "node-link"), subnodes.length > 0 && compose("div", "node-subs", ...subnodes));
+      const subnodes = bar.filter(({ parent }) => parent === host.id).map((entry) => describe(barLink(entry), entry.name));
+      return compose("div", "node-family", barLink(host), subnodes.length > 0 && compose("div", "node-subs", ...subnodes));
     }));
     groupsEl.replaceChildren(...groups.map(groupOf));
     drawMarkRead(groups.flatMap(({ pages }) => pages).find((page) => page.active));

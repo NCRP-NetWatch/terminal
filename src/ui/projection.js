@@ -1,11 +1,16 @@
 import { actionBar, button, compose, element, itemVisual, linkButton, readout, tag, toned } from "./dom.js";
 import { formatCount, plural } from "../rules/format.js";
-import { neighbour, nodesIn, projectionOf, structureOf } from "../rules/projection.js";
-import { createDrawing } from "./drawing.js";
+import { centeredOn, neighbour, nodesIn, projectionOf, roomiest, routeBetween, structureOf } from "../rules/projection.js";
+import { createCamera } from "./camera.js";
+import { createDrawing, GLIDE } from "./drawing.js";
+import { isCalm } from "./engine.js";
 
 const NS = "http://www.w3.org/2000/svg";
 const ENTRANCE = 60;
+const GLIDERS = 260;
 const WAVE = 360;
+const EASE = "cubic-bezier(.215, .61, .355, 1)";
+const STEP = 1.4;
 const SETTLE = { over: 60, out: 110 };
 
 const TRACES = {
@@ -124,12 +129,18 @@ export function createProjection({ label, noun = ["record"], emptyText = "Nothin
   const emptyEl = element("p", "intro");
   const countEl = element("span", "data-label");
   const rootEl = element("div", "projection");
-  const drawing = createDrawing(rootEl, TRACES);
-  const fieldEl = compose("div", "proj-field", drawing.under, signsEl, nodesEl, moreEl, element("div", "proj-veil"), drawing.over, emptyEl);
-  const stageEl = compose("div", "proj-stage", compose("p", "proj-code", element("b", "", label), countEl), fieldEl);
+  const [titleEl, frameEl, gridEl, toolsEl] = [element("b", "", label), element("div", "proj-frame"), element("div", "proj-grid"), element("div", "proj-tools")];
+  const drawing = createDrawing(rootEl, frameEl, TRACES);
+  const fieldEl = compose("div", "proj-field", drawing.under, signsEl, nodesEl, moreEl, element("div", "proj-veil"), ...drawing.over, emptyEl);
+  frameEl.append(gridEl, fieldEl);
+  const stageEl = compose("div", "proj-stage", compose("div", "proj-code", titleEl, countEl, toolsEl), frameEl);
   const sideEl = element("aside", "proj-side");
   rootEl.append(stageEl, sideEl);
-  const el = compose("div", "projector", rootEl);
+  const fullEl = element("dialog", "proj-full");
+  const el = compose("div", "projector", rootEl, fullEl);
+  const camera = createCamera(frameEl, fieldEl, gridEl, drawing.sharpen);
+  let given;
+  let center = null;
   let model;
   let plan;
   let shapeKey;
@@ -153,7 +164,12 @@ export function createProjection({ label, noun = ["record"], emptyText = "Nothin
 
   const linksOf = (id) => linked.get(id) ?? [];
   const buttonOf = (id) => drawn.get(id)?.control;
-  const follow = (id) => byId.get(id)?.open?.();
+  const follow = (id) => {
+    const open = byId.get(id)?.open;
+    if (!open) return;
+    fullEl.close();
+    open();
+  };
 
   function reachOf(id) {
     const reach = new Set(linksOf(id));
@@ -162,6 +178,8 @@ export function createProjection({ label, noun = ["record"], emptyText = "Nothin
   }
 
   function spotlight(id) {
+    const route = id && selected && id !== selected && routeBetween(plan.links, selected, id);
+    if (route) return { links: route.links, ids: new Set(route.ids), route };
     if (id) {
       const links = reachOf(id);
       return links.length || id === selected ? { links, ids: new Set([id, ...links.flatMap(({ from, to }) => [from, to])]) } : null;
@@ -181,8 +199,19 @@ export function createProjection({ label, noun = ["record"], emptyText = "Nothin
     near = ids;
     const focus = model.focus?.id;
     const sectors = new Set((spot?.links ?? []).filter(({ from, to }) => from === focus || to === focus).map(({ from, to }) => plan.at.get(from === focus ? to : from).sector));
-    drawing.light(spot?.links ?? [], [...sectors], id);
+    drawing.light({ links: spot?.links ?? [], sectors: [...sectors], id: spot?.route ? selected : id, route: spot?.route?.links });
+    const text = spot?.route ? routeText(spot.route) : counted();
+    if (countEl.textContent !== text) countEl.textContent = text;
     rootEl.toggleAttribute("data-focused", Boolean(spot));
+  }
+
+  const counted = () => [plural(byId.size, ...noun), plan?.links.length && plural(plan.links.length, "connection")].filter(Boolean).join(" · ");
+
+  function routeText({ ids, links }) {
+    const unsure = links.filter(({ kind }) => kind === "suspected").length;
+    const names = ids.map((id) => byId.get(id).name);
+    const shown = names.length > 5 ? [...names.slice(0, 2), "…", ...names.slice(-2)] : names;
+    return `${[plural(links.length, "step"), unsure && `${formatCount(unsure)} not confirmed`].filter(Boolean).join(", ")}: ${shown.join(" › ")}`;
   }
 
   function lightSoon(id, delay) {
@@ -217,13 +246,14 @@ export function createProjection({ label, noun = ["record"], emptyText = "Nothin
       compose("ul", "proj-key", ...glyphs.map((glyph) => line({ glyph }, glyphOf({ glyph, mono: "", level: 4 }), model.names?.[glyph] ?? GLYPHS[glyph]))),
       ...(kinds.length ? [compose("ul", "proj-key", ...kinds.map((kind) => line({ kind }, sample(kind), model.names?.[kind] ?? TRACES[kind].label)))] : []),
       ...(model.note ? [element("p", "form-note", model.note)] : []),
-      ...([...byId.values()].some((node) => node.open) ? [element("p", "form-note", "Select a record to see its details. Double-click to open it.")] : [])
+      ...([...byId.values()].some((node) => node.open) ? [element("p", "form-note", "Select a record to see its details. Double-click to open it.")] : []),
+      ...(plan.links.length > 1 ? [element("p", "form-note", "With a record selected, point at another to see the route between them.")] : [])
     ];
   }
 
   function wordOf(link, id) {
     const kind = TRACES[link.kind];
-    return link.words?.[link.from === id ? 0 : 1] ?? (link.from === id ? kind.out : kind.into) ?? model.names?.[link.kind] ?? kind.label;
+    return link.words?.[link.from === id ? 0 : 1] ?? (link.from === id ? kind.out : kind.into) ?? given.names?.[link.kind] ?? kind.label;
   }
 
   function recordOf(node) {
@@ -232,6 +262,7 @@ export function createProjection({ label, noun = ["record"], emptyText = "Nothin
     close.setAttribute("aria-label", "Close");
     const actions = [
       ...(node.open ? [[node.openLabel ?? "Open record", () => follow(node.id), "button-primary"]] : []),
+      ...(linksOf(node.id).length && node.id !== model.focus?.id ? [["Center here", () => recenter(node.id)]] : []),
       ...(node.actions ?? []).map(([text, , ...rest], index) => [text, () => byId.get(node.id)?.actions[index][1](), ...rest])
     ];
     return [
@@ -261,8 +292,12 @@ export function createProjection({ label, noun = ["record"], emptyText = "Nothin
     light(selected);
     rootEl.toggleAttribute("data-selected", Boolean(selected));
     sideEl.replaceChildren(...(selected ? recordOf(byId.get(selected)) : keyOf()));
-    if (focus) buttonOf(selected)?.focus({ preventScroll: false });
+    if (!focus) return;
+    buttonOf(selected)?.focus({ preventScroll: camera.on });
+    reveal(selected);
   }
+
+  const reveal = (id) => { if (camera.on && plan.at.has(id)) camera.reveal(plan.at.get(id)); };
 
   function place(node, name, { x, y, r = 0, w, wait, side, align }) {
     if (wait !== undefined) node.style.setProperty("--wait", `${Math.round(wait)}ms`);
@@ -299,19 +334,20 @@ export function createProjection({ label, noun = ["record"], emptyText = "Nothin
     const control = button(hidden ? `${formatCount(hidden)} more` : "Show fewer", () => {
       if (hidden) open.set(sector, (open.get(sector) ?? 0) + 1);
       else open.delete(sector);
-      layout();
+      layout(true);
       [...moreEl.children].find((entry) => entry.dataset.sector === sector)?.focus({ preventScroll: true });
     }, "link-button");
     control.dataset.sector = sector;
     return place(control, "proj-more", spot);
   }
 
-  function arrange(fresh) {
+  function arrange(fresh, moving) {
     plan = projectionOf(model, width, open);
     linked = Map.groupBy(plan.links.flatMap((link) => link.from === link.to ? [[link.from, link]] : [[link.from, link], [link.to, link]]), ([id]) => id);
     for (const [id, pairs] of linked) linked.set(id, pairs.map(([, link]) => link));
     fieldEl.style.setProperty("--height", `${Math.ceil(plan.height)}px`);
-    const { x, y, far } = drawing.arrange({ ...plan, scope: model.layout }, width, (id) => byId.get(id).tone, fresh && plan.at.size <= ENTRANCE);
+    fieldEl.style.setProperty("--width", `${width}px`);
+    const { x, y, far } = drawing.arrange({ ...plan, scope: model.layout }, width, (id) => byId.get(id).tone, { fresh: fresh && plan.at.size <= ENTRANCE, moving });
     if (fresh) for (const spot of plan.at.values()) spot.wait = Math.hypot(spot.x - x, spot.y - y) / far * WAVE;
     signsEl.replaceChildren(
       ...plan.heads.map(headOf),
@@ -322,7 +358,13 @@ export function createProjection({ label, noun = ["record"], emptyText = "Nothin
     moreEl.replaceChildren(...plan.more.map(restOf));
   }
 
-  function populate() {
+  function glide(control, from, to) {
+    if (!from) return control.animate([{ opacity: 0 }, { opacity: 0, offset: 0.4 }, { opacity: getComputedStyle(control).opacity }], { duration: GLIDE });
+    const [x, y] = [from.x - to.x, from.y - to.y];
+    if (Math.abs(x) + Math.abs(y) > 1) control.animate([{ transform: `translate(${x}px, ${y}px)` }, { transform: "none" }], { duration: GLIDE, easing: EASE });
+  }
+
+  function populate(moving) {
     const focused = nodesEl.contains(document.activeElement) && document.activeElement.dataset.id;
     const before = drawn;
     let cursor = nodesEl.firstChild;
@@ -341,6 +383,7 @@ export function createProjection({ label, noun = ["record"], emptyText = "Nothin
       cursor.remove();
       cursor = next;
     }
+    if (moving) for (const [id, { control, spot }] of drawn) glide(control, before.get(id)?.spot, spot);
     near = new Set([...near].filter((id) => buttonOf(id)?.hasAttribute("data-near")));
     if (focused && !nodesEl.contains(document.activeElement)) buttonOf(focused)?.focus({ preventScroll: true });
   }
@@ -348,25 +391,72 @@ export function createProjection({ label, noun = ["record"], emptyText = "Nothin
   const shapeOf = () => `${width} ${JSON.stringify([...open])} ${structureOf(model)}`;
   const fade = () => { for (const [id, { control }] of drawn) control.toggleAttribute("data-faded", Boolean(byId.get(id).faded)); };
 
-  function layout() {
+  function layout(moving) {
+    if (camera.on) width = roomiest(model, { width: frameEl.clientWidth, height: frameEl.clientHeight }, open);
     const fresh = !plan;
     const key = shapeOf();
     const held = lit;
-    if (key !== shapeKey) arrange(fresh);
+    const glides = moving && !fresh && key !== shapeKey && !isCalm() && byId.size <= GLIDERS;
+    if (key !== shapeKey) arrange(fresh, glides);
+    populate(glides);
+    if (camera.on && key !== shapeKey) camera.fit(width, plan.height, glides);
     shapeKey = key;
-    populate();
     fade();
-    countEl.textContent = [plural(byId.size, ...noun), plan.links.length && plural(plan.links.length, "connection")].filter(Boolean).join(" · ");
     fieldEl.toggleAttribute("data-fresh", fresh && plan.at.size <= ENTRANCE);
     select(selected);
     if (held !== selected && plan.at.has(held)) light(held);
   }
 
-  function refresh() {
+  function refresh(moving) {
     if (!stale || !width || !rootEl.checkVisibility()) return;
     stale = false;
-    layout();
+    layout(moving);
   }
+
+  function recenter(id) {
+    center = id;
+    if (id) open = new Map();
+    selected = null;
+    show();
+    buttonOf(id)?.focus({ preventScroll: true });
+  }
+
+  function tools() {
+    const named = (text, title, act) => Object.assign(button(text, act), { title, ariaLabel: title });
+    const full = button("Full view", enter);
+    full.dataset.icon = "fullscreen";
+    toolsEl.replaceChildren(...[
+      center && button("Show everything", () => recenter(null)),
+      ...(camera.on
+        ? [named("−", "Zoom out", () => camera.zoom(1 / STEP)), named("+", "Zoom in", () => camera.zoom(STEP)), button("Fit", () => camera.fit(width, plan.height, true)), button("Close", () => fullEl.close())]
+        : [byId.size > 1 && full])
+    ].filter(Boolean));
+    titleEl.textContent = center ? `${label} › ${byId.get(center).name}` : label;
+  }
+
+  function enter() {
+    fullEl.append(rootEl);
+    fullEl.showModal();
+    camera.start();
+    rootEl.dataset.full = "";
+    tools();
+    layout(true);
+  }
+
+  function leave() {
+    if (!camera.on) return;
+    camera.stop();
+    el.prepend(rootEl);
+    delete rootEl.dataset.full;
+    tools();
+    width = Math.floor(fieldEl.clientWidth) || width;
+    if (plan && rootEl.checkVisibility()) layout(true);
+    else stale = Boolean(plan);
+    toolsEl.querySelector("[data-icon]")?.focus({ preventScroll: true });
+  }
+
+  fullEl.addEventListener("close", leave);
+  fullEl.setAttribute("aria-label", label);
 
   nodesEl.addEventListener("click", (event) => {
     const id = event.target.closest(".proj-node")?.dataset.id;
@@ -385,34 +475,43 @@ export function createProjection({ label, noun = ["record"], emptyText = "Nothin
     if (node.dataset.hint === undefined && [...node.lastChild.children].some(isCut)) node.dataset.hint = [...node.lastChild.children].map((part) => part.textContent).join(" · ");
     if (name === "pointerover") return lightSoon(node.dataset.id, SETTLE.over);
     rove(node.dataset.id);
-    if (node.matches(":focus-visible")) light(node.dataset.id);
+    if (!node.matches(":focus-visible")) return;
+    light(node.dataset.id);
+    reveal(node.dataset.id);
   });
   for (const name of ["pointerout", "focusout"]) nodesEl.addEventListener(name, (event) => { if (!event.relatedTarget?.closest?.(".proj-node")) lightSoon(selected, SETTLE.out); });
   nodesEl.addEventListener("keydown", (event) => {
     const next = neighbour(plan.at, event.target.dataset.id, event.key);
     if (!next) return;
     event.preventDefault();
-    buttonOf(next).focus();
+    buttonOf(next).focus({ preventScroll: camera.on });
   });
   el.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape" || !(selected || kept)) return;
+    if (event.key !== "Escape" || !(selected || kept || center)) return;
     event.preventDefault();
     event.stopPropagation();
+    if (!selected && !kept) return recenter(null);
     const at = selected;
     kept = null;
     select(null);
     buttonOf(at)?.focus({ preventScroll: true });
   });
 
-  new ResizeObserver(([{ contentRect }]) => {
-    const next = Math.floor(contentRect.width);
+  const watch = new ResizeObserver(() => {
+    if (camera.on) {
+      if (!rootEl.checkVisibility()) fullEl.open && fullEl.isConnected ? fullEl.close() : leave();
+      else if (plan) layout();
+      return;
+    }
+    const next = Math.floor(fieldEl.clientWidth);
     if (!next) return;
     if (Math.abs(next - width) >= 2) {
       width = next;
       stale = Boolean(plan) || stale;
     }
     refresh();
-  }).observe(fieldEl);
+  });
+  for (const node of [frameEl, fieldEl]) watch.observe(node);
 
   function clear() {
     clearTimeout(timer);
@@ -424,10 +523,24 @@ export function createProjection({ label, noun = ["record"], emptyText = "Nothin
     countEl.textContent = "";
   }
 
+  function hold() {
+    if (!camera.on || fullEl.matches(":modal") || !fullEl.isConnected) return;
+    fullEl.removeAttribute("open");
+    fullEl.showModal();
+  }
+
   function draw(next) {
-    const same = contentOf(next);
-    model = next;
+    given = next;
+    if (camera.on) requestAnimationFrame(hold);
+    show();
+  }
+
+  function show() {
+    if (center && !nodesIn(given).some(({ id }) => id === center)) center = null;
+    model = center ? centeredOn(given, center, wordOf) : given;
+    const same = contentOf(model);
     byId = new Map(nodesIn(model).map((node) => [node.id, node]));
+    tools();
     if (same === content && !stale && plan && shapeOf() === shapeKey) return fade();
     if (same === content && !byId.size) return;
     content = same;
@@ -436,13 +549,14 @@ export function createProjection({ label, noun = ["record"], emptyText = "Nothin
     emptyEl.textContent = byId.size ? "" : model.emptyText ?? emptyText;
     stale = Boolean(byId.size);
     if (!stale) clear();
-    else if (width && rootEl.checkVisibility()) refresh();
-    else requestAnimationFrame(refresh);
+    else if (width && rootEl.checkVisibility()) refresh(true);
+    else requestAnimationFrame(() => refresh());
   }
 
   function reset() {
+    fullEl.close();
     clear();
-    [model, content, stale, open, byId] = [undefined, undefined, false, new Map(), new Map()];
+    [given, model, center, content, stale, open, byId] = [undefined, undefined, null, undefined, false, new Map(), new Map()];
   }
 
   return { el, draw, reset };

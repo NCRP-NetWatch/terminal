@@ -8,5 +8,5 @@ function load(path, referrer) {
   return modules.get(url.href);
 }
 
-for (const entry of ["../src/app.js", "../src/ui/editor.js", "../supabase/functions/discord-notify/messages.js"]) await load(entry).link(load);
+for (const entry of ["../src/app.js", "../src/ui/editor.js", "../src/ui/signal-worker.js", "../supabase/functions/discord-notify/messages.js"]) await load(entry).link(load);
 console.log(`Checked syntax and imports in ${modules.size} Terminal and Discord modules.`);

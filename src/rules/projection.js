@@ -128,7 +128,7 @@ function core({ focus, sectors, links }, width, open) {
       const root = { x: joint, y: clamp(middle, top + HEAD + 20, top + sector.height - 24) };
       const spread = clamp((root.y - middle) / 240, -1, 1);
       const start = { x: x + sign * Math.cos(spread) * RADIUS.core * 0.6, y: middle + Math.sin(spread) * RADIUS.core * 0.6 };
-      axons.push({ start, end: root, sector: sector.id });
+      if (!sector.apart) axons.push({ start, end: root, sector: sector.id });
       for (const node of sector.nodes) {
         const pitch = pitchOf(node);
         const r = radiusOf(node);
@@ -394,6 +394,10 @@ function net({ nodes, links }, width) {
   });
   const byId = new Map(spots.map((spot) => [spot.id, spot]));
   settle(spots, links.map(({ from, to }) => [byId.get(from), byId.get(to), 150]), bounds, clamp(Math.round(16000 / nodes.length), 90, 260));
+  for (const [axis, middle, reach] of [["x", bounds.cx, bounds.rx], ["y", bounds.cy, bounds.ry]]) {
+    const far = Math.max(1, ...spots.map((spot) => Math.abs(spot[axis] - middle)));
+    for (const spot of spots) spot[axis] = middle + (spot[axis] - middle) * clamp(reach / far, 1, 1.5);
+  }
   settle(spots, [], bounds, 60);
   const at = new Map(spots.map(({ id, ...spot }) => [id, { ...spot, side: "below", w: 126 }]));
   return { height: tall + 2 * EDGE, at, heads: [], axons: [], more: [], path: ({ from, to }) => arc(at.get(from), at.get(to), 0.07) };
@@ -448,6 +452,63 @@ export const nodesIn = (model) => PARTS[model.layout](model);
 const STRUCTURE = ["layout", "focus", "sectors", "roots", "branches", "office", "rows", "inner", "apart", "columns", "lanes", "rim", "nodes", "links", "ticks", "now", "id", "size", "label", "icon", "fixed", "from", "to", "beside", "at", "until", "kind", "tone", "quiet", "words", "note"];
 const LIMITED = ["core", "tiers", "columns"];
 export const structureOf = (model) => JSON.stringify(model, LIMITED.includes(model.layout) ? [...STRUCTURE, "faded"] : STRUCTURE);
+
+const UNSURE = 1.01;
+const ONWARD = "One step further";
+
+export function routeBetween(links, start, end) {
+  const near = Map.groupBy(links.flatMap((link) => [[link.from, link], [link.to, link]]), ([id]) => id);
+  const best = new Map([[start, { cost: 0 }]]);
+  const open = new Set([start]);
+  while (open.size) {
+    const at = [...open].reduce((least, id) => best.get(id).cost < best.get(least).cost ? id : least);
+    if (at === end) break;
+    open.delete(at);
+    for (const [, link] of near.get(at) ?? []) {
+      const other = link.from === at ? link.to : link.from;
+      const cost = best.get(at).cost + (link.kind === "suspected" ? UNSURE : 1);
+      if (cost >= (best.get(other)?.cost ?? Infinity)) continue;
+      best.set(other, { cost, link, back: at });
+      open.add(other);
+    }
+  }
+  if (start === end || !best.has(end)) return null;
+  const route = { ids: [end], links: [] };
+  for (let step = best.get(end); step.link; step = best.get(step.back)) {
+    route.ids.unshift(step.back);
+    route.links.unshift(step.link);
+  }
+  return route;
+}
+
+export function centeredOn(model, id, wordOf) {
+  const nodes = new Map(nodesIn(model).map((node) => [node.id, node]));
+  const links = model.links.filter(({ from, to }) => from !== to && nodes.has(from) && nodes.has(to));
+  const placed = new Set([id]);
+  const sectors = new Map();
+  const add = (label, other, apart) => {
+    if (placed.has(other)) return;
+    placed.add(other);
+    if (!sectors.has(label)) sectors.set(label, { id: label, label, apart, nodes: [] });
+    const { size, ...node } = nodes.get(other);
+    sectors.get(label).nodes.push(size === "core" ? { ...node, size: "lead" } : nodes.get(other));
+  };
+  const step = (from, act) => { for (const link of links) if (from.has(link.from) !== from.has(link.to)) act(link, from.has(link.from) ? link.to : link.from); };
+  step(new Set([id]), (link, other) => add(wordOf(link, id), other));
+  step(new Set(placed), (link, other) => add(ONWARD, other, true));
+  return { layout: "core", names: model.names, note: model.note, focus: { ...nodes.get(id), size: "core" }, sectors: [...sectors.values()], links: links.filter(({ from, to }) => placed.has(from) && placed.has(to)) };
+}
+
+export function roomiest(model, { width, height }, open) {
+  const least = Math.max(480, width);
+  if (model.layout !== "tiers") return least;
+  const sizes = [1, 1.3, 1.6, 2, 2.5].map((times) => Math.round(least * times));
+  const fitOf = (across) => Math.min(width / across, height / projectionOf(model, across, open).height);
+  return sizes.reduce((best, across) => {
+    const fit = fitOf(across);
+    return fit > best.fit * 1.04 ? { across, fit } : best;
+  }, { across: least, fit: 0 }).across;
+}
 
 const NUMBER = /-?\d+(?:\.\d+)?/g;
 export function tipOf(path) {

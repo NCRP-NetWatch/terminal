@@ -14,7 +14,6 @@ export function createNcpd({ sections, openRecord, dialog, images, rpc, getAcces
   const getCodes = () => codes;
   const titles = (person) => codes.all("ncpd_title").filter((title) => !title.retired || title.label === person.title).map(({ label }) => label);
   const isAwaited = (memo) => memo.status === codes.list("memo_status")[0]?.value && getAccess().ncpdRanks.includes(memo.filer_rank);
-  const awaiting = () => can("ncpd.manage") ? memos?.filter(isAwaited).length : 0;
 
   async function refresh() {
     const id = ++loadId;
@@ -39,7 +38,6 @@ export function createNcpd({ sections, openRecord, dialog, images, rpc, getAcces
 
   return {
     pages: { memoranda, joint: cases, training, roster: {}, badge },
-    awaiting,
     memos: () => memos ?? [],
     assignments: (id) => can("ncpd.view") ? [{ heading: "TRAINING SHIFTS", notes: training.assignments(id), open: training.responsibilities(id) }] : [],
     awaited: () => can("ncpd.manage") ? memos?.filter(isAwaited) ?? [] : [],

@@ -3,6 +3,7 @@ import { getRankTone, loadGatehouseSvg, loadOwnBadge, titled } from "./badges/ba
 import { tag, card, compose, element, flagTags, linkButton, part, toned } from "./ui/dom.js";
 import { shortCode } from "./ui/navigation.js";
 import { getRelativeLabel, getWorldDateLabel, getWorldTimeLabel } from "./rules/dates.js";
+import { markReadButton } from "./ui/forms.js";
 import { ownStep } from "./rules/conduct.js";
 import { sumOf } from "./rules/format.js";
 import { nodeAssignmentLabel } from "./rules/roster.js";
@@ -11,7 +12,7 @@ const GAP = 6;
 const moved = (rect, dx, lift) => new DOMRect(rect.x + dx, rect.y - lift, rect.width, rect.height);
 const apart = (a, b) => a.right + GAP <= b.left || b.right + GAP <= a.left || a.bottom + GAP <= b.top || b.bottom + GAP <= a.top;
 
-export function createHome({ viewEl, getAccess, getController, openNode, reload, openProfile }) {
+export function createHome({ viewEl, getAccess, getController, openNode, reload, openProfile, markRead }) {
   const badgeEl = part(viewEl, "badge");
   const gatehouseEl = part(viewEl, "gatehouse");
   const markersEl = part(viewEl, "markers");
@@ -128,7 +129,7 @@ export function createHome({ viewEl, getAccess, getController, openNode, reload,
 
   function renderMarker(node, subnodes) {
     const markerEl = element("div", "marker");
-    const noticeEl = Object.assign(tag({}, "button"), { hidden: true });
+    const noticeEl = Object.assign(element("div", "marker-notice"), { hidden: true });
     entry(node, markerEl);
     const rows = subnodes.map((sub) => entry(sub, markerEl));
     markerEl.append(plate(node, node.code), ...(rows.length ? [compose("div", "marker-subs", ...rows)] : []), noticeEl);
@@ -140,13 +141,16 @@ export function createHome({ viewEl, getAccess, getController, openNode, reload,
   const group = (nodeId) => [...markers].filter(([, { host }]) => host === markers.get(nodeId).host);
   const setBusy = (nodeId, busy) => { markers.get(nodeId).hostEl.ariaBusy = String(busy); scheduleProjection(); };
 
-  function settle(nodeId, text, tone, onclick) {
+  function settle(nodeId, tone, ...parts) {
     const { hostEl, host } = markers.get(nodeId);
     const noticeEl = notices.get(host);
-    Object.assign(noticeEl, { hidden: !text, textContent: text, onclick });
-    for (const node of [hostEl, noticeEl]) toned(node, text && tone);
+    noticeEl.hidden = !parts.length;
+    noticeEl.replaceChildren(...parts);
+    toned(hostEl, parts.length && tone);
     setBusy(nodeId, false);
   }
+
+  const readButton = (...places) => getAccess().can("oversight") ? [] : [markReadButton(() => markRead(...places))];
 
   window.setInterval(() => { if (!viewEl.hidden) tick(); }, 1000);
   for (const type of ["pointerover", "pointerout", "focusin", "focusout"]) viewEl.addEventListener(type, scheduleProjection);
@@ -179,20 +183,20 @@ export function createHome({ viewEl, getAccess, getController, openNode, reload,
         return list.map((item) => ({ ...item, node: id }));
       });
       const waiting = sumOf(pending, ({ count }) => count);
-      settle(nodeId, waiting ? `${waiting} pending` : "", "warning", () => openNode(pending[0].node, pending[0].id));
+      settle(nodeId, "warning", ...(waiting ? [tag({ label: `${waiting} pending`, tone: "warning", onClick: () => openNode(pending[0].node, pending[0].id) }), ...readButton(...group(nodeId).map(([id]) => id))] : []));
     },
     summon(conduct) {
       const steps = conduct.map(ownStep).filter(({ summons }) => summons);
       const noticeEl = part(viewEl, "own");
       noticeEl.hidden = !steps.length;
-      noticeEl.replaceChildren(...steps.flatMap(({ title, state, by, due }, index) => [index ? "\n" : "", linkButton(title, "Open your personnel file", openProfile), ` · ${[state, due && `${by} ${getRelativeLabel(due)}`].filter(Boolean).join(" · ")}`]));
+      noticeEl.replaceChildren(...steps.flatMap(({ title, state, by, due }, index) => [index ? "\n" : "", linkButton(title, "Open your personnel file", openProfile), ` · ${[state, due && `${by} ${getRelativeLabel(due)}`].filter(Boolean).join(" · ")}`]), ...(steps.length ? [" ", ...readButton("home/conduct")] : []));
     },
     fail(nodeId) {
       for (const [, member] of group(nodeId)) member.tone = "danger";
-      settle(nodeId, "Could not load · Retry", "danger", (event) => {
+      settle(nodeId, "danger", tag({ label: "Could not load · Retry", tone: "danger", onClick: (event) => {
         event.target.textContent = "Loading…";
         reload();
-      });
+      } }));
     }
   };
 }

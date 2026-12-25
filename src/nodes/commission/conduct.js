@@ -1,5 +1,5 @@
 import { getRelativeLabel, getWorldDateLabel, getWorldDateTimeLabel } from "../../rules/dates.js";
-import { awaits, proceedingOf, stageOf } from "../../rules/conduct.js";
+import { proceedingOf, stageOf } from "../../rules/conduct.js";
 import { NONE, codedTitle, formatCount, personOptions, toOptions } from "../../rules/format.js";
 import { paperCode } from "../../rules/paperwork.js";
 import { REASON_NOTE } from "../../ui/forms.js";
@@ -128,7 +128,6 @@ export function createConduct({ rpc, paperwork, getAccess, can, sees, text, pers
       officers = data?.officers ?? [];
     },
     file: () => paperwork.formActions("intake")[0]?.[1](),
-    awaits: (item) => awaits(item, getAccess()),
     inbox: {
       label: "Reports awaiting a case",
       codeOf: (report) => paperCode(report.id),

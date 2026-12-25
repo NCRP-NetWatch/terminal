@@ -1,15 +1,13 @@
-import { actionBar, blockHeading, card, codedPick, compose, element, itemVisual, listOr, part, sheetHead, tagsOr, writeTo } from "../../ui/dom.js";
-import { createPicker, keepRecord } from "../../ui/navigation.js";
+import { actionBar, blockHeading, card, codedPick, compose, element, itemVisual, listOr, marking, part, sheetHead, tagsOr, writeTo } from "../../ui/dom.js";
 import { historyBlock } from "../../ui/dialog.js";
-import { markTag } from "../../ui/classification.js";
 import { documentSheet, prose } from "../../ui/markdown.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
-import { formatCount, noneShown, plural } from "../../rules/format.js";
+import { formatCount } from "../../rules/format.js";
 import { entryField, noteField } from "../../rules/watchtower.js";
-import { DOCUMENT, NOTICE } from "../../rules/warren.js";
+import { DOCUMENT, NOTICE, mayFile } from "../../rules/warren.js";
 
 const LINKED = ["group", "target", "case", "evidence", "breach"];
-const LINK_LABELS = { group: "Organization", target: "Target file", case: "Case", evidence: "Evidence", breach: "Blackwall breach" };
+const LINK_LABELS = { group: "Organization", target: "Target file", case: "Case", evidence: "Evidence", breach: "WELLHOUSE record" };
 
 export function insignia(images, program) {
   const picture = images.portraitOf("program", program.id);
@@ -18,20 +16,10 @@ export function insignia(images, program) {
   return node;
 }
 
-export function createProgramSection({ rootEl, dialog, kicker, can, text, images, history, program, write, forms, discussion, assignments, reveal, reload, openLink, openProgram }) {
-  const addEl = part(rootEl, "add");
-  const listEl = part(rootEl, "list");
-  const detailEl = part(rootEl, "detail");
-  const say = writeTo(part(rootEl, "status"));
-  const picker = createPicker({ keyOf: (row) => row.id, nameOf: (row) => row.name, onPick: open });
-  let shown;
-
-  const membersOf = (row) => program().people.filter((person) => person.programs.some(({ id }) => id === row.id));
-  const leadOf = (row) => program().people.find((person) => person.programs.some(({ id, lead }) => id === row.id && lead));
+export function createProgramForms({ dialog, kicker, can, text, images, program, write, reload, openProgram }) {
   const objectivesOf = (row) => program().codes.list("objective").filter((goal) => goal.program === row.id);
-  const leadLabel = () => program().codes.of("role", "LEAD").label;
 
-  function openForm(row) {
+  function openProgramForm(row) {
     const control = can("warren.control");
     dialog.formIn(kicker)(row?.name ?? "New program", {
       heading: row ? "Edit program" : "Establish program",
@@ -45,7 +33,7 @@ export function createProgramSection({ rootEl, dialog, kicker, can, text, images
         ] : []),
         entryField("Current priorities", { name: "priorities", maxLength: 4000, value: row?.priorities ?? "" }),
         { name: "objectives", label: "Objectives, one per line", type: "textarea", rows: 4, wide: true, value: row ? objectivesOf(row).map(({ label }) => label).join("\n") : "" },
-        ...(control ? [{ name: "authorities", label: "Special authorities", type: "checkboxes", options: program().codes.list("authority"), value: row?.authorities ?? [] }] : []),
+        ...(control ? [{ name: "authorities", label: "Special authorities", type: "checkboxes", options: program().codes.list("authority").filter(({ program: owner }) => !owner || owner === row?.id), value: row?.authorities ?? [] }] : []),
         ...(row ? [] : [images.field("Insignia", { profile: "portrait" })])
       ],
       run: async ({ image, objectives, ...values }) => {
@@ -80,6 +68,22 @@ export function createProgramSection({ rootEl, dialog, kicker, can, text, images
     run: ({ text: reason }) => write("warren_program_retire", { p_id: row.id, p_reason: reason, p_reinstate: Boolean(row.retired_at) })
   });
 
+  const openReaders = (row) => dialog.formIn(kicker)(row.name, {
+    heading: row.sac_only ? "Open to others" : "Hide from others",
+    submitLabel: row.sac_only ? "Open to others" : "Hide from others",
+    note: text(row.sac_only ? "warren.program.open" : "warren.program.hide"),
+    fields: [],
+    run: () => write("warren_program_readers", { p_id: row.id, p_sac_only: !row.sac_only })
+  });
+
+  return { objectivesOf, openProgramForm, openInsignia, openRetire, openReaders };
+}
+
+export function createProgramFile({ rootEl, scope, can, text, images, history, program, forms, programForms, discussion, assignments, reveal, reload, openLink, markOf }) {
+  const bodyEl = part(rootEl, "body");
+  const say = writeTo(part(rootEl, "status"));
+  let drawId = 0;
+
   function recordPick(record) {
     const node = codedPick({ title: record.title, detail: [record.typeOf.label, record.statusOf.label, record.lead_name].filter(Boolean).join(" · "), code: record.code, tone: record.attention ? "warning" : record.statusOf.tone });
     node.addEventListener("click", () => reveal(record.id));
@@ -91,39 +95,40 @@ export function createProgramSection({ rootEl, dialog, kicker, can, text, images
     : element("p", "form-note", `${LINK_LABELS[link.kind]} linked. You do not have access to open it.`);
 
   function facts(row) {
-    const lead = leadOf(row);
-    const members = membersOf(row);
+    const members = program().people.filter((person) => person.programs.some(({ id }) => id === scope));
+    const lead = members.find((person) => person.programs.some(({ id, lead: leads }) => id === scope && leads));
     return [
-      { term: leadLabel(), description: lead?.agent_name ?? "Vacant", tone: lead ? undefined : "warning" },
+      { term: program().codes.of("role", "LEAD").label, description: lead?.agent_name ?? "Vacant", tone: lead ? undefined : "warning" },
       { term: "Members", description: members.filter((person) => person !== lead).map((person) => person.agent_name).join(", ") || "None" },
       ...program().people.filter((person) => person.office).map((person) => ({ term: person.office, description: person.agent_name })),
       { term: "Special authorities", description: tagsOr(row.authorities.map((code) => ({ label: program().codes.of("authority", code).label, tone: "case" }))) },
       { term: "Established", description: getWorldDateLabel(row.created_at) },
-      { term: "Classification", description: markTag({ level: "compartmented", nodes: [`sap-${row.id}`], agents: [] }) }
+      { term: "Classification", description: marking(markOf(scope)) }
     ];
   }
 
   function actions(row) {
-    const documents = program().records.filter((record) => record.kind === DOCUMENT && record.program === row.id && !record.closed);
-    const picture = images.portraitOf("program", row.id);
+    const documents = program().records.filter((record) => record.kind === DOCUMENT && record.program === scope && !record.closed);
+    const picture = images.portraitOf("program", scope);
     return [
       ...documents.map((record) => [`Open ${record.typeOf.label.toLowerCase()}`, () => reveal(record.id)]),
-      ...(can("warren.control") && !row.retired_at && !documents.length ? [["Write charter", () => forms.openRecord(DOCUMENT, { program: row.id })]] : []),
-      ...(row.can_manage ? [["Edit program", () => openForm(row)], ["Change insignia", () => openInsignia(row)]] : []),
+      ...(!documents.length && mayFile(program(), can, DOCUMENT, scope) ? [["Write charter", () => forms.openRecord(DOCUMENT, { program: scope })]] : []),
+      ...(row.can_manage ? [["Edit program", () => programForms.openProgramForm(row)], ["Change insignia", () => programForms.openInsignia(row)]] : []),
       ...(picture?.can_remove ? [["Remove insignia picture", () => void images.remove(picture).then(reload).catch((error) => say(error.message))]] : []),
-      ...(can("warren.control") ? [[row.retired_at ? "Reinstate program" : "Retire program", () => openRetire(row)]] : [])
+      ...(row.can_hide ? [[row.sac_only ? "Open to others" : "Hide from others", () => programForms.openReaders(row)]] : []),
+      ...(can("warren.control") ? [[row.retired_at ? "Reinstate program" : "Retire program", () => programForms.openRetire(row)]] : [])
     ];
   }
 
   function draw(row, log) {
     const data = program();
-    const goals = objectivesOf(row);
-    const working = data.records.filter((record) => record.program === row.id && !record.closed && record.kind !== DOCUMENT);
-    const tasks = data.tasks.filter((task) => (task.program ?? data.byId.get(task.record)?.program) === row.id);
-    const board = data.board.filter((entry) => entry.program === row.id);
+    const goals = programForms.objectivesOf(row);
+    const working = data.records.filter((record) => record.program === scope && !record.closed && record.kind !== DOCUMENT);
+    const tasks = data.tasks.filter((task) => (task.program ?? data.byId.get(task.record)?.program) === scope);
+    const board = data.board.filter((entry) => entry.program === scope);
     const writes = row.can_write;
-    detailEl.replaceChildren(
-      compose("header", "program-head", insignia(images, row), sheetHead(text("warren.marking"), row.name, element("p", "intro", row.designation), row.retired_at && element("p", "form-note", `Retired ${getWorldDateLabel(row.retired_at)}. Its records stay on file and cannot be changed.`))),
+    bodyEl.replaceChildren(
+      compose("header", "program-head", insignia(images, row), sheetHead(text("warren.marking"), row.name, element("p", "intro", row.designation), row.retired_at && element("p", "form-note", `Retired ${getWorldDateLabel(row.retired_at)}. Its records stay on file and cannot be changed.`), row.sac_only && element("p", "form-note", "Hidden from everyone but the SAC."))),
       ...actionBar(actions(row)),
       documentSheet({
         key: "warren-program",
@@ -143,41 +148,26 @@ export function createProgramSection({ rootEl, dialog, kicker, can, text, images
           blockHeading(`OPEN RECORDS (${formatCount(working.length)})`),
           listOr(working, (rows) => compose("div", "pick-list", ...rows.map(recordPick)), "No open record."),
           blockHeading(`OPEN ASSIGNMENTS (${formatCount(tasks.length)})`),
-          ...assignments.draw(tasks, { owner: { id: `program-${row.id}`, program: row.id }, title: row.name, say, canTick: writes, canEdit: writes, canAdd: writes, lead: (task) => data.byId.get(task.record)?.code, action: (task) => data.byId.has(task.record) && ["Open", () => reveal(task.record)], emptyText: "No assignment is open." })
+          ...assignments.draw(tasks, { owner: { id: `program-${scope}`, program: scope }, title: row.name, say, canTick: writes, canEdit: writes, canAdd: writes, lead: (task) => data.byId.get(task.record)?.code, action: (task) => data.byId.has(task.record) && ["Open", () => reveal(task.record)], emptyText: "No assignment is open." })
         ],
         side: [
           blockHeading(`BOARD (${formatCount(board.length)})`),
-          ...discussion.draw({ key: `program-${row.id}`, entries: board, placeholder: `Write to everyone in ${row.name}`, emptyText: "No posts recorded.", posts: writes ? [["Post", { program: row.id }], ...(row.can_manage ? [["Post as notice", { program: row.id, kind: NOTICE }]] : [])] : [] }),
+          ...discussion.draw({ key: `program-${scope}`, entries: board, placeholder: `Write to everyone in ${row.name}`, emptyText: "No posts recorded.", posts: writes ? [["Post", { program: scope }], ...(row.can_manage ? [["Post as notice", { program: scope, kind: NOTICE }]] : [])] : [] }),
           log && historyBlock("HISTORY", log.notes.toReversed())
         ]
       })
     );
   }
 
-  async function open(row) {
-    detailEl.hidden = !row;
-    shown = row;
-    if (!row) return detailEl.replaceChildren();
+  async function render() {
+    const id = ++drawId;
+    const row = program().programs.get(scope);
+    if (!row) return bodyEl.replaceChildren(element("p", "form-note", "Loading…"));
     draw(row);
     if (!row.can_review) return;
-    const log = await history("warren_program", row.id).catch((error) => say(error.message));
-    if (log && shown === row) draw(row, log);
+    const log = await history("warren_program", scope).catch((error) => say(error.message));
+    if (log && id === drawId) draw(row, log);
   }
 
-  function render() {
-    const { programs, kinds } = program();
-    const rows = [...programs.values()];
-    addEl.hidden = !can("warren.control");
-    const groups = [["In service", rows.filter((row) => !row.retired_at)], ["Retired", rows.filter((row) => row.retired_at)]].filter(([, group]) => group.length).map(([label, group]) => ({ label, rows: group }));
-    picker.drawList(listEl, {
-      groups,
-      entry: (row) => codedPick({ title: row.name, detail: `${leadLabel()}: ${leadOf(row)?.agent_name ?? "Vacant"}`, code: plural(membersOf(row).length, "member"), tone: row.retired_at ? "neutral" : leadOf(row) ? undefined : "warning" }),
-      emptyText: noneShown("programs", 0, kinds.size ? "You are not cleared for a program." : "Loading…")
-    });
-  }
-
-  keepRecord(rootEl, picker);
-  addEl.addEventListener("click", () => openForm());
-
-  return { render, say, reset() { shown = undefined; say(""); detailEl.replaceChildren(); } };
+  return { render, say, reset() { drawId += 1; say(""); bodyEl.replaceChildren(); } };
 }

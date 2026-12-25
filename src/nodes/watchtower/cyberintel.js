@@ -237,7 +237,7 @@ export function createCyberintel({ rootEl, dialog, files, images, can, clearance
     const fresh = scope.filter((event) => !event.minor && review.isNew(event)).length;
     const since = review.since("") === review.reviewed() && review.reviewed();
     const intel = feed(view, scope, { emptyText: query ? `No developments match in the last ${RECENT_DAYS} days.` : `No developments in the last ${RECENT_DAYS} days.` });
-    const markAll = button("Mark reviewed", () => { review.mark(); render(); });
+    const markAll = button("Mark read", () => { review.mark(); render(); });
     return [compose("div", "intel-board",
       rail({ key: "developments", label: "developments" }, "panel stack",
         heading("DEVELOPMENTS"),

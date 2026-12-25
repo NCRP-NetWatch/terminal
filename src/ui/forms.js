@@ -1,4 +1,4 @@
-import { button, compose, element, statusLine, submitButton, tableWrap, writeTo } from "./dom.js";
+import { button, compose, element, statusLine, submitButton, tableWrap, tag, writeTo } from "./dom.js";
 import { createControl, createEntryTable, optionFilter } from "./fields.js";
 import { imageDrop } from "./images.js";
 import { describe } from "./tips.js";
@@ -89,6 +89,17 @@ export async function attempt(controls, say, pending, failure, call) {
     say([!error.saved && failure, error.message || "Try again."].filter(Boolean).join(" "));
     return null;
   }
+}
+
+const MARK_READ = "Mark read";
+export function markReadButton(run) {
+  const node = Object.assign(tag({ label: MARK_READ, onClick: async () => {
+    const say = (text) => { node.textContent = text; };
+    if (!await attempt([node], say, "Marking read…", "Could not mark this read.", run)) return;
+    node.disabled = false;
+    say(MARK_READ);
+  } }), { title: "Clear this notice until something changes" });
+  return node;
 }
 
 const CONFLICT = "40001";

@@ -595,7 +595,8 @@ fieldset.field > legend { margin-bottom: var(--sp-1); padding: 0; }
 .marker:has(> .marker-subs) > .node-card { justify-self: stretch; }
 .marker-subs { display: grid; justify-self: stretch; gap: var(--sp-0); margin-left: .9em; padding-left: .3em; border-left: 2px solid var(--line); }
 .marker-subs > .node-card { display: flex; align-items: baseline; gap: .5em; min-height: 0; padding: .15em .9em .2em .7em; background-color: var(--panel-fill); font-size: max(10px, .62em); }
-.marker > .tag { background: linear-gradient(var(--tone-tint), var(--tone-tint)), var(--black); }
+.marker-notice { display: flex; gap: var(--sp-1); }
+.marker-notice > .tag { white-space: nowrap; background: linear-gradient(var(--tone-tint), var(--tone-tint)), var(--black); }
 .bulletin { display: flex; grid-area: bulletin; flex-direction: column; align-self: stretch; justify-self: end; gap: var(--sp-3); width: min(100%, 600px); padding-bottom: var(--sp-3); contain: size; }
 .bulletin > section { display: flex; flex: 1; flex-direction: column; gap: var(--sp-2); min-height: 0; }
 .bulletin :is(.stat-row, .status-line, .count-line > .data-label) { margin: 0; }

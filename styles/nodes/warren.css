@@ -4,7 +4,8 @@
 .program-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 560px), 1fr)); gap: var(--sp-3); }
 .program-head { display: grid; grid-template-columns: 168px minmax(0, 1fr); align-items: center; gap: var(--sp-5); padding: var(--sp-4) var(--panel-pad); }
 .program-head .sheet-head h3 { font-size: var(--type-title); }
-.record > .program-head { padding: 0 0 var(--sp-3); }
+.program-file { container: record / inline-size; }
+.program-file > .program-head { padding: 0 0 var(--sp-3); }
 .program-mark { --item-visual: 168px; width: 168px; }
 .program-board { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr); align-items: start; gap: var(--sp-5); }
 .program-board > * { grid-template-columns: minmax(0, 1fr); }

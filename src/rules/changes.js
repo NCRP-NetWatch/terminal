@@ -31,7 +31,8 @@ const CHANGES = {
   warren_transfer: null,
   warren_: ["warren", "terminal_images"],
   discord_: [],
-  maintenance_: []
+  maintenance_: [],
+  mark_read: []
 };
 
 export function affects(write, read) {

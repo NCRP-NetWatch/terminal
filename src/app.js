@@ -44,6 +44,8 @@ const NODE_FACTORIES = {
 
 const STALE_AFTER = 60_000;
 const SHARED_FOR = 30_000;
+const COUNTS = "home_pending";
+const RECOUNT_AFTER = 300;
 const READ_ONLY_RECORD = "Your personnel record is read-only. COMMAND must set your agent name.";
 const restrictionNotice = ({ scope, review_due: due, grounds }) => `Your ${scope.toLowerCase()} is restricted pending review by ${getWorldDateTimeLabel(due)}. ${grounds ? `Grounds: ${grounds}` : "The grounds are withheld and will be given when the risk has passed (SOP F.4.1)."} You may answer, or request reconsideration, through COMMAND on a secure channel outside the Terminal. The suspension decides nothing about guilt, and you keep your rank, flags and post (SOP F.4.1).`;
 
@@ -69,7 +71,7 @@ const loadedAt = new Map();
 const loading = new Map();
 const pageReads = new Map();
 const tracing = new Set();
-const track = (...names) => { for (const trace of tracing) for (const name of names) trace.add(name); };
+const track = (...names) => { for (const trace of tracing) for (const name of names) if (name !== COUNTS) trace.add(name); };
 const table = (name) => {
   track(name);
   return supabaseClient.from(name);
@@ -88,7 +90,7 @@ const readRows = (name, columns) => shared(name, `${name}(${columns})`, () => su
 const rpc = (name, args) => {
   if (!args || parameterizedReads.has(name)) return shared(name, args ? JSON.stringify([name, args]) : name, () => supabaseClient.rpc(name, args));
   rpc.changed(name);
-  return unwrap(supabaseClient.rpc(name, args)).finally(() => rpc.changed(name));
+  return unwrap(supabaseClient.rpc(name, args)).finally(() => { rpc.changed(name); recount(); });
 };
 rpc.changed = (write) => {
   for (const [key, { name }] of reads) if (affects(write, name)) reads.delete(key);
@@ -183,10 +185,12 @@ const navigation = createNavigation({
   getHolder: () => `${access.userId}:${access.signature}`,
   navOf: (nodeId) => nodes[nodeId]?.controller.nav,
   render: (nodeId, ...path) => nodeId === "home" ? showHome() : renderNode(nodeId, ...path),
-  isReady: () => Boolean(access.userId) && !terminalAppEl.hidden
+  isReady: () => Boolean(access.userId) && !terminalAppEl.hidden,
+  canMarkRead: () => !access.can("oversight"),
+  markRead
 });
 const openPlace = (...target) => navigation.visit(placeOf(...target));
-const home = createHome({ viewEl: homeViewEl, getAccess: nodeContext.getAccess, getController: controllerOf, openNode: (...target) => void openPlace(...target), reload: () => void loadHome(), openProfile: () => void nodeContext.personnel.open() });
+const home = createHome({ viewEl: homeViewEl, getAccess: nodeContext.getAccess, getController: controllerOf, openNode: (...target) => void openPlace(...target), reload: () => void loadHome(), openProfile: () => void nodeContext.personnel.open(), markRead });
 paperwork.listen(() => { if (activeNodeId === "home" && loadedAt.has("home")) void loadHome(); });
 const announcements = createAnnouncements({ ...nodeContext, rootEl: part(homeViewEl, "announcements") });
 const roster = createRoster(nodeContext);
@@ -198,6 +202,8 @@ let activeNodeId = "home";
 let sessionRequestId = 0;
 let nodeRenderRequestId = 0;
 let sessionGeneration = 0;
+let countsRequestId = 0;
+let recountTimer;
 
 const say = writeTo(authMessageEl);
 
@@ -226,6 +232,7 @@ function hideNodes(exceptId) {
 
 function clearTerminalData() {
   sessionGeneration += 1;
+  countsRequestId += 1;
   nodeRenderRequestId += 1;
   access = NO_ACCESS;
   applyAccess();
@@ -264,17 +271,36 @@ function refreshHome() {
 
 const isFresh = (id) => Date.now() - loadedAt.get(id) <= STALE_AFTER;
 
+async function loadCounts() {
+  const id = ++countsRequestId;
+  const counts = await rpc(COUNTS);
+  if (id !== countsRequestId) return;
+  pendingCounts = counts;
+  navigation.changed();
+}
+
+const reloadCounts = () => activeNodeId === "home" ? loadHome() : loadCounts().catch(console.error);
+
+function recount() {
+  clearTimeout(recountTimer);
+  recountTimer = setTimeout(reloadCounts, RECOUNT_AFTER);
+}
+
+async function markRead(...places) {
+  await rpc("mark_read", { p_items: Object.fromEntries(Object.entries(pendingCounts.items).filter(([item]) => places.some((place) => item.startsWith(`${place}/`)))) });
+  await reloadCounts();
+}
+
 async function loadHome() {
   const generation = sessionGeneration;
   const hosts = access.nodes.filter((node) => !node.parent);
   if (!isFresh("home")) for (const { id } of hosts) home.load(id);
   try {
-    const counts = await rpc("home_pending");
+    await loadCounts();
     if (generation !== sessionGeneration) return;
-    pendingCounts = counts;
     loadedAt.set("home", Date.now());
-    for (const { id } of hosts) home.update(id, counts);
-    home.summon(counts.conduct);
+    for (const { id } of hosts) home.update(id, pendingCounts);
+    home.summon(pendingCounts.conduct);
   } catch (error) {
     if (generation !== sessionGeneration) return;
     console.error(error);
@@ -299,6 +325,7 @@ const loadPage = (nodeId, section = nodes[nodeId].controller.section) => loadOnc
   const trace = new Set();
   tracing.add(trace);
   pageReads.set(pageKey(nodeId, section), trace);
+  void loadCounts().catch(console.error);
   return Promise.all([
     nodes[nodeId].controller.load(section),
     access.can("documents.view") && loadShared("documents", documents),

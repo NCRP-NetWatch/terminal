@@ -8,12 +8,12 @@ import { setOptions } from "../../ui/fields.js";
 import { getWorldDateLabel, getWorldDateTimeLabel } from "../../rules/dates.js";
 import { formatCount, groupByChoice, noneShown } from "../../rules/format.js";
 import { disciplineLabels } from "../../rules/watchtower.js";
-import { GENERAL, MESSAGE, SYNTHESIS, VIEWS, movedFilter, prepareEntry, recordFilter, scopesFor } from "../../rules/warren.js";
+import { MESSAGE, SYNTHESIS, VIEWS, listedIn, mayFile, movedFilter, prepareEntry, recordFilter, typesFor } from "../../rules/warren.js";
 
 const LOADING = "Loading…";
-const LINK_LABELS = { target: "Target file", group: "Organization", case: "Case", evidence: "Evidence", breach: "Blackwall breach" };
+const LINK_LABELS = { target: "Target file", group: "Organization", case: "Case", evidence: "Evidence", breach: "WELLHOUSE record" };
 
-export function createRecordSection({ rootEl, kind, rpc, can, text, history, getAccess, program, forms, discussion, noteOf, assignments, openLink, openCase, visits }) {
+export function createRecordSection({ rootEl, kind, scope, rpc, can, text, history, getAccess, program, forms, discussion, noteOf, assignments, openLink, openCase, visits }) {
   const searchEl = part(rootEl, "search");
   const viewEl = part(rootEl, "view");
   const addEl = part(rootEl, "add");
@@ -135,7 +135,7 @@ export function createRecordSection({ rootEl, kind, rpc, can, text, history, get
 
   const entry = (row) => codedPick({
     title: row.title,
-    detail: [changed(row) && "New", program().scoped && row.filed, row.typeOf.label, row.lead_name, disciplineLabels(program().codes, row.disciplines).join(", "), row.attention && "Waiting for leadership", !row.attention && row.quiet && "Quiet for two weeks"].filter(Boolean).join(" · "),
+    detail: [changed(row) && "New", row.program !== scope && `Shared by ${row.borrowed ? "another program" : row.filed}`, row.typeOf.label, row.lead_name, disciplineLabels(program().codes, row.disciplines).join(", "), row.attention && "Waiting for leadership", !row.attention && row.quiet && "Quiet for two weeks"].filter(Boolean).join(" · "),
     code: row.code,
     tone: row.attention ? "warning" : row.closed ? "neutral" : row.statusOf.tone
   });
@@ -143,17 +143,14 @@ export function createRecordSection({ rootEl, kind, rpc, can, text, history, get
   function render() {
     const { codes, records, moved } = program();
     const spec = kindOf()?.spec;
-    const rows = records.filter((record) => record.kind === kind);
-    const transferred = moved.filter((row) => row.kind === kind);
-    addEl.hidden = !spec || !scopesFor(program(), can, kind).length;
+    const rows = records.filter((record) => record.kind === kind).filter(listedIn(scope));
+    const transferred = moved.filter((row) => row.kind === kind).filter(listedIn(scope));
+    addEl.hidden = !spec || !mayFile(program(), can, kind, scope);
     addEl.textContent = `Add ${kindOf()?.noun ?? "record"}`;
     searchEl.placeholder = "Search title, code, people, or details…";
     setOptions(viewEl, [
       { value: VIEWS.ALL, label: "All" }, { value: VIEWS.MINE, label: "Named to me" },
-      ...(program().scoped ? [...program().programs.values()].map(({ id, name }) => ({ value: `program:${id}`, label: name })) : []),
-      ...(rows.some((row) => !row.program && !row.borrowed) ? [{ value: "program:", label: `General ${GENERAL}` }] : []),
-      ...(rows.some((row) => row.borrowed) ? [{ value: "program:shared", label: "Shared by another program" }] : []),
-      ...codes.list(`${kind}_type`, rows.map((row) => row.type)).map(({ value, label: name }) => ({ value: `type:${value}`, label: name })),
+      ...typesFor(program(), kind, scope, rows.map((row) => row.type)).map(({ value, label: name }) => ({ value: `type:${value}`, label: name })),
       ...(spec?.disciplines ? codes.list("discipline").map(({ value, label: name }) => ({ value: `discipline:${value}`, label: name })) : [])
     ]);
     const visible = rows.filter(recordFilter(viewEl.value, searchEl.value, getAccess().userId));
@@ -172,7 +169,7 @@ export function createRecordSection({ rootEl, kind, rpc, can, text, history, get
 
   searchEl.addEventListener("input", render);
   viewEl.addEventListener("change", render);
-  addEl.addEventListener("click", () => forms.openRecord(kind));
+  addEl.addEventListener("click", () => forms.openRecord(kind, { program: scope }));
 
   return {
     render,

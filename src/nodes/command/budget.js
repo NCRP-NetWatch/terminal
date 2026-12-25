@@ -301,7 +301,6 @@ export function createBudget({ rootEl, dialog, table, readRows, rpc, getAccess, 
     load,
     render,
     funds: () => data.funds,
-    getPending: () => notice || !(can("budget.request") || sees("budget.manage")) ? undefined : data.requests.filter(isPending).length,
     reset() {
       loadId += 1;
       data = EMPTY;

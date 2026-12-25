@@ -27,7 +27,7 @@ const SECTIONS = [
 const STATUS_COLUMNS = "code, tone, description, notice, is_default, requires_agreement, sort_order, retired_at";
 const CHARGE_COLUMNS = "code, label, tone, description, method, value_key, value_min, value_max, reason_required, sort_order, retired_at";
 
-export function createWatchtowerNode({ paperwork, viewEl, subnodes, dialog, files, readRows, rpc, getAccess, can, sees, clearance, text, open, openRecord, ensure, lists, images, history, personnel, openCase: revealCase, openTarget, openGroup }) {
+export function createWatchtowerNode({ paperwork, viewEl, subnodes, dialog, files, readRows, rpc, getAccess, can, sees, clearance, text, open, openRecord, ensure, pendingIn, lists, images, history, personnel, openCase: revealCase, openTarget, openGroup }) {
   const sections = sectionsOf(viewEl);
   const suggestionLists = {
     name: part(viewEl, "name-suggestions"),
@@ -196,7 +196,7 @@ export function createWatchtowerNode({ paperwork, viewEl, subnodes, dialog, file
   const recorder = createTraceRecorder({ rootEl: sections.recorder, intro: "watchtower.recorder", submitLabel: "Submit traces", followUp, text, images, getCodes, getCharges, renderStatusKey, renderChargeKey, findRecord: database.findByName, recentTraces: database.traces, linkOf: (record) => can("watchtower.file") ? { onOpen: () => intel.openPerson(record), openLabel: `Open target file for ${record.name}` } : {}, getStatuses, getCodex, canLookup: () => can("watchtower.view"), canReview: () => can("watchtower.file"), onSubmitTraceBatch: submitTraceBatch });
   const wellhouse = createWellhouse({ rootEl: sections.wellhouse, dialog, rpc, getAccess, can, sees, clearance, text, getCodes, getCodex, getCases: () => cases.all(), openCase, write, open, openRecord, personnel });
   const warren = createWarren({
-    rootEl: sections.warren, dialog, files, personnel, rpc, getAccess, can, text, images, history, open, openRecord, openCase: revealCase, openTarget, openGroup,
+    rootEl: sections.warren, dialog, files, personnel, rpc, pendingIn, getAccess, can, text, images, history, open, openRecord, openCase: revealCase, openTarget, openGroup,
     recordOf: (agent) => ensure("watchtower", "main").then(() => database.findByAgent(agent))
   });
   const hosted = { wellhouse, warren };
@@ -205,7 +205,7 @@ export function createWatchtowerNode({ paperwork, viewEl, subnodes, dialog, file
     items: [...SECTIONS, ...subnodes],
     inners: hosted,
     can: (capability) => (capability === "watchtower.record" ? can : sees)(capability), clearance,
-    getCount: (id) => id === "cases" && can("watchtower.investigate") ? cases.awaiting() : undefined,
+    pendingIn: () => pendingIn("watchtower"),
     onShow: (id) => ({ cases: showCases, groups: intel.render, recorder: recorder.ensureRows })[id]?.()
   });
   const refreshCases = () => { if (sections.cases.checkVisibility()) cases.render(); };

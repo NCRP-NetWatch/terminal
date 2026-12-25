@@ -55,7 +55,6 @@ export function createCommandNode({ viewEl, subnodes, dialog, activeNodeNames, t
     inners: { commission, collator },
     can: sees, clearance,
     pendingIn: () => pendingIn("command"),
-    getCount: (id) => id === "budget" ? budget.getPending() : id === "personnel" && roster.loaded() ? roster.awaiting() + submissions().length : undefined,
     onShow: (id) => ({ budget, classifications, datafort, register })[id]?.render()
   });
 

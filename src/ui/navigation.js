@@ -145,7 +145,7 @@ export function createSortHead(rowEl, columns, onSort, first) {
   return { compare: (a, b) => (descending ? -1 : 1) * columnOf().sort(a, b), reset() { order = first; descending = false; draw(); } };
 }
 
-export function createSectionSwitcher({ sections, items, inners = {}, can, clearance, getCount = () => undefined, pendingIn = () => undefined, onShow, takesPlaced = true }) {
+export function createSectionSwitcher({ sections, items, inners = {}, can, clearance, pendingIn = () => undefined, onShow, onMissing, takesPlaced = true }) {
   let active;
   const placed = takesPlaced && !sections.documents ? shell.placed(Object.values(sections)[0].parentElement) : [];
   for (const section of placed) sections[section.item.id] = section.el;
@@ -153,9 +153,14 @@ export function createSectionSwitcher({ sections, items, inners = {}, can, clear
   const held = (item) => [item.capability].flat().filter(can);
   const available = () => inTabOrder([...items, ...placed.filter((entry) => entry.placed()).map((entry) => entry.item)].filter((item) => held(item).length));
   const own = () => available().filter((item) => !item.inner);
-  const countOf = (id) => (getCount(id) ?? pendingIn()?.[id]) || undefined;
 
-  function show(id = active, page) {
+  function find(id) {
+    if (id && !sections[id]) onMissing?.(id);
+    return sections[id];
+  }
+
+  function show(id = active, ...page) {
+    find(id);
     const options = available();
     const item = options.find((option) => option.id === id) ?? options[0];
     active = item?.id;
@@ -163,7 +168,7 @@ export function createSectionSwitcher({ sections, items, inners = {}, can, clear
     for (const [key, inner] of Object.entries(inners)) if (key !== active) inner.hide?.();
     if (item && !item.inner) classify(sections[active], item.marked ? null : strictest(held(item).map(clearance)));
     for (const section of placed) active === section.item.id ? section.show() : section.hide?.();
-    innerOf(active)?.show(page);
+    innerOf(active)?.show(...page);
     onShow?.(active);
     shell.changed();
   }
@@ -171,17 +176,20 @@ export function createSectionSwitcher({ sections, items, inners = {}, can, clear
   function groupsOf(item) {
     const head = { label: item.label, code: item.code, icon: item.icon };
     if (item.restricted && item.id !== active) return [{ ...head, path: [item.id], pages: [] }];
-    return innerOf(item.id).groups().map((group, index) => ({ ...group, ...(!index && head), pages: group.pages.map((page) => ({ ...page, path: [item.id, ...page.path], active: page.active && item.id === active })) }));
+    return innerOf(item.id).groups().map((group, index) => ({ ...group, ...(!index && head), ...(group.path && { path: [item.id, ...group.path] }), pages: group.pages.map((page) => ({ ...page, path: [item.id, ...page.path], active: page.active && item.id === active })) }));
   }
 
   return {
     get active() { return active; },
     get page() { return innerOf(active)?.page ?? sections[active]; },
     path: () => [active, ...innerOf(active)?.path() ?? []].filter(Boolean),
-    at: (id, ...rest) => innerOf(id) ? innerOf(id).at(...rest) : sections[id],
+    at(id, ...rest) {
+      const section = find(id);
+      return innerOf(id) ? innerOf(id).at(...rest) : section;
+    },
     show,
     groups: () => [
-      ...[...Map.groupBy([{}, ...own()], ({ within }) => within)].map(([group, pages]) => ({ ...group, pages: pages.filter(({ id }) => id).map(({ id, icon, label: name }) => ({ label: name, icon, count: countOf(id), path: [id], active: id === active })) })),
+      ...[...Map.groupBy([{}, ...own()], ({ within }) => within)].map(([group, pages]) => ({ ...group, pages: pages.filter(({ id }) => id).map(({ id, icon, label: name }) => ({ label: name, icon, count: pendingIn()?.[id], path: [id], active: id === active })) })),
       ...available().filter((item) => item.inner).flatMap(groupsOf)
     ],
     pages: () => available().flatMap((item) => {

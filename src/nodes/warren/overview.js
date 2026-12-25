@@ -1,12 +1,13 @@
 import { blockHeading, button, card, compose, element, listOr, part, readout, sheetHead, toned, writeTo } from "../../ui/dom.js";
 import { timeline } from "../../ui/dialog.js";
-import { formatCount } from "../../rules/format.js";
-import { GENERAL, MESSAGE, NOTICE, scopesFor } from "../../rules/warren.js";
+import { compareText, formatCount } from "../../rules/format.js";
+import { GENERAL, MESSAGE, NOTICE } from "../../rules/warren.js";
 import { insignia } from "./programs.js";
 
 const RECENT = 15;
 
-export function createOverview({ rootEl, can, text, images, getAccess, program, may, discussion, noteOf, assignments, forms, reveal, visits, openProgram }) {
+export function createOverview({ rootEl, can, text, images, getAccess, program, may, discussion, noteOf, assignments, programForms, reveal, visits, openProgram }) {
+  const addEl = part(rootEl, "add");
   const bodyEl = part(rootEl, "body");
   const say = writeTo(part(rootEl, "status"));
 
@@ -14,7 +15,7 @@ export function createOverview({ rootEl, can, text, images, getAccess, program, 
     const lead = program().people.find((person) => person.programs.some(({ id, lead: leads }) => id === row.id && leads));
     return compose("article", "panel program-head", insignia(images, row), compose("div", "stack",
       sheetHead(text("warren.marking"), row.name, element("p", "intro", row.designation)),
-      compose("div", "stat-row", readout([{ term: program().codes.of("role", "LEAD").label, description: lead?.agent_name ?? "Vacant", tone: lead ? undefined : "warning" }], "readout fact-line"), button("Open program file", () => openProgram(row.id)))));
+      compose("div", "stat-row", readout([{ term: program().codes.of("role", "LEAD").label, description: lead?.agent_name ?? "Vacant", tone: lead ? undefined : "warning" }], "readout fact-line"), button("Open program", () => openProgram(row.id)))));
   }
 
   function recordCard(record) {
@@ -27,20 +28,12 @@ export function createOverview({ rootEl, can, text, images, getAccess, program, 
     return { ...note, title: [visits.isNew(entry.addedAt, entry.by) && "New", program().scoped && record?.filed, record?.title, entry.title].filter(Boolean).join(" · "), onOpen: () => reveal(entry.record), openLabel: `Open ${record?.code}` };
   }
 
-  function postsFor() {
-    const own = program().people.find((person) => person.user_id === getAccess().userId)?.programs ?? [];
-    return [
-      ...own.filter(({ id }) => may("write", id)).map(({ id }) => [`Post to ${program().programs.get(id).name}`, { program: id }]),
-      ...(may("write") ? [[`Post to ${GENERAL}`, {}]] : []),
-      ...(may("manage") ? [[`Post as notice to ${GENERAL}`, { kind: NOTICE }]] : [])
-    ];
-  }
-
   function render() {
     const { kinds, programs, records, recent, tasks, board, byId, scoped } = program();
+    addEl.hidden = !can("warren.control");
     if (!kinds.size) return bodyEl.replaceChildren(element("p", "form-note", "Loading…"));
     const { userId } = getAccess();
-    const active = [...programs.values()].filter((row) => !row.retired_at);
+    const active = [...programs.values()].filter((row) => !row.retired_at).toSorted((a, b) => compareText(a.name, b.name));
     const scopeOf = (item) => programs.get(item.program ?? byId.get(item.record)?.program)?.name ?? GENERAL;
     const writes = active.some((row) => row.can_write) || can("warren.write");
     const waiting = records.filter((record) => record.attention);
@@ -53,7 +46,7 @@ export function createOverview({ rootEl, can, text, images, getAccess, program, 
       ...(waiting.length ? [compose("section", "stack", blockHeading(`WAITING FOR LEADERSHIP (${formatCount(waiting.length)})`), compose("div", "card-grid", ...waiting.map(recordCard)))] : []),
       compose("div", "program-board",
         compose("div", "stack",
-          blockHeading(`${waiting.length ? "OTHER OPEN" : "OPEN"} OPERATIONS (${formatCount(operations.length)})`, scopesFor(program(), can, "operation").length > 0 && ["Add operation", () => forms.openRecord("operation")]),
+          blockHeading(`${waiting.length ? "OTHER OPEN" : "OPEN"} OPERATIONS (${formatCount(operations.length)})`),
           listOr(operations, (rows) => compose("div", "card-grid", ...rows.map(recordCard)), `No ${waiting.length ? "other " : ""}operation is open.`),
           blockHeading("RECENT DEVELOPMENTS"),
           timeline(recent.filter((entry) => entry.kind !== MESSAGE).slice(0, RECENT).map(development), "No developments recorded.")),
@@ -61,9 +54,11 @@ export function createOverview({ rootEl, can, text, images, getAccess, program, 
           ...(writes ? [blockHeading(`YOUR ASSIGNMENTS (${formatCount(mine.length)})`), ...checklist(mine, { emptyText: "No assignments recorded for you." })] : []),
           ...(open.length || !writes ? [blockHeading(`${writes ? "OTHER OPEN" : "OPEN"} ASSIGNMENTS (${formatCount(open.length)})`), ...checklist(open, { emptyText: "No assignment is open." })] : []),
           blockHeading("BOARD"),
-          ...discussion.draw({ key: "board", entries: board.map((entry) => ({ ...entry, filed: scoped && scopeOf(entry) })), placeholder: "Write a post", emptyText: "No posts recorded.", posts: postsFor() })))
+          ...discussion.draw({ key: "board", entries: board.map((entry) => ({ ...entry, filed: scopeOf(entry) })), placeholder: `Write to everyone in ${GENERAL}`, emptyText: "No posts recorded.", posts: may("write") ? [["Post", {}], ...(may("manage") ? [["Post as notice", { kind: NOTICE }]] : [])] : [] })))
     );
   }
+
+  addEl.addEventListener("click", () => programForms.openProgramForm());
 
   return { render, say, reset: () => { say(""); bodyEl.replaceChildren(); } };
 }

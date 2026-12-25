@@ -15,9 +15,8 @@ export const COMPARTMENT = Object.freeze({ PROGRAM: "PROGRAM", COMMAND: "COMMAND
 export const VIEWS = Object.freeze({ ALL: "", MINE: "mine" });
 const STATUS = "STATUS";
 const QUIET_DAYS = 14;
-const EMPTY = Object.freeze({ kinds: [], codes: [], programs: [], records: [], moved: [], board: [], recent: [], tasks: [], people: [] });
+const EMPTY = Object.freeze({ kinds: [], codes: [], groups: [], programs: [], records: [], moved: [], board: [], recent: [], tasks: [], people: [] });
 
-export const scopeId = (value) => Number(value) || null;
 export const clearedFor = (person, program) => person.command || !program || person.programs.some(({ id }) => id === program);
 export const holds = ({ programs }, can, need, program) => program ? Boolean(programs.get(program)?.[`can_${need}`]) : can(need === "write" ? "warren.write" : "warren.control");
 
@@ -28,10 +27,10 @@ export function mayFile(data, can, kind, program, type) {
   return holds(data, can, "write", program) || Boolean(data.opens?.[kind] && (!type || data.opens[kind].includes(type)));
 }
 
-export const scopesFor = (data, can, kind) => [...data.programs.keys(), null].filter((program) => mayFile(data, can, kind, program));
+export const listedIn = (scope) => (row) => !row.borrowed && (row.program ?? null) === scope || Boolean(row.shared?.includes(scope));
 export const typesFor = ({ codes, programs }, kind, program, keep) => codes.list(`${kind}_type`, keep).filter(({ value }) => {
   const { authority } = codes.of(`${kind}_type`, value);
-  return value === keep || !authority || programs.get(program)?.authorities.includes(authority);
+  return [keep].flat().includes(value) || !authority || programs.get(program)?.authorities.includes(authority);
 });
 export const isNamed = (record, userId) => record.lead === userId || record.team.some((member) => member.user_id === userId);
 
@@ -89,7 +88,7 @@ export function prepareProgram(data) {
 export function recordFilter(view, query, userId) {
   const matches = textMatcher(query);
   const [name, code] = view.split(":");
-  const shown = { program: (record) => record.borrowed ? code === "shared" : String(record.program ?? "") === code, type: (record) => record.type === code, discipline: (record) => record.disciplines.includes(code), [VIEWS.MINE]: (record) => isNamed(record, userId) }[name] ?? (() => true);
+  const shown = { type: (record) => record.type === code, discipline: (record) => record.disciplines.includes(code), [VIEWS.MINE]: (record) => isNamed(record, userId) }[name] ?? (() => true);
   return (record) => shown(record) && matches([record.code, record.title, record.typeOf.label, record.statusOf.label, record.lead_name, record.filed, ...record.team.map((member) => member.agent_name), ...record.fields]);
 }
 

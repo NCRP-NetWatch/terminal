@@ -1,8 +1,7 @@
 import { createSectionSwitcher } from "../../ui/navigation.js";
 import { fillDatalist, part, sectionsOf } from "../../ui/dom.js";
-import { isPending } from "../../ui/requests.js";
 import { rowsIf } from "../../db.js";
-import { CUSTODY, ITEM_VIEWS, categoriesOf, categoryName, daemonRows, evidenceCode, isOpen, itemSearchFields, orderCode, orderTitle, prepareItems, sectionOf, typeLabel, unitLabel, viewStats } from "../../rules/armory.js";
+import { ITEM_VIEWS, categoriesOf, categoryName, daemonRows, evidenceCode, isOpen, itemSearchFields, orderCode, orderTitle, prepareItems, sectionOf, typeLabel, unitLabel, viewStats } from "../../rules/armory.js";
 import { personOptions, titleCase } from "../../rules/format.js";
 import { createCodex, loadCodex } from "../../rules/codex.js";
 import { createCodeBook } from "../../rules/watchtower.js";
@@ -143,7 +142,6 @@ export function createDepotNode({ viewEl, dialog, rpc, readRows, getAccess, can,
     items: SECTIONS,
     can: sees, clearance,
     pendingIn: () => pendingIn("depot"),
-    getCount: (id) => !canManage() || data[id] === EMPTY[id] ? undefined : id === "requests" ? data.requests.filter(isPending).length : id === "evidence" ? data.evidence.rows.filter(({ status }) => status === CUSTODY.SUBMITTED).length : undefined,
     onShow(id) {
       data.notice = stocked.has(id) ? "" : LOADING;
       controllers[id]?.render();

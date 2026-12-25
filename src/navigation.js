@@ -1,17 +1,19 @@
 import { hashOf, placeIn, restrictedIn, samePlace, trailTo } from "./rules/place.js";
 import { formatCount } from "./rules/format.js";
 import { compose, element, part, toTop } from "./ui/dom.js";
+import { markReadButton } from "./ui/forms.js";
 import { drawTrail } from "./ui/dossier.js";
 import { focusRecord, recordAt, selectRecord, shortCode } from "./ui/navigation.js";
 
 const HOME = Object.freeze({ id: "home", title: "HOME", icon: "gatehouse", path: ["home"] });
 
-export function createNavigation({ barEl, indexEl, trailEl, getNodes, getActive, getHolder, navOf, render, files, isReady }) {
+export function createNavigation({ barEl, indexEl, trailEl, getNodes, getActive, getHolder, navOf, render, files, isReady, canMarkRead, markRead }) {
   const visits = new Map();
   const groupsEl = part(indexEl, "groups");
   let now;
   let drawn = "";
   let queued = false;
+  let readEl;
 
   const pageEl = () => navOf(getActive())?.page;
 
@@ -47,6 +49,13 @@ export function createNavigation({ barEl, indexEl, trailEl, getNodes, getActive,
     return compose("section", "index-group", head, list);
   }
 
+  function drawMarkRead(page) {
+    readEl?.remove();
+    if (!page?.count || !canMarkRead()) return;
+    readEl = markReadButton(() => markRead(page.path.slice(-2).join("/")));
+    pageEl().querySelector(":scope > .section-head > .section-head-title").append(readEl);
+  }
+
   const nameOf = ({ path, label }) => (!restrictedIn(now.path) && restrictedIn(path)?.title) || label;
 
   function draw() {
@@ -72,6 +81,7 @@ export function createNavigation({ barEl, indexEl, trailEl, getNodes, getActive,
       return compose("div", "node-family", linkTo(host, "node-link"), subnodes.length > 0 && compose("div", "node-subs", ...subnodes));
     }));
     groupsEl.replaceChildren(...groups.map(groupOf));
+    drawMarkRead(groups.flatMap(({ pages }) => pages).find((page) => page.active));
     if (path) focused.querySelector(`[data-path="${path}"]`)?.focus({ preventScroll: true });
   }
 
@@ -153,6 +163,7 @@ export function createNavigation({ barEl, indexEl, trailEl, getNodes, getActive,
       visits.clear();
       barEl.replaceChildren();
       groupsEl.replaceChildren();
+      readEl?.remove();
       trailEl.replaceChildren();
     },
     forget() { if (history.state?.path || placeIn(location.hash)) history.replaceState(null, "", location.pathname + location.search); }

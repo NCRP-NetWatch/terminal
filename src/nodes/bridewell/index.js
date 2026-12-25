@@ -5,7 +5,7 @@ import { writer } from "../../db.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
 import { NONE, codedTitle, personOptions, plural, toOptions } from "../../rules/format.js";
 import { CASE_STATUS } from "../../rules/cases.js";
-import { ACTIVE, MISSION_ENDS, arrestCode, arrestKey, missionCode, reviewLapsed, wantedCode } from "../../rules/bridewell.js";
+import { ACTIVE, MISSION_ENDS, arrestCode, arrestKey, missionCode, wantedCode } from "../../rules/bridewell.js";
 import { createMostWanted } from "./wanted.js";
 import { createArrestReports } from "./arrests.js";
 import { createMissions } from "./missions.js";
@@ -20,7 +20,7 @@ const SECTIONS = [
 ];
 const EMPTY = { wanted: [], arrests: [], missions: [], agents: [], charge_counts: {} };
 
-export function createBridewellNode({ viewEl, dialog, files, rpc, getAccess, can, sees, clearance, text, peer, ensure, openRecord, lists, images, history, personnel }) {
+export function createBridewellNode({ viewEl, dialog, files, rpc, getAccess, can, sees, clearance, text, peer, ensure, pendingIn, openRecord, lists, images, history, personnel }) {
   const sections = sectionsOf(viewEl);
   const wt = () => peer("watchtower").intel;
   let raw = EMPTY;
@@ -72,7 +72,7 @@ export function createBridewellNode({ viewEl, dialog, files, rpc, getAccess, can
     sections,
     items: SECTIONS,
     can: sees, clearance,
-    getCount: (id) => id === "missions" ? data.missions.filter((mission) => mission.review || (mission.lead_lapsed && mission.can_assign && can("bridewell.manage"))).length : id === "wanted" && can("bridewell.wanted") ? data.wanted.filter(reviewLapsed).length : undefined,
+    pendingIn: () => pendingIn("bridewell"),
     onShow: (id) => subs[id]?.render()
   });
 

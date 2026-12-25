@@ -2,7 +2,7 @@ import { blockHeading } from "../../ui/dom.js";
 import { notesList } from "../../ui/dialog.js";
 import { writer } from "../../db.js";
 import { createCodeBook } from "../../rules/watchtower.js";
-import { agreementCode, agreementTitle, isActive, reviewDue } from "../../rules/agreements.js";
+import { agreementCode, agreementTitle, isActive } from "../../rules/agreements.js";
 import { createExternal } from "./external.js";
 
 const EMPTY = { codes: createCodeBook(), agreements: [], groups: [], targets: [], agents: [], notice: "Loading agreements…" };
@@ -43,7 +43,6 @@ export function createAffairs({ documents, paperwork, personnel, getAccess, root
     rows: () => visible(() => true),
     assignments: (id) => can("affairs.view") ? [{ heading: "AGREEMENTS", notes: visible((row) => row.lead === id && isActive(row)).map(agreementNote), open: external.responsibilities(id) }] : [],
     options: () => visible(() => true).map((row) => ({ value: String(row.id), label: agreementTitle(row), classification: row.classification })),
-    pending: () => data === EMPTY ? undefined : visible((row) => reviewDue(row) || (can("affairs.manage") && row.lead_lapsed)).length,
     reset() { loadId++; data = EMPTY; external.reset(); }
   };
 }

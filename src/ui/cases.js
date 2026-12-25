@@ -561,7 +561,6 @@ export function createCases({ paperwork, rootEl, dialog, images, can, sees, text
 
   for (const [control, event, handler] of [[searchEl, "input", render], [addEl, "click", () => openCaseForm()]]) control.addEventListener(event, handler);
 
-  const awaitsLead = (item) => item.status === CASE_STATUS.REFERRED || (item.status === CASE_STATUS.OPEN && (!item.lead || item.lead_lapsed));
   office?.connect({ detailEl, openForm, openCaseForm, write, say, select: (key) => picker.select(key), all: () => cases });
 
   return {
@@ -569,7 +568,6 @@ export function createCases({ paperwork, rootEl, dialog, images, can, sees, text
     listed,
     all: () => cases,
     responsibilities: (id) => cases.filter((item) => item.node === node && item.lead === id && item.may.includes("assign")).map(responsibility),
-    awaiting: () => listed().filter((item) => item.node === node && (office?.awaits ?? awaitsLead)(item)).length + (office ? inbox.rows()?.length ?? 0 : 0),
     async setData(data) {
       office?.setData(data);
       codes = createCodeBook(data?.codes ?? []);

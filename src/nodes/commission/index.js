@@ -58,7 +58,6 @@ export function createCommission({ letters, affairs, register, pendingIn, openRe
   const switcher = createSectionSwitcher({
     sections: main, items: SECTIONS, can: sees, clearance,
     pendingIn: () => pendingIn("commission"),
-    getCount: (id) => ({ memoranda: ncpd.awaiting, external: affairs.pending, cases: cases.awaiting })[id]?.(),
     onShow: (id) => pages[id]?.render?.()
   });
 

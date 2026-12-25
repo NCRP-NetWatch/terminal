@@ -13,7 +13,8 @@ export const listsNodes = (level) => level === CONFIDENTIAL || level === SECRET;
 export const protectedEntry = (node) => ({ level: SECRET, nodes: [node] });
 export const PROTECTED_NOTE = Object.freeze({ level: CONFIDENTIAL, nodes: ["watchtower"] });
 
-export function createMarks({ levels = [], groups = [], records = {}, pages = {} } = {}, text, hostOf) {
+export function createMarks({ levels = [], groups: known = [], records = {}, pages = {} } = {}, text, hostOf) {
+  const groups = [...known];
   const levelRow = (key) => levels.find((level) => level.key === key) ?? { key, label: key.toUpperCase() };
   const groupLabel = (key) => groups.find((group) => group.key === key)?.label ?? key.toUpperCase();
   const chiefOf = (key) => groups.find((group) => group.key === key)?.chief;
@@ -49,7 +50,14 @@ export function createMarks({ levels = [], groups = [], records = {}, pages = {}
     return { level: mark.level, nodes: groups.map(({ key }) => key).filter((key) => nodes.includes(key)), agents };
   }
 
-  return { levels, groups, records, of, resolve, page: (capability) => of(pages[capability]), open: one(null), groupLabel };
+  function learn(rows) {
+    for (const row of rows) {
+      const at = groups.findIndex(({ key }) => key === row.key);
+      groups[at < 0 ? groups.length : at] = row;
+    }
+  }
+
+  return { levels, groups, records, learn, of, resolve, page: (capability) => of(pages[capability]), open: one(null), groupLabel };
 }
 
 export const isShare = (from, to) => Boolean(from) && listsNodes(levelOf(from)) && listed(from) && levelOf(from) === levelOf(to) && ["nodes", "agents"].every((list) => from[list].every((key) => to[list].includes(key)));

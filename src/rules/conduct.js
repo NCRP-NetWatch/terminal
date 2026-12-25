@@ -61,6 +61,3 @@ export function conductOf(row) {
 }
 
 export const holderOf = (item, step) => step.stage === "CLOSE" ? { id: item.lead, name: ["COMMAND Chief", item.lead_name].filter(Boolean).join(" or ") } : step.waits === "reviewer" ? { id: step.reviewer, name: step.reviewer_name } : step.waits === "agent" ? { name: step.name } : step.waits === "officer" ? { id: item.lead, name: item.lead_name } : {};
-const acts = { TRIAGE: ["accept"], ASSIGN: ["assign", "take"], CLOSE: ["close"] };
-const stepAwaits = (item, step, userId) => acts[step.stage] ? acts[step.stage].some((act) => item.may.includes(act)) : step.waits === "command" ? step.may.includes("reviewer") : holderOf(item, step).id === userId;
-export const awaits = (item, { userId }) => item.steps.some((step) => stepAwaits(item, step, userId));

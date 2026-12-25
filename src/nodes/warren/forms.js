@@ -4,17 +4,15 @@ import { fromWorldDateInput, toWorldDateInput } from "../../rules/dates.js";
 import { NONE, personOptions, toOptions } from "../../rules/format.js";
 import { documentField } from "../../rules/markdown.js";
 import { disciplineField, entryField, noteField, provenanceFields, readProvenance } from "../../rules/watchtower.js";
-import { COMPARTMENT, GENERAL, MESSAGE, clearedFor, mayFile, scopeId, scopesFor, typesFor } from "../../rules/warren.js";
+import { COMPARTMENT, GENERAL, MESSAGE, clearedFor, mayFile, typesFor } from "../../rules/warren.js";
 
 const PROVENANCE = ["reliability", "source", "occurred", "disciplines", "contact"];
-const LINK_TABS = { record: "WARREN record", target: "Target file", group: "Organization", case: "Case", evidence: "Evidence", breach: "Breach" };
+const LINK_TABS = { record: "WARREN record", target: "Target file", group: "Organization", case: "Case", evidence: "Evidence", breach: "WELLHOUSE record" };
 const READERS = [{ value: "", label: "Everyone who can open this record" }, { value: "restricted", label: "Agents named on it and program leadership" }];
 
 export function createForms({ dialog, kicker, rpc, can, text, images, program, may, programOf, write, reveal, openRecord: openPage, getAccess }) {
   const open = (title, heading, block) => dialog.formIn(kicker)(title, { heading, ...block });
   const peopleFor = (scope) => personOptions(program().people.filter((person) => clearedFor(person, scope)));
-  const nameOf = (scope) => scope ? program().programs.get(scope).name : `General ${GENERAL}`;
-  const scopeField = (scopes, scope, label) => ({ name: "program", label, type: "select", value: String(scope ?? ""), options: scopes.map((id) => ({ value: String(id ?? ""), label: nameOf(id) })) });
   const options = (category, keep) => program().codes.list(category, keep);
   const specOf = (kind) => program().kinds.get(kind).spec;
   const namesOf = (record) => record.team.map((member) => member.user_id);
@@ -28,29 +26,21 @@ export function createForms({ dialog, kicker, rpc, can, text, images, program, m
 
   const limitOf = (compartment) => compartment && compartment !== COMPARTMENT.PROGRAM ? compartment : null;
 
-  function startIn(scopes) {
-    const own = program().people.find((person) => person.user_id === getAccess().userId)?.programs.map(({ id }) => id) ?? [];
-    return own.find((id) => scopes.includes(id)) ?? scopes[0];
-  }
-
-  function openRecord(kind, { record, program: chosen, draft } = {}) {
+  function openRecord(kind, { record, program: scope = record.program }) {
     const { noun } = program().kinds.get(kind);
     const spec = specOf(kind);
     const full = record?.full ?? true;
-    const scopes = record ? [] : scopesFor(program(), can, kind);
-    const scope = record ? record.program : chosen === undefined ? startIn(scopes) : chosen;
-    const held = record ? { ...record, body: undefined, team: namesOf(record) } : { ...draft, details: draft ? Object.fromEntries(spec.fields.map(({ name, kind: type }) => [name, type === "date" ? fromWorldDateInput(draft[name]) : draft[name]])) : {} };
+    const held = record ? { ...record, team: namesOf(record) } : { details: {} };
     const others = scope && may("manage", scope) ? [...program().programs.values()].filter((row) => row.id !== scope && !row.retired_at) : [];
     const goals = program().codes.list("objective").filter((goal) => goal.program === scope);
     const fields = spec.fields.filter((field) => full || !field.protected);
-    open(record?.code ?? `Add ${noun}`, record ? `Edit ${noun}` : `Add ${noun}`, {
+    open(record?.code ?? program().programs.get(scope)?.name ?? GENERAL, record ? `Edit ${noun}` : `Add ${noun}`, {
       submitLabel: record ? "Save changes" : `Add ${noun}`,
       note: [text(`warren.record.${kind}`) || text("warren.record"), full && text("warren.compartment")].filter(Boolean).join(" "),
       fields: [
-        ...(scopes.length > 1 ? [scopeField(scopes, scope, "Filed for")] : []),
         { name: "title", label: "Title", maxLength: 120, required: true, wide: true, value: held.title ?? "" },
         { name: "type", label: "Type", type: "select", options: typesFor(program(), kind, scope, record?.type).filter(({ value }) => record || mayFile(program(), can, kind, scope, value)), value: held.type ?? "" },
-        ...(record ? [] : [{ name: "status", label: "Status", type: "select", options: options(`${kind}_status`), value: held.status ?? "" }]),
+        ...(record ? [] : [{ name: "status", label: "Status", type: "select", options: options(`${kind}_status`), value: "" }]),
         ...(full ? [
           { name: "lead", label: spec.lead, type: "select", options: peopleFor(scope), value: held.lead ?? getAccess().userId },
           { name: "compartment", label: "Who may read it", type: "select", options: options("compartment", record?.compartment), value: held.compartment ?? COMPARTMENT.PROGRAM },
@@ -60,10 +50,9 @@ export function createForms({ dialog, kicker, rpc, can, text, images, program, m
         ...(spec.objectives && goals.length ? [{ name: "objectives", label: "Program objectives", type: "checkboxes", options: goals, value: held.objectives ?? [] }] : []),
         ...(spec.disciplines ? disciplineField(program().codes, text, held.disciplines) : []),
         ...fields.map((field) => detailField(field, held.details[field.name])),
-        ...(record ? [] : [documentField("body", spec.body, { value: held.body ?? "" })])
+        ...(record ? [] : [documentField("body", spec.body)])
       ],
       onChange(values, form) {
-        if (values.program !== undefined && scopeId(values.program) !== scope) return openRecord(kind, { program: scopeId(values.program), draft: values });
         for (const field of fields) if (field.only) showField(form, field.name, field.only.includes(values.type) || Boolean(record?.details[field.name]));
         if (others.length && full) showField(form, "shared", values.compartment === COMPARTMENT.PROGRAM);
       },

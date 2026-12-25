@@ -1,0 +1,383 @@
+import { sumOf } from "./format.js";
+
+const RADIUS = { core: 54, lead: 32, node: 22, dot: 11 };
+const PITCH = 54;
+const EDGE = 16;
+const HEAD = 34;
+const CHAMFER = 9;
+const LONGEST = 300;
+const CELL = { x: 118, y: 78 };
+const SHOWN = 8;
+const LISTED = 30;
+const MORE = 24;
+
+const radiusOf = (node) => RADIUS[node?.size ?? "node"];
+const pitchOf = (node) => Math.max(PITCH, 2 * radiusOf(node) + 10);
+const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
+const round = (value) => Math.round(value * 10) / 10;
+
+const curve = (a, b, bend = 0.5) => {
+  const mid = a.x + (b.x - a.x) * bend;
+  return `M${round(a.x)} ${round(a.y)}C${round(mid)} ${round(a.y)} ${round(mid)} ${round(b.y)} ${round(b.x)} ${round(b.y)}`;
+};
+
+export function rail(points) {
+  const path = [`M${round(points[0].x)} ${round(points[0].y)}`];
+  for (let i = 1; i < points.length; i += 1) {
+    const [from, at, to] = [points[i - 1], points[i], points[i + 1]];
+    if (!to) {
+      path.push(`L${round(at.x)} ${round(at.y)}`);
+      continue;
+    }
+    const cut = (other) => {
+      const length = Math.hypot(other.x - at.x, other.y - at.y) || 1;
+      const step = Math.min(CHAMFER, length / 2);
+      return { x: at.x + (other.x - at.x) / length * step, y: at.y + (other.y - at.y) / length * step };
+    };
+    const [start, end] = [cut(from), cut(to)];
+    path.push(`L${round(start.x)} ${round(start.y)}L${round(end.x)} ${round(end.y)}`);
+  }
+  return path.join("");
+}
+
+const boundary = (from, to, r) => {
+  const length = Math.hypot(to.x - from.x, to.y - from.y) || 1;
+  return { x: from.x + (to.x - from.x) / length * r, y: from.y + (to.y - from.y) / length * r };
+};
+
+function arc(a, b, lift = 0.16) {
+  const [from, to] = [boundary(a, b, a.r + 3), boundary(b, a, b.r + 3)];
+  const middle = { x: (from.x + to.x) / 2 - (to.y - from.y) * lift, y: (from.y + to.y) / 2 + (to.x - from.x) * lift };
+  return `M${round(from.x)} ${round(from.y)}Q${round(middle.x)} ${round(middle.y)} ${round(to.x)} ${round(to.y)}`;
+}
+
+function sideways(a, b) {
+  const sign = a.side === "left" ? 1 : -1;
+  const [start, end] = [a, b].map((spot) => spot.x + sign * (spot.r + 3));
+  const reach = (sign > 0 ? Math.max(start, end) : Math.min(start, end)) + sign * Math.min(38, 10 + Math.abs(b.y - a.y) / 7);
+  return `M${round(start)} ${round(a.y)}C${round(reach)} ${round(a.y)} ${round(reach)} ${round(b.y)} ${round(end)} ${round(b.y)}`;
+}
+
+const shownOf = (sector, open, base = SHOWN) => {
+  const limit = base + (open.get(sector.id) ?? 0) * MORE;
+  const nodes = sector.nodes.length > limit + 1 ? sector.nodes.slice(0, limit) : sector.nodes;
+  return { ...sector, nodes, hidden: sector.nodes.length - nodes.length };
+};
+
+function core({ focus, sectors }, width, open) {
+  const at = new Map();
+  const heads = [];
+  const axons = [];
+  const more = [];
+  const shown = sectors.filter(({ nodes }) => nodes.length).map((sector) => shownOf(sector, open));
+  const single = width < 780;
+  const sides = [{ sign: 1, sectors: [], height: 0 }, { sign: -1, sectors: [], height: 0 }];
+  for (const sector of shown) {
+    const side = single || sides[0].height <= sides[1].height ? sides[0] : sides[1];
+    sector.height = HEAD + sumOf(sector.nodes, pitchOf) + (sector.hidden ? 34 : 0);
+    side.height += sector.height + (side.sectors.length ? 22 : 0);
+    side.sectors.push(sector);
+  }
+  const height = Math.max(RADIUS.core * 2 + 110, sides[0].height, sides[1].height) + 2 * EDGE;
+  const one = !sides[1].sectors.length;
+  const x = one ? EDGE + RADIUS.core + 40 : width / 2;
+  const middle = height / 2;
+  at.set(focus.id, { x, y: middle, r: RADIUS.core, side: "below", w: one ? 2 * (x - EDGE) : 220 });
+  const paths = new Map();
+  const arm = clamp(width * (one ? 0.16 : 0.1), 72, 190);
+  const fan = clamp(width * 0.08, 62, 118);
+  for (const { sign, sectors: placed, height: tall } of sides) {
+    let y = middle - tall / 2;
+    const joint = x + sign * (RADIUS.core + arm);
+    const column = joint + sign * fan;
+    const w = sign > 0 ? width - EDGE - column - RADIUS.node - 10 : column - EDGE - RADIUS.node - 10;
+    for (const sector of placed) {
+      const top = y;
+      heads.push({ x: column - sign * RADIUS.node, y: y + 14, align: sign > 0 ? "start" : "end", label: sector.label, count: sector.nodes.length + sector.hidden, w: w + 2 * RADIUS.node });
+      y += HEAD;
+      const root = { x: joint, y: clamp(middle, top + HEAD + 20, top + sector.height - 24) };
+      const spread = clamp((root.y - middle) / 240, -1, 1);
+      const start = { x: x + sign * Math.cos(spread) * RADIUS.core * 0.6, y: middle + Math.sin(spread) * RADIUS.core * 0.6 };
+      axons.push({ start, end: root, sector: sector.id });
+      for (const node of sector.nodes) {
+        const pitch = pitchOf(node);
+        const r = radiusOf(node);
+        const place = { x: column, y: y + pitch / 2, r, side: sign > 0 ? "right" : "left", w, sector: sector.id };
+        at.set(node.id, place);
+        paths.set(node.id, [root, { x: column - sign * (r + 4), y: place.y }]);
+        y += pitch;
+      }
+      if (sector.hidden) {
+        more.push({ sector: sector.id, hidden: sector.hidden, x: column, y: y + 14, side: sign > 0 ? "right" : "left" });
+        y += 34;
+      }
+      y += 22;
+    }
+  }
+  const across = (a, b) => {
+    const [p, q] = [boundary(a, { x, y: a.y }, a.r + 4), boundary(b, { x, y: b.y }, b.r + 4)];
+    const mean = (p.y + q.y) / 2;
+    const y = Math.abs(mean - middle) < RADIUS.core + 62 ? middle + (mean < middle ? -1 : 1.25) * (RADIUS.core + 50) : mean;
+    const [near, far] = [(x - p.x) * 0.55, (x - q.x) * 0.55];
+    return `M${round(p.x)} ${round(p.y)}C${round(p.x + near)} ${round(p.y)} ${round(x - near * 0.7)} ${round(y)} ${round(x)} ${round(y)}S${round(q.x + far)} ${round(q.y)} ${round(q.x)} ${round(q.y)}`;
+  };
+  const path = ({ from, to }) => {
+    if (from === focus.id) return curve(...paths.get(to));
+    if (to === focus.id) return curve(...paths.get(from).toReversed());
+    const [a, b] = [at.get(from), at.get(to)];
+    return a.side === b.side ? sideways(a, b) : across(a, b);
+  };
+  return { height, at, heads, axons, more, path };
+}
+
+function tiers({ roots, branches }, width) {
+  const at = new Map();
+  const paths = new Map();
+  const wired = branches.filter((branch) => !branch.apart);
+  const lanes = clamp(Math.floor((width - 2 * EDGE) / 250), 1, Math.max(1, wired.length));
+  const lane = (width - 2 * EDGE) / lanes;
+  const start = EDGE;
+  const top = EDGE + RADIUS.lead + 12;
+  const rootGap = 250;
+  roots.forEach((node, index) => at.set(node.id, { x: width / 2 + (index - (roots.length - 1) / 2) * rootGap, y: top, r: RADIUS.lead + 6, side: "right", w: 190 }));
+  let y = top + RADIUS.lead + 6;
+  const spine = { x: width / 2, y };
+
+  function column(branch, x, from, depth = 0) {
+    const r = depth ? RADIUS.node : RADIUS.lead;
+    const office = { x: x + r, y: from + r, r, side: "right", w: lane - 2 * r - 26 - depth * 34 };
+    at.set(branch.office.id, office);
+    let bottom = from + 2 * r + 12;
+    for (const node of branch.rows) {
+      const size = radiusOf(node);
+      const pitch = pitchOf(node);
+      const place = { x: office.x + 34 + size, y: bottom + pitch / 2, r: size, side: "right", w: lane - r - 34 - 2 * size - 26 - depth * 34 };
+      at.set(node.id, place);
+      paths.set(node.id, rail([{ x: office.x, y: office.y + r + 2 }, { x: office.x, y: place.y }, { x: place.x - size - 3, y: place.y }]));
+      bottom += pitch;
+    }
+    for (const inner of branch.inner ?? []) {
+      const nextTop = bottom + 10;
+      const x2 = office.x + 34;
+      paths.set(inner.office.id, rail([{ x: office.x, y: office.y + r + 2 }, { x: office.x, y: nextTop + RADIUS.node }, { x: x2 - 2, y: nextTop + RADIUS.node }]));
+      bottom = column(inner, x2, nextTop, depth + 1);
+    }
+    return bottom;
+  }
+
+  const rows = Array.from({ length: Math.ceil(wired.length / lanes) }, (_, index) => wired.slice(index * lanes, (index + 1) * lanes));
+  rows.forEach((row, index) => {
+    const bus = y + (index ? 8 : 30);
+    const from = bus + 26;
+    const inset = (width - 2 * EDGE - row.length * lane) / (index ? Infinity : 2);
+    let bottom = from;
+    row.forEach((branch, slot) => {
+      const x = start + inset + slot * lane;
+      const head = { x: x + RADIUS.lead, y: from - 2 };
+      if (roots.length) paths.set(branch.office.id, rail(index ? [spine, { x: spine.x, y: spine.y + 30 }, { x: 5, y: spine.y + 30 }, { x: 5, y: bus }, { x: head.x, y: bus }, head] : [spine, { x: spine.x, y: bus }, { x: head.x, y: bus }, head]));
+      bottom = Math.max(bottom, column(branch, x, from));
+    });
+    y = bottom + 14;
+  });
+
+  const heads = [];
+  for (const branch of branches.filter((entry) => entry.apart)) {
+    heads.push({ x: start, y: y + 18, align: "start", label: branch.label, count: branch.rows.length, w: width - 2 * EDGE, line: true });
+    const across = Math.max(1, Math.floor((width - 2 * EDGE) / 218));
+    y += 42;
+    branch.rows.forEach((node, index) => at.set(node.id, { x: start + (index % across) * ((width - 2 * EDGE) / across) + radiusOf(node), y: y + Math.floor(index / across) * PITCH + PITCH / 2, r: radiusOf(node), side: "right", w: (width - 2 * EDGE) / across - 2 * radiusOf(node) - 24 }));
+    y += Math.ceil(branch.rows.length / across) * PITCH + 8;
+  }
+  return { height: y + EDGE, at, heads, axons: [], more: [], path: ({ from, to }) => paths.get(to) ?? paths.get(from) ?? arc(at.get(from), at.get(to)) };
+}
+
+function columns({ columns: groups, links }, width, open) {
+  const at = new Map();
+  const heads = [];
+  const more = [];
+  const shown = groups.filter(({ nodes }) => nodes.length).map((group) => shownOf(group, open, LISTED));
+  const place = new Map();
+  const near = Map.groupBy(links.flatMap(({ from, to }) => [[from, to], [to, from]]), ([id]) => id);
+  const rank = (nodes) => nodes.forEach((node, index) => place.set(node.id, (index + 0.5) / nodes.length));
+  shown.forEach(({ nodes }) => rank(nodes));
+  for (let pass = 0; pass < 4; pass += 1) {
+    for (const group of pass % 2 ? shown.toReversed() : shown) {
+      if (group.fixed) continue;
+      const weight = new Map(group.nodes.map((node) => {
+        const linked = (near.get(node.id) ?? []).map(([, other]) => place.get(other)).filter((value) => value !== undefined);
+        return [node.id, linked.length ? sumOf(linked, (value) => value) / linked.length : place.get(node.id)];
+      }));
+      group.nodes = group.nodes.toSorted((a, b) => weight.get(a.id) - weight.get(b.id));
+      rank(group.nodes);
+    }
+  }
+  const tall = Math.max(0, ...shown.map((group) => sumOf(group.nodes, pitchOf) + (group.hidden ? 34 : 0)));
+  const each = (width - 2 * EDGE) / shown.length;
+  const label = clamp(each * 0.62 - 2 * RADIUS.node, 96, 260);
+  shown.forEach((group, index) => {
+    const x = EDGE + index * (width - 2 * EDGE - 2 * RADIUS.lead - 14 - label) / Math.max(1, shown.length - 1) + RADIUS.lead;
+    heads.push({ x: x - RADIUS.node, y: EDGE + 12, align: "start", label: group.label, count: group.nodes.length + group.hidden, w: label + 60 });
+    const own = sumOf(group.nodes, pitchOf) + (group.hidden ? 34 : 0);
+    const slack = (tall - own) / Math.max(1, group.nodes.length) * 0.6;
+    let y = EDGE + HEAD + 6 + (tall - own - slack * group.nodes.length) / 2;
+    for (const node of group.nodes) {
+      const pitch = pitchOf(node) + slack;
+      at.set(node.id, { x, y: y + pitch / 2, r: radiusOf(node), side: "right", w: label, column: index });
+      y += pitch;
+    }
+    if (group.hidden) more.push({ sector: group.id, hidden: group.hidden, x, y: y + 14, side: "right" });
+  });
+  const path = ({ from, to }) => {
+    const [a, b] = [at.get(from), at.get(to)].sort((one, two) => one.column - two.column);
+    if (a.column === b.column) return sideways(a, b);
+    const out = { x: a.x + a.r + a.w + 12, y: a.y };
+    return curve(out, { x: b.x - b.r - 4, y: b.y });
+  };
+  return { height: tall + HEAD + 2 * EDGE + 10, at, heads, axons: [], more, path, ports: links.filter(({ from, to }) => at.has(from) && at.has(to) && at.get(from).column !== at.get(to).column).map(({ from, to }) => at.get(from).column < at.get(to).column ? from : to) };
+}
+
+export function spreadOf(values) {
+  const steps = [...new Set(values)].sort((a, b) => a - b);
+  const span = steps.at(-1) - steps[0] || 1;
+  const last = Math.max(1, steps.length - 1);
+  return new Map(steps.map((value, index) => [value, steps.length === 1 ? 0.5 : 0.35 * (value - steps[0]) / span + 0.65 * index / last]));
+}
+
+function lanes({ lanes: groups, ticks = [], now }, width) {
+  const at = new Map();
+  const bands = [];
+  const gutter = clamp(width * 0.14, 128, 184);
+  const label = clamp(width * 0.15, 124, 190);
+  const shown = groups.filter(({ nodes }) => nodes.length);
+  const timed = shown.flatMap(({ nodes }) => nodes);
+  const spread = spreadOf([...timed.flatMap(({ at: value, until }) => [value, until]), ...ticks.map((tick) => tick.at), now].filter((value) => value !== undefined && value !== null));
+  const left = EDGE + gutter + RADIUS.lead;
+  const right = width - EDGE - RADIUS.node - 12;
+  const xOf = (value) => left + spread.get(value) * (right - left);
+  let y = EDGE + (ticks.length ? 30 : 6);
+  for (const lane of shown) {
+    const top = y;
+    const rows = [];
+    for (const node of lane.nodes.toSorted((a, b) => a.at - b.at)) {
+      const r = radiusOf(node);
+      const x = xOf(node.at);
+      const side = x + r + label > width - EDGE ? "left" : "right";
+      const until = node.until !== undefined && node.until !== null ? xOf(node.until) : x;
+      const box = side === "right" ? [x - r - 6, Math.max(until, x + r + label)] : [x - r - label - 6, Math.max(until, x + r)];
+      let row = rows.findIndex((taken) => taken.every(({ box: [start, end] }) => box[1] < start || box[0] > end));
+      if (row < 0) row = rows.push([]) - 1;
+      const spot = { x, y: top + 8 + row * PITCH + PITCH / 2, r, side, w: label - 12, until: until > x + r ? until : undefined };
+      rows[row].push({ box, spot });
+      at.set(node.id, spot);
+    }
+    for (const row of rows) row.forEach(({ spot }, index) => {
+      if (spot.side === "right") spot.w = Math.max(spot.w, Math.min(LONGEST, (row[index + 1]?.box[0] ?? width - EDGE) - spot.x - spot.r - 22));
+    });
+    y = top + 16 + rows.length * PITCH;
+    bands.push({ y: top, height: y - top, label: lane.label, icon: lane.icon, count: lane.nodes.length, w: gutter });
+  }
+  let taken = -Infinity;
+  const marks = ticks.map((tick) => ({ ...tick, x: xOf(tick.at) })).filter(({ x }) => x - taken >= 104 && (taken = x));
+  const path = ({ from, to }) => {
+    const [a, b] = [at.get(from), at.get(to)];
+    if (Math.abs(a.y - b.y) < 2) return arc(a, b, a.x < b.x ? -0.12 : 0.12);
+    const down = b.y > a.y ? 1 : -1;
+    const [p, q] = [{ x: a.x, y: a.y + down * (a.r + 3) }, { x: b.x, y: b.y - down * (b.r + 3) }];
+    const mid = (p.y + q.y) / 2;
+    return `M${round(p.x)} ${round(p.y)}C${round(p.x)} ${round(mid)} ${round(q.x)} ${round(mid)} ${round(q.x)} ${round(q.y)}`;
+  };
+  return { height: y + EDGE, at, heads: [], bands, marks, now: now === undefined ? undefined : xOf(now), axons: [], more: [], path };
+}
+
+function settle(spots, springs, { cx, cy, rx, ry }, passes) {
+  for (let pass = 0; pass < passes; pass += 1) {
+    const heat = 1 - pass / passes;
+    for (const [a, b, rest] of springs) {
+      const length = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+      const pull = (length - rest) / length * 0.12 * heat;
+      const [dx, dy] = [(b.x - a.x) * pull, (b.y - a.y) * pull];
+      a.x += dx; b.x -= dx; a.y += dy; b.y -= dy;
+    }
+    for (let i = 0; i < spots.length; i += 1) for (let j = i + 1; j < spots.length; j += 1) {
+      const [a, b] = [spots[i], spots[j]];
+      const [dx, dy] = [(b.x - a.x) / CELL.x || 0.01, (b.y - a.y) / CELL.y || 0.01];
+      const gap = Math.hypot(dx, dy);
+      const far = springs.length ? 0.05 * heat / (gap * gap) : 0;
+      if (gap >= 1 && !far) continue;
+      const push = (gap < 1 ? (1 - gap) / gap / 2 : 0) + Math.min(0.2, far) / gap;
+      a.x -= dx * push * CELL.x; b.x += dx * push * CELL.x; a.y -= dy * push * CELL.y; b.y += dy * push * CELL.y;
+    }
+    for (const spot of spots) {
+      const far = Math.hypot((spot.x - cx) / rx, (spot.y - cy) / ry);
+      if (far > 1) { spot.x = cx + (spot.x - cx) / far; spot.y = cy + (spot.y - cy) / far; }
+    }
+  }
+}
+
+function net({ nodes, links }, width) {
+  const tall = clamp(160 + nodes.length * 21, 360, 940);
+  const bounds = { cx: width / 2, cy: tall / 2 + EDGE, rx: width / 2 - 80, ry: tall / 2 - 44 };
+  const count = Map.groupBy(links.flatMap(({ from, to }) => [from, to]), (id) => id);
+  const spots = nodes.toSorted((a, b) => (count.get(b.id)?.length ?? 0) - (count.get(a.id)?.length ?? 0)).map((node, index) => {
+    const reach = Math.sqrt((index + 0.5) / nodes.length) * 0.9;
+    return { id: node.id, r: radiusOf(node), x: bounds.cx + Math.cos(index * 2.399963) * bounds.rx * reach, y: bounds.cy + Math.sin(index * 2.399963) * bounds.ry * reach };
+  });
+  const byId = new Map(spots.map((spot) => [spot.id, spot]));
+  settle(spots, links.map(({ from, to }) => [byId.get(from), byId.get(to), 150]), bounds, 260);
+  settle(spots, [], bounds, 60);
+  const at = new Map(spots.map(({ id, ...spot }) => [id, { ...spot, side: "below", w: 126 }]));
+  return { height: tall + 2 * EDGE, at, heads: [], axons: [], more: [], path: ({ from, to }) => arc(at.get(from), at.get(to), 0.07) };
+}
+
+function ring({ rim, inner = [], links }, width) {
+  const at = new Map();
+  const label = clamp(width * 0.17, 120, 200);
+  const count = rim.length;
+  const tall = clamp(150 + count * 34, 380, 820);
+  const [cx, cy] = [width / 2, tall / 2 + EDGE];
+  const reach = { x: width / 2 - EDGE - label - RADIUS.lead, y: tall / 2 - RADIUS.lead - 26 };
+  rim.forEach((node, index) => {
+    const angle = -Math.PI / 2 + (index + 0.5) * 2 * Math.PI / count;
+    const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+    const shape = (value) => Math.sign(value) * Math.abs(value) ** 0.8;
+    const side = Math.abs(cos) < 0.24 ? sin < 0 ? "above" : "below" : cos > 0 ? "right" : "left";
+    at.set(node.id, { x: cx + shape(cos) * reach.x, y: cy + shape(sin) * reach.y, r: radiusOf(node), side, w: side === "above" || side === "below" ? 190 : label });
+  });
+  const near = Map.groupBy(links.flatMap(({ from, to }) => [[from, to], [to, from]]), ([id]) => id);
+  const placed = inner.map((node, index) => {
+    const linked = (near.get(node.id) ?? []).map(([, other]) => at.get(other)).filter(Boolean);
+    const angle = index * 2.399963;
+    const drift = Math.sqrt((index + 0.5) / inner.length);
+    const free = { x: cx + Math.cos(angle) * reach.x * 0.55 * drift, y: cy + Math.sin(angle) * reach.y * 0.55 * drift };
+    const pull = linked.length ? 0.5 : 0;
+    return { node, r: radiusOf(node), x: free.x + pull * ((linked.length ? sumOf(linked, (p) => p.x) / linked.length : free.x) - free.x), y: free.y + pull * ((linked.length ? sumOf(linked, (p) => p.y) / linked.length : free.y) - free.y) };
+  });
+  settle(placed, [], { cx, cy, rx: reach.x * 0.76, ry: reach.y * 0.7 }, 80);
+  for (const { node, r, x, y } of placed) at.set(node.id, { x, y, r, side: "below", w: 124 });
+  const path = ({ from, to }) => {
+    const [a, b] = [at.get(from), at.get(to)];
+    const [p, q] = [boundary(a, { x: cx, y: cy }, a.r + 4), boundary(b, { x: cx, y: cy }, b.r + 4)];
+    if (inner.some(({ id }) => id === from || id === to)) return arc(a, b, 0.08);
+    return `M${round(p.x)} ${round(p.y)}Q${round(cx + ((p.x + q.x) / 2 - cx) * 0.4)} ${round(cy + ((p.y + q.y) / 2 - cy) * 0.4)} ${round(q.x)} ${round(q.y)}`;
+  };
+  return { height: tall + 2 * EDGE, at, heads: [], axons: [], more: [], path, orbit: { cx, cy, rx: reach.x, ry: reach.y } };
+}
+
+const LAYOUTS = { core, tiers, columns, lanes, ring, net };
+const PARTS = {
+  core: ({ focus, sectors }) => [focus, ...sectors.flatMap(({ nodes }) => nodes)],
+  tiers: ({ roots, branches }) => [...roots, ...branches.flatMap(function nodesOf(branch) { return [...(branch.office ? [branch.office] : []), ...branch.rows, ...(branch.inner ?? []).flatMap(nodesOf)]; })],
+  columns: ({ columns: groups }) => groups.flatMap(({ nodes }) => nodes),
+  lanes: ({ lanes: groups }) => groups.flatMap(({ nodes }) => nodes),
+  ring: ({ rim, inner = [] }) => [...rim, ...inner],
+  net: ({ nodes }) => nodes
+};
+
+export const nodesIn = (model) => PARTS[model.layout](model);
+
+export function projectionOf(model, width, open = new Map()) {
+  const held = new Set(nodesIn(model).map(({ id }) => id));
+  const links = model.links.filter(({ from, to }) => held.has(from) && held.has(to));
+  const plan = LAYOUTS[model.layout]({ ...model, links }, Math.max(480, width), open);
+  return { ...plan, links: links.filter(({ from, to }) => plan.at.has(from) && plan.at.has(to)) };
+}

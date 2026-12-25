@@ -3,7 +3,8 @@ import { createSortHead, renderViews, shortCode } from "./navigation.js";
 import { NODES, hostOf } from "../access.js";
 import { getRankTone } from "../badges/badges.js";
 import { compareText, formatCount, personLabel, textMatcher } from "../rules/format.js";
-import { vacantPosts } from "../rules/roster.js";
+import { chainOf, vacantPosts } from "../rules/roster.js";
+import { createProjection, projectionSwitch } from "./projection.js";
 
 const sortedFlags = (flags) => [...flags].sort((a, b) => !flagSpec(a).tone - !flagSpec(b).tone || compareText(a, b));
 const nodeOf = (id) => NODES.find((node) => node.id === id);
@@ -19,6 +20,7 @@ const GROUPS = [
   { id: "inactive", icon: "disconnect", label: "Inactive" }
 ];
 const groupOf = (person) => person.active === false ? "inactive" : ["staff", "external"].includes(person.kind) ? person.kind : !person.rank ? "unranked" : person.home_node ?? "unsorted";
+const UNPLACED = new Map(GROUPS.filter((group) => !group.code).map(({ id, label }) => [id, label]));
 const toneOf = (person, badges) => person.active === false ? "neutral" : badges.some(({ tone }) => tone === "danger") ? "danger" : getRankTone(person.rank_key) === "warning" ? "warning" : undefined;
 const vacancyTag = (post) => ({ label: `${[nodeOf(post.node)?.parent && nodeOf(post.node).title, post.label].filter(Boolean).join(" ")} vacant`, tone: "warning" });
 
@@ -46,7 +48,10 @@ export function createRosterView({ label, columns, rows: initial = [], grouped =
 
   const table = compose("table", "", compose("thead", "", headEl));
   table.setAttribute("aria-label", label);
-  const el = compose("div", "agent-roster", search && compose("div", "filter-bar", grouped && tabsEl, searchEl, countEl), compose("div", "table-wrap roster", table));
+  const tableEl = compose("div", "table-wrap roster", table);
+  const chain = search && grouped && createProjection({ label: "Chain of command", noun: ["place"], emptyText });
+  const chainSwitch = chain && projectionSwitch("roster", () => draw());
+  const el = compose("div", "agent-roster", search && compose("div", "filter-bar", grouped && tabsEl, searchEl, countEl, chainSwitch?.el), tableEl, chain?.el);
 
   const head = createSortHead(headEl, specs, draw, "rank");
   const inPlace = (id) => (person) => groupOf(person) === id || person.subnode_assignment === id;
@@ -64,6 +69,19 @@ export function createRosterView({ label, columns, rows: initial = [], grouped =
     return td;
   })), toneOf(person, badges(person)));
 
+  const describe = (visible) => (person) => {
+    const marks = badges(person);
+    return {
+      detail: person.rank || "Unassigned",
+      tone: toneOf(person, marks),
+      faded: !visible.has(person),
+      tags: [...marks, ...sortedFlags(person.flags ?? []).map(flagSpec)],
+      facts: [["NODE", nodeOf(person.home_node)?.title], ["SUBNODE", nodeOf(person.subnode_assignment)?.title]].filter(([, value]) => value).map(([term, description]) => ({ term, description })),
+      open: onOpen && canOpen(person) ? () => onOpen(person) : undefined,
+      openLabel: "Open personnel file"
+    };
+  };
+
   function draw() {
     const matches = textMatcher(searchEl.value);
     const visible = rows.filter((person) => (!shown || inPlace(shown)(person)) && matches(searchFields(person))).sort((a, b) => head.compare(a, b) || ROSTER_COLUMNS.rank.sort(a, b) || ROSTER_COLUMNS.agent.sort(a, b));
@@ -71,6 +89,11 @@ export function createRosterView({ label, columns, rows: initial = [], grouped =
     const vacant = vacantPosts(posts(), rows);
     const members = Map.groupBy(visible, groupOf);
     const groups = GROUPS.map((group) => ({ ...group, people: members.get(group.id) ?? [], marks: vacant.filter((post) => hostOf(post.node) === group.id).map(vacancyTag) })).filter(({ people, marks }) => people.length || (whole && rows.length && marks.length));
+    if (chain) {
+      tableEl.hidden = chainSwitch.on;
+      chain.el.hidden = !chainSwitch.on;
+      if (chainSwitch.on) chain.draw(chainOf(rows, posts(), { groups: UNPLACED, groupOf, describe: describe(new Set(visible)) }));
+    }
     countEl.textContent = whole ? "" : `Showing ${formatCount(visible.length)} of ${formatCount(rows.length)}`;
     fillGroups(table, !grouped && visible.length ? [compose("tbody", "", ...visible.map(row))] : groups.map(({ icon, code, label: name, people, marks }) => rowGroup({ icon, marks, label: compose("span", "", code && element("small", "nav-code", `${code} `), name), count: formatCount(people.length), columns: specs.length }, people.map(row))), rows.length ? "No agents match." : emptyText);
   }

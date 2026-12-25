@@ -162,6 +162,7 @@ export function createWatchtowerNode({ paperwork, viewEl, subnodes, dialog, file
     openRecord
   });
   const caseTabs = extras("case", "tabs");
+  const caseConnections = extras("case", "connections");
   const cases = createCases({
     paperwork,
     rootEl: sections.cases,
@@ -177,6 +178,8 @@ export function createWatchtowerNode({ paperwork, viewEl, subnodes, dialog, file
     openTarget: intel.openPerson,
     openGroup: intel.openGroup,
     related: caseTabs,
+    connected: caseConnections,
+    toneOf: (status) => statuses.toneOf(status),
     personnel,
     write,
     openCase,
@@ -270,6 +273,7 @@ export function createWatchtowerNode({ paperwork, viewEl, subnodes, dialog, file
       findCase,
       readCase: (id) => cases.all().find((row) => row.id === id),
       caseTabs,
+      caseConnections,
       prepareCases,
       openCase,
       openGroup: intel.openGroup,

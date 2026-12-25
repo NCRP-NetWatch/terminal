@@ -9,6 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700;800&family=Rajdhani:wght@400;600;700&display=swap" />
   <link rel="stylesheet" href="./styles/style.css" />
+  <link rel="stylesheet" href="./styles/projection.css" />
   <link rel="stylesheet" href="./styles/nodes/command.css" />
   <link rel="stylesheet" href="./styles/nodes/commission.css" />
   <link rel="stylesheet" href="./styles/nodes/collator.css" />
@@ -214,6 +215,11 @@
 
     <section id="commandView" hidden>
       <h1 class="node-title"></h1>
+
+      <section data-section="overview" data-heading="OVERVIEW" data-stats hidden>
+        <div data-bar data-part="views" class="views" aria-label="Overview view"></div>
+        <div data-part="body"></div>
+      </section>
 
       <section data-section="personnel" data-heading="PERSONNEL ROSTER" data-intro="command.personnel" hidden>
         <p class="status-line" data-part="roster-status" role="status"></p>

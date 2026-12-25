@@ -51,6 +51,15 @@ export function groupsOf(codex, kind) {
   return groupByChoice(values, kind.entries, (entry) => String(entry[field.key]));
 }
 
+export function networkOf(codex, kind) {
+  const linked = (source) => source?.fields.find((field) => field.type === "names" && field.ref === source.kind);
+  const base = kind && [kind, ...kind.fields.filter((field) => field.type === "names").map((field) => codex.kind(field.ref))].find(linked);
+  if (!base) return null;
+  const field = linked(base);
+  const feeders = codex.kinds.filter((source) => source !== base).flatMap((source) => source.fields.filter((spec) => spec.type === "names" && spec.ref === base.kind).map((spec) => ({ source, spec })));
+  return { base, field, feeders };
+}
+
 export const scaleOf = (kind, field) => field.scale ? Math.max(1, ...kind.entries.flatMap((entry) => kind.fields.filter((spec) => spec.scale === field.scale).map((spec) => entry[spec.key] ?? 0))) : field.max;
 export const headOf = (codex, kind, entry) => kind.fields.filter((field) => field.head).map((field) => valueLabel(codex, field, entry)).filter(Boolean).join(" // ") || kind.heading || "";
 export const codexOptions = (codex, kind) => [{ value: "", label: `Choose ${codex.kind(kind)?.noun ?? ""}`.trim() }, ...codex.entries(kind).map(({ name }) => ({ value: name, label: name }))];

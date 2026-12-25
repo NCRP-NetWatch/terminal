@@ -2,7 +2,7 @@ import { setOptions } from "../../ui/fields.js";
 import { classificationField, markTag, readMark, recordMark } from "../../ui/classification.js";
 import { actionBar, blockHeading as heading, codedPick, compose, countStrip, element, kickerOf, linkButton, part, recordHead, writeTo } from "../../ui/dom.js";
 import { documentBlock, documentSheet, passage } from "../../ui/markdown.js";
-import { documentField } from "../../rules/markdown.js";
+import { documentField, excerpt } from "../../rules/markdown.js";
 import { createPicker, keepRecord, placeChanged } from "../../ui/navigation.js";
 import { historyBlock, notesList, timeline } from "../../ui/dialog.js";
 import { recordRemoval, showField } from "../../ui/forms.js";
@@ -12,12 +12,14 @@ import { NONE, agentLabel, compareText, formatCount, noneShown, personOptions, p
 import { entryField, noteField } from "../../rules/watchtower.js";
 import { paperCode } from "../../rules/paperwork.js";
 import { IN_FORCE, agreementCode, isActive, isProtective, partyKey, relationships, reviewDue } from "../../rules/agreements.js";
+import { agentNode, factsOf } from "../../ui/projected.js";
+import { projectedPage } from "../../ui/projection.js";
 import { facing } from "./facing.js";
 
 const GROUPS = ["Review due", "Needs a liaison", "Assigned", "Ended"];
 const groupLabel = (party) => party.due.length ? GROUPS[0] : !party.active.length ? GROUPS[3] : party.active.some((row) => !row.lead || row.lead_lapsed) ? GROUPS[1] : GROUPS[2];
 
-export function createExternal({ paperwork, personnel, getAccess, rootEl, dialog, can, write, getData, openLetter, composeLetter, openGroup, openTarget }) {
+export function createExternal({ paperwork, personnel, getAccess, rootEl, dialog, can, write, getData, openLetter, composeLetter, openGroup, openTarget, openRecord }) {
   const searchEl = part(rootEl, "search");
   const viewEl = part(rootEl, "view");
   const inScope = (row) => [true, row.lead === getAccess().userId, reviewDue(row), row.status === IN_FORCE, !row.lead && isActive(row), isProtective(row)][Number(viewEl.value)];
@@ -27,6 +29,7 @@ export function createExternal({ paperwork, personnel, getAccess, rootEl, dialog
   const say = writeTo(part(rootEl, "status"));
   const openForm = dialog.formIn(kickerOf(rootEl));
   const picker = createPicker({ keyOf: (party) => party.key, nameOf: (party) => party.name, onPick: showParty });
+  const network = projectedPage({ key: "agreements", label: "Agreements and liaisons", bodyEl: listEl.closest(".journal"), actionsEl: addEl.parentElement, render: () => render() });
   let selected;
   let sought;
   const canManage = () => can("affairs.manage");
@@ -155,6 +158,33 @@ export function createExternal({ paperwork, personnel, getAccess, rootEl, dialog
     );
   }
 
+  const tieOf = (row) => !isActive(row) ? "former" : isProtective(row) ? "allied" : row.status === IN_FORCE ? "associate" : "suspected";
+
+  function networkOf(parties, emptyText) {
+    const rows = parties.flatMap((party) => party.rows.filter(inScope).map((row) => ({ row, party })));
+    const held = [...Map.groupBy(rows.filter(({ row }) => row.lead || isActive(row)), ({ row }) => row.lead ?? "")].toSorted(([a, one], [b, two]) => Boolean(a) - Boolean(b) || two.length - one.length);
+    return {
+      layout: "columns",
+      emptyText,
+      columns: [
+        { id: "leads", label: "NetWatch lead", nodes: held.map(([id, entries]) => id
+          ? agentNode({ user_id: id, agent_name: entries[0].row.lead_name }, { detail: plural(entries.length, "agreement"), open: personnel.canOpen(id) ? () => void personnel.open(id) : undefined })
+          : { id: "open-lead", glyph: "open", name: "No liaison assigned", detail: plural(entries.length, "agreement"), tone: "warning" }) },
+        { id: "agreements", label: "Agreement", nodes: rows.map(({ row }) => ({
+          id: `agreement-${row.id}`, glyph: "paper", name: row.title, code: agreementCode(row.id), detail: [agreementCode(row.id), codeOf("agreement_status", row.status).label].join(" · "), tone: reviewDue(row) ? "warning" : codeOf("agreement_status", row.status).tone, text: excerpt(row.purpose ?? "", 220),
+          facts: factsOf([["Type", codeOf("agreement_type", row.kind).label], ["In force from", row.effective_on && dateLabel(row.effective_on)], ["Review by", row.review_on && dateLabel(row.review_on)]]),
+          open: () => openRecord(row.id, "commission", "external"), openLabel: "Open agreement"
+        })) },
+        { id: "parties", label: "Other party", nodes: parties.map((party) => ({ id: `party-${party.key}`, glyph: party.rows.every(isProtective) ? "runner" : "organization", name: party.name, detail: party.contacts.join(" · "), size: "lead", facts: factsOf([["Point of contact", party.contacts.join(", ")], ["Group on file", party.rows.map((row) => groupOf(row)?.name).find(Boolean)], ["Contacts, letters and reports", party.events.length && formatCount(party.events.length)]]) })) }
+      ],
+      links: rows.flatMap(({ row, party }) => [
+        ...(row.lead || isActive(row) ? [{ from: row.lead ? `agent-${row.lead}` : "open-lead", to: `agreement-${row.id}`, kind: "assigned", tone: row.lead ? undefined : "warning", words: ["Leads", "NetWatch lead"] }] : []),
+        { from: `agreement-${row.id}`, to: `party-${party.key}`, kind: tieOf(row), words: [isProtective(row) ? "Protects" : "Agreed with", "Agreements"] }
+      ]),
+      names: { paper: "Agreement", organization: "Other party", runner: "Protected runner", open: "No liaison", assigned: "Lead", associate: "In force", suspected: "Not in force", former: "Ended", allied: "Protective agreement" }
+    };
+  }
+
   function render() {
     addEl.hidden = !canManage();
     const { agreements, notice } = getData();
@@ -168,6 +198,7 @@ export function createExternal({ paperwork, personnel, getAccess, rootEl, dialog
       entry: (party) => codedPick({ title: party.name, detail: party.contacts.join(" · ") || party.leads.join(" · ") || "No point of contact", code: party.rows.length > 1 ? plural(party.rows.length, "agreement") : agreementCode(party.rows[0].id), tone: party.due.length ? "warning" : undefined }),
       emptyText: noneShown("agreements", agreements.length, notice)
     });
+    network.show(() => networkOf(shown, noneShown("agreements", agreements.length, notice)));
   }
 
   const choose = (row) => {
@@ -175,9 +206,10 @@ export function createExternal({ paperwork, personnel, getAccess, rootEl, dialog
     picker.select(partyKey(row));
   };
   const byId = (id) => getData().agreements.find((row) => String(row.id) === String(id));
-  const record = () => sought ? { key: sought, label: "" } : picker.record() && { key: selected, label: agreementCode(selected) };
+  const record = () => network.on ? null : sought ? { key: sought, label: "" } : picker.record() && { key: selected, label: agreementCode(selected) };
 
   function select(id) {
+    network.at(id);
     sought = undefined;
     if (id === null) {
       selected = undefined;
@@ -198,5 +230,5 @@ export function createExternal({ paperwork, personnel, getAccess, rootEl, dialog
   addEl.addEventListener("click", () => openEdit());
 
   paperwork.listen(() => { if (!rootEl.hidden) render(); });
-  return { render, responsibilities, reset() { select(null); viewEl.value = "0"; searchEl.value = ""; say(""); render(); } };
+  return { render, responsibilities, reset() { network.reset(); select(null); viewEl.value = "0"; searchEl.value = ""; say(""); render(); } };
 }

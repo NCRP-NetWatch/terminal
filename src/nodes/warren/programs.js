@@ -1,11 +1,15 @@
 import { actionBar, blockHeading, card, codedPick, compose, element, itemVisual, listOr, marking, part, sheetHead, tagsOr, writeTo } from "../../ui/dom.js";
 import { historyBlock } from "../../ui/dialog.js";
 import { documentSheet, prose } from "../../ui/markdown.js";
+import { agentNode, factsOf } from "../../ui/projected.js";
+import { createProjection, projectionSwitch } from "../../ui/projection.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
 import { formatCount } from "../../rules/format.js";
 import { entryField, noteField } from "../../rules/watchtower.js";
 import { DOCUMENT, NOTICE, mayFile } from "../../rules/warren.js";
 
+const RECORD_GLYPHS = { operation: "mission", contact: "runner", asset: "item", [DOCUMENT]: "paper" };
+const LINK_GLYPHS = { group: "organization", target: "runner", case: "case" };
 const LINKED = ["group", "target", "case", "evidence", "breach"];
 const LINK_LABELS = { group: "Organization", target: "Target file", case: "Case", evidence: "Evidence", breach: "WELLHOUSE record" };
 
@@ -14,6 +18,11 @@ export function insignia(images, program) {
   const node = picture || !program.insignia ? images.visual(picture, "warren", true) : itemVisual({ image: `data:image/svg+xml,${encodeURIComponent(program.insignia)}` });
   node.classList.add("program-mark");
   return node;
+}
+
+export function indexMark(images, program) {
+  const key = images.portraitOf("program", program.id)?.path ?? program.insignia;
+  return key ? { key, draw: () => insignia(images, program) } : undefined;
 }
 
 export function createProgramForms({ dialog, kicker, can, text, images, program, write, reload, openProgram }) {
@@ -82,6 +91,8 @@ export function createProgramForms({ dialog, kicker, can, text, images, program,
 export function createProgramFile({ rootEl, scope, can, text, images, history, program, forms, programForms, discussion, assignments, reveal, reload, openLink, markOf }) {
   const bodyEl = part(rootEl, "body");
   const say = writeTo(part(rootEl, "status"));
+  const field = createProjection({ label: "Program structure" });
+  const fieldSwitch = projectionSwitch("program", () => void render());
   let drawId = 0;
 
   function recordPick(record) {
@@ -93,6 +104,36 @@ export function createProgramFile({ rootEl, scope, can, text, images, history, p
   const linkCard = (link) => link.label
     ? card({ label: LINK_LABELS[link.kind], title: link.label, description: [link.detail, link.note].filter(Boolean).join(" · "), action: "Open", onClick: () => void openLink(link).catch((error) => say(error.message)) })
     : element("p", "form-note", `${LINK_LABELS[link.kind]} linked. You do not have access to open it.`);
+
+  function structureOf(row) {
+    const data = program();
+    const focus = { id: "program", glyph: "program", size: "core", name: row.name, detail: row.designation, visual: () => insignia(images, row) };
+    const members = data.people.filter((person) => person.programs.some(({ id }) => id === scope)).map((person) => ({ ...person, leads: person.programs.some(({ id, lead }) => id === scope && lead) })).toSorted((a, b) => b.leads - a.leads);
+    const records = data.records.filter((record) => record.program === scope && !record.closed);
+    const role = data.codes.of("role", "LEAD").label;
+    return {
+      layout: "core", focus,
+      sectors: [
+        { id: "members", label: text("warren.nav.personnel"), nodes: [
+          ...(members.some(({ leads }) => leads) ? [] : [{ id: "open-lead", glyph: "open", name: "Vacant", detail: role, tone: "warning" }]),
+          ...members.map((person) => agentNode(person, { detail: person.leads ? role : undefined, size: person.leads ? "lead" : "node" }))
+        ] },
+        ...[...Map.groupBy(records, (record) => record.kind)].map(([kind, rows]) => ({ id: kind, label: text(`warren.nav.${kind}`), nodes: rows.map((record) => ({
+          id: `record-${record.id}`, glyph: RECORD_GLYPHS[kind] ?? "event", mono: "", name: record.title, code: record.code, detail: [record.code, record.statusOf.label].join(" · "), tone: record.attention ? "warning" : record.statusOf.tone,
+          facts: factsOf([["Type", record.typeOf.label], ["Lead", record.lead_name], ["Open assignments", data.tasks.filter((task) => task.record === record.id).length]]),
+          open: () => reveal(record.id)
+        })) })),
+        { id: "links", label: "Links", nodes: row.links.filter((link) => link.label).map((link, index) => ({ id: `link-${index}`, glyph: LINK_GLYPHS[link.kind] ?? "item", mono: "", name: link.label, code: LINK_LABELS[link.kind], detail: LINK_LABELS[link.kind], text: [link.detail, link.note].filter(Boolean).join(" · "), open: () => void openLink(link).catch((error) => say(error.message)) })) }
+      ],
+      links: [
+        ...members.map((person) => ({ from: focus.id, to: `agent-${person.user_id}`, kind: person.leads ? "command" : "assigned", words: person.leads ? [role, role] : ["Members", "Member of"] })),
+        ...records.map((record) => ({ from: focus.id, to: `record-${record.id}`, kind: "associate", words: [record.typeOf.label, "Program"] })),
+        ...records.flatMap((record) => [...new Set([record.lead, ...record.team.map((member) => member.user_id)])].filter(Boolean).map((id) => ({ from: `agent-${id}`, to: `record-${record.id}`, kind: "assigned", words: id === record.lead ? ["Leads", "Lead"] : ["Assigned to", "Team"] }))),
+        ...row.links.filter((link) => link.label).map((link, index) => ({ from: focus.id, to: `link-${index}`, kind: "cites", words: ["Linked", "Linked to"] }))
+      ],
+      names: { command: role, assigned: "Assigned", associate: "Program record", cites: "Linked", event: "Record", open: "Vacant", item: "Asset or linked record", runner: "Contact or target" }
+    };
+  }
 
   function facts(row) {
     const members = program().people.filter((person) => person.programs.some(({ id }) => id === scope));
@@ -127,10 +168,11 @@ export function createProgramFile({ rootEl, scope, can, text, images, history, p
     const tasks = data.tasks.filter((task) => (task.program ?? data.byId.get(task.record)?.program) === scope);
     const board = data.board.filter((entry) => entry.program === scope);
     const writes = row.can_write;
+    if (fieldSwitch.on) field.draw(structureOf(row));
     bodyEl.replaceChildren(
       compose("header", "program-head", insignia(images, row), sheetHead(text("warren.marking"), row.name, element("p", "intro", row.designation), row.retired_at && element("p", "form-note", `Retired ${getWorldDateLabel(row.retired_at)}. Its records stay on file and cannot be changed.`), row.sac_only && element("p", "form-note", "Hidden from everyone but the SAC."))),
-      ...actionBar(actions(row)),
-      documentSheet({
+      ...actionBar([...actions(row), fieldSwitch.el]),
+      fieldSwitch.on ? field.el : documentSheet({
         key: "warren-program",
         label: "PROGRAM",
         facts: facts(row),
@@ -169,5 +211,5 @@ export function createProgramFile({ rootEl, scope, can, text, images, history, p
     if (log && id === drawId) draw(row, log);
   }
 
-  return { render, say, reset() { drawId += 1; say(""); bodyEl.replaceChildren(); } };
+  return { render, say, reset() { drawId += 1; field.reset(); say(""); bodyEl.replaceChildren(); } };
 }

@@ -1,11 +1,13 @@
 import { actionBar, kickerOf, blockHeading, compose, element, linkButton, part, pick, sheetHead, slot, toned } from "../../ui/dom.js";
 import { createRosterView } from "../../ui/roster.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
-import { plural } from "../../rules/format.js";
+import { plural, titleCase } from "../../rules/format.js";
 import { createPicker, keepRecord } from "../../ui/navigation.js";
-import { DAEMON_CATEGORY, holderLabel, isDutyWeapon, orderCode, rankGroups, serialLabel, stockModels, stockTone, typeGroups, unitLabel, unitTone } from "../../rules/armory.js";
+import { ARMORY_CATEGORIES, DAEMON_CATEGORY, categoryIcon, holderLabel, isDutyWeapon, orderCode, rankGroups, serialLabel, stockModels, stockTone, typeGroups, unitLabel, unitTone } from "../../rules/armory.js";
 import { createDaemonDetails } from "../../ui/daemons.js";
 import { freeFor, heldBy, openAgentIssueForm, openReturnForm } from "./issue-form.js";
+import { agentNode, factsOf } from "../../ui/projected.js";
+import { projectedPage } from "../../ui/projection.js";
 import { createItemActions } from "./item-actions.js";
 import { pip, thumbnail } from "./item-fields.js";
 import { createModelActions } from "./models.js";
@@ -20,6 +22,32 @@ export function createRacksSection(context) {
   const models = createPicker({ keyOf: (model) => model.id, nameOf: (model) => model.label, onPick: renderModel });
   const units = createPicker({ keyOf: (item) => item.id, nameOf: serialLabel, onPick: renderUnit });
   const issued = context.views.find((view) => view.value === "issued");
+
+  const spread = projectedPage({ key: "armory", label: "Armory distribution", bodyEl: listEl.parentElement, actionsEl: part(rootEl, "add").parentElement, render: () => section.render() });
+
+  function spreadOf(shown, emptyText) {
+    const rows = stockModels(data.models, getRows(), shown);
+    const holders = [...Map.groupBy(shown.filter((item) => item.assigned_to), (item) => item.assigned_to)].toSorted(([, a], [, b]) => b.length - a.length);
+    return {
+      layout: "columns",
+      emptyText,
+      columns: [
+        { id: "types", label: "Category", nodes: ARMORY_CATEGORIES.filter(({ id }) => rows.some((model) => model.category === id)).map(({ id, label }) => ({ id: `type-${id}`, glyph: "program", icon: categoryIcon(id), name: titleCase(label), detail: plural(shown.filter((item) => item.category === id).length, "item"), size: "lead" })) },
+        { id: "models", label: "Item", nodes: rankGroups(rows, data.ranks, data.codes).flatMap((group) => group.rows).map((model) => ({
+          id: `model-${model.id}`, glyph: "item", name: model.name, code: model.type_label, detail: `${model.available} of ${model.units.length} in depot`, tone: stockTone(model), visual: () => thumbnail(images, model), text: model.notes,
+          facts: factsOf([["Maker", model.maker], ["Work orders", model.units.flatMap((item) => item.orders.map(orderCode)).join(", ")]]),
+          open: () => context.openModel(model), openLabel: "Open item"
+        })) },
+        { id: "holders", label: "Held by", nodes: holders.map(([id, units]) => agentNode({ user_id: id, agent_name: units[0].assignee_name }, { detail: [plural(units.length, "item"), units[0].assignee_rank].filter(Boolean).join(" · "), open: personnel.canOpen(id) ? () => void personnel.open(id) : undefined })) }
+      ],
+      links: rows.flatMap((model) => [
+        { from: `type-${model.category}`, to: `model-${model.id}`, kind: "command", words: ["Items", "Category"] },
+        ...[...Map.groupBy(model.shown.filter((item) => item.assigned_to), (item) => item.assigned_to)].map(([id, units]) => ({ from: `model-${model.id}`, to: `agent-${id}`, kind: "assigned", words: ["Issued to", "Items held"], note: units.map(serialLabel).join(", ") }))
+      ]),
+      names: { program: "Category", item: "Item", command: "Category", assigned: "Issued" },
+      note: "Items without a line to an agent are all in the depot."
+    };
+  }
 
   function issuedEntry(item) {
     const entry = toned(pick(item.name, `${unitLabel(item)}\nSince ${getWorldDateLabel(item.holder_since, "—")}`, thumbnail(images, item.model)), unitTone(item));
@@ -52,6 +80,7 @@ export function createRacksSection(context) {
     draw(shown, emptyText) {
       part(rootEl, "add").textContent = section.getGroup() === DAEMON_CATEGORY.id ? "Add daemon" : "Add item";
       models.drawList(listEl, { groups: rankGroups(stockModels(data.models, getRows(), shown), data.ranks, data.codes), entry: modelSlot, emptyText });
+      spread.show(() => spreadOf(shown, emptyText));
     },
     onAdd: () => section.getGroup() === DAEMON_CATEGORY.id ? daemonActions.openAdd("daemon") : actions.openAdd("item")
   });
@@ -116,6 +145,7 @@ export function createRacksSection(context) {
   }
 
   function record() {
+    if (spread.on) return null;
     const model = models.record();
     const unit = model && units.record();
     return unit ? { key: `${model.key}-${unit.key}`, label: `${model.label} ${unit.label}` } : model;
@@ -123,10 +153,11 @@ export function createRacksSection(context) {
 
   function reveal(key) {
     const [, model, unit = null] = /^([^-]*)-?(.+)?$/.exec(key ?? "");
+    spread.at(key);
     if (key !== null) section.showAll();
     select(unit, model || null);
   }
 
   keepRecord(rootEl, { record, select: reveal, focus: () => (units.record() ? units : models).focus() });
-  return { ...section, agentActions };
+  return { ...section, agentActions, reset() { spread.reset(); section.reset(); } };
 }

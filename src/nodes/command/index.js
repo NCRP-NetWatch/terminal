@@ -8,6 +8,7 @@ import { createBudget } from "./budget.js";
 import { DATAFORT_READERS, createDatafort } from "./datafort.js";
 import { createPersonnelRoster } from "../../ui/personnel-roster.js";
 import { createClassifications } from "./classifications.js";
+import { createOverview } from "./overview.js";
 import { createRegister } from "./register.js";
 import { createAffairs } from "../commission/affairs.js";
 import { createCommission } from "../commission/index.js";
@@ -15,6 +16,7 @@ import { createCorrespondence } from "../collator/documents.js";
 import { createCollator } from "../collator/index.js";
 
 const SECTIONS = [
+  { id: "overview", lead: true, icon: "projection", label: "OVERVIEW", capability: "personnel.view" },
   { id: "personnel", icon: "personnel", label: "PERSONNEL ROSTER", capability: "personnel.view" },
   { id: "register", icon: "documents", label: "REGISTER", capability: "register.view", starts: [["File register entry", "register.write", "add"]] },
   { id: "budget", icon: "budget-ledger", label: "BUDGET", capability: ["budget.view", "budget.request", "budget.manage"], starts: [["File purchase", ["budget.request", "budget.manage"], "add"], ["Open fund", "budget.manage", "open-fund"]] },
@@ -49,16 +51,18 @@ export function createCommandNode({ viewEl, subnodes, dialog, activeNodeNames, t
   const register = createRegister({ rootEl: sections.register, dialog, rpc, can, text, getAccess, openCase, reloadRoster: () => roster.load(), personnel: files });
   const commission = createCommission({ affairs, letters, register, pendingIn, paperwork, openRecord, openEntry, openCase, openTarget, openGroup, peer, ensure, personnel: files, rootEl: sections.commission, dialog, images, history, rpc, getAccess, can, sees, clearance, text });
   const collator = createCollator({ paperwork, letters, rootEl: sections.collator, dialog, rpc, getAccess, can, clearance, text, documents });
+  const overview = createOverview({ rootEl: sections.overview, rpc, can, sees, peer, ensure, openRecord, openCase, personnel: files, affairs, commissionCases: commission.cases });
   const switcher = createSectionSwitcher({
     sections,
     items: [...SECTIONS, ...subnodes],
     inners: { commission, collator },
     can: sees, clearance,
     pendingIn: () => pendingIn("command"),
-    onShow: (id) => ({ budget, classifications, datafort, register })[id]?.render()
+    onShow: (id) => ({ budget, classifications, datafort, overview, register })[id]?.render()
   });
 
   const loads = {
+    overview: () => overview.load(),
     personnel: () => Promise.all([register.load(), roster.load()]).then(roster.refresh),
     register: () => register.load(),
     budget: budget.load,
@@ -76,6 +80,7 @@ export function createCommandNode({ viewEl, subnodes, dialog, activeNodeNames, t
     get section() { return switcher.active === "commission" ? commission.section : switcher.active; },
     load: (section) => loads[section]?.(),
     reset() {
+      overview.reset();
       roster.reset();
       register.reset();
       datafort.reset();

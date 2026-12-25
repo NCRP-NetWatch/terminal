@@ -5,6 +5,8 @@ import { renderBlock, timeline } from "../../ui/dialog.js";
 import { documentBlock, documentPage, prose } from "../../ui/markdown.js";
 import { dossier, fact, filePhoto, fileTabs } from "../../ui/dossier.js";
 import { createSortHead, keepRecord, placeChanged } from "../../ui/navigation.js";
+import { caseNode, groupNode, placeNode, projected, targetNode } from "../../ui/projected.js";
+import { createProjection, projectionSwitch } from "../../ui/projection.js";
 import { rail } from "../../ui/rails.js";
 import { describe } from "../../ui/tips.js";
 import { excerpt } from "../../rules/markdown.js";
@@ -13,7 +15,7 @@ import { codedTitle, compareText, formatCount, formatList, noneShown, plural, re
 import { CASE_STATUS } from "../../rules/cases.js";
 import { NOTE_KINDS, needsAgreement, revisionOf } from "../../rules/watchtower.js";
 import { groupCode, groupFor, groupSearchFields, prepareGroups } from "../../rules/groups.js";
-import { EVENT_KINDS, RECENT_DAYS, aliasesOf, associatesOf, createReviewLog, developmentsOf, eventFields, isOpen, lately, ofInterest, pastAffiliations, stampOf, unfiledAffiliations } from "../../rules/intel.js";
+import { EVENT_KINDS, RECENT_DAYS, affiliationLink, aliasesOf, associatesOf, createReviewLog, developmentsOf, eventFields, involvementLink, isOpen, lately, ofInterest, pastAffiliations, stampOf, stanceLink, unfiledAffiliations } from "../../rules/intel.js";
 import { statusTags, targetForms, traceLog } from "./case-file.js";
 import { affiliationTag, createGroupForms, groupEmblem, groupTag, threatsOf } from "./groups.js";
 
@@ -41,6 +43,9 @@ export function createCyberintel({ rootEl, dialog, files, images, can, clearance
   let notice = LOADING;
   const views = new Map();
   let current = { type: "directory" };
+  const field = createProjection({ label: "Organizations and open cases", emptyText: "No organizations to project." });
+  const fieldSwitch = projectionSwitch("organizations", () => render());
+  addEl.before(fieldSwitch.el);
 
   const forms = createGroupForms({
     kicker: kickerOf(rootEl), dialog, text, getCodes, write, say: (message) => (files.active ? files.say : say)(message), findTarget, updateTargets, addTargetNote,
@@ -226,6 +231,89 @@ export function createCyberintel({ rootEl, dialog, files, images, can, clearance
   const lastSeen = (record) => stampOf(record.lastTrace?.addedAt);
   const threatRank = (group) => { const [street, net] = threatsOf(group, getCodes()).map(({ order }) => order); return Math.max(street, net) * 10 + Math.min(street, net); };
 
+  const personNode = (record, extra) => targetNode(record, { images, tone: getStatuses().toneOf(record.status), open: canOpen() ? () => openPerson(record) : undefined, ...extra });
+  const orgNode = (group, extra) => groupNode(group, { open: () => openGroup(group), ...extra });
+  const workNode = (item, extra) => caseNode(item, { open: () => openCase(item.id), ...extra });
+  const relationLinks = (list) => {
+    const drawn = new Set();
+    return list.flatMap((group) => group.relations.filter(({ group: other }) => list.includes(other) && !drawn.has([group.id, other.id].sort().join())).map(({ group: other, stance }) => {
+      drawn.add([group.id, other.id].sort().join());
+      return { from: `group-${group.id}`, to: `group-${other.id}`, kind: stanceLink(stance), words: Array(2).fill(label("stance", stance)) };
+    }));
+  };
+  const namedIn = (subject) => ({ kind: involvementLink(subject.involvement), words: [`${subject.involvementOf.label} in`, `Names · ${subject.involvementOf.label}`] });
+
+  function fieldOf(orgs) {
+    const { involved } = overview();
+    const items = [...new Set(orgs.flatMap((group) => involved.get(group.id).filter(isOpen)))];
+    return {
+      layout: "ring",
+      rim: orgs.toSorted((a, b) => compareText(a.name, b.name)).map((group) => orgNode(group, { size: "lead", detail: label("kind", group.kind) })),
+      inner: items.map((item) => workNode(item, { detail: item.code })),
+      links: [...relationLinks(orgs), ...orgs.flatMap((group) => involved.get(group.id).filter(isOpen).map((item) => {
+        const subject = item.subjects.find((entry) => entry.group_id === group.id);
+        return { from: `group-${group.id}`, to: `case-${item.id}`, ...(subject ? namedIn(subject) : { kind: "cites", words: ["Its members are named in", "Names members of"] }) };
+      }))],
+      names: { associate: "Named, or at truce", cites: "Names a member", suspected: "Unverified" },
+      note: "Open cases sit inside the ring, near the organizations they name."
+    };
+  }
+
+  function groupModel(group) {
+    const focus = orgNode(group, { size: "core", open: undefined });
+    const items = overview().involved.get(group.id).toSorted((a, b) => isOpen(b) - isOpen(a));
+    const casesOf = (record) => items.filter((item) => item.subjects.some((subject) => subject.target_id === record.id));
+    const members = group.members.filter(({ record }) => !record.role).toSorted((a, b) => casesOf(b.record).length - casesOf(a.record).length || Boolean(b.record.wanted) - Boolean(a.record.wanted) || lastSeen(b.record) - lastSeen(a.record));
+    const memberLink = ({ record, unverified, roleLabel }) => ({ from: focus.id, to: `target-${record.id}`, kind: unverified ? "suspected" : "associate", words: [record.role ? "Key figures" : unverified ? "Reported individuals" : "Individuals", unverified ? "Reported affiliation" : record.role ? roleLabel : "Affiliation"] });
+    return {
+      layout: "core", focus,
+      sectors: [
+        { id: "figures", label: "Key figures", nodes: group.figures.map(({ record, roleLabel }) => personNode(record, { size: "lead", detail: roleLabel })) },
+        { id: "relations", label: "Relations", nodes: group.relations.map(({ group: other, stance }) => orgNode(other, { detail: label("stance", stance) })) },
+        { id: "cases", label: "Investigations", nodes: items.map((item) => workNode(item)) },
+        { id: "locations", label: "Locations", nodes: group.locations.map((place) => placeNode(place, label("location", place.type))) },
+        { id: "members", label: "Individuals", nodes: members.map(({ record }) => personNode(record)) }
+      ],
+      links: [
+        ...group.members.map(memberLink),
+        ...group.relations.map(({ group: other, stance }) => ({ from: focus.id, to: `group-${other.id}`, kind: stanceLink(stance), words: Array(2).fill(label("stance", stance)) })),
+        ...group.locations.map((place) => ({ from: focus.id, to: `place-${place.place}`, kind: "assigned", words: ["Locations", "Used by"] })),
+        ...items.flatMap((item) => item.subjects.flatMap((subject) => subject.group_id === group.id ? [{ from: focus.id, to: `case-${item.id}`, ...namedIn(subject) }] : group.members.some(({ record }) => record.id === subject.target_id) ? [{ from: `target-${subject.target_id}`, to: `case-${item.id}`, ...namedIn(subject) }] : []))
+      ],
+      names: { associate: "On record", suspected: "Unverified", assigned: "Location" }
+    };
+  }
+
+  function personModel(record) {
+    const cases = overview().casesOf((subject) => subject.target_id === record.id);
+    const group = groupFor(groups, record.affiliation);
+    const focus = personNode(record, { size: "core", open: undefined });
+    const past = pastAffiliations(record).map((name) => groupFor(groups, name)).filter((other) => other && other !== group);
+    const associates = associatesOf(record, cases).map((entry) => ({ ...entry, record: findTargetById(entry.id) })).filter((entry) => entry.record);
+    const named = [...new Set(cases.flatMap((item) => item.subjects.map((subject) => subject.group_id && byId(subject.group_id))))].filter((other) => other && other !== group && !past.includes(other));
+    return {
+      layout: "core", focus,
+      sectors: [
+        { id: "cases", label: "Investigations", nodes: cases.toSorted((a, b) => isOpen(b) - isOpen(a)).map((item) => workNode(item)) },
+        { id: "affiliation", label: "Affiliation", nodes: [...(group ? [orgNode(group, { size: "lead", detail: record.roleLabel || label("role", "MEMBER") })] : []), ...[...new Set(past)].map((other) => orgNode(other, { detail: "Earlier or reported" }))] },
+        { id: "associates", label: "Named together", nodes: associates.map(({ record: other, cases: shared }) => personNode(other, { detail: formatList(shared.map(({ code }) => code)) })) },
+        { id: "named", label: "Organizations in the cases", nodes: named.map((other) => orgNode(other)) }
+      ],
+      links: [
+        ...cases.flatMap((item) => item.subjects.flatMap((subject) => {
+          const from = subject.target_id === record.id ? focus.id : subject.target_id ? `target-${subject.target_id}` : `group-${subject.group_id}`;
+          return [{ from, to: `case-${item.id}`, ...namedIn(subject) }];
+        })),
+        ...(group ? [{ from: focus.id, to: `group-${group.id}`, kind: affiliationLink(record.affiliation), words: ["Affiliation", "Individuals"] }] : []),
+        ...past.map((other) => ({ from: focus.id, to: `group-${other.id}`, kind: "former", words: ["Earlier or reported", "Earlier or reported"] })),
+        ...associates.map(({ record: other }) => ({ from: focus.id, to: `target-${other.id}`, kind: "shared", words: ["Named together with", "Named together with"] }))
+      ],
+      names: { associate: "On record", suspected: "Unverified", former: "Earlier or reported" }
+    };
+  }
+
+  const connections = (name, model) => ({ id: "connections", label: "Connections", draw: () => [model.links.length ? projected({ label: `Connections of ${name}` }, model) : none("No connections recorded.")] });
+
   function renderDirectory(view) {
     const { events } = overview();
     const query = searchEl.value.trim();
@@ -237,6 +325,7 @@ export function createCyberintel({ rootEl, dialog, files, images, can, clearance
     const fresh = scope.filter((event) => !event.minor && review.isNew(event)).length;
     const since = review.since("") === review.reviewed() && review.reviewed();
     const intel = feed(view, scope, { emptyText: query ? `No developments match in the last ${RECENT_DAYS} days.` : `No developments in the last ${RECENT_DAYS} days.` });
+    if (fieldSwitch.on) field.draw(fieldOf(orgs));
     const markAll = button("Mark read", () => { review.mark(); render(); });
     return [compose("div", "intel-board",
       rail({ key: "developments", label: "developments" }, "panel stack",
@@ -244,7 +333,7 @@ export function createCyberintel({ rootEl, dialog, files, images, can, clearance
         !query && compose("div", "stat-row", element("span", "form-note", `${fresh ? `${formatCount(fresh)} new` : "Nothing new"} ${since ? `since ${getWorldDateTimeLabel(new Date(since).toISOString())}` : `in the last ${RECENT_DAYS} days`}`), fresh > 0 && markAll),
         intel),
       compose("div", "stack",
-        compose("section", "stack", blockHeading(`ORGANIZATIONS (${formatCount(orgs.length)})`), table(orgHeadEl, orgs.map(orgRow), "Organizations on file", noneShown("organizations", groups.length, notice))),
+        compose("section", "stack", blockHeading(`ORGANIZATIONS (${formatCount(orgs.length)})`), fieldSwitch.on ? field.el : table(orgHeadEl, orgs.map(orgRow), "Organizations on file", noneShown("organizations", groups.length, notice))),
         peopleList(view, people, query ? "INDIVIDUALS" : "PERSONS OF INTEREST", query ? "No individuals match." : "No key figures, wanted individuals or case subjects on file."),
         unfiled.length > 0 && compose("section", "stack", blockHeading("AFFILIATIONS WITHOUT A FILE"), none("Reported on target files, but no organization here uses the name."), compose("div", "tag-list", ...unfiled.map(({ name, count }) => tag({ label: `${name} (${formatCount(count)})`, ariaLabel: `Show individuals affiliated with ${name}`, onClick: () => { searchEl.value = name; view.people = undefined; render(); scrollTo({ top: 0, behavior: "instant" }); } }))), query && canEdit() && compose("div", "button-row", ...unfiled.slice(0, 3).map(({ name }) => button(`Open a file for ${name}`, () => forms.edit(null, { name })))))
       )
@@ -312,6 +401,7 @@ export function createCyberintel({ rootEl, dialog, files, images, can, clearance
         documentBlock({ label: "ASSESSMENT", title: `${group.name} assessment`, text: group.overview, empty: "No assessment recorded. The file history below states what is on record.", stamp: revisionOf(group.notes), actions: [canEdit() && ["Edit assessment", () => forms.assess(group)]] }),
         fileTabs(view, [
           { id: "developments", label: "Developments", count: events.length, draw: () => [feed(view, events, { since: view.since, action: can("watchtower.note") && ["Log intel", () => forms.intel(group)], emptyText: `No intel, traces or case activity in the last ${RECENT_DAYS} days.` })] },
+          connections(group.name, groupModel(group)),
           { id: "members", label: "Individuals", count: group.members.length, draw: () => [canEdit() && compose("div", "button-row", button(...recordMember)), table(MEMBER_COLUMNS, group.members.map(memberRow), `${group.name} individuals on file`, "No target files name this organization.")] },
           { id: "history", label: "File history", count: history.length, draw: () => [timeline(history.toReversed(), "No changes recorded.")] }
         ])
@@ -364,6 +454,7 @@ export function createCyberintel({ rootEl, dialog, files, images, can, clearance
         fieldNotes(record, operation("note")),
         fileTabs(view, [
           { id: "developments", label: "Developments", count: changes.length, draw: () => [feed(view, changes, { emptyText: `No status, affiliation or case changes in the last ${RECENT_DAYS} days.` })] },
+          connections(record.name, personModel(record)),
           { id: "traces", label: "Traces and sanctions", count: traces.length, draw: () => [timeline(traceLog(traces, context.charges).reverse(), "No traces recorded.")] },
           { id: "history", label: "File history", count: history.length, draw: () => [timeline(traceLog(history, context.charges).reverse(), "No changes recorded.")] }
         ])
@@ -395,6 +486,7 @@ export function createCyberintel({ rootEl, dialog, files, images, can, clearance
     part(rootEl, "intro").textContent = text(canEdit() ? "watchtower.groups.manage" : "watchtower.groups");
     addEl.hidden = !canEdit() || !listing;
     kindEl.parentElement.hidden = !listing;
+    fieldSwitch.el.hidden = !listing;
     bodyEl.className = listing ? "" : "dossier";
     bodyEl.replaceChildren(...PAGES[current.type](current, subject));
     placeChanged();

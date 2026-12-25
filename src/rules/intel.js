@@ -143,3 +143,9 @@ export function createReviewLog(getAccess) {
     }
   };
 }
+
+const STANCE_LINKS = { ALLIED: "allied", RIVAL: "strained", WAR: "hostile" };
+export const stanceLink = (stance) => STANCE_LINKS[stance] ?? "associate";
+export const isUnverified = (affiliation) => /\?\)?\s*$/.test(String(affiliation ?? ""));
+export const affiliationLink = (affiliation) => isUnverified(affiliation) ? "suspected" : "associate";
+export const involvementLink = (involvement) => involvement === "UNVERIFIED" ? "suspected" : "associate";

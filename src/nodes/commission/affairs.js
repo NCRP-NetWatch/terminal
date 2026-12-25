@@ -23,7 +23,7 @@ export function createAffairs({ documents, paperwork, personnel, getAccess, root
   const write = (name, ...args) => writer(rpc, () => name === "reclassify" || name === "record_remove"
     ? Promise.all([refresh(), documents.load(), paperwork.load()]) : refresh())(name, ...args);
 
-  const external = createExternal({ paperwork, personnel, getAccess, rootEl, dialog, can, write, getData: () => data, openLetter, composeLetter, openGroup, openTarget });
+  const external = createExternal({ paperwork, personnel, getAccess, rootEl, dialog, can, write, getData: () => data, openLetter, composeLetter, openGroup, openTarget, openRecord });
   const agreementNote = (row) => ({ title: agreementTitle(row), text: row.purpose ?? "", meta: data.codes.label("agreement_status", row.status), onOpen: () => openRecord(row.id, "commission", "external"), openLabel: `Open ${agreementCode(row.id)}` });
   const visible = (keep) => can("affairs.view") ? data.agreements.filter(keep) : [];
   const groupBlock = (group) => {

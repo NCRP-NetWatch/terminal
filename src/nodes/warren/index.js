@@ -10,7 +10,7 @@ import { createDirective, createDocuments } from "./documents.js";
 import { createForms } from "./forms.js";
 import { createOverview } from "./overview.js";
 import { createPersonnelSection } from "./personnel.js";
-import { createProgramFile, createProgramForms } from "./programs.js";
+import { createProgramFile, createProgramForms, indexMark } from "./programs.js";
 import { createRecordSection } from "./records.js";
 
 const RECORD_SECTIONS = [["operation", "recorder"], ["intel", "documents"], ["contact", "groups"], ["asset", "equipment"]];
@@ -121,7 +121,7 @@ export function createWarren({ rootEl, dialog, files, personnel, recordOf, rpc, 
     for (const wordEl of el.querySelectorAll("[data-text]")) wordEl.textContent = text(wordEl.dataset.text);
     el.hidden = true;
     general.sections[key] = el;
-    general.items.push({ id: key, icon: "badges", capability: "node.warren", restricted: true, inner: true, get label() { return row()?.name ?? ""; }, get code() { return row()?.retired_at ? "RETIRED" : text("warren.marking"); } });
+    general.items.push({ id: key, icon: "badges", capability: "node.warren", restricted: true, inner: true, get label() { return row()?.name ?? ""; }, get visual() { return row() && indexMark(images, row()); }, get code() { return row()?.retired_at ? "RETIRED" : text("warren.marking"); } });
     rootEl.append(el);
   }
 

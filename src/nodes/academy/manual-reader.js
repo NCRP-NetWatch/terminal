@@ -1,4 +1,5 @@
 import { button, classify, compose, element, marking, orEmpty, part } from "../../ui/dom.js";
+import { createProjection, projectionSwitch } from "../../ui/projection.js";
 import { rail } from "../../ui/rails.js";
 import { keepRecord, placeChanged } from "../../ui/navigation.js";
 import { plural } from "../../rules/format.js";
@@ -25,10 +26,13 @@ function snippet(text, words) {
   return `${from ? "… " : ""}${text.slice(from, to)}${more ? " …" : ""}`;
 }
 
-export function createReader({ rootEl, missing, groupName, footer, open }) {
+export function createReader({ rootEl, missing, groupName, footer, keeper, open }) {
   const searchEl = part(rootEl, "search");
   const overviewEl = part(rootEl, "overview");
   const bodyEl = part(rootEl, "manual");
+  const course = createProjection({ label: "Course of manuals", noun: ["manual"] });
+  const courseSwitch = projectionSwitch("manuals", () => draw());
+  part(rootEl, "add").before(courseSwitch.el);
   let notice = "Loading…";
   let manuals = [];
   let place = null;
@@ -70,6 +74,21 @@ export function createReader({ rootEl, missing, groupName, footer, open }) {
         manual.description && element("p", "form-note", manual.description),
         taskList(manual.tasks))))));
   }
+
+  const courseOf = () => ({
+    layout: "lanes",
+    lanes: [...Map.groupBy(manuals, (manual) => manual.group)].map(([group, list]) => ({ label: groupName(group), icon: "instruction", nodes: list.map((manual, index) => ({
+      id: String(manual.id), glyph: "paper", mono: String(index + 1), name: manual.title, detail: plural(manual.tasks.length, "task"), at: index, text: manual.description, tags: manual.clearance ? [manual.clearance] : [],
+      facts: [{ term: "Kept by", description: keeper(manual) }, { term: "Tasks", description: compose("ul", "course-tasks", ...manual.tasks.map((task) => compose("li", "", taskButton(task, "link-button")))) }],
+      open: () => go(manual), openLabel: "Open manual"
+    })) })),
+    links: [
+      ...manuals.slice(1).flatMap((manual, index) => manual.group === manuals[index].group ? [{ from: String(manuals[index].id), to: String(manual.id), kind: "sequence", words: ["Next", "Previous"] }] : []),
+      ...manuals.flatMap((manual) => [...manual.refs].map(([target, title]) => ({ from: String(manual.id), to: String(target.id), kind: "cites", quiet: true, note: title })))
+    ],
+    names: { paper: "Manual", sequence: "Next manual" },
+    note: "Choose a manual to follow what it refers to."
+  });
 
   function results(words) {
     const found = allTasks(manuals).map((task) => {
@@ -124,7 +143,10 @@ export function createReader({ rootEl, missing, groupName, footer, open }) {
     const manual = manualAt();
     classify(rootEl, words.length ? null : manual?.clearance);
     overviewEl.hidden = !words.length && !manual;
-    bodyEl.replaceChildren(...(!manuals.length ? orEmpty([], notice) : words.length ? results(words) : manual ? [page(manual)] : overview()));
+    courseSwitch.el.hidden = !manuals.length || !overviewEl.hidden;
+    const mapped = courseSwitch.on && !courseSwitch.el.hidden;
+    if (mapped) course.draw(courseOf());
+    bodyEl.replaceChildren(...(mapped ? [course.el] : !manuals.length ? orEmpty([], notice) : words.length ? results(words) : manual ? [page(manual)] : overview()));
   }
 
   searchEl.addEventListener("input", () => {
@@ -148,6 +170,7 @@ export function createReader({ rootEl, missing, groupName, footer, open }) {
     reset() {
       clearTimeout(searchId);
       manuals = [];
+      course.reset();
       place = null;
       searchEl.value = "";
       notice = "Loading…";

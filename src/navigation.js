@@ -26,11 +26,11 @@ export function createNavigation({ barEl, indexEl, trailEl, getNodes, getActive,
     return { path: [getActive(), ...nav.path()], record: record && { key: record.key, label: record.label }, label };
   }
 
-  function linkTo({ label, code, icon, path, count, active }, className) {
+  function linkTo({ label, code, icon, visual, path, count, active }, className) {
     const node = Object.assign(element("a", className), { href: hashOf(path) });
-    node.append(...[code && element("small", "nav-code", shortCode(code)), element("span", "", label), count && element("b", "nav-count", formatCount(count))].filter(Boolean));
+    node.append(...[visual?.draw(), code && element("small", "nav-code", shortCode(code)), element("span", "", label), count && element("b", "nav-count", formatCount(count))].filter(Boolean));
     node.dataset.path = path.join("/");
-    if (icon) node.dataset.icon = icon;
+    if (icon && !visual) node.dataset.icon = icon;
     if (active) node.setAttribute("aria-current", "page");
     node.addEventListener("click", (event) => {
       if (event.ctrlKey || event.metaKey || event.shiftKey) return;
@@ -46,11 +46,11 @@ export function createNavigation({ barEl, indexEl, trailEl, getNodes, getActive,
     return link;
   }
 
-  function groupOf({ label, code, icon, path, pages }, index) {
+  function groupOf({ label, code, icon, visual, path, pages }, index) {
     const id = `indexGroup${index}`;
-    const head = path ? linkTo({ label, code, icon, path }, "index-head") : compose("h2", "index-head", code && element("small", "nav-code", shortCode(code)), element("span", "", label));
+    const head = path ? linkTo({ label, code, icon, visual, path }, "index-head") : compose("h2", "index-head", visual?.draw(), code && element("small", "nav-code", shortCode(code)), element("span", "", label));
     head.id = id;
-    if (icon) head.dataset.icon = icon;
+    if (icon && !visual) head.dataset.icon = icon;
     const list = pages.length > 0 && compose("ul", "", ...pages.map((page) => compose("li", "", linkTo(page, "index-link"))));
     if (list) list.setAttribute("aria-labelledby", id);
     return compose("section", "index-group", head, list);

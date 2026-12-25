@@ -1,6 +1,7 @@
 import { createSectionSwitcher } from "../../ui/navigation.js";
 import { button, compose, sectionsOf } from "../../ui/dom.js";
 import { notesList } from "../../ui/dialog.js";
+import { missionNode } from "../../ui/projected.js";
 import { writer } from "../../db.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
 import { NONE, codedTitle, personOptions, plural, toOptions } from "../../rules/format.js";
@@ -113,6 +114,11 @@ export function createBridewellNode({ viewEl, dialog, files, rpc, getAccess, can
     ] }];
   }
 
+  function caseConnections(item) {
+    const missions = can("bridewell.view") ? data.missions.filter((mission) => mission.case_id === item.id) : [];
+    return missions.length ? [{ id: "operations", label: "Operations", nodes: missions.map((mission) => missionNode(mission, { open: () => reveal("missions", mission.id) })), links: (id) => missions.map((mission) => ({ from: id, to: `mission-${mission.id}`, kind: "sequence", words: ["Missions", "Follows from"] })) }] : [];
+  }
+
   const assignments = (id) => can("bridewell.view") ? [{
     heading: "MISSIONS",
     notes: data.missions.filter((mission) => !MISSION_ENDS.includes(mission.status) && (mission.lead === id || mission.team.some((member) => member.user_id === id))).map((mission) => ({ ...missionNote(mission, reveal), text: "", meta: [mission.lead === id ? "Mission lead" : "Mission team", mission.statusOf.label].join(" · ") })),
@@ -120,10 +126,11 @@ export function createBridewellNode({ viewEl, dialog, files, rpc, getAccess, can
   }] : [];
 
   return {
+    field: () => can("bridewell.view") ? data : EMPTY,
     assignments,
     connect() {
       wt().extend("target", { load: refresh, blocks: fieldRecord, actions: targetActions });
-      wt().extend("case", { tabs: caseTabs });
+      wt().extend("case", { tabs: caseTabs, connections: caseConnections });
       wt().extend("trace", { actions: subs.arrests.actionsFor });
       wt().onChange(renderAll);
     },

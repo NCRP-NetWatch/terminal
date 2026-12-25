@@ -47,6 +47,7 @@ export function createManuals({ feed, prepare, guideDialog, images, rootEl, dial
     missing: "No training manual is on file.",
     groupName: (group) => groupNames()[group - 1] ?? "Other manuals",
     footer: footerOf,
+    keeper: ({ doc }) => nodeTitle(ownerOf(doc)),
     open: openManual
   });
   const addEl = part(rootEl, "add");
@@ -94,7 +95,7 @@ export function createManuals({ feed, prepare, guideDialog, images, rootEl, dial
 
   function compile(onFollow) {
     const compiled = docs.map((doc) => {
-      const manual = { ...placeOf(doc), id: doc.id, doc, description: doc.description, clearance: getAccess().marks.of(doc.classification), blocks: [], tasks: [], places: [] };
+      const manual = { ...placeOf(doc), id: doc.id, doc, description: doc.description, clearance: getAccess().marks.of(doc.classification), blocks: [], tasks: [], places: [], refs: new Map() };
       for (const node of [...renderMarkdown(doc.body, 2).children]) {
         if (Number(node.dataset.level) <= 2) manual.tasks.push({ title: node.textContent.trim(), places: [], blocks: [], manual });
         else (manual.tasks.at(-1) ?? manual).blocks.push(node);
@@ -104,12 +105,14 @@ export function createManuals({ feed, prepare, guideDialog, images, rootEl, dial
     }).sort(byPlace);
     const entries = compiled.flatMap((manual) => [manual, ...manual.tasks]);
     const targets = new Map(entries.toReversed().map((entry) => [keyOf(entry.title), entry]));
-    const link = (label, name) => {
+    const linkFrom = (entry) => (label, name) => {
       const target = targets.get(name.toLowerCase());
       const title = label.slice(2, -2).trim();
+      const [from, to] = [entry, target].map((item) => item?.manual ?? item);
+      if (to && to !== from) from.refs.set(to, target.title);
       return target ? Object.assign(button(title, () => onFollow(target), "link-button"), { title: `Open ${target.title}` }) : title;
     };
-    for (const entry of entries) for (const block of entry.blocks) linkRefs(block, link, LINK);
+    for (const entry of entries) for (const block of entry.blocks) linkRefs(block, linkFrom(entry), LINK);
     return compiled;
   }
 

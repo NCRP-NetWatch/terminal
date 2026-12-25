@@ -174,7 +174,7 @@ export function createSectionSwitcher({ sections, items, inners = {}, can, clear
   }
 
   function groupsOf(item) {
-    const head = { label: item.label, code: item.code, icon: item.icon };
+    const head = { label: item.label, code: item.code, icon: item.icon, visual: item.visual };
     if (item.restricted && item.id !== active) return [{ ...head, path: [item.id], pages: [] }];
     return innerOf(item.id).groups().map((group, index) => ({ ...group, ...(!index && head), ...(group.path && { path: [item.id, ...group.path] }), pages: group.pages.map((page) => ({ ...page, path: [item.id, ...page.path], active: page.active && item.id === active })) }));
   }

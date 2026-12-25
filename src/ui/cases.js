@@ -4,6 +4,7 @@ import { createPicker, keepRecord } from "./navigation.js";
 import { editTabs, historyBlock, notesList } from "./dialog.js";
 import { createChecklist } from "./checklist.js";
 import { fileTabs } from "./dossier.js";
+import { agentNode, caseNode, dayTicks, factsOf, groupNode, instantOf, nowIn, projected, targetNode } from "./projected.js";
 import { openLinks } from "./links.js";
 import { describe } from "./tips.js";
 import { transferredEntry, transferredSheet } from "./transferred.js";
@@ -13,6 +14,7 @@ import { fromWorldDateInput, getRelativeLabel, getWorldDateLabel, getWorldDateTi
 import { NONE, agentLabel, clipText, codedTitle, formatCount, formatEddies, groupByChoice, noneShown, personOptions, plural, recordCode, sumOf, textMatcher, toOptions } from "../rules/format.js";
 import { CASE_HOLDERS, CASE_STATUS, EVIDENCE, SITREP, TIP, TRANSFERRED, caseSearchFields, entryCode, holderLabel, memoCode, outsideCommission, prepareCases, prepareMoved } from "../rules/cases.js";
 import { protectedEntry } from "../rules/classification.js";
+import { affiliationLink, involvementLink } from "../rules/intel.js";
 import { createCodeBook, entryField, noteField, provenanceFields, readProvenance, revisionOf } from "../rules/watchtower.js";
 import { documentBlock, documentSheet, prose } from "./markdown.js";
 import { documentField, excerpt } from "../rules/markdown.js";
@@ -27,7 +29,7 @@ const ENTRY_ONLY = ["subject", "concerned", "reliability", "source", "occurred",
 const isPast = (due) => due?.length > 10 && Date.parse(due) < Date.now();
 const ids = (members) => members.map((member) => member.user_id);
 
-export function createCases({ paperwork, rootEl, dialog, images, can, sees, text, getAccess, write, node = "watchtower", joint = false, office, linkedMemo, findTargetById = () => null, findGroupById = () => null, openTarget, openGroup, openCase, openRecord, related = () => [], personnel }) {
+export function createCases({ paperwork, rootEl, dialog, images, can, sees, text, getAccess, write, node = "watchtower", joint = false, office, linkedMemo, findTargetById = () => null, findGroupById = () => null, openTarget, openGroup, openCase, openRecord, related = () => [], connected = () => [], toneOf = () => undefined, personnel }) {
   const searchEl = part(rootEl, "search");
   const addEl = part(rootEl, "add");
   const triages = node === "watchtower" && !joint;
@@ -423,11 +425,86 @@ export function createCases({ paperwork, rootEl, dialog, images, can, sees, text
 
   const viewOf = (item) => views.get(item.id) ?? views.set(item.id, {}).get(item.id);
 
+  function subjectNode(subject) {
+    const target = subject.target_id && findTargetById(subject.target_id);
+    const group = subject.group_id && findGroupById(subject.group_id);
+    const detail = subject.involvementOf.label;
+    if (target) return targetNode(target, { images, tone: toneOf(target.status), open: can("watchtower.file") ? () => openTarget(target) : undefined, detail });
+    if (group) return groupNode(group, { open: () => openGroup(group), detail });
+    return { id: `subject-${subject.id}`, glyph: subject.group_id ? "organization" : "runner", name: subject.name, detail, facts: factsOf([["Affiliation", subject.affiliation], ["Status", subject.status], ["File", subject.target_id || subject.group_id ? undefined : "Not on file"]]) };
+  }
+
+  const memberNode = (member, detail) => agentNode(member, { detail, open: personnel.canOpen(member.user_id) ? () => void personnel.open(member.user_id) : undefined });
+
+  function connectionsOf(item) {
+    const focus = caseNode(item, { size: "core", detail: item.statusOf.label, name: item.code });
+    const subjects = item.subjects.map((subject) => ({ subject, node: subjectNode(subject) }));
+    const team = [...(item.lead ? [memberNode({ user_id: item.lead, agent_name: item.lead_name }, "Case lead")] : []), ...(item.concerned.length ? [] : item.agents.filter(({ user_id: id }) => id !== item.lead)).map((member) => memberNode(member, "Case team"))];
+    const officers = (item.concerned.length ? [] : item.ncpd).map((member) => ({ ...memberNode(member, "NCPD team"), icon: "ncpd" }));
+    const concerned = item.concerned.map((agent) => ({ id: `concerned-${agent.id}`, glyph: "agent", name: agent.label, detail: "Agent concerned", tone: "warning" }));
+    const linked = linkedCases(item);
+    const added = connected(item);
+    const filed = subjects.flatMap(({ subject, node }) => {
+      const group = subject.target_id && subjects.find(({ subject: other }) => other.group_id && findGroupById(other.group_id)?.members.some(({ record }) => record.id === subject.target_id));
+      return group ? [{ from: node.id, to: group.node.id, kind: affiliationLink(findTargetById(subject.target_id).affiliation), words: ["Affiliation", "Individuals"] }] : [];
+    });
+    return {
+      layout: "core", focus,
+      sectors: [
+        { id: "subjects", label: "Subjects", nodes: subjects.map(({ node }) => node) },
+        { id: "team", label: "Team", nodes: [...team, ...officers] },
+        { id: "concerned", label: "Agents concerned", nodes: concerned },
+        { id: "linked", label: "Linked cases", nodes: linked.map((other) => caseNode(other, { open: () => openCase(other.id) })) },
+        ...added.map(({ id, label, nodes }) => ({ id, label, nodes }))
+      ],
+      links: [
+        ...subjects.map(({ subject, node }) => ({ from: focus.id, to: node.id, kind: involvementLink(subject.involvement), words: ["Subjects", "Named in"] })),
+        ...team.map((node, index) => ({ from: node.id, to: focus.id, kind: index || !item.lead ? "assigned" : "command", words: ["Assigned to", index || !item.lead ? "Case team" : "Case lead"] })),
+        ...officers.map((node) => ({ from: node.id, to: focus.id, kind: "assigned", words: ["Assigned to", "NCPD team"] })),
+        ...concerned.map((node) => ({ from: focus.id, to: node.id, kind: "associate", words: ["Agents concerned", "Concerned in"] })),
+        ...linked.map((other) => ({ from: focus.id, to: `case-${other.id}`, kind: "shared", words: ["Linked cases", "Linked cases"], note: other.reason })),
+        ...filed,
+        ...added.flatMap(({ links }) => links(focus.id))
+      ],
+      names: { associate: "On record", suspected: "Unverified", shared: "Linked case", command: "Lead" }
+    };
+  }
+
+  function chronologyOf(item) {
+    const log = item.entries.filter(({ withheld }) => !withheld);
+    const turns = item.history.filter((note) => note.kind !== "EDIT" && !note.withheld);
+    const nameOf = (note) => note.title.replace(/^#\d+ · /, "").split(" · ")[0];
+    const nodeOf = (note) => {
+      const { onOpen, meta } = logEntry(item, note);
+      return {
+        id: `entry-${note.id}`, glyph: note.kind === EVIDENCE ? "item" : note.kind === SITREP ? "paper" : "event", mono: note.no ? String(note.no) : "", at: instantOf(note.addedAt),
+        name: nameOf(note), detail: note.reliability?.label ?? note.author, tone: note.tone === "log" ? undefined : note.tone, code: getWorldDateTimeLabel(note.addedAt), text: excerpt(note.text ?? "", 420),
+        facts: factsOf([["By", note.author], ["Record", meta]]), actions: onOpen ? [["Reassess", onOpen]] : []
+      };
+    };
+    const known = new Set(log.map(({ id }) => id));
+    const about = Map.groupBy(log, (note) => item.subjects.find(({ id }) => id === Number(note.details.subject))?.name ?? "");
+    const due = item.due_on && { id: "due", glyph: "open", at: instantOf(item.due_on), name: "Deadline", detail: getWorldDateLabel(item.due_on), tone: item.overdue ? "danger" : "warning" };
+    const stamps = [...log, ...turns].map(({ addedAt }) => addedAt).concat(item.due_on ?? []);
+    return {
+      layout: "lanes",
+      lanes: [
+        { label: "Case", icon: "documents", nodes: [...turns.map(nodeOf), ...(due ? [due] : [])] },
+        ...[...about].toSorted(([a], [b]) => Boolean(a) - Boolean(b)).map(([name, notes]) => ({ label: name || "Whole case", icon: name ? "personnel" : "command", nodes: notes.map(nodeOf) }))
+      ],
+      links: log.flatMap((note) => (note.details.cites ?? []).filter((id) => known.has(id)).map((id) => ({ from: `entry-${note.id}`, to: `entry-${id}`, kind: "cites", words: ["Based on", "Used by"] }))),
+      ticks: dayTicks(stamps), now: item.closed_at ? undefined : nowIn(stamps),
+      names: { item: "Evidence", paper: "Situation report", event: "Entry", open: "Deadline", cites: "Based on" }
+    };
+  }
+
   function caseTabs(item) {
     const added = related(item);
     const evidence = added.filter(({ id }) => id === "evidence");
     return fileTabs(viewOf(item), [
       { id: "log", label: "Case log", count: item.entries.length, draw: () => [item.can_log && compose("div", "button-row", button("Log entry", () => openEntry(item))), caseLogTable(item)] },
+      { id: "chronology", label: "Chronology", draw: () => [projected({ label: `Chronology of ${item.code}`, noun: ["event"], emptyText: "No entries recorded." }, chronologyOf(item))] },
+      { id: "connections", label: "Connections", draw: () => [projected({ label: `Connections of ${item.code}` }, connectionsOf(item))] },
       { id: "evidence", label: "Evidence", count: item.evidence.length + sumOf(evidence, ({ count }) => count), draw: () => [
         ...evidence.flatMap(({ draw }) => draw()),
         evidence.length > 0 && item.evidence.length > 0 && heading("LOGGED ON THE CASE"),

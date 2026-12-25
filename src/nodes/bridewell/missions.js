@@ -12,6 +12,9 @@ import { fromWorldInputKeeping, getRelativeLabel, getWorldDateTimeLabel, toWorld
 import { agentLabel, codedTitle, formatCount, groupByChoice, noneShown, plural, textMatcher, toOptions } from "../../rules/format.js";
 import { TARGET_FIELDS, entryField, noteField } from "../../rules/watchtower.js";
 import { ACTIVE, MISSION_ENDS } from "../../rules/bridewell.js";
+import { fileTabs } from "../../ui/dossier.js";
+import { agentNode, caseNode, factsOf, groupNode, placeNode, projected, targetNode } from "../../ui/projected.js";
+import { affiliationLink } from "../../rules/intel.js";
 import { caseLinkButton, idOrNull, locationsReadout, placeOf, targetCard } from "./field.js";
 
 const HELD = "HELD";
@@ -21,7 +24,7 @@ const REVIEWS = ["ACK", APPROVAL];
 const LOG_KINDS = new Set(["UPDATE", "STATUS", ...REVIEWS]);
 const coverageOf = (mission) => mission?.chiefs ? mission.approval ? "approval" : mission.chiefs.length ? "covered" : "ordinary" : "";
 
-export function createMissions({ rootEl, dialog, can, text, getAccess, write, wt, data, codeOf, options, caseOptions, agentOptions, caseLink, openCase, openGroup, goTo, personnel }) {
+export function createMissions({ rootEl, dialog, can, text, getAccess, write, wt, data, codeOf, options, caseOptions, agentOptions, caseLink, images, openCase, openGroup, goTo, personnel }) {
   const searchEl = part(rootEl, "search");
   const addEl = part(rootEl, "add");
   const listEl = part(rootEl, "list");
@@ -30,6 +33,7 @@ export function createMissions({ rootEl, dialog, can, text, getAccess, write, wt
   const composer = createComposer();
   const picker = createPicker({ keyOf: (mission) => mission.id, nameOf: (mission) => mission.code, onPick: renderMission });
   const canPlan = () => can("bridewell.view") && !can("oversight");
+  const view = {};
   const startLabel = (mission) => getWorldDateTimeLabel(mission.starts_at, "Not set");
 
   function subjectsOf(caseId) {
@@ -122,6 +126,57 @@ export function createMissions({ rootEl, dialog, can, text, getAccess, write, wt
     return options("mission_status").filter(({ value }) => (value !== HELD && !MISSION_ENDS.includes(value)) || value === current || (value === end && !MISSION_ENDS.includes(current)));
   }
 
+  function pictureOf(mission, item) {
+    const focus = { id: `mission-${mission.id}`, glyph: "mission", size: "core", mono: mission.code.split("-").at(-1), code: mission.code, name: mission.title, detail: mission.statusOf.label, tone: mission.statusOf.tone, text: excerpt(mission.objective ?? "", 260), facts: factsOf([["Starts", startLabel(mission)], ["Reviewed by", reviewers(reviewsOf(mission, REVIEWS), "")]]) };
+    const ended = MISSION_ENDS.includes(mission.status);
+    const edit = mission.can_edit ? [["Edit mission", () => openPlan(mission)]] : [];
+    const open = (id, name, detail, actions = edit) => ended ? [] : [{ id: `open-${id}`, glyph: "open", name, detail, tone: "warning", actions }];
+    const member = (person, detail, extra) => agentNode(person, { detail, open: personnel.canOpen(person.user_id) ? () => void personnel.open(person.user_id) : undefined, ...extra });
+    const notified = mission.chiefs ?? [];
+    const team = [
+      ...(mission.lead ? [member({ user_id: mission.lead, agent_name: mission.lead_name }, "Mission lead", { size: "lead", tone: mission.lead_lapsed ? "warning" : undefined })] : open("lead", "No lead", "Mission lead", mission.can_assign ? [["Change lead", () => openForm(codedTitle(mission), handover(responsibility(mission), { text, write }))]] : [])),
+      ...mission.team.filter(({ user_id: id }) => id !== mission.lead).map((person) => member(person, "Mission team"))
+    ];
+    const places = [mission.location || mission.district ? { id: "place", glyph: "place", name: mission.location || mission.district, detail: mission.location ? mission.district : "District" } : open("place", "No location", "Where")[0]].filter(Boolean);
+    const known = mission.groups.flatMap((group) => group.locations.map((place) => ({ group, node: placeNode(place, codeOf("location", place.type).label) })));
+    const nodes = NODES.filter(({ id }) => notified.includes(id)).map((node) => ({ id: `office-${node.id}`, glyph: "office", icon: node.icon, code: node.code, name: node.title, detail: "Commits people or equipment" }));
+    const approval = mission.approval ? [mission.approved
+      ? { id: "approval", glyph: "paper", name: "Approved", detail: reviewers(reviewsOf(mission, [APPROVAL]), ""), tone: "case" }
+      : open("approval", "Approval needed", "Before deployment", mission.review === APPROVAL ? [[reviewLabel(mission), () => openReview(mission)]] : [])[0]].filter(Boolean) : [];
+    const start = mission.starts_at ? [] : open("start", "No start time", "When");
+    const targets = mission.targets.map((target) => targetNode(target, { images, tone: wt().getStatuses().toneOf(target.status), open: can("watchtower.file") ? () => wt().openTarget(target) : undefined }));
+    const groups = mission.groups.map((group) => groupNode(group, { open: () => openGroup(group) }));
+    const arrests = mission.arrests.map((arrest) => ({ id: `arrest-${arrest.key}`, glyph: "paper", name: arrest.code, detail: arrest.target?.name, tone: "case", text: excerpt(arrest.report?.narrative ?? "", 220), open: () => goTo("arrests", arrest.key), openLabel: "Open arrest report" }));
+    const listed = new Set(known.map(({ node }) => node.id));
+    return {
+      layout: "core", focus,
+      sectors: [
+        { id: "targets", label: "Targets", nodes: [...targets, ...(targets.length || groups.length ? [] : open("targets", "No targets", "Who"))] },
+        { id: "team", label: "Team", nodes: team },
+        { id: "groups", label: "Organizations", nodes: groups },
+        { id: "nodes", label: "NODEs committed", nodes },
+        { id: "when", label: "Clearance and timing", nodes: [...approval, ...start] },
+        { id: "where", label: "Where", nodes: [...places, ...[...listed].map((id) => known.find(({ node }) => node.id === id).node)] },
+        { id: "origin", label: "Case", nodes: item ? [caseNode(item, { open: () => openCase(item.id) })] : [] },
+        { id: "arrests", label: "Arrests", nodes: arrests }
+      ],
+      links: [
+        ...targets.map(({ id }) => ({ from: focus.id, to: id, kind: "associate", words: ["Targets", "Named in"] })),
+        ...groups.map(({ id }) => ({ from: focus.id, to: id, kind: "associate", words: ["Organizations", "Named in"] })),
+        ...mission.targets.flatMap((target) => mission.groups.filter((group) => group.members.some(({ record }) => record.id === target.id)).map((group) => ({ from: `target-${target.id}`, to: `group-${group.id}`, kind: affiliationLink(target.affiliation), words: ["Affiliation", "Individuals"] }))),
+        ...team.filter(({ glyph }) => glyph === "agent").map(({ id }, index) => ({ from: id, to: focus.id, kind: index || !mission.lead ? "assigned" : "command", words: ["Assigned to", index || !mission.lead ? "Mission team" : "Mission lead"] })),
+        ...nodes.map(({ id }) => ({ from: focus.id, to: id, kind: "depends", words: ["Commits", "Committed to"] })),
+        ...approval.filter(({ glyph }) => glyph === "paper").map(({ id }) => ({ from: focus.id, to: id, kind: "depends", words: ["Approved by", "Approves"] })),
+        ...places.filter(({ glyph }) => glyph === "place").map(({ id }) => ({ from: focus.id, to: id, kind: "assigned", words: ["Takes place at", "Site of"] })),
+        ...known.map(({ group, node }) => ({ from: `group-${group.id}`, to: node.id, kind: "associate", words: ["Locations", "Used by"] })),
+        ...(item ? [{ from: `case-${item.id}`, to: focus.id, kind: "sequence", words: ["Leads to", "Follows from"] }] : []),
+        ...arrests.map(({ id }) => ({ from: focus.id, to: id, kind: "sequence", words: ["Arrests", "Made in"] })),
+        ...[...team, ...places, ...approval, ...start, ...(targets.length || groups.length ? [] : open("targets"))].filter(({ glyph }) => glyph === "open").map(({ id }) => ({ from: focus.id, to: id, kind: "suspected", tone: "warning", words: ["Still open", "Needed by"] }))
+      ],
+      names: { associate: "Named on record", suspected: "Unverified, or still open", open: "Still open", office: "NODE", command: "Lead", sequence: "Leads to", paper: "Report or approval" }
+    };
+  }
+
   function renderMission(mission) {
     detailEl.hidden = !mission;
     if (!mission) return;
@@ -129,6 +184,41 @@ export function createMissions({ rootEl, dialog, can, text, getAccess, write, wt
     const ended = MISSION_ENDS.includes(mission.status);
     const log = (mission.notes ?? []).filter((note) => LOG_KINDS.has(note.kind)).map((note) => ({ ...note, title: codeOf("mission_log", note.kind).label, meta: note.details?.post, tone: note.kind === "UPDATE" ? undefined : "case" }));
     const notified = mission.chiefs ?? [];
+    const orders = () => documentSheet({
+      key: "mission-orders",
+      label: "ORDERS",
+      facts: [
+        { term: "Starts", description: mission.starts_at ? compose("span", "", startLabel(mission), element("small", "", getRelativeLabel(mission.starts_at))) : "Not set" },
+        { term: "Where", description: placeOf(mission) },
+        { term: "Lead", description: compose("span", "", personnel.link(mission.lead, mission.lead_name, mission.lead_name ?? "Unassigned"), lapsed(mission, text)), tone: mission.lead_lapsed ? "warning" : undefined },
+        { term: "Team", description: personnel.links(mission.team) },
+        { term: "Classification", description: recordMark("missions", mission, mission.code, (args) => write("reclassify", args)) },
+        ...(item ? [{ term: "Case", description: caseLinkButton(item, openCase) }] : []),
+        { term: "Planned by", description: agentLabel(mission.filer_name) },
+        ...(notified.length ? [{ term: "Notice to", description: notified.map((node) => node.toUpperCase()).join(" · ") }] : []),
+        ...(mission.approval || notified.length ? [{ term: "Reviewed by", description: reviewers(reviewsOf(mission, REVIEWS), "Not yet reviewed") }] : []),
+        ...(mission.approval ? [{ term: "Approval", description: reviewers(reviewsOf(mission, [APPROVAL]), "Needed before deployment"), tone: mission.approved ? undefined : "warning" }] : [])
+      ],
+      more: [
+        heading(`TARGETS (${formatCount(mission.targets.length)})`),
+        listOr(mission.targets, (rows) => compose("div", "card-grid", ...rows.map((target) => targetCard(target, wt))), "No targets named."),
+        heading("GROUPS"),
+        listOr(mission.groups, (rows) => compose("div", "card-grid", ...rows.map(groupBlock)), "No groups named.")
+      ],
+      main: [
+        documentBlock({ label: "BRIEFING", title: `${mission.code} briefing`, text: mission.briefing, empty: "No briefing recorded." }),
+        ...passage("OBJECTIVE", mission.objective),
+        mission.debrief && documentBlock({ label: "DEBRIEF", title: `${mission.code} debrief`, text: mission.debrief })
+      ],
+      side: [
+        heading("MISSION LOG"),
+        mission.can_log && !ended && composer.draw({ key: mission.id, placeholder: `Log an update on ${mission.code}`, actions: [["Log update", (entry, clear) => write("bridewell_mission_log", { p_id: mission.id, p_text: entry }, clear)]] }),
+        timeline(log, "Nothing logged yet."),
+        heading("ARRESTS"),
+        notesList(mission.arrests.map((arrest) => ({ title: `${arrest.code} · ${arrest.target?.name ?? "Target"}`, text: excerpt(arrest.report?.narrative ?? "", 280), addedAt: arrest.trace_at, tone: "case", onOpen: () => goTo("arrests", arrest.key), openLabel: `Open ${arrest.code}` })), "No arrests linked. Link one from its arrest report."),
+        historyBlock("MISSION HISTORY", (mission.notes ?? []).filter((note) => !LOG_KINDS.has(note.kind)))
+      ]
+    });
     detailEl.replaceChildren(
       recordHead({ icon: "bridewell", kicker: "BRIDEWELL // OPERATION ORDER", title: mission.title, code: mission.code, mark: mission.statusOf }),
       phases(steps(mission.status), mission.status),
@@ -140,41 +230,7 @@ export function createMissions({ rootEl, dialog, can, text, getAccess, write, wt
         ...(mission.can_hold && mission.status !== HELD ? [["Place on hold", () => openHold(mission)]] : []),
         ...(mission.can_remove ? [["Remove", () => openRemove(mission)]] : [])
       ]),
-      documentSheet({
-        key: "mission-orders",
-        label: "ORDERS",
-        facts: [
-          { term: "Starts", description: mission.starts_at ? compose("span", "", startLabel(mission), element("small", "", getRelativeLabel(mission.starts_at))) : "Not set" },
-          { term: "Where", description: placeOf(mission) },
-          { term: "Lead", description: compose("span", "", personnel.link(mission.lead, mission.lead_name, mission.lead_name ?? "Unassigned"), lapsed(mission, text)), tone: mission.lead_lapsed ? "warning" : undefined },
-          { term: "Team", description: personnel.links(mission.team) },
-          { term: "Classification", description: recordMark("missions", mission, mission.code, (args) => write("reclassify", args)) },
-          ...(item ? [{ term: "Case", description: caseLinkButton(item, openCase) }] : []),
-          { term: "Planned by", description: agentLabel(mission.filer_name) },
-          ...(notified.length ? [{ term: "Notice to", description: notified.map((node) => node.toUpperCase()).join(" · ") }] : []),
-          ...(mission.approval || notified.length ? [{ term: "Reviewed by", description: reviewers(reviewsOf(mission, REVIEWS), "Not yet reviewed") }] : []),
-          ...(mission.approval ? [{ term: "Approval", description: reviewers(reviewsOf(mission, [APPROVAL]), "Needed before deployment"), tone: mission.approved ? undefined : "warning" }] : [])
-        ],
-        more: [
-          heading(`TARGETS (${formatCount(mission.targets.length)})`),
-          listOr(mission.targets, (rows) => compose("div", "card-grid", ...rows.map((target) => targetCard(target, wt))), "No targets named."),
-          heading("GROUPS"),
-          listOr(mission.groups, (rows) => compose("div", "card-grid", ...rows.map(groupBlock)), "No groups named.")
-        ],
-        main: [
-          documentBlock({ label: "BRIEFING", title: `${mission.code} briefing`, text: mission.briefing, empty: "No briefing recorded." }),
-          ...passage("OBJECTIVE", mission.objective),
-          mission.debrief && documentBlock({ label: "DEBRIEF", title: `${mission.code} debrief`, text: mission.debrief })
-        ],
-        side: [
-          heading("MISSION LOG"),
-          mission.can_log && !ended && composer.draw({ key: mission.id, placeholder: `Log an update on ${mission.code}`, actions: [["Log update", (entry, clear) => write("bridewell_mission_log", { p_id: mission.id, p_text: entry }, clear)]] }),
-          timeline(log, "Nothing logged yet."),
-          heading("ARRESTS"),
-          notesList(mission.arrests.map((arrest) => ({ title: `${arrest.code} · ${arrest.target?.name ?? "Target"}`, text: excerpt(arrest.report?.narrative ?? "", 280), addedAt: arrest.trace_at, tone: "case", onOpen: () => goTo("arrests", arrest.key), openLabel: `Open ${arrest.code}` })), "No arrests linked. Link one from its arrest report."),
-          historyBlock("MISSION HISTORY", (mission.notes ?? []).filter((note) => !LOG_KINDS.has(note.kind)))
-        ]
-      })
+      fileTabs(view, [{ id: "orders", lead: true, label: "Orders", draw: () => [orders()] }, { id: "picture", label: "Operation picture", draw: () => [projected({ label: `Operation picture of ${mission.code}` }, pictureOf(mission, item))] }])
     );
   }
 

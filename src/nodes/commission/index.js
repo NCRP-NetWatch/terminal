@@ -33,7 +33,7 @@ export function createCommission({ letters, affairs, register, pendingIn, openRe
     ...context, rootEl: main.cases, node: "commission", office: conduct, openRecord, openTarget, openGroup,
     openCase: (id) => cases.listed().some((item) => item.id === id) ? openRecord(id, "commission", "cases") : openCase(id),
     write: writer(rpc, () => Promise.all([loadCases(), paperwork.load()])),
-    findTargetById: (id) => intel().findTargetById(id), findGroupById: (id) => intel().groupById(id), related: (item) => intel().caseTabs(item),
+    findTargetById: (id) => intel().findTargetById(id), findGroupById: (id) => intel().groupById(id), related: (item) => intel().caseTabs(item), connected: (item) => intel().caseConnections(item), toneOf: (status) => intel().getStatuses().toneOf(status),
     linkedMemo: (id) => sees("ncpd.view") && (() => openRecord(id, "commission", "memoranda"))
   });
   let ready = false;
@@ -64,6 +64,7 @@ export function createCommission({ letters, affairs, register, pendingIn, openRe
   return {
     get section() { return LOADS[switcher.active] ?? "affairs"; },
     loadCases,
+    cases: () => CASE_READERS.some(sees) ? cases.listed() : [],
     loadNcpd: ncpd.load,
     assignments: (id) => [...affairs.assignments(id), ...ncpd.assignments(id)],
     async loadDocket() {

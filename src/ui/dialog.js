@@ -1,6 +1,6 @@
 import { getWorldStampPresentation } from "../rules/dates.js";
 import { inTabOrder } from "../rules/format.js";
-import { actionBar, classify, compose, element, linkButton, part, timeTag, toned } from "./dom.js";
+import { actionBar, classify, compose, element, lingers, linkButton, part, timeTag, toned } from "./dom.js";
 import { markTag } from "./classification.js";
 import { renderForm } from "./forms.js";
 import { renderViews } from "./navigation.js";
@@ -114,6 +114,22 @@ export function createDialog(dialogEl) {
     bodyEl.replaceChildren();
   }
 
+  async function openWhen(view, request, draw, failure) {
+    let opened = revision;
+    const late = await lingers(request);
+    if (opened !== revision) return;
+    if (late) {
+      open({ ...view, blocks: [{ type: "content", content: element("p", "form-note", "Loading…") }] });
+      opened = revision;
+    }
+    const { value, error } = await request.then((result) => ({ value: result }), (reason) => ({ error: reason }));
+    if (opened !== revision || (late && !dialogEl.open)) return;
+    const shown = error ? { blocks: [noticeBlock(failure, error.message)] } : draw(value);
+    if (shown) open({ ...view, ...shown });
+    else if (late && opened === revision) close();
+    return shown;
+  }
+
   closeEl.addEventListener("click", close);
   bodyEl.addEventListener("input", () => { edited = true; });
   dialogEl.addEventListener("close", () => { if (dialogEl.open) return; edited = false; layers = layers.filter((layer) => layer !== dialogEl); });
@@ -140,5 +156,5 @@ export function createDialog(dialogEl) {
     else close();
   }
 
-  return { open, close, settle(title) { titleEl.textContent = title; edited = false; }, form, formIn, reopen, get active() { return dialogEl.open; } };
+  return { open, openWhen, close, settle(title) { titleEl.textContent = title; edited = false; }, form, formIn, reopen, get active() { return dialogEl.open; } };
 }

@@ -1,4 +1,4 @@
-import { button, compose, element, linkButton, readout, sheetHead, tagList, writeTo } from "./dom.js";
+import { button, compose, element, lingers, linkButton, readout, sheetHead, tagList, writeTo } from "./dom.js";
 import { renderViews } from "./navigation.js";
 import { rail } from "./rails.js";
 
@@ -81,18 +81,34 @@ export function createFileViewer(dialog) {
   function open(step) {
     if (dialog.active) steps.at(-1).scroll = scroller().scrollTop;
     else steps = [];
-    const at = steps.findIndex(({ key }) => key === step.key);
-    steps = at >= 0 ? steps.slice(0, at + 1) : [...steps, step];
+    const kept = steps.filter(({ waiting }) => !waiting);
+    const at = kept.findIndex(({ key }) => key === step.key);
+    steps = at >= 0 ? kept.slice(0, at + 1) : [...kept, step];
     say("");
     show();
   }
 
+  async function wait({ kicker, title }, request) {
+    if (!await lingers(request)) return request;
+    let notice = "Loading…";
+    const step = { waiting: true, title: () => title, kicker, draw: () => [element("p", "form-note", notice)] };
+    const waiting = () => dialog.active && steps.at(-1) === step;
+    open(step);
+    try {
+      const result = await request;
+      if (waiting()) return result;
+    } catch (error) {
+      notice = error.message;
+      if (waiting()) refresh();
+    }
+  }
+
   function bookmark() {
-    if (!dialog.active) return;
+    if (!dialog.active || steps.at(-1).waiting) return;
     const kept = steps;
     kept.at(-1).scroll = scroller().scrollTop;
     return { label: kept.at(-1).title(), open() { steps = kept; show(); } };
   }
 
-  return { open, refresh, bookmark, say, close: dialog.close, get active() { return dialog.active; } };
+  return { open, wait, refresh, bookmark, say, close: dialog.close, get active() { return dialog.active; } };
 }

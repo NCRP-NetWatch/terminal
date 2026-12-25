@@ -64,17 +64,7 @@ export function createStockSection({ rootEl, dialog, data, rpc, canManage, canAd
     });
   }
 
-  async function openHistory(title, id) {
-    try {
-      const access = getAccess();
-      const entries = await rpc("armory_log", { p_item_id: id });
-      if (getAccess() !== access || !rootEl.checkVisibility()) return;
-      dialog.open({ kicker: `${kicker} // HISTORY`, title, blocks: [{ type: "notes", emptyText: "No changes recorded.", notes: entries.map(toHistoryNote) }] });
-    } catch (error) {
-      console.error(error);
-      setStatus(`Could not load the history. ${error.message ?? "Try again."}`);
-    }
-  }
+  const openHistory = (title, id) => dialog.openWhen({ kicker: `${kicker} // HISTORY`, title }, rpc("armory_log", { p_item_id: id }), (entries) => ({ blocks: [{ type: "notes", emptyText: "No changes recorded.", notes: entries.map(toHistoryNote) }] }), "Could not load the history");
 
   function openPurchase({ purchase_id: id, object_code: code, memo, records }) {
     dialog.open({

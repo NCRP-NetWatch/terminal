@@ -68,10 +68,8 @@ function changeForm(type, record, data, save) {
 async function openClassification(type, record, title, save) {
   const { dialog, rpc, getAccess } = source;
   const access = getAccess();
-  const view = { kicker: "CLASSIFICATION", title };
-  try {
-    const data = await rpc("record_classification", { p_record: type, p_id: record.id });
-    if (access !== getAccess()) return;
+  await dialog.openWhen({ kicker: "CLASSIFICATION", title }, rpc("record_classification", { p_record: type, p_id: record.id }), (data) => {
+    if (access !== getAccess()) return null;
     const { marks } = access;
     const spec = marks.of(data.classification) ?? marks.open;
     const parent = marks.of(data.parent);
@@ -81,14 +79,12 @@ async function openClassification(type, record, title, save) {
       data.named.length && { term: "Named agents", description: namesOf(data.named) },
       data.classification && marks.records[type].readers && { term: "Also read by", description: compose("span", "", marks.records[type].readers, data.assigned.length > 0 && element("small", "", namesOf(data.assigned))) }
     ].filter(Boolean);
-    dialog.open({ ...view, blocks: [
+    return { blocks: [
       { type: "content", content: readout(facts, "readout readout-stack") },
       data.can_classify && dialog.form(changeForm(type, record, data, save)),
       data.changes.length > 0 && { type: "notes", heading: "Changes", notes: data.changes.map(historyNote) }
-    ] });
-  } catch (error) {
-    dialog.open({ ...view, blocks: [{ type: "content", content: element("p", "form-note", `Could not open the classification. ${error.message}`) }] });
-  }
+    ] };
+  }, "Could not open the classification");
 }
 
 export function recordMark(type, record, title, save, parent) {

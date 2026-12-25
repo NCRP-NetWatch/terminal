@@ -9,8 +9,9 @@
 .proj-field { position: relative; isolation: isolate; height: var(--height, auto); min-height: 120px; }
 .projection[data-empty] .proj-field { display: grid; place-items: center; height: auto; padding: var(--sp-5); }
 .projection[data-empty] .proj-field > :not(.intro), .projection:not([data-empty]) .proj-field > .intro { display: none; }
-.proj-field > .proj-traces { position: absolute; inset: 0; width: 100%; height: 100%; }
-.proj-field > .proj-traces ~ .proj-traces { z-index: 2; pointer-events: none; }
+.proj-layer { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.proj-layer > canvas { display: block; width: 100%; }
+.proj-lights { z-index: 2; }
 .proj-veil { position: absolute; inset: 0; z-index: 1; background: var(--ground); opacity: 0; pointer-events: none; transition: opacity var(--quick); }
 .projection[data-focused] .proj-veil { opacity: .7; }
 .projection button.proj-node:is([data-near], [aria-pressed="true"]) { z-index: 3; opacity: 1; }
@@ -19,6 +20,7 @@
 .trace { --ink: var(--tone, var(--trace)); --ink-hi: var(--tone, var(--blue-hi)); stroke: var(--ink); stroke-width: 1.5; }
 .trace-case { stroke: var(--ground); stroke-width: 7; }
 .trace[data-kind="command"] .trace-case, .trace[data-kind="sequence"] .trace-case { stroke: none; }
+.projection[data-layout="core"] .trace-case { stroke-width: 3.5; }
 .trace-inner { stroke: var(--ground); stroke-width: 2; }
 .trace[data-kind="command"] > .trace-line { stroke-width: 5; }
 .trace[data-kind="sequence"] > .trace-line { stroke-width: 7; }
@@ -37,12 +39,12 @@
 .trace-arrow { stroke-width: 2; stroke: color-mix(in srgb, var(--ink) 60%, var(--blue-hi)); }
 .traces-lit > .trace { --ink: var(--ink-hi); }
 .traces-lit > .trace > .trace-arrow { stroke: var(--ink-hi); }
-.trace-signal { stroke: var(--white); stroke-width: 2.5; stroke-dashoffset: 7; opacity: .9; animation: signal 720ms ease-out both; }
-.trace-signal[data-back] { animation-direction: reverse; }
-@keyframes signal { from { stroke-dashoffset: 7; } to { stroke-dashoffset: -100; } }
+.trace-signal { stroke: var(--white); opacity: .9; }
 .traces:not(.traces-lit) > .trace[data-quiet] { opacity: .26; }
 .axon { fill: color-mix(in srgb, var(--blue-dim) 46%, var(--ground)); }
 .traces-lit > .axon { fill: color-mix(in srgb, var(--blue) 62%, var(--ground)); }
+.axon-strand { stroke: color-mix(in srgb, var(--blue) 40%, var(--ground)); stroke-width: 1; }
+.traces-lit > .axon-strand { stroke: var(--blue); }
 .axon-joint { fill: var(--ground); stroke: var(--blue); stroke-width: 1.5; }
 .port { fill: var(--trace); }
 .guide { stroke: var(--rule); }
@@ -118,12 +120,10 @@
 .proj-links small { color: var(--muted); font-size: var(--type-micro); }
 .course-tasks { display: grid; justify-items: end; gap: var(--sp-1); margin: 0; padding: 0; list-style: none; }
 
-.proj-field[data-fresh] .traces > .trace { animation: trace-in 420ms ease-out both; }
-.proj-field[data-fresh] .proj-node { animation: node-in 320ms ease-out both; }
-@keyframes trace-in { from { opacity: 0; } }
+.proj-field[data-fresh] .proj-node { animation: node-in 320ms ease-out var(--wait, 0ms) both; }
 @keyframes node-in { from { opacity: 0; scale: .8; } }
 
 .projector { min-width: 0; container: projector / inline-size; }
 @container projector (min-width: 1040px) { .projection { grid-template-columns: minmax(0, 1fr) 280px; align-items: start; } .projection > .proj-side, .projection[data-selected] > .proj-side { grid-template-columns: minmax(0, 1fr); position: sticky; top: var(--proj-top, calc(var(--header-h) + var(--app-gap))); bottom: auto; max-height: calc(100vh - var(--header-h) - 2 * var(--app-gap)); padding: 0 0 var(--sp-3); border: 0; background: none; overflow: auto; scrollbar-width: thin; } }
 .notes-body { --proj-top: 0; }
-@media (prefers-reduced-motion: reduce) { .trace-signal { display: none; } .proj-field[data-fresh] :is(.trace, .proj-node) { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .proj-field[data-fresh] .proj-node { animation: none; } }

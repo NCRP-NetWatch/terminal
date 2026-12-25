@@ -1,11 +1,11 @@
 import { actionBar, button, compose, element, itemVisual, linkButton, readout, tag, toned } from "./dom.js";
 import { formatCount, plural } from "../rules/format.js";
-import { neighbour, nodesIn, projectionOf, structureOf, tipOf } from "../rules/projection.js";
+import { neighbour, nodesIn, projectionOf, structureOf } from "../rules/projection.js";
+import { createDrawing } from "./drawing.js";
 
 const NS = "http://www.w3.org/2000/svg";
-const SIGNAL = 7;
-const SIGNALS = 40;
 const ENTRANCE = 60;
+const WAVE = 360;
 const SETTLE = { over: 60, out: 110 };
 
 const TRACES = {
@@ -120,20 +120,15 @@ export function projectedPage({ key, bodyEl, actionsEl, render, ...options }) {
 }
 
 export function createProjection({ label, noun = ["record"], emptyText = "Nothing to project." }) {
-  const under = shape("g", { class: "traces" });
-  const over = shape("g", { class: "traces traces-lit" });
-  const [drawing, lights] = [under, over].map((group) => {
-    const surface = shape("svg", { class: "proj-traces", "aria-hidden": "true" });
-    surface.append(group);
-    return surface;
-  });
   const [signsEl, nodesEl, moreEl] = ["proj-signs", "proj-nodes", "proj-rest"].map((name) => element("div", name));
   const emptyEl = element("p", "intro");
-  const fieldEl = compose("div", "proj-field", drawing, signsEl, nodesEl, moreEl, element("div", "proj-veil"), lights, emptyEl);
   const countEl = element("span", "data-label");
+  const rootEl = element("div", "projection");
+  const drawing = createDrawing(rootEl, TRACES);
+  const fieldEl = compose("div", "proj-field", drawing.under, signsEl, nodesEl, moreEl, element("div", "proj-veil"), drawing.over, emptyEl);
   const stageEl = compose("div", "proj-stage", compose("p", "proj-code", element("b", "", label), countEl), fieldEl);
   const sideEl = element("aside", "proj-side");
-  const rootEl = compose("div", "projection", stageEl, sideEl);
+  rootEl.append(stageEl, sideEl);
   const el = compose("div", "projector", rootEl);
   let model;
   let plan;
@@ -150,8 +145,6 @@ export function createProjection({ label, noun = ["record"], emptyText = "Nothin
   let drawn = new Map();
   let near = new Set();
   let linked = new Map();
-  let traces = new Map();
-  let axons = new Map();
 
   sideEl.setAttribute("aria-live", "polite");
   nodesEl.setAttribute("role", "group");
@@ -161,19 +154,6 @@ export function createProjection({ label, noun = ["record"], emptyText = "Nothin
   const linksOf = (id) => linked.get(id) ?? [];
   const buttonOf = (id) => drawn.get(id)?.control;
   const follow = (id) => byId.get(id)?.open?.();
-
-  function traceOf(link, d) {
-    const kind = TRACES[link.kind];
-    const group = shape("g", { class: "trace", "data-kind": link.kind });
-    if (link.tone) group.dataset.tone = link.tone;
-    if (link.quiet) group.dataset.quiet = "";
-    group.append(...["trace-case", "trace-line", kind.inner && "trace-inner"].filter(Boolean).map((name) => shape("path", { d, class: name })));
-    if (kind.arrow) {
-      const { x, y, turn } = tipOf(d);
-      group.append(shape("path", { d: "M-5 -5L1 0L-5 5", class: "trace-arrow", transform: `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${turn.toFixed(1)})` }));
-    }
-    return group;
-  }
 
   function reachOf(id) {
     const reach = new Set(linksOf(id));
@@ -191,15 +171,6 @@ export function createProjection({ label, noun = ["record"], emptyText = "Nothin
     return { links, ids: new Set(kept.kind ? links.flatMap(({ from, to }) => [from, to]) : [...plan.at.keys()].filter((key) => byId.get(key).glyph === kept.glyph)) };
   }
 
-  function litTrace(link, id, moving) {
-    const copy = traces.get(link).cloneNode(true);
-    if (!moving) return copy;
-    const signal = shape("path", { d: copy.querySelector(".trace-line").getAttribute("d"), class: "trace-signal", pathLength: 100, "stroke-dasharray": `${SIGNAL} 200` });
-    if (link.to === id && link.from !== id) signal.dataset.back = "";
-    copy.append(signal);
-    return copy;
-  }
-
   function light(id) {
     clearTimeout(timer);
     lit = id;
@@ -208,10 +179,9 @@ export function createProjection({ label, noun = ["record"], emptyText = "Nothin
     for (const key of near) if (!ids.has(key)) buttonOf(key)?.removeAttribute("data-near");
     for (const key of ids) if (!near.has(key)) buttonOf(key)?.setAttribute("data-near", "");
     near = ids;
-    const moving = id && spot?.links.length <= SIGNALS;
     const focus = model.focus?.id;
     const sectors = new Set((spot?.links ?? []).filter(({ from, to }) => from === focus || to === focus).map(({ from, to }) => plan.at.get(from === focus ? to : from).sector));
-    over.replaceChildren(...[...sectors].flatMap((sector) => axons.get(sector) ?? []).map((part) => part.cloneNode()), ...(spot?.links ?? []).map((link) => litTrace(link, id, moving)));
+    drawing.light(spot?.links ?? [], [...sectors], id);
     rootEl.toggleAttribute("data-focused", Boolean(spot));
   }
 
@@ -294,7 +264,8 @@ export function createProjection({ label, noun = ["record"], emptyText = "Nothin
     if (focus) buttonOf(selected)?.focus({ preventScroll: false });
   }
 
-  function place(node, name, { x, y, r = 0, w, side, align }) {
+  function place(node, name, { x, y, r = 0, w, wait, side, align }) {
+    if (wait !== undefined) node.style.setProperty("--wait", `${Math.round(wait)}ms`);
     for (const [key, value] of Object.entries({ x, y, r, w })) if (value !== undefined) node.style.setProperty(`--${key}`, `${Math.round(value * 10) / 10}px`);
     if (side) node.dataset.side = side;
     if (align) node.dataset.align = align;
@@ -335,35 +306,13 @@ export function createProjection({ label, noun = ["record"], emptyText = "Nothin
     return place(control, "proj-more", spot);
   }
 
-  function axonOf({ start, end }) {
-    const mid = (start.x + end.x) / 2;
-    const edge = (lift, far) => `${mid} ${start.y + lift} ${mid} ${end.y + far} ${end.x} ${end.y + far}`;
-    const d = `M${start.x} ${start.y - 9}C${edge(-9, -1.5)}L${end.x} ${end.y + 1.5}C${mid} ${end.y + 1.5} ${mid} ${start.y + 9} ${start.x} ${start.y + 9}Z`;
-    return [shape("path", { d, class: "axon" }), shape("circle", { cx: end.x, cy: end.y, r: 4.5, class: "axon-joint" })];
-  }
-
-  function groundOf() {
-    const line = (x1, y1, x2, y2, name) => shape("path", { d: `M${x1} ${y1}L${x2} ${y2}`, class: name });
-    return [
-      ...[...axons.values()].flat(),
-      ...(plan.bands ?? []).slice(0, -1).map(({ y, height }) => line(0, y + height, width, y + height, "guide")),
-      ...(plan.marks ?? []).map(({ x }) => line(x, 26, x, plan.height - 10, "guide guide-tick")),
-      ...(plan.now === undefined ? [] : [line(plan.now, 26, plan.now, plan.height - 10, "guide guide-now")]),
-      ...(plan.orbit ? [1, 0.62, 0.3].map((scale) => shape("ellipse", { cx: plan.orbit.cx, cy: plan.orbit.cy, rx: plan.orbit.rx * scale, ry: plan.orbit.ry * scale, class: "guide" })) : []),
-      ...[...plan.at].filter(([, spot]) => spot.until).map(([id, { x, y, r, until }]) => toned(shape("path", { d: `M${x + r + 2} ${y + r - 3}H${until}M${until} ${y + r - 8}V${y + r + 2}`, class: "span" }), byId.get(id).tone)),
-      ...[...new Set(plan.ports)].map((id) => plan.at.get(id)).map(({ x, y, r, w }) => shape("circle", { cx: x + r + w + 12, cy: y, r: 2.5, class: "port" }))
-    ];
-  }
-
-  function arrange() {
+  function arrange(fresh) {
     plan = projectionOf(model, width, open);
     linked = Map.groupBy(plan.links.flatMap((link) => link.from === link.to ? [[link.from, link]] : [[link.from, link], [link.to, link]]), ([id]) => id);
     for (const [id, pairs] of linked) linked.set(id, pairs.map(([, link]) => link));
-    traces = new Map(plan.links.map((link, index) => [link, traceOf(link, plan.paths[index])]));
-    axons = new Map(plan.axons.map((axon) => [axon.sector, axonOf(axon)]));
     fieldEl.style.setProperty("--height", `${Math.ceil(plan.height)}px`);
-    for (const surface of [drawing, lights]) surface.setAttribute("viewBox", `0 0 ${width} ${Math.ceil(plan.height)}`);
-    under.replaceChildren(...groundOf(), ...traces.values());
+    const { x, y, far } = drawing.arrange({ ...plan, scope: model.layout }, width, (id) => byId.get(id).tone, fresh && plan.at.size <= ENTRANCE);
+    if (fresh) for (const spot of plan.at.values()) spot.wait = Math.hypot(spot.x - x, spot.y - y) / far * WAVE;
     signsEl.replaceChildren(
       ...plan.heads.map(headOf),
       ...(plan.bands ?? []).map(bandOf),
@@ -403,7 +352,7 @@ export function createProjection({ label, noun = ["record"], emptyText = "Nothin
     const fresh = !plan;
     const key = shapeOf();
     const held = lit;
-    if (key !== shapeKey) arrange();
+    if (key !== shapeKey) arrange(fresh);
     shapeKey = key;
     populate();
     fade();
@@ -468,8 +417,9 @@ export function createProjection({ label, noun = ["record"], emptyText = "Nothin
   function clear() {
     clearTimeout(timer);
     [plan, shapeKey, selected, kept, lit] = [undefined, undefined, null, null, null];
-    [drawn, near, linked, traces, axons] = [new Map(), new Set(), new Map(), new Map(), new Map()];
-    for (const node of [under, over, signsEl, nodesEl, moreEl, sideEl]) node.replaceChildren();
+    [drawn, near, linked] = [new Map(), new Set(), new Map()];
+    drawing.clear();
+    for (const node of [signsEl, nodesEl, moreEl, sideEl]) node.replaceChildren();
     for (const name of ["data-selected", "data-focused"]) rootEl.removeAttribute(name);
     countEl.textContent = "";
   }

@@ -4,7 +4,7 @@ import { TONES, formatCount, plural } from "../rules/format.js";
 import { CONFIDENTIAL, UNCLASSIFIED } from "../rules/classification.js";
 import { excerpt } from "../rules/markdown.js";
 import { VALUE_CHOICES } from "../rules/watchtower.js";
-import { editTabs, noticeBlock } from "./dialog.js";
+import { editTabs } from "./dialog.js";
 import { blockHeading, button, compose, element, keyList, kickerOf, marking, tag } from "./dom.js";
 import { showField } from "./forms.js";
 
@@ -133,26 +133,21 @@ export function createLists({ dialog, rpc, getAccess, reload }) {
       list.open && compose("div", "form-actions", button(`Add ${list.noun}`, () => edit(list, null, extra, sectionKey), "button-primary")));
   }
 
-  const rowsOf = (lists, kicker) => rpc("config_rows", { p_lists: lists.map((list) => list.key) }).catch((error) => {
-    dialog.open({ kicker, title: "Lists", blocks: [noticeBlock("Could not load the lists", error.message)] });
-  });
+  const openRows = (lists, kicker, draw) => dialog.openWhen({ kicker, title: "Lists" }, rpc("config_rows", { p_lists: lists.map((list) => list.key) }), draw, "Could not load the lists");
 
-  async function open(sectionKey, active) {
+  function open(sectionKey, active) {
     const shown = listsIn(sectionKey);
-    const kicker = kickerFor(sectionKey);
-    const data = await rowsOf(shown, kicker);
-    if (!data) return;
-    const blocks = shown.length === 1
+    return openRows(shown, kickerFor(sectionKey), (data) => ({ blocks: shown.length === 1
       ? [{ type: "content", heading: shown[0].label, content: listView(shown[0], data, sectionKey) }]
-      : [{ type: "tabs", id: `lists-${sectionKey}`, heading: "Lists", active, tabs: shown.map((list) => ({ id: list.key, label: list.label, block: { type: "content", content: listView(list, data, sectionKey) } })) }];
-    dialog.open({ kicker, title: "Lists", blocks });
+      : [{ type: "tabs", id: `lists-${sectionKey}`, heading: "Lists", active, tabs: shown.map((list) => ({ id: list.key, label: list.label, block: { type: "content", content: listView(list, data, sectionKey) } })) }] }));
   }
 
   async function editEntry(key, code) {
     const list = listOf(key);
-    const data = list && await rowsOf([list], list.label.toUpperCase());
-    const row = data?.[key].find((entry) => entry.key === code);
-    if (row || (data && code === null && list.open)) edit(list, row ?? null, { ...data, rows: data[key], marks: getAccess().marks });
+    if (list) await openRows([list], list.label.toUpperCase(), (data) => {
+      const row = data[key].find((entry) => entry.key === code);
+      if (row || (code === null && list.open)) edit(list, row ?? null, { ...data, rows: data[key], marks: getAccess().marks });
+    });
   }
 
   function sync() {

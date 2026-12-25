@@ -5,6 +5,7 @@
   <title>NCRP | NetWatch Terminal</title>
   <script>try { document.documentElement.toggleAttribute("data-dimmed", localStorage.getItem("netwatch:background-dimmed") === "1"); } catch (error) { console.error(error); }</script>
   <link rel="icon" type="image/png" href="./assets/brand/netwatch-logo.png" />
+  <link rel="preconnect" href="https://gsbpdnntucwxzaggtaxf.supabase.co" crossorigin />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700;800&family=Rajdhani:wght@400;600;700&display=swap" />
@@ -21,6 +22,7 @@
   <link rel="stylesheet" href="./styles/nodes/bridewell.css" />
 </head>
 <body>
+  <div class="backdrop" aria-hidden="true"><div><i></i></div></div>
   <main id="authGate" class="auth-gate">
     <section class="auth-panel" aria-labelledby="authTitle">
       <img class="auth-logo" src="./assets/brand/netwatch-logo.png" alt="NetWatch" />
@@ -50,10 +52,16 @@
   </dialog>
 
   <main id="terminalApp" hidden>
-    <aside id="maintenanceStrip" class="maintenance-strip" aria-label="Maintenance mode" hidden>
+    <aside id="maintenanceStrip" class="mode-strip" data-tone="warning" aria-label="Maintenance mode" hidden>
       <b data-icon="maintenance">Terminal under maintenance</b>
       <span data-part="since"></span>
       <button type="button" data-part="control">End maintenance</button>
+    </aside>
+    <aside id="viewStrip" class="mode-strip" data-tone="case" aria-label="View of another rank" hidden>
+      <b data-icon="personnel">Viewing as <span data-part="name"></span></b>
+      <span>Nothing can be saved in this view.</span>
+      <button type="button" data-part="change">Change view</button>
+      <button type="button" data-part="end">End view</button>
     </aside>
     <header class="terminal-header">
       <img class="terminal-logo" src="./assets/brand/netwatch-logo.png" alt="NetWatch" />
@@ -83,7 +91,7 @@
         <nav class="markers" data-part="markers" aria-label="NODEs"></nav>
         <span class="stage-code" aria-hidden="true">GATEHOUSE_PROJECTION_02</span>
         <div class="bulletin">
-          <p class="count-line"><b data-part="time"></b><span class="data-label" data-part="date"></span><button type="button" class="locate-button" data-icon="locate" title="Locate (Ctrl K)" aria-label="Locate a record, page, form or action"></button><button type="button" class="ncfo-roster" data-part="roster" data-icon="personnel" title="Field office roster" aria-label="Field office roster"></button><button type="button" class="ncfo-roster" data-part="maintenance" data-icon="maintenance" title="Maintenance mode" aria-label="Maintenance mode" aria-pressed="false" hidden></button><button type="button" class="background-button" data-icon="background" aria-pressed="false" title="Dim background" aria-label="Dim background"></button><button type="button" class="fullscreen" data-icon="fullscreen" aria-pressed="false" title="Full screen"></button><button type="button" class="disconnect" data-icon="disconnect">Disconnect</button></p>
+          <p class="count-line"><b data-part="time"></b><span class="data-label" data-part="date"></span><button type="button" class="locate-button" data-icon="locate" title="Locate (Ctrl K)" aria-label="Locate a record, page, form or action"></button><button type="button" class="ncfo-roster" data-part="roster" data-icon="personnel" title="Field office roster" aria-label="Field office roster"></button><button type="button" class="ncfo-roster" data-part="dtools" title="SAC tools" aria-pressed="false" hidden>dtools</button><button type="button" class="background-button" data-icon="background" aria-pressed="false" title="Dim background" aria-label="Dim background"></button><button type="button" class="fullscreen" data-icon="fullscreen" aria-pressed="false" title="Full screen"></button><button type="button" class="disconnect" data-icon="disconnect" title="Disconnect" aria-label="Disconnect"><span>Disconnect</span></button></p>
           <p class="status-line" data-part="own" hidden></p>
           <section data-part="announcements" aria-labelledby="homeAnnouncementsTitle" hidden>
             <div class="stat-row">

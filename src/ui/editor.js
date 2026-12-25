@@ -332,7 +332,7 @@ function register(loaded) {
   return Quill;
 }
 
-const loadQuill = () => loading ??= new Promise((resolve, reject) => {
+export const loadQuill = () => loading ??= new Promise((resolve, reject) => {
   if (window.Quill) return resolve(window.Quill);
   const script = Object.assign(document.createElement("script"), { src: QUILL.src, integrity: QUILL.integrity, crossOrigin: "anonymous" });
   script.addEventListener("load", () => window.Quill ? resolve(window.Quill) : reject(new Error("Quill did not load.")));

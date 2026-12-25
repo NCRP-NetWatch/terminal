@@ -59,10 +59,9 @@ export function createTuning({ rootEl, dialog, data, rpc, getAccess, canManage, 
     return createRosterView({ label: "Tuning specialists", columns: ["agent", "rank", { key: "tunes", label: "Specializations", className: "roster-wrap", cell: (person) => compose("td", "", tagsOr(person.tunes.map((key) => ({ label: labelOf(key), tone: "case" })))) }], rows, emptyText: "No tuning specializations recorded." }).el;
   }
 
-  async function openTuning() {
-    const people = await rpc("roster").catch(() => []);
+  const openTuning = () => dialog.openWhen({ kicker: kickerOf(rootEl), title: "Weapon tuning" }, rpc("roster").catch(() => []), (people) => {
     const blocks = [{ type: "content", heading: "Specialists", content: specialistRoster(people) }, { type: "content", heading: "Tuning records", content: tuningLog() }];
-    if (!canManage()) return dialog.open({ kicker: kickerOf(rootEl), title: "Weapon tuning", blocks });
+    if (!canManage()) return { blocks };
     section.openChange("Weapon tuning", {
       blocks,
       submitLabel: "Save your specializations",
@@ -72,7 +71,7 @@ export function createTuning({ rootEl, dialog, data, rpc, getAccess, canManage, 
       done: ({ tunes }) => tunes.length ? `You specialize in ${formatList(tunes.map(labelOf))}.` : "Your tuning specializations are cleared.",
       after: openTuning
     });
-  }
+  });
 
   return {
     stat: () => ["Specialists", linkButton(String(data.tuning.specialists.length), `View weapon tuning, ${plural(data.tuning.specialists.length, "specialist")}`, () => void openTuning())],

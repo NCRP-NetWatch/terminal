@@ -58,16 +58,16 @@ export function createRacksSection(context) {
     return entry;
   }
 
-  async function openIssued(items) {
-    const people = new Map((await context.rpc("roster").catch(() => [])).map((person) => [person.user_id, person]));
+  const openIssued = (items) => context.dialog.openWhen({ kicker: kickerOf(rootEl), title: "Issued items by agent" }, context.rpc("roster").catch(() => []), (roster) => {
+    const people = new Map(roster.map((person) => [person.user_id, person]));
     const rows = [...Map.groupBy(items.filter(issued.match), (item) => item.assigned_to)].map(([id, units]) => ({
       ...(people.get(id) ?? { user_id: id, agent_name: holderLabel(units[0]), rank: units[0].assignee_rank }),
       units: typeGroups(units, data.codes, (item) => item.model).flatMap((group) => group.rows)
     }));
     const view = createRosterView({ label: "Issued items by agent", rows, search: "Search agent, rank, item, or serial…", emptyText: "No issued items recorded.", onOpen: (person) => void personnel.open(person.user_id), canOpen: (person) => personnel.canOpen(person.user_id), searchFields: (person) => [person.agent_name, person.rank, ...person.units.flatMap((item) => [item.name, item.serial])], columns: ["agent", "rank",
       { key: "items", label: "Issued items", className: "roster-wrap roster-items", sort: (a, b) => b.units.length - a.units.length, cell: (person) => compose("td", "", compose("div", "pick-list", ...person.units.map(issuedEntry))) }] });
-    context.dialog.open({ kicker: kickerOf(rootEl), title: "Issued items by agent", blocks: [{ type: "content", content: view.el }] });
-  }
+    return { blocks: [{ type: "content", content: view.el }] };
+  });
 
   const section = createStockSection({
     ...context,

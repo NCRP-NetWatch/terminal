@@ -37,6 +37,8 @@ export function cell(content, className) {
   return element("td", className, content);
 }
 
+const GRACE = 120;
+export const lingers = (request) => Promise.race([request.then(() => false, () => false), new Promise((resolve) => setTimeout(resolve, GRACE, true))]);
 export const toTop = () => scrollTo({ top: 0, behavior: "instant" });
 export const writeTo = (node) => (text) => { node.textContent = text; };
 export function statusLine() {

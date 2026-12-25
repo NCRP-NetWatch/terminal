@@ -25,7 +25,7 @@ const SECTIONS = [
   { id: "collator", icon: "collator", label: "COLLATOR", capability: "node.collator", inner: true }
 ];
 
-export function createCommandNode({ viewEl, subnodes, dialog, activeNodeNames, table, readRows, rpc, getAccess, can, sees, clearance, text, peer, ensure, open, openRecord, openCase, openTarget, openGroup, lists, documents, paperwork, images, history, pendingIn, personnel: files }) {
+export function createCommandNode({ viewEl, subnodes, dialog, activeNodeNames, table, readRows, rpc, getAccess, can, sees, clearance, text, peer, ensure, atHand, open, openRecord, openCase, openTarget, openGroup, lists, documents, paperwork, images, history, pendingIn, personnel: files }) {
   const sections = sectionsOf(viewEl);
   const budget = createBudget({ rootEl: sections.budget, dialog, table, readRows, rpc, getAccess, can, sees, openRecord, personnel: files, activeNodeNames, onLoad: () => { if (!viewEl.hidden) switcher.show(); } });
   const affairs = createAffairs({ documents, paperwork, personnel: files, getAccess, rootEl: sectionsOf(sections.commission).external, dialog, rpc, can, peer, openGroup, openTarget, openRecord, openLetter: (id) => openRecord(id, "commission", "correspondence"), composeLetter: (id) => letters.compose({ agreement_id: id }) });
@@ -123,7 +123,7 @@ export function createCommandNode({ viewEl, subnodes, dialog, activeNodeNames, t
     },
     openRegister,
     assignments: commission.assignments,
-    loadRegister: () => ensure("command", "register"),
+    loadRegister: () => atHand("command", "register"),
     registerEntries: register.forMember,
     appointment: register.appointment,
     nav: switcher,

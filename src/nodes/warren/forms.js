@@ -176,11 +176,10 @@ export function createForms({ dialog, kicker, rpc, can, text, images, program, m
     ];
   }
 
-  async function openRecordLinks(record, kinds = specOf(record.kind).links) {
+  function openRecordLinks(record, kinds = specOf(record.kind).links) {
     const owner = record.code ? { p_record: record.id } : { p_record: null, p_program: record.id };
     const taken = new Set(record.links.map((link) => `${link.kind}:${link.ref}`));
-    const lists = await Promise.all(kinds.map((kind) => rpc("warren_linkable", { p_kind: kind }).catch(() => [])));
-    openLinks(dialog, {
+    return dialog.openWhen({ kicker, title: record.code ?? record.name }, Promise.all(kinds.map((kind) => rpc("warren_linkable", { p_kind: kind }).catch(() => []))), (lists) => openLinks(dialog, {
       kicker,
       title: record.code ?? record.name,
       id: "warren-links",
@@ -197,7 +196,7 @@ export function createForms({ dialog, kicker, rpc, can, text, images, program, m
       })),
       linked: toOptions(record.links, (link) => link.label ?? `${LINK_TABS[link.kind]} you cannot open`),
       unlink: (ids) => write("warren_link", ids.map((id) => ({ ...owner, p_kind: null, p_ref: null, p_remove: Number(id) })))
-    });
+    }));
   }
 
   return { actions, openRecord, openDocument, openStatus, openEntry, openChange, openLinks: openRecordLinks };

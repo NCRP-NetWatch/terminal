@@ -135,10 +135,11 @@ export function createMostWanted({ rootEl, dialog, files, can, text, write, wt, 
   }
 
   async function openProfile(id) {
-    const log = await history("wanted", id);
-    logs.set(id, log);
     if (!find(id)?.target) return;
+    const read = history("wanted", id).then((log) => { logs.set(id, log); });
     files.open({ key: `wanted:${id}`, title: () => `${find(id)?.target.name ?? "Removed"} (Most Wanted)`, kicker, draw: () => { const entry = find(id); return entry?.target && profile(entry, logs.get(id)); } });
+    await read;
+    files.refresh();
   }
 
   function poster(entry) {

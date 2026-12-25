@@ -211,18 +211,10 @@ export function createManuals({ feed, prepare, guideDialog, images, rootEl, dial
 
   const openReference = ({ id, title, manual }) => openWindow(title, (task) => manual ? task.manual.id === manual.id && task.title === title : task.manual.id === id);
 
-  async function guide(el) {
-    const title = el.dataset.heading;
-    const current = getAccess();
-    try {
-      await prepare();
-      if (current !== getAccess()) return;
-      refresh();
-      openWindow(title, (task) => task.places.some((place) => covers(place, el)));
-    } catch (error) {
-      if (current === getAccess()) guideDialog.open({ kicker: "TRAINING MANUALS", title, blocks: [noticeBlock("Could not load the manuals", error.message)] });
-    }
-  }
+  const guide = (el) => guideDialog.openWhen({ kicker: "TRAINING MANUALS", title: el.dataset.heading }, prepare(), () => {
+    refresh();
+    openWindow(el.dataset.heading, (task) => task.places.some((place) => covers(place, el)));
+  }, "Could not load the manuals");
 
   feed.listen((rows) => {
     docs = rows;

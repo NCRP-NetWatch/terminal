@@ -1,8 +1,16 @@
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "./config.js";
 
-export function createTerminalClient(sdk) {
+const viewedFetch = (getView) => (url, init = {}) => {
+  const view = getView();
+  if (!view || !String(url).startsWith(`${SUPABASE_URL}/rest/`)) return fetch(url, init);
+  const headers = new Headers(init.headers);
+  headers.set("x-terminal-view", view);
+  return fetch(url, { ...init, headers });
+};
+
+export function createTerminalClient(sdk, getView) {
   return sdk.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
-    global: { headers: { apikey: SUPABASE_PUBLISHABLE_KEY } }
+    global: { headers: { apikey: SUPABASE_PUBLISHABLE_KEY }, fetch: viewedFetch(getView) }
   });
 }
 

@@ -17,7 +17,7 @@ const DUTIES = [["watchtower", "watchtower", ["watchtower", "main"]], ["bridewel
 const KIND_LABELS = { external: "NCPD", staff: "NCRP STAFF" };
 const PAPER_GROUPS = [["service", "Submissions"], ["training", "Training"], ["personnel", "Personnel records"], ["notice", "Notices of allegation"], ["answer", "Answers"], ["decision", "Decisions"], ["appeal", "Requests for reconsideration"], ["intake", "Allegations"], ["review", "Findings"]].map(([value, label]) => ({ value, label }));
 
-export function createPersonnel({ dialog, files, rpc, images, paperwork, getAccess, refreshAccess, can, clearance, text, peer, ensure, openTarget, prepare }) {
+export function createPersonnel({ dialog, files, rpc, images, paperwork, getAccess, refreshAccess, can, clearance, text, peer, atHand, openTarget, prepare }) {
   const canOpen = (id) => Boolean(id) && (id === getAccess().userId || can("personnel.view"));
   const record = createPersonnelRecord({ rpc, getAccess });
   const link = (id, name, label = name) => canOpen(id) && name ? linkButton(label, `Open personnel file for ${name}`, () => void open(id)) : label;
@@ -26,9 +26,12 @@ export function createPersonnel({ dialog, files, rpc, images, paperwork, getAcce
     : people.map(({ agent_name: name }) => agentLabel(name)).join(", ") || "—";
 
   async function read(id, ncpd) {
-    const people = ncpd || can("personnel.view") ? await rpc("roster", ncpd ? { p_ncpd: true } : undefined) : [];
-    const person = people.find((entry) => entry.user_id === id);
-    if (!person || record.ranked(person)) return { ...await rpc("personnel_file", { p_agent: id }), person };
+    const listed = ncpd || can("personnel.view") ? rpc("roster", ncpd ? { p_ncpd: true } : undefined) : [];
+    const filed = () => rpc("personnel_file", { p_agent: id });
+    const early = !ncpd && filed();
+    if (early) early.catch(() => {});
+    const person = (await listed).find((entry) => entry.user_id === id);
+    if (!person || record.ranked(person)) return { ...await (early || filed()), person };
     const events = (await rpc("access_history", { p_target: id })).map(({ change, created_at: at, actor_id: actorId, actor_name: actor, old_value: from, new_value: to, reason }) => ({ label: CHANGE_LABELS[change] ?? change, at, actor, manual: !actorId, from, to, reason }));
     return { ...person, person, events };
   }
@@ -71,7 +74,7 @@ export function createPersonnel({ dialog, files, rpc, images, paperwork, getAcce
     const el = compose("div", "stack", element("p", "form-note", "Loading assignments…"));
     const access = getAccess();
     const sources = DUTIES.filter(([node]) => access.nodes.some(({ id: open }) => open === node));
-    void Promise.allSettled(sources.map(([, , ...pages]) => Promise.all(pages.map((page) => ensure(...page))))).then((results) => {
+    void Promise.allSettled(sources.map(([, , ...pages]) => Promise.all(pages.map((page) => atHand(...page))))).then((results) => {
       if (access !== getAccess()) return;
       const failed = results.some(({ status }) => status === "rejected");
       const saved = (message) => { files.refresh(); files.say(message); };
@@ -96,8 +99,8 @@ export function createPersonnel({ dialog, files, rpc, images, paperwork, getAcce
     let file;
     const load = async () => { [file] = await Promise.all([read(id, ncpd), images.load()]); };
     try {
-      await Promise.all([load(), prepare(), id !== access.userId && can("register.view") && peer("command").loadRegister().catch(console.error)]);
-      if (access !== getAccess()) return;
+      file = await files.wait({ kicker: KICKER, title: "Personnel file" }, Promise.all([read(id, ncpd), prepare(), id !== access.userId && can("register.view") && peer("command").loadRegister().catch(console.error)]).then(([data]) => data));
+      if (!file || access !== getAccess()) return;
     } catch (error) {
       if (access === getAccess()) dialog.open({ kicker: KICKER, title: "Personnel file", blocks: [noticeBlock("Could not open the file", error.message)] });
       return;

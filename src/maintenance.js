@@ -8,7 +8,6 @@ export function createMaintenance({ screenEl, stripEl, buttonEl, dialog, rpc }) 
   function update(startedAt, controls) {
     since = startedAt ?? null;
     locked = Boolean(since) && !controls;
-    buttonEl.hidden = !controls;
     buttonEl.ariaPressed = String(Boolean(since));
     toned(buttonEl, since && "warning");
     stripEl.hidden = !since || locked;
@@ -22,18 +21,17 @@ export function createMaintenance({ screenEl, stripEl, buttonEl, dialog, rpc }) 
     return locked;
   }
 
-  function open() {
+  function form() {
     const active = Boolean(since);
-    dialog.open({ kicker: "NCFO // TERMINAL", title: "Maintenance mode", blocks: [dialog.form({
+    return dialog.form({
       submitLabel: active ? "End maintenance" : "Begin maintenance",
       note: active ? "Reopen the Terminal to everyone?" : "Close the Terminal to everyone except you? Every other user is shown a maintenance notice, and no change of theirs is saved until you end it. Work already open stays on their screen.",
       fields: [],
       run: async () => { update(await rpc("maintenance_set", { p_active: !active }), true); }
-    })] });
+    });
   }
 
   screenEl.addEventListener("close", () => { if (locked) screenEl.showModal(); });
-  for (const controlEl of [buttonEl, part(stripEl, "control")]) controlEl.addEventListener("click", open);
 
-  return { update, get locked() { return locked; } };
+  return { form, update, get locked() { return locked; } };
 }

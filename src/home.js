@@ -1,6 +1,7 @@
 import { NODES } from "./access.js";
 import { getRankTone, loadGatehouseSvg, loadOwnBadge, titled } from "./badges/badges.js";
 import { tag, card, compose, element, flagTags, linkButton, part, toned } from "./ui/dom.js";
+import { layered } from "./ui/engine.js";
 import { shortCode } from "./ui/navigation.js";
 import { getRelativeLabel, getWorldDateLabel, getWorldTimeLabel } from "./rules/dates.js";
 import { markReadButton } from "./ui/forms.js";
@@ -49,7 +50,11 @@ export function createHome({ viewEl, getAccess, getController, openNode, reload,
 
   async function renderGatehouse() {
     try {
-      if (!gatehouseEl.childElementCount) gatehouseEl.innerHTML = await loadGatehouseSvg();
+      const markup = !gatehouseEl.childElementCount && await loadGatehouseSvg();
+      if (markup && !gatehouseEl.childElementCount) {
+        gatehouseEl.innerHTML = markup;
+        layered(gatehouseEl.querySelector("svg"), ".blackwall, .links, .well");
+      }
     } finally {
       syncProjection();
       alignProjection();

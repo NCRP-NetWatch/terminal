@@ -1,6 +1,7 @@
 import { NODES, NO_ACCESS, hostOf, loadAccess } from "./access.js";
 import { createTerminalClient, reloaded, unwrap } from "./db.js";
 import { createAnnouncements } from "./announcements.js";
+import { createDtools } from "./dtools.js";
 import { createHome } from "./home.js";
 import { createLocate } from "./locate.js";
 import { createMaintenance } from "./maintenance.js";
@@ -46,6 +47,7 @@ const STALE_AFTER = 60_000;
 const SHARED_FOR = 30_000;
 const COUNTS = "home_pending";
 const RECOUNT_AFTER = 300;
+const WARM_AFTER = 1_500;
 const READ_ONLY_RECORD = "Your personnel record is read-only. COMMAND must set your agent name.";
 const restrictionNotice = ({ scope, review_due: due, grounds }) => `Your ${scope.toLowerCase()} is restricted pending review by ${getWorldDateTimeLabel(due)}. ${grounds ? `Grounds: ${grounds}` : "The grounds are withheld and will be given when the risk has passed (SOP F.4.1)."} You may answer, or request reconsideration, through COMMAND on a secure channel outside the Terminal. The suspension decides nothing about guilt, and you keep your rank, flags and post (SOP F.4.1).`;
 
@@ -122,7 +124,7 @@ installShell({
 const nodeContext = {
   lists,
   documents,
-  manuals: { feed: manuals, prepare: () => Promise.all([images.load(), loadShared("manuals", manuals)]), guideDialog },
+  manuals: { feed: manuals, prepare: () => Promise.all([sharedAtHand("images", images), sharedAtHand("manuals", manuals)]), guideDialog },
   images,
   history: createHistory(rpc),
   paperwork,
@@ -145,20 +147,31 @@ const nodeContext = {
     if (!isFresh(page)) await loadPage(id, section);
     track(...pageReads.get(page) ?? []);
   },
+  atHand: (id, section) => atHand(pageKey(id, section), () => nodeContext.ensure(id, section)),
   open: (...target) => void navigation.follow(placeOf(...target)),
   openRecord: (key, ...target) => void navigation.follow(placeOf(...target), key)
 };
-const fromIntel = (find, show, missing) => async (id) => {
-  await nodeContext.ensure("watchtower", "main");
+const fromIntel = (find, show, missing, waiting) => async (id) => {
   const { intel } = nodes.watchtower.controller;
-  const record = find(intel, Number(id));
-  if (!record) throw new Error(missing);
-  show(intel, record);
+  const look = async () => {
+    await nodeContext.atHand("watchtower", "main");
+    const held = find(intel, Number(id));
+    if (held) return held;
+    await loading.get(pageKey("watchtower", "main"));
+    const record = find(intel, Number(id));
+    if (!record) throw new Error(missing);
+    return record;
+  };
+  const record = await (waiting ? files.wait(waiting, look()) : look());
+  if (record) show(intel, record);
 };
-nodeContext.openTarget = fromIntel((intel, id) => intel.findTargetById(id), (intel, target) => intel.openTarget(target), "This target file is no longer on record.");
-nodeContext.openGroup = fromIntel((intel, id) => intel.groupById(id), (intel, group) => intel.openGroup(group), "This organization is no longer on file.");
+nodeContext.openTarget = fromIntel((intel, id) => intel.findTargetById(id), (intel, target) => intel.openTarget(target), "This target file is no longer on record.", { kicker: "WATCHTOWER // TARGET FILE", title: "Target file" });
+nodeContext.openGroup = fromIntel((intel, id) => intel.groupById(id), (intel, group) => intel.openGroup(group), "This organization is no longer on file.", { kicker: "WATCHTOWER // ORGANIZATION FILE", title: "Organization file" });
 nodeContext.openCase = fromIntel((intel, id) => intel.findCase(id) ?? intel.readCase(id), (intel, { id }) => intel.openCase(id), "This case is not open to you.");
-nodeContext.personnel = createPersonnel({ ...nodeContext, prepare: () => Promise.all([loadShared("paperwork", paperwork), images.load()]) });
+nodeContext.personnel = createPersonnel({ ...nodeContext, prepare() {
+  void sharedAtHand("paperwork", paperwork).catch(console.error);
+  return sharedAtHand("images", images);
+} });
 function applyAccess() {
   document.querySelectorAll("[data-text]").forEach((el) => { el.textContent = access.text(el.dataset.text); });
   lists.sync();
@@ -195,7 +208,8 @@ paperwork.listen(() => { if (activeNodeId === "home" && loadedAt.has("home")) vo
 const announcements = createAnnouncements({ ...nodeContext, rootEl: part(homeViewEl, "announcements") });
 const roster = createRoster(nodeContext);
 const rosterButton = part(homeViewEl, "roster");
-const maintenance = createMaintenance({ screenEl: $("maintenance"), stripEl: $("maintenanceStrip"), buttonEl: part(homeViewEl, "maintenance"), dialog, rpc });
+const maintenance = createMaintenance({ screenEl: $("maintenance"), stripEl: $("maintenanceStrip"), buttonEl: part(homeViewEl, "dtools"), dialog, rpc });
+const dtools = createDtools({ buttonEl: part(homeViewEl, "dtools"), maintenanceEl: $("maintenanceStrip"), stripEl: $("viewStrip"), dialog, maintenance, getAccess: nodeContext.getAccess, refresh: () => { reads.clear(); return nodeContext.refreshAccess(); } });
 let pendingCounts = {};
 let activeUserId;
 let activeNodeId = "home";
@@ -320,6 +334,13 @@ function loadOnce(key, run) {
 }
 
 const loadShared = (key, source) => isFresh(key) ? Promise.resolve() : loadOnce(key, () => source.load());
+const atHand = (key, load) => {
+  const request = load();
+  if (!loadedAt.get(key)) return request;
+  request.catch(console.error);
+  return Promise.resolve();
+};
+const sharedAtHand = (key, source) => atHand(key, () => loadShared(key, source));
 const pageKey = (nodeId, section = nodes[nodeId].controller.section) => `${nodeId}/${section ?? ""}`;
 const loadPage = (nodeId, section = nodes[nodeId].controller.section) => loadOnce(pageKey(nodeId, section), () => {
   const trace = new Set();
@@ -328,8 +349,8 @@ const loadPage = (nodeId, section = nodes[nodeId].controller.section) => loadOnc
   void loadCounts().catch(console.error);
   return Promise.all([
     nodes[nodeId].controller.load(section),
-    access.can("documents.view") && loadShared("documents", documents),
-    access.can("forms.use") && loadShared("paperwork", paperwork).catch(console.error)
+    access.can("documents.view") && sharedAtHand("documents", documents),
+    access.can("forms.use") && sharedAtHand("paperwork", paperwork).catch(console.error)
   ]).finally(() => tracing.delete(trace));
 });
 
@@ -423,13 +444,14 @@ async function activateSession(session) {
   if (requestId !== sessionRequestId) return;
   const { access: sessionAccess, maintenance: since } = loaded;
   const reopened = maintenance.locked;
-  if (maintenance.update(since, sessionAccess?.can("maintenance.control"))) return verified || showAuthGate("The Terminal is under maintenance.");
+  if (maintenance.update(sessionAccess?.view ? null : since, sessionAccess?.can("maintenance.control"))) return verified || showAuthGate("The Terminal is under maintenance.");
   if (verified && sessionAccess?.signature === access.signature) return reopened && refreshAll();
   if (verified) clearTerminalData();
 
   if (!sessionAccess) return showAuthGate("Your personnel record was not found. Contact an administrator.");
 
   access = sessionAccess;
+  dtools.sync(access);
   applyAccess();
 
   if (!access.active) return showAuthGate("Your profile is inactive. Only COMMAND may restore access (SOP F.4.3).");
@@ -448,6 +470,14 @@ async function activateSession(session) {
   authGateEl.hidden = true;
   terminalAppEl.hidden = false;
   navigation.restore();
+  setTimeout(warmUp, WARM_AFTER);
+}
+
+function warmUp() {
+  if (terminalAppEl.hidden) return;
+  if (access.can("documents.view")) loadShared("documents", documents).catch(console.error);
+  if (access.can("forms.use")) loadShared("paperwork", paperwork).catch(console.error);
+  import("./ui/editor.js").then(({ loadQuill }) => loadQuill()).catch(console.error);
 }
 
 async function saveAgentName(event) {
@@ -541,29 +571,25 @@ const locate = createLocate({
 });
 
 const canReadDirective = () => access.can("node.warren");
-const SOP = { name: "SOP", kicker: "STANDARD OPERATING PROCEDURES", canRead: canReadSop, find: async (code) => { await loadShared("documents", documents); return nodes.academy.controller.popup(code); } };
-const DIRECTIVE = { name: "Directive", kicker: "WARREN", canRead: canReadDirective, find: async (code) => { await nodeContext.ensure("watchtower", "warren"); return controllerOf("warren").popup(code); } };
+const SOP = { name: "SOP", kicker: "STANDARD OPERATING PROCEDURES", canRead: canReadSop, find: async (code) => { await sharedAtHand("documents", documents); return nodes.academy.controller.popup(code); } };
+const DIRECTIVE = { name: "Directive", kicker: "WARREN", canRead: canReadDirective, find: async (code) => { await nodeContext.atHand("watchtower", "warren"); return controllerOf("warren").popup(code); } };
 
 async function openRef(code) {
   const { name, kicker, canRead, find } = /^\d/.test(code) ? DIRECTIVE : SOP;
   if (!canRead()) return;
   const current = access;
-  const show = (blocks, clearance) => sopPopup.open({ kicker, title: `${name} ${code}`, blocks, clearance });
-  try {
-    const section = await find(code);
-    if (access !== current || !canRead()) return;
-    if (section) show([{ type: "content", content: section.content }], section.clearance);
-    else show([noticeBlock("Section unavailable", `This citation has no matching heading in the current ${name}.`)]);
-    section?.target.scrollIntoView({ block: "start" });
-  } catch (error) {
-    if (access === current) show([noticeBlock(`Could not load ${name}`, error.message)]);
-  }
+  const shown = await sopPopup.openWhen({ kicker, title: `${name} ${code}` }, find(code), (section) => {
+    if (access !== current || !canRead()) return null;
+    if (!section) return { blocks: [noticeBlock("Section unavailable", `This citation has no matching heading in the current ${name}.`)] };
+    return { blocks: [{ type: "content", content: section.content }], clearance: section.clearance, target: section.target };
+  }, `Could not load ${name}`);
+  shown?.target?.scrollIntoView({ block: "start" });
 }
 
 async function init() {
   if (!window.supabase?.createClient) return showAuthGate("The Supabase client could not be loaded. Refresh the page and try again.", { signOut: false });
 
-  supabaseClient = createTerminalClient(window.supabase);
+  supabaseClient = createTerminalClient(window.supabase, () => dtools.view);
   installRefs(document.body, { sop: canReadSop, directive: canReadDirective });
   installTips();
   installClassification({ dialog: secondaryDialog("classificationDialog"), rpc, getAccess: () => access });
@@ -574,7 +600,7 @@ async function init() {
   for (const signOutButton of [authSignOutBtn, ...document.querySelectorAll(".disconnect")]) signOutButton.addEventListener("click", () => void signOut());
   installBackground(terminalAppEl.querySelectorAll(".background-button"));
   for (const fullscreenButton of fullscreenButtons) fullscreenButton.addEventListener("click", toggleFullscreen);
-  rosterButton.addEventListener("click", () => void roster.open(rosterButton));
+  rosterButton.addEventListener("click", () => void roster.open());
   document.addEventListener("fullscreenchange", syncFullscreen);
   syncFullscreen();
   for (const button of document.querySelectorAll(".locate-button")) button.addEventListener("click", locate.open);

@@ -47,6 +47,8 @@ function createAccess(record) {
     flagCatalog: record.flag_catalog ?? [],
     leadershipPosts: record.leadership_posts ?? [],
     lists: record.lists ?? [],
+    view: record.view ?? "",
+    views: record.views ?? [],
     can,
     sees,
     marks,

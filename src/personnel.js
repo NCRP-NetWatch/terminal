@@ -1,18 +1,19 @@
 import { emergencySacBlock } from "./nodes/command/emergency-sac.js";
 import { ownStep } from "./rules/conduct.js";
 import { getRelativeLabel, getWorldDateLabel, getWorldDateTimeLabel, toWorldDateInput, fromWorldDateInput } from "./rules/dates.js";
-import { agentLabel, formatCount, groupByChoice, personLabel, recordCode } from "./rules/format.js";
+import { agentLabel, formatCount, groupByChoice, personLabel, plural, recordCode } from "./rules/format.js";
 import { nodeAssignmentLabel } from "./rules/roster.js";
 import { noticeBlock, notesList, renderBlock, timeline } from "./ui/dialog.js";
 import { actionBar, blockHeading, compose, element, linkButton, stepLine } from "./ui/dom.js";
-import { RELOAD_FAILED, reloadIfRefused, reloaded } from "./db.js";
+import { RELOAD_FAILED, reloadIfRefused, reloaded, sendEach } from "./db.js";
 import { dossier, fact, filePhoto, fileTabs, imageTab } from "./ui/dossier.js";
 import { authorOf } from "./ui/history.js";
+import { openWork } from "./ui/responsibility.js";
 import { createPersonnelRecord, reviewClock, standingTags } from "./ui/personnel-record.js";
 
 const KICKER = "NETWATCH // PERSONNEL FILE";
 const CHANGE_LABELS = { RANK: "Rank", TITLE: "Title", FLAGS: "Permissions", NAME: "Agent name", STATUS: "Status", POST: "Leadership post", SUBNODE_POST: "SUBNODE post", NODE: "Home NODE", SUBNODE: "SUBNODE" };
-const DUTIES = [["watchtower", "watchtower", "main"], ["bridewell", "watchtower", "main"], ["depot", "depot", "armory"]];
+const DUTIES = [["watchtower", "watchtower", ["watchtower", "main"]], ["bridewell", "bridewell", ["watchtower", "main"]], ["commission", "command", ["command", "affairs"], ["command", "ncpd"]], ["depot", "depot", ["depot", "armory"], ["depot", "evidence"]]];
 const KIND_LABELS = { external: "NCPD", staff: "NCRP STAFF" };
 const PAPER_GROUPS = [["service", "Submissions"], ["training", "Training"], ["personnel", "Personnel records"], ["notice", "Notices of allegation"], ["answer", "Answers"], ["decision", "Decisions"], ["appeal", "Requests for reconsideration"], ["intake", "Allegations"], ["review", "Findings"]].map(([value, label]) => ({ value, label }));
 
@@ -66,15 +67,23 @@ export function createPersonnel({ dialog, files, rpc, images, paperwork, getAcce
     ], text(`personnel.conduct.${stage.toLowerCase()}`));
   }
 
-  function dutiesOf(id) {
+  function dutiesOf(id, name) {
     const el = compose("div", "stack", element("p", "form-note", "Loading assignments…"));
     const access = getAccess();
     const sources = DUTIES.filter(([node]) => access.nodes.some(({ id: open }) => open === node));
-    void Promise.allSettled(sources.map(([, ...page]) => ensure(...page))).then((results) => {
+    void Promise.allSettled(sources.map(([, , ...pages]) => Promise.all(pages.map((page) => ensure(...page))))).then((results) => {
       if (access !== getAccess()) return;
       const failed = results.some(({ status }) => status === "rejected");
+      const saved = (message) => { files.refresh(); files.say(message); };
+      const held = sources.flatMap(([, node], index) => results[index].status === "rejected" ? [] : peer(node).assignments(id, saved));
+      const open = held.flatMap((section) => section.open ?? []);
+      const send = async (calls) => {
+        await sendEach(rpc, "responsibility_assign", calls);
+        saved(`${plural(calls.length, "record")} reassigned.`);
+      };
       el.replaceChildren(
-        ...sources.flatMap(([node], index) => results[index].status === "rejected" ? [] : peer(node).assignments(id, (message) => { files.refresh(); files.say(message); })).flatMap(({ heading, notes, actions = [] }) => [blockHeading(`${heading} (${formatCount(notes.length)})`, ...actions), notesList(notes, "None on record.")]),
+        ...actionBar(open.length ? [["Reassign open work", () => dialog.formIn(KICKER)(name, openWork(open, name, { text, send }))]] : []),
+        ...held.flatMap(({ heading, notes, actions = [] }) => [blockHeading(`${heading} (${formatCount(notes.length)})`, ...actions), notesList(notes, "None on record.")]),
         ...(failed ? [element("p", "form-note", "Could not load every assignment. Reopen the file to try again.")] : [])
       );
     });
@@ -155,7 +164,7 @@ export function createPersonnel({ dialog, files, rpc, images, paperwork, getAcce
       const managed = [...forms.record, ...(file.can_manage ? [dateBlock()] : [])];
       const tabs = [
         { id: "file", lead: true, label: "File", draw: recordOf },
-        ...(file.record_id ? [{ id: "duties", label: "Assignments", draw: () => dutiesOf(id) }] : []),
+        ...(file.record_id ? [{ id: "duties", label: "Assignments", draw: () => dutiesOf(id, name()) }] : []),
         ...(managed.length ? [{ id: "manage", label: "Manage record", draw: () => [compose("div", "record-forms", ...managed)] }] : []),
         ...(forms.access.length ? [{ id: "access", label: person.restriction ? "Access restriction" : "Restrict access", draw: () => [compose("div", "record-forms", ...forms.access)] }] : [])
       ];

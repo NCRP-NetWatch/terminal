@@ -66,6 +66,7 @@ export function createCommission({ letters, affairs, register, pendingIn, openRe
     get section() { return LOADS[switcher.active] ?? "affairs"; },
     loadCases,
     loadNcpd: ncpd.load,
+    assignments: (id) => [...affairs.assignments(id), ...ncpd.assignments(id)],
     async loadDocket() {
       await Promise.all([affairs.load(), loadCases(), can("ncpd.manage") && ncpd.load()]);
       ready = true;

@@ -1,12 +1,12 @@
 import { card, linkButton, part } from "./ui/dom.js";
-import { removalForm } from "./ui/forms.js";
+import { recordRemoval } from "./ui/forms.js";
 import { unwrap, writer } from "./db.js";
 import { getWorldDateLabel } from "./rules/dates.js";
 
 const LOADING = "Loading announcements…";
 const FAILED = "Could not load announcements.";
 
-export function createAnnouncements({ rootEl, dialog, table, rpc, can }) {
+export function createAnnouncements({ rootEl, dialog, table, rpc, can, text }) {
   const listEl = part(rootEl, "announcement-list");
   const noteEl = part(rootEl, "announcement-note");
   const postEl = part(rootEl, "announcement-post");
@@ -67,7 +67,7 @@ export function createAnnouncements({ rootEl, dialog, table, rpc, can }) {
     });
   }
 
-  const openRemove = (entry) => open(entry.title, dialog.form(removalForm("announcement", "Home", () => change("announcement_remove", { p_id: entry.id, p_seen: entry.updated_at }))));
+  const openRemove = (entry) => open(entry.title, dialog.form(recordRemoval("announcement", entry, "announcement", { text, write: change })));
 
   function openAnnouncement(entry) {
     open(entry.title,

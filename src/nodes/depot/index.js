@@ -2,8 +2,8 @@ import { createSectionSwitcher } from "../../ui/navigation.js";
 import { fillDatalist, part, sectionsOf } from "../../ui/dom.js";
 import { isPending } from "../../ui/requests.js";
 import { rowsIf } from "../../db.js";
-import { CUSTODY, ITEM_VIEWS, categoriesOf, categoryName, daemonRows, evidenceCode, itemSearchFields, orderCode, orderTitle, prepareItems, sectionOf, typeLabel, unitLabel, viewStats } from "../../rules/armory.js";
-import { titleCase } from "../../rules/format.js";
+import { CUSTODY, ITEM_VIEWS, categoriesOf, categoryName, daemonRows, evidenceCode, isOpen, itemSearchFields, orderCode, orderTitle, prepareItems, sectionOf, typeLabel, unitLabel, viewStats } from "../../rules/armory.js";
+import { personOptions, titleCase } from "../../rules/format.js";
 import { createCodex, loadCodex } from "../../rules/codex.js";
 import { createCodeBook } from "../../rules/watchtower.js";
 import { createEvidenceSection } from "./evidence-section.js";
@@ -98,6 +98,7 @@ export function createDepotNode({ viewEl, dialog, rpc, readRows, getAccess, can,
     if (picked >= 0) controllers[section].focusSelected(picked);
   }
 
+  const ordersOf = (id) => data.orders.filter((order) => isOpen(order) && order.assigned_to === id);
   const reveal = (id, record) => openRecord(id === "armory" ? `${record.model_id}-${record.id}` : record.id, "depot", id);
 
   const contextFor = (id) => ({
@@ -154,6 +155,13 @@ export function createDepotNode({ viewEl, dialog, rpc, readRows, getAccess, can,
       heading: "ISSUED EQUIPMENT",
       actions: controllers.armory.agentActions(id, saved),
       notes: heldBy(data, id).map((item) => ({ title: item.name, meta: [categoryName(item.category), unitLabel(item)].filter(Boolean).join(" · "), onOpen: () => reveal(sectionOf(item.category), item), openLabel: `Open ${item.name}` }))
+    }, {
+      heading: "OPEN WORK ORDERS",
+      notes: ordersOf(id).map((order) => ({ title: `${orderCode(order)} · ${orderTitle(order)}`, meta: titleCase(order.kind), onOpen: () => reveal("workshop", order), openLabel: `Open ${orderCode(order)}` })),
+      open: canManage() ? ordersOf(id).map((order) => ({ type: "orders", id: order.id, title: `${orderCode(order)} · ${orderTitle(order)}`, holder: id, options: personOptions(data.assignees) })) : []
+    }, {
+      heading: "EVIDENCE HELD",
+      notes: data.evidence.rows.filter((row) => row.holder === id).map((row) => ({ title: `${evidenceCode(row)} · ${row.title}`, meta: data.evidence.codes.label("evidence_status", row.status), onOpen: () => reveal("evidence", row), openLabel: `Open ${evidenceCode(row)}` }))
     }] : [],
     evidenceAction: (preset) => can("armory.view") && !can("oversight") ? [["Submit evidence", () => void ensure("depot", "evidence").then(() => controllers.evidence.submit(preset)).catch(console.error)]] : [],
     connect: () => peer("watchtower").intel.extend("case", {

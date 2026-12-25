@@ -25,7 +25,7 @@ export function createNcpd({ sections, openRecord, dialog, images, rpc, getAcces
     await cases.setData(caseData);
     if (id !== loadId) return;
     memoranda.setData(data.memos);
-    training.setData(data.shifts);
+    training.setData(data.shifts, data.liaisons);
   }
 
   const write = writer(rpc, refresh);
@@ -41,6 +41,7 @@ export function createNcpd({ sections, openRecord, dialog, images, rpc, getAcces
     pages: { memoranda, joint: cases, training, roster: {}, badge },
     awaiting,
     memos: () => memos ?? [],
+    assignments: (id) => can("ncpd.view") ? [{ heading: "TRAINING SHIFTS", notes: training.assignments(id), open: training.responsibilities(id) }] : [],
     awaited: () => can("ncpd.manage") ? memos?.filter(isAwaited) ?? [] : [],
     load: () => Promise.all([can("ncpd.view") && refresh(), sees("ncpd.manage") && roster.load()]),
     reset() {

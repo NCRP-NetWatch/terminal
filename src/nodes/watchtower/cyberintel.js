@@ -307,7 +307,7 @@ export function createCyberintel({ rootEl, dialog, files, images, can, clearance
       tags: threats,
       note: group.aliases.length > 0 && none(`Also filed as ${formatList(group.aliases)}.`),
       facts: [fact("Turf", group.turf || "Not recorded"), fact("Individuals on file", formatCount(group.members.length)), fact("Last traced", getWorldDateLabel(group.traced[0]?.note.addedAt, "—"))],
-      actions: canEdit() ? [["Edit file", () => forms.edit(group)], ...(can("watchtower.control") ? [["Remove", () => forms.remove(group)]] : [])] : [],
+      actions: canEdit() ? [["Edit file", () => forms.edit(group)], ...(can("watchtower.control") ? [...(groups.length > 1 ? [["Merge duplicate", () => forms.merge(group)]] : []), ["Remove", () => forms.remove(group)]] : [])] : [],
       main: [
         documentBlock({ label: "ASSESSMENT", title: `${group.name} assessment`, text: group.overview, empty: "No assessment recorded. The file history below states what is on record.", stamp: revisionOf(group.notes), actions: [canEdit() && ["Edit assessment", () => forms.assess(group)]] }),
         fileTabs(view, [

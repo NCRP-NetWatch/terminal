@@ -167,11 +167,13 @@ export function createPaperwork({ dialog, rpc, getAccess, editTemplate }) {
       }]);
       for (const [title, open] of (record.respond ?? []).flatMap((flow) => formActions(flow, { parent: row.parent_id, label: row.context }))) actions.push([title, open, "button-primary"]);
       if (!restricted(record.template.workflow)) actions.unshift(recordMark("papers", record, paperCode(row.id), async (args) => await write("reclassify", args) ?? display(row, body, withSource), record.parent_mark));
-      const deciding = (title, fields, name, args) => dialog.formIn(paperCode(row.id))(title, { submitLabel: title, fields, run: (values) => write(name, { p_id: row.id, ...args(values) }) });
+      const deciding = (title, fields, name, args, note) => dialog.formIn(paperCode(row.id))(title, { submitLabel: title, note, fields, run: (values) => write(name, { p_id: row.id, ...args(values) }) });
       if (record.can_release) actions.push([record.shared_at ? "Withdraw release" : "Release to the agent", () => dialog.formIn(paperCode(row.id))(record.template.title, {
         submitLabel: record.shared_at ? "Withdraw release" : "Release to the agent", note: getAccess().text("personnel.release"), fields: [], run: () => write("paper_release", { p_id: row.id, p_shared: !record.shared_at })
       })]);
-      if (record.can_decide) for (const { value, action } of paperDecisions) actions.push([action, () => deciding(action, [{ name: "note", label: value === "DECLINED" ? "Reason, shown to the agent" : "Note to the agent (optional)", type: "textarea", rows: 3, maxLength: 1000, required: value === "DECLINED" }], "paper_decide", ({ note }) => ({ p_decision: value, p_note: note || null }))]);
+      const decide = (title, value, required, note) => deciding(title, [{ name: "note", label: required ? "Reason, shown to the agent" : "Note to the agent (optional)", type: "textarea", rows: 3, maxLength: 1000, required }], "paper_decide", ({ note: reason }) => ({ p_decision: value, p_note: reason || null }), note);
+      if (record.can_decide) for (const { value, action } of paperDecisions) actions.push([action, () => decide(action, value, value === "DECLINED")]);
+      if (record.can_redecide) for (const { value, action } of paperDecisions) if (value !== record.decision) actions.push([`${action} instead`, () => decide(`${action} instead`, value, true, getAccess().text("personnel.redecide"))]);
       actions.push(markdownDownload(async () => bodyOf(await rpc("paper_read", { p_id: row.id })), paperCode(row.id)));
       status.textContent = record.decision ? [paperStanding(row).label, record.decided_by, getWorldDateTimeLabel(record.decided_at), record.decision_note].filter(Boolean).join(" · ") : "";
       body.replaceChildren(...actionBar(actions), status, documentPage(bodyOf(record), row.title), element("small", "data-label", `${record.template.title} · Version ${record.template.version} · ${getWorldDateTimeLabel(record.created_at)}`));

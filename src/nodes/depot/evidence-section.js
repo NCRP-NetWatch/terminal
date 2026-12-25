@@ -2,7 +2,7 @@ import { actionBar, blockHeading, cell, codedPick, compose, dataTable, element, 
 import { timeline } from "../../ui/dialog.js";
 import { documentSheet } from "../../ui/markdown.js";
 import { sendEach } from "../../db.js";
-import { removalForm, showField } from "../../ui/forms.js";
+import { recordRemoval, showField } from "../../ui/forms.js";
 import { createPicker, keepRecord } from "../../ui/navigation.js";
 import { fromWorldInputKeeping, getWorldDateLabel, getWorldDateTimeLabel, toWorldInput } from "../../rules/dates.js";
 import { NONE, agentLabel, codedTitle, formatCount, formatList, groupByChoice, personOptions, plural, toOptions } from "../../rules/format.js";
@@ -123,7 +123,7 @@ export function createEvidenceSection(context) {
     run: ({ caption, image: files }) => images.each(files, uploadTo(row.id, caption)),
     done: ({ image: files }, missed) => missed ?? `${plural(files.length, "photo")} added to ${evidenceCode(row)}.`
   });
-  const openRemove = (row) => openChange(row, { ...removalForm("record", "Evidence", () => rpc("depot_evidence_remove", { p_id: row.id, p_seen: row.updated_at })), done: () => `${evidenceCode(row)} removed.` });
+  const openRemove = (row) => openChange(row, { ...recordRemoval("evidence", row, "record", { text, write: rpc }), fields: [], done: () => `${evidenceCode(row)} removed.` });
 
   const stepsFor = (row) => [
     ...(canManage() && [CUSTODY.SUBMITTED, CUSTODY.OUT].includes(row.status) ? [["Receive", openReceive]] : []),

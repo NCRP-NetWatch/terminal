@@ -8,7 +8,6 @@ const CHANGES = {
   codex_: ["my_codex", "watchtower_breaches", ...ARMORY],
   depot_evidence_: ["depot_evidence_records", "terminal_images"],
   bridewell_mission_: ["bridewell"],
-  bridewell_arrest_remove: ["bridewell"],
   bridewell_: TRACES,
   commission_agreement_: ["paperwork", ...TRACES],
   commission_memo_: ["commission_ncpd", "cases"],

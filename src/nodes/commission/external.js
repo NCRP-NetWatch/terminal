@@ -5,7 +5,8 @@ import { documentBlock, documentSheet, passage } from "../../ui/markdown.js";
 import { documentField } from "../../rules/markdown.js";
 import { createPicker, keepRecord, placeChanged } from "../../ui/navigation.js";
 import { historyBlock, notesList, timeline } from "../../ui/dialog.js";
-import { removalForm, showField } from "../../ui/forms.js";
+import { recordRemoval, showField } from "../../ui/forms.js";
+import { handover, lapsed } from "../../ui/responsibility.js";
 import { fromWorldDateInput, fromWorldInput, getRelativeLabel, getWorldDateLabel, toWorldDateInput } from "../../rules/dates.js";
 import { NONE, agentLabel, compareText, formatCount, noneShown, personOptions, plural, textMatcher, toOptions } from "../../rules/format.js";
 import { entryField, noteField } from "../../rules/watchtower.js";
@@ -14,7 +15,7 @@ import { IN_FORCE, agreementCode, isActive, isProtective, partyKey, relationship
 import { facing } from "./facing.js";
 
 const GROUPS = ["Review due", "Needs a liaison", "Assigned", "Ended"];
-const groupLabel = (party) => party.due.length ? GROUPS[0] : !party.active.length ? GROUPS[3] : party.active.some((row) => !row.lead) ? GROUPS[1] : GROUPS[2];
+const groupLabel = (party) => party.due.length ? GROUPS[0] : !party.active.length ? GROUPS[3] : party.active.some((row) => !row.lead || row.lead_lapsed) ? GROUPS[1] : GROUPS[2];
 
 export function createExternal({ paperwork, personnel, getAccess, rootEl, dialog, can, write, getData, openLetter, composeLetter, openGroup, openTarget }) {
   const searchEl = part(rootEl, "search");
@@ -29,6 +30,7 @@ export function createExternal({ paperwork, personnel, getAccess, rootEl, dialog
   let selected;
   let sought;
   const canManage = () => can("affairs.manage");
+  const ownsLead = (row) => row.lead === getAccess().userId && row.can_assign;
   const canChange = (row) => canManage() && (row.status !== IN_FORCE || can("command.override"));
   const text = (key) => getAccess().text(key);
   const codeOf = (category, code) => getData().codes.of(category, code);
@@ -48,7 +50,7 @@ export function createExternal({ paperwork, personnel, getAccess, rootEl, dialog
     ]),
     { name: "status", label: "Standing", type: "select", value: row?.status, options: getData().codes.list("agreement_status").filter(({ value }) => value !== IN_FORCE || can("command.override")) },
     ...(isProtective(row) ? [] : [
-      { name: "lead", label: "NetWatch lead", type: "select", searchable: true, value: row?.lead ?? "", options: [{ value: "", label: "Unassigned" }, ...personOptions(getData().agents)] },
+      ...(row?.lead ? [] : [{ name: "lead", label: "NetWatch lead", type: "select", searchable: true, options: [{ value: "", label: "Unassigned" }, ...personOptions(getData().agents)] }]),
       { name: "contact", label: "Their point of contact", value: row?.contact ?? "", maxLength: 200 }
     ]),
     { name: "effective", label: "In force from", type: "date", value: toWorldDateInput(row?.effective_on) },
@@ -68,7 +70,7 @@ export function createExternal({ paperwork, personnel, getAccess, rootEl, dialog
     terms.dispatchEvent(new Event("reload"));
   };
 
-  const saveArgs = (row, values) => ({ p_id: row?.id ?? null, p_kind: values.kind ?? null, p_target: values.target ? Number(values.target) : null, p_title: values.title ?? null, p_party: values.party ?? null, p_classification: readMark(values.classification) ?? null, p_group: values.group ? Number(values.group) : null, p_status: values.status, p_purpose: values.purpose, p_terms: values.terms, p_contact: values.contact ?? null, p_lead: values.lead || null, p_effective: fromWorldDateInput(values.effective), p_review: fromWorldDateInput(values.review), p_seen: row?.updated_at ?? null });
+  const saveArgs = (row, values) => ({ p_id: row?.id ?? null, p_kind: values.kind ?? null, p_target: values.target ? Number(values.target) : null, p_title: values.title ?? null, p_party: values.party ?? null, p_classification: readMark(values.classification) ?? null, p_group: values.group ? Number(values.group) : null, p_status: values.status, p_purpose: values.purpose, p_terms: values.terms, p_contact: values.contact ?? null, p_lead: values.lead || row?.lead || null, p_effective: fromWorldDateInput(values.effective), p_review: fromWorldDateInput(values.review), p_seen: row?.updated_at ?? null });
   const editNote = (row) => [
     row.status === IN_FORCE ? "The COMMAND Chief decides any change to an agreement in force (SOP H.3.2)." : "Changes are logged on the agreement.",
     row.protects?.length && `Moving it out of ${codeOf("agreement_status", IN_FORCE).label} returns ${plural(row.protects.length, "protected target")} to the default status.`
@@ -76,12 +78,17 @@ export function createExternal({ paperwork, personnel, getAccess, rootEl, dialog
   const partyOf = (row, values) => isProtective(values) ? getData().targets.find(({ id }) => String(id) === values.target)?.name ?? "" : values.party ?? row.party;
   const openEdit = (row, party) => openForm(row ? agreementCode(row.id) : "File agreement", { submitLabel: row ? "Save agreement" : "File agreement", note: row ? editNote(row) : text("commission.agreements.protective"), fields: fields(row ?? { party }), onChange: row ? undefined : showKind, run: (values) => write("commission_agreement_save", saveArgs(row, values), (id) => { selected = id; picker.select(partyKey({ party: partyOf(row, values) })); }) });
   const openContact = (row) => openForm(agreementCode(row.id), { submitLabel: "Log contact", fields: [{ name: "with", label: "Spoke with", maxLength: 120, value: row.contact ?? "" }, { name: "occurred", label: "When (Pacific)", type: "datetime-local" }, entryField("What was said or agreed", { required: true })], run: (values) => write("commission_agreement_contact", { p_id: row.id, p_text: values.text, p_with: values.with, p_occurred: values.occurred ? fromWorldInput(values.occurred) : null }) });
-  const openRemove = (row) => openForm(agreementCode(row.id), removalForm("agreement", "the register", () => write("commission_agreement_remove", { p_id: row.id, p_seen: row.updated_at })));
+  const openRemove = (row) => openForm(agreementCode(row.id), recordRemoval("agreement", row, "agreement", { text, write }));
+
+  const responsibility = (row) => ({ type: "agreements", id: row.id, seen: row.updated_at, title: `${agreementCode(row.id)} · ${row.title}`, label: "New NetWatch lead", holder: row.lead, userId: getAccess().userId, options: personOptions(getData().agents) });
+
+  const responsibilities = (id) => getData().agreements.filter((row) => row.lead === id && row.can_assign).map(responsibility);
 
   const actions = (row) => compose("div", "record-actions",
     ...actionBar([
-      ...(canManage() ? [["Log contact", () => openContact(row)]] : []),
+      ...(canManage() || ownsLead(row) ? [["Log contact", () => openContact(row)]] : []),
       ...(canChange(row) ? [[row.lead || isProtective(row) ? "Edit agreement" : "Assign liaison", () => openEdit(row)]] : []),
+      ...(row.can_assign && row.lead ? [["Change lead", () => openForm(agreementCode(row.id), handover(responsibility(row), { text, write }))]] : []),
       ...(can("letters.write") ? [["Write letter", () => composeLetter(row.id)]] : []),
       ...(canChange(row) ? [["Remove", () => openRemove(row)]] : [])
     ]),
@@ -104,7 +111,7 @@ export function createExternal({ paperwork, personnel, getAccess, rootEl, dialog
     const edits = (row.notes ?? []).filter((note) => note.kind === "EDIT").map((note) => ({ ...note, title: codeOf("agreement_log", note.kind).label, tone: "log" }));
     return [
       recordHead({ icon: "commission", kicker: `COMMISSION // ${codeOf("agreement_type", row.kind).label.toUpperCase()}`, title: row.title, code: agreementCode(row.id), meta: `Filed ${dateLabel(row.created_at)}`, mark: codeOf("agreement_status", row.status) }),
-      facing({ role: "NetWatch", name: personnel.link(row.lead, row.lead_name, row.lead_name ?? "No liaison assigned") }, protective ? { role: "Protected runner", name: row.target_id ? linkButton(row.party, `Open target file for ${row.party}`, () => void openTarget(row.target_id).catch((error) => say(error.message))) : row.party, detail: target?.status } : { role: row.party, name: row.contact || "No point of contact" }),
+      facing({ role: "NetWatch", name: compose("span", "", personnel.link(row.lead, row.lead_name, row.lead_name ?? "No liaison assigned"), lapsed(row, text)) }, protective ? { role: "Protected runner", name: row.target_id ? linkButton(row.party, `Open target file for ${row.party}`, () => void openTarget(row.target_id).catch((error) => say(error.message))) : row.party, detail: target?.status } : { role: row.party, name: row.contact || "No point of contact" }),
       actions(row),
       documentSheet({
         key: "agreement-record",
@@ -191,5 +198,5 @@ export function createExternal({ paperwork, personnel, getAccess, rootEl, dialog
   addEl.addEventListener("click", () => openEdit());
 
   paperwork.listen(() => { if (!rootEl.hidden) render(); });
-  return { render, reset() { select(null); viewEl.value = "0"; searchEl.value = ""; say(""); render(); } };
+  return { render, responsibilities, reset() { select(null); viewEl.value = "0"; searchEl.value = ""; say(""); render(); } };
 }

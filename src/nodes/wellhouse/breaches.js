@@ -1,6 +1,6 @@
 import { cell, compose, countStrip, fillDays, kickerOf, linkButton, logTimeCell, part, tag } from "../../ui/dom.js";
 import { setOptions } from "../../ui/fields.js";
-import { removalForm } from "../../ui/forms.js";
+import { recordRemoval } from "../../ui/forms.js";
 import { editTabs } from "../../ui/dialog.js";
 import { prose } from "../../ui/markdown.js";
 import { NONE, agentLabel, codedTitle, formatCount, formatList, noneShown, plural, recordCode, sumOf, textMatcher, toOptions } from "../../rules/format.js";
@@ -67,7 +67,7 @@ export function createBreachLog({ rootEl, dialog, can, text, getCodes, getCodex,
     dialog.open({
       kicker,
       title: breachCode(breach),
-      blocks: [editTabs("breach", "Breach", form, dialog.form(removalForm("breach", "the breach log", () => write("watchtower_breach_remove", { p_id: breach.id }))))]
+      blocks: [editTabs("breach", "Breach", form, dialog.form(recordRemoval("breach", breach, "breach", { text, write })))]
     });
   }
 

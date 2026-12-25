@@ -6,7 +6,8 @@ import { createPicker, keepRecord } from "../../ui/navigation.js";
 import { createComposer } from "../../ui/composer.js";
 import { historyBlock, notesList, timeline } from "../../ui/dialog.js";
 import { NODES } from "../../access.js";
-import { removalForm, showField } from "../../ui/forms.js";
+import { recordRemoval, showField } from "../../ui/forms.js";
+import { handover, lapsed } from "../../ui/responsibility.js";
 import { fromWorldInputKeeping, getRelativeLabel, getWorldDateTimeLabel, toWorldInput } from "../../rules/dates.js";
 import { agentLabel, codedTitle, formatCount, groupByChoice, noneShown, plural, textMatcher, toOptions } from "../../rules/format.js";
 import { TARGET_FIELDS, entryField, noteField } from "../../rules/watchtower.js";
@@ -20,7 +21,7 @@ const REVIEWS = ["ACK", APPROVAL];
 const LOG_KINDS = new Set(["UPDATE", "STATUS", ...REVIEWS]);
 const coverageOf = (mission) => mission?.chiefs ? mission.approval ? "approval" : mission.chiefs.length ? "covered" : "ordinary" : "";
 
-export function createMissions({ rootEl, dialog, can, text, write, wt, data, codeOf, options, caseOptions, agentOptions, caseLink, openCase, openGroup, goTo, personnel }) {
+export function createMissions({ rootEl, dialog, can, text, getAccess, write, wt, data, codeOf, options, caseOptions, agentOptions, caseLink, openCase, openGroup, goTo, personnel }) {
   const searchEl = part(rootEl, "search");
   const addEl = part(rootEl, "add");
   const listEl = part(rootEl, "list");
@@ -47,7 +48,7 @@ export function createMissions({ rootEl, dialog, can, text, write, wt, data, cod
       fields: [
         { name: "title", label: "Mission", value: mission?.title ?? "", maxLength: 120, required: true, wide: true },
         { name: "starts", label: "Starts (Pacific)", type: "datetime-local", value: mission?.starts_at ? toWorldInput(mission.starts_at) : "" },
-        { name: "lead", label: "Lead", type: "select", value: mission?.lead ?? "", options: [{ value: "", label: "Myself" }, ...agentOptions((agent) => agent.can_lead)] },
+        ...(mission?.lead ? [] : [{ name: "lead", label: "Lead", type: "select", options: [{ value: "", label: "Myself" }, ...agentOptions((agent) => agent.can_lead)] }]),
         { name: "district", label: "District", value: mission?.district ?? "", maxLength: 80, list: "watchtowerDistrictSuggestions" },
         { name: "location", label: "Location", value: mission?.location ?? "", maxLength: 160 },
         { name: "case", label: "Case", type: "select", value: heldCase, options: caseOptions() },
@@ -77,7 +78,7 @@ export function createMissions({ rootEl, dialog, can, text, write, wt, data, cod
         if (missing.length) throw new Error(`No target file for ${missing.join(", ")}.`);
         return write("bridewell_mission_save", {
           p_id: mission?.id ?? null, p_title: values.title, p_objective: values.objective, p_briefing: values.briefing, p_district: values.district, p_location: values.location,
-          p_starts: fromWorldInputKeeping(values.starts, mission?.starts_at), p_lead: values.lead || null, p_team: values.team, p_targets: [...new Set(listed.map((name) => wt().findTarget(name).id))],
+          p_starts: fromWorldInputKeeping(values.starts, mission?.starts_at), p_lead: values.lead || mission?.lead || null, p_team: values.team, p_targets: [...new Set(listed.map((name) => wt().findTarget(name).id))],
           p_chiefs: values.coverage === "ordinary" ? [] : values.chiefs, p_approval: values.coverage === "approval", p_groups: values.groups.map(Number), p_case: idOrNull(values.case), p_classification: readMark(values.classification) ?? null, p_seen: mission?.updated_at ?? null
         }, (id) => picker.select(id));
       }
@@ -108,7 +109,9 @@ export function createMissions({ rootEl, dialog, can, text, write, wt, data, cod
   const reviewsOf = (mission, kinds) => (mission.notes ?? []).filter((note) => kinds.includes(note.kind) && note.details?.revision === mission.brief_revision);
   const reviewers = (notes, empty) => notes.map((note) => [note.author, note.details?.post].filter(Boolean).join(" · ")).join("; ") || empty;
 
-  const openRemove = (mission) => openForm(codedTitle(mission), removalForm("mission", "Mission Planning", () => write("bridewell_mission_remove", { p_id: mission.id, p_seen: mission.updated_at })));
+  const openRemove = (mission) => openForm(codedTitle(mission), recordRemoval("mission", mission, "mission", { text, write }));
+
+  const responsibility = (mission) => ({ type: "missions", id: mission.id, seen: mission.updated_at, title: codedTitle(mission), holder: mission.lead, userId: getAccess().userId, options: agentOptions((agent) => agent.can_lead) });
 
   function groupBlock(group) {
     return compose("section", "panel stack", compose("div", "stat-row", wt().groupTag(group, group.name, () => openGroup(group)), element("span", "data-label", plural(group.members.length, "member"))), listOr(group.locations, (rows) => locationsReadout(rows, codeOf), "No locations recorded."));
@@ -132,9 +135,10 @@ export function createMissions({ rootEl, dialog, can, text, write, wt, data, cod
       ...actionBar([
         ...(mission.can_edit ? [["Edit", () => openPlan(mission)]] : []),
         ...(mission.can_edit || (mission.status === HELD && mission.can_hold) ? [["Change status", () => openStatus(mission)]] : []),
+        ...(mission.can_assign ? [["Change lead", () => openForm(codedTitle(mission), handover(responsibility(mission), { text, write }))]] : []),
         ...(mission.review ? [[reviewLabel(mission), () => openReview(mission)]] : []),
         ...(mission.can_hold && mission.status !== HELD ? [["Place on hold", () => openHold(mission)]] : []),
-        ...(mission.can_edit ? [["Remove", () => openRemove(mission)]] : [])
+        ...(mission.can_remove ? [["Remove", () => openRemove(mission)]] : [])
       ]),
       documentSheet({
         key: "mission-orders",
@@ -142,7 +146,7 @@ export function createMissions({ rootEl, dialog, can, text, write, wt, data, cod
         facts: [
           { term: "Starts", description: mission.starts_at ? compose("span", "", startLabel(mission), element("small", "", getRelativeLabel(mission.starts_at))) : "Not set" },
           { term: "Where", description: placeOf(mission) },
-          { term: "Lead", description: personnel.link(mission.lead, mission.lead_name, mission.lead_name ?? "Unassigned") },
+          { term: "Lead", description: compose("span", "", personnel.link(mission.lead, mission.lead_name, mission.lead_name ?? "Unassigned"), lapsed(mission, text)), tone: mission.lead_lapsed ? "warning" : undefined },
           { term: "Team", description: personnel.links(mission.team) },
           { term: "Classification", description: recordMark("missions", mission, mission.code, (args) => write("reclassify", args)) },
           ...(item ? [{ term: "Case", description: caseLinkButton(item, openCase) }] : []),
@@ -198,5 +202,5 @@ export function createMissions({ rootEl, dialog, can, text, write, wt, data, cod
   searchEl.addEventListener("input", render);
   addEl.addEventListener("click", () => openPlan());
 
-  return { render, canPlan, plan: (preset) => openPlan(null, preset), reset() { searchEl.value = ""; composer.reset(); render(); } };
+  return { render, canPlan, plan: (preset) => openPlan(null, preset), responsibilities: (id) => data().missions.filter((mission) => mission.lead === id && mission.can_assign).map(responsibility), reset() { searchEl.value = ""; composer.reset(); render(); } };
 }

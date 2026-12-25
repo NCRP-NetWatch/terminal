@@ -20,7 +20,7 @@ const SECTIONS = [
 ];
 const EMPTY = { wanted: [], arrests: [], missions: [], agents: [], charge_counts: {} };
 
-export function createBridewellNode({ viewEl, dialog, files, rpc, can, sees, clearance, text, peer, ensure, openRecord, lists, images, history, personnel }) {
+export function createBridewellNode({ viewEl, dialog, files, rpc, getAccess, can, sees, clearance, text, peer, ensure, openRecord, lists, images, history, personnel }) {
   const sections = sectionsOf(viewEl);
   const wt = () => peer("watchtower").intel;
   let raw = EMPTY;
@@ -61,7 +61,7 @@ export function createBridewellNode({ viewEl, dialog, files, rpc, can, sees, cle
 
   const planAction = (preset) => subs.missions.canPlan() ? [["Plan mission", () => subs.missions.plan(preset)]] : [];
 
-  const context = { dialog, files, images, personnel, history, can, sees, clearance, text, lists, write, wt, data: () => data, raw: () => raw, codeOf, options, choicesOf, caseOptions, missionOptions, agentOptions, caseLink, openCase, openGroup, goTo: reveal, planAction, submitEvidence: (preset) => peer("depot").evidenceAction(preset) };
+  const context = { dialog, getAccess, files, images, personnel, history, can, sees, clearance, text, lists, write, wt, data: () => data, raw: () => raw, codeOf, options, choicesOf, caseOptions, missionOptions, agentOptions, caseLink, openCase, openGroup, goTo: reveal, planAction, submitEvidence: (preset) => peer("depot").evidenceAction(preset) };
   const subs = {
     wanted: createMostWanted({ ...context, rootEl: sections.wanted }),
     arrests: createArrestReports({ ...context, rootEl: sections.arrests }),
@@ -72,7 +72,7 @@ export function createBridewellNode({ viewEl, dialog, files, rpc, can, sees, cle
     sections,
     items: SECTIONS,
     can: sees, clearance,
-    getCount: (id) => id === "missions" ? data.missions.filter((mission) => mission.review).length : id === "wanted" && can("bridewell.wanted") ? data.wanted.filter(reviewLapsed).length : undefined,
+    getCount: (id) => id === "missions" ? data.missions.filter((mission) => mission.review || (mission.lead_lapsed && mission.can_assign && can("bridewell.manage"))).length : id === "wanted" && can("bridewell.wanted") ? data.wanted.filter(reviewLapsed).length : undefined,
     onShow: (id) => subs[id]?.render()
   });
 
@@ -115,7 +115,8 @@ export function createBridewellNode({ viewEl, dialog, files, rpc, can, sees, cle
 
   const assignments = (id) => can("bridewell.view") ? [{
     heading: "MISSIONS",
-    notes: data.missions.filter((mission) => !MISSION_ENDS.includes(mission.status) && (mission.lead === id || mission.team.some((member) => member.user_id === id))).map((mission) => ({ ...missionNote(mission, reveal), text: "", meta: [mission.lead === id ? "Mission lead" : "Mission team", mission.statusOf.label].join(" · ") }))
+    notes: data.missions.filter((mission) => !MISSION_ENDS.includes(mission.status) && (mission.lead === id || mission.team.some((member) => member.user_id === id))).map((mission) => ({ ...missionNote(mission, reveal), text: "", meta: [mission.lead === id ? "Mission lead" : "Mission team", mission.statusOf.label].join(" · ") })),
+    open: subs.missions.responsibilities(id)
   }] : [];
 
   return {

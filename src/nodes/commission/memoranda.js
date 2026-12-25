@@ -2,7 +2,7 @@ import { actionBar, blockHeading, codedPick, kickerOf, linkButton, part, recordH
 import { createPicker, keepRecord } from "../../ui/navigation.js";
 import { createComposer } from "../../ui/composer.js";
 import { timeline } from "../../ui/dialog.js";
-import { removalForm } from "../../ui/forms.js";
+import { recordRemoval } from "../../ui/forms.js";
 import { getWorldDateLabel } from "../../rules/dates.js";
 import { agentLabel, codedTitle, formatCount, groupByChoice, noneShown, textMatcher } from "../../rules/format.js";
 import { TIP, memoCode as codeOf } from "../../rules/cases.js";
@@ -14,7 +14,7 @@ const LOADING = "Loading memoranda…";
 const MEMO = "MEMO";
 const memoCode = (memo) => codeOf(memo.id);
 
-export function createMemoranda({ linkedCase, rootEl, dialog, can, getAccess, getCodes, write }) {
+export function createMemoranda({ linkedCase, rootEl, dialog, can, text, getAccess, getCodes, write }) {
   const searchEl = part(rootEl, "search");
   const addEl = part(rootEl, "add");
   const tipEl = part(rootEl, "tip");
@@ -50,7 +50,7 @@ export function createMemoranda({ linkedCase, rootEl, dialog, can, getAccess, ge
     const noun = kind === TIP ? "tip" : "memo";
     openForm(memo ? memoCode(memo) : `File ${noun}`, { submitLabel: memo ? `Save ${noun}` : `File ${noun}`, fields: fields(memo, kind), run: save(memo, kind) });
   };
-  const openRemove = (memo) => openForm(memoCode(memo), removalForm("memo", "the memoranda", () => write("commission_memo_remove", { p_id: memo.id, p_seen: memo.updated_at })));
+  const openRemove = (memo) => openForm(memoCode(memo), recordRemoval("memo", memo, "memo", { text, write }));
   const reply = (memo, text, status, onSaved) => write("commission_memo_reply", { p_id: memo.id, p_text: text, p_status: status }, onSaved);
   const replyActions = (memo) => [
     ...(canReply() ? [["Send reply", (text, clear) => reply(memo, text, null, clear)]] : []),

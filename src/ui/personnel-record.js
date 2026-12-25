@@ -8,7 +8,7 @@ import { nodeAssignmentOptions, subnodeAssignmentOptions } from "../rules/roster
 
 const RESTRICTION_KINDS = { EMERGENCY: "Emergency suspension", REVIEW: "Terminal access restricted pending review" };
 const REVIEW_WINDOW = 86_400_000;
-const HOLDINGS = [["armory_items", "issued item"], ["work_orders", "open work order"], ["armory_requests", "pending depot request"], ["pending_requests", "pending budget request"], ["evidence", "evidence item"], ["cases", "open case"]];
+const HOLDINGS = [["armory_items", "issued item"], ["work_orders", "open work order"], ["armory_requests", "pending depot request"], ["pending_requests", "pending budget request"], ["evidence", "evidence item"], ["cases", "open case"], ["missions", "open mission"], ["agreements", "agreement"], ["shifts", "training shift"]];
 const NO_CHANGE = "No changes to save.";
 const nameOf = (person) => personLabel(person.agent_name);
 const sameFlags = (a, b) => [...a].sort().join() === [...b].sort().join();
@@ -44,7 +44,7 @@ export function createPersonnelRecord({ rpc, getAccess }) {
   const placements = (person, options, current) => options.filter(({ value }) => !value || value === current || person.nodes.includes(value));
   const holdingsNote = (person, data, suffix = "") => {
     const held = HOLDINGS.filter(([key]) => data?.[key] > 0).map(([key, label]) => plural(data[key], label));
-    return held.length ? ` ${nameOf(person)} still has ${formatList(held)}${suffix}.` : "";
+    return held.length ? ` ${nameOf(person)} still has ${formatList(held)}${suffix}. Reassign open work under Assignments on this file.` : "";
   };
 
   async function saveRank(person, { rank, title = person.title ?? "", reason }) {

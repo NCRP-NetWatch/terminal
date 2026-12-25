@@ -118,6 +118,7 @@ export function createCommandNode({ viewEl, subnodes, dialog, activeNodeNames, t
       });
     },
     openRegister,
+    assignments: commission.assignments,
     loadRegister: () => ensure("command", "register"),
     registerEntries: register.forMember,
     appointment: register.appointment,

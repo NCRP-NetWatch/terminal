@@ -128,6 +128,12 @@ const actingEmbed = (row, at) => embed(row.emergency ? "COMMAND // EMERGENCY ACT
 
 const breachEmbed = (row, at) => embed("WELLHOUSE // BREACH", `${bold(recordCode("BR", row.id))} recorded${stamp(at)}.`, { fields: [field("Relay", text(row.relay, 100)), field("Breached", getWorldDateTimePresentation(row.occurred_at)?.label), field("Outcome", text(row.outcome_label, 80)), field("Hostile runners", String(row.hostiles ?? ""))] });
 
+const RECORD_KINDS = ["mission", "arrest", "evidence", "agreement", "delegation", "organization", "shift", "announcement", "maintenance", "record"];
+function recordEmbed(row, at) {
+  const fields = [...Object.entries(row.fields ?? {}).map(([name, value]) => field(name, text(value, 200))), ...Object.entries(row.times ?? {}).map(([name, value]) => field(name, getWorldDateTimePresentation(value)?.label))];
+  return embed(text(row.title, 200), `${bold(row.name, 150)} ${text(row.did, 100)}${stamp(at)}. ${text(row.next, 200)}`, fields.length ? { fields } : {});
+}
+
 const each = (build) => (rows, at) => rows.map((row) => build(row, at));
 const BUILDERS = new Map([
   ["trace", traceEmbeds],
@@ -142,7 +148,8 @@ const BUILDERS = new Map([
   ["document", (rows) => rows.flatMap(documentEmbed)],
   ["memo", each(memoEmbed)],
   ["case", each(caseEmbed)],
-  ["breach", each(breachEmbed)]
+  ["breach", each(breachEmbed)],
+  ...RECORD_KINDS.map((kind) => [kind, each(recordEmbed)])
 ]);
 
 export function groupDeliveries(rows) {

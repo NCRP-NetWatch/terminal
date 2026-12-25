@@ -2,7 +2,8 @@ import { getRelativeLabel, getWorldDateLabel, getWorldDateTimeLabel } from "../.
 import { awaits, proceedingOf, stageOf } from "../../rules/conduct.js";
 import { NONE, codedTitle, formatCount, personOptions, toOptions } from "../../rules/format.js";
 import { paperCode } from "../../rules/paperwork.js";
-import { actionBar, blockHeading, button, codedPick, compose, element, linkButton, phases, recordHead, stepLine } from "../../ui/dom.js";
+import { REASON_NOTE } from "../../ui/forms.js";
+import { actionBar, blockHeading, codedPick, compose, element, linkButton, phases, recordHead, stepLine } from "../../ui/dom.js";
 
 const PRIMARY = "button-primary";
 const NEXT_FORM = { NOTICE: "notice", DECIDE: "decision", RECONSIDER: "decision" };
@@ -43,14 +44,15 @@ export function createConduct({ rpc, paperwork, getAccess, can, sees, text, pers
   });
 
   const recusedOf = (item) => item.recused.map(({ user_id: id }) => id);
-  const assign = (item, lead, recused) => form.write("case_assign", { p_id: item.id, p_lead: lead || null, p_recused: recused, p_seen: item.updated_at });
+  const assign = (item, lead, recused, why = null) => form.write("case_assign", { p_id: item.id, p_lead: lead || null, p_recused: recused, p_seen: item.updated_at, p_reason: why });
   const openAssign = (item) => form.openForm(item.code, "Lead and recusals", {
     submitLabel: "Save assignment", note: text("commission.cases.assign"),
     fields: [
       officerField("Case lead", item.barred, item.lead, item.reporters),
-      { name: "recused", label: "Recused from the case", type: "checkboxes", value: recusedOf(item), options: personOptions(paperwork.people().filter(({ user_id: id }) => !item.concerned.some(({ subject }) => subject === id))) }
+      { name: "recused", label: "Recused from the case", type: "checkboxes", value: recusedOf(item), options: personOptions(paperwork.people().filter(({ user_id: id }) => !item.concerned.some(({ subject }) => subject === id))) },
+      ...(item.lead ? [REASON_NOTE] : [])
     ],
-    run: ({ officer, recused }) => assign(item, officer, recused)
+    run: ({ officer, recused, reason: why }) => assign(item, officer, recused, why)
   });
 
   const addReport = (item, report) => form.write("case_report", { p_id: item.id, p_report: Number(report) }, () => form.select(item.id));

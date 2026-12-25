@@ -172,7 +172,8 @@ export function createRegister({ rootEl, dialog, rpc, can, text, getAccess, open
     detailEl.replaceChildren(
       recordHead({ icon: "command", kicker: `COMMAND // ${type.label.toUpperCase()}`, title: entry.title, code: entryCode(entry), meta: [`Effective ${when(entry.effective_at)}`, entry.ended_at ? state.note : entry.ends_at && `Ends ${when(entry.ends_at)}`].filter(Boolean).join(" · "), mark: state }),
       ...actionBar([
-        ...(entry.can_edit && can("register.write") ? [...(!data.filing_kinds.includes(entry.kind) || !entry.can_correct ? [] : [["Correct", () => openCorrect(entry)]]), ["End", () => openEnd(entry)]] : []),
+        ...(entry.can_edit && can("register.write") && data.filing_kinds.includes(entry.kind) && entry.can_correct ? [["Correct", () => openCorrect(entry)]] : []),
+        ...(entry.can_end ? [["End", () => openEnd(entry)]] : []),
         ...(entry.kind === "APPOINTMENT" ? [markdownDownload(() => appointmentNotice(entry), entryCode(entry))] : [])
       ]),
       ...(entry.kind === RELEASE && entry.case_id ? [toned(compose("div", "callout", element("span", "data-label", `NCPD release · ${entry.case_code} · ${state.label}`), element("p", "", text("command.register.release"))), entry.in_effect ? "danger" : "neutral")] : []),

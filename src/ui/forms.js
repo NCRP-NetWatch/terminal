@@ -4,6 +4,9 @@ import { imageDrop } from "./images.js";
 import { describe } from "./tips.js";
 import { formatCount, plural } from "../rules/format.js";
 import { mergeText } from "../rules/merge.js";
+import { noteField } from "../rules/watchtower.js";
+
+export const REASON_NOTE = Object.freeze(noteField("Reason", { name: "reason", rows: 3, maxLength: 1000, rich: false, required: true }));
 
 let serial = 0;
 
@@ -111,6 +114,12 @@ export function revisionForm({ field, base = "", save, ...block }) {
 }
 
 export const removalForm = (noun, place, run, note = `Remove this ${noun} from ${place}? A copy stays in the database.`) => ({ submitLabel: `Remove ${noun}`, note, fields: [], run });
+export const recordRemoval = (entity, record, noun, { text, write }) => ({
+  submitLabel: `Remove ${noun}`,
+  note: text("records.remove"),
+  fields: [REASON_NOTE],
+  run: ({ reason }) => write("record_remove", { p_entity: entity, p_id: record.id, p_reason: reason, p_seen: record.updated_at ?? null })
+});
 
 function clearFields(form, names) {
   for (const input of names.flatMap((name) => [...form.querySelectorAll(`[name="${name}"]`)])) {

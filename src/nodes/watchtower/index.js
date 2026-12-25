@@ -86,7 +86,7 @@ export function createWatchtowerNode({ paperwork, viewEl, subnodes, dialog, file
   }
 
   const load = () => Promise.all([loadIntel(), hosted[section()]?.load()]);
-  const write = (name, ...args) => writer(rpc, () => can("forms.use") && ["reclassify", "watchtower_merge_targets", "case_status", "case_save", "case_remove", "case_transfer"].includes(name)
+  const write = (name, ...args) => writer(rpc, () => can("forms.use") && ["reclassify", "watchtower_merge_targets", "case_status", "case_save", "case_transfer", "record_remove"].includes(name)
     ? Promise.all([load(), paperwork.load()]) : load())(name, ...args);
 
   const placeOfCase = (id) => cases.all().find((row) => row.id === id)?.node === "commission" && CASE_READERS.some(sees) ? "commission" : "watchtower";
@@ -217,7 +217,8 @@ export function createWatchtowerNode({ paperwork, viewEl, subnodes, dialog, file
 
   const assignments = (id) => sees("watchtower.refer") ? [{
     heading: "OPEN CASES",
-    notes: cases.all().filter((item) => item.status !== CASE_STATUS.CLOSED && (item.lead === id || item.agents.some((member) => member.user_id === id))).map((item) => ({ title: codedTitle(item), meta: [item.lead === id ? "Case lead" : "Case team", item.statusOf.label].join(" · "), tone: item.statusOf.tone, onOpen: () => openCase(item.id), openLabel: `Open ${item.code}` }))
+    notes: cases.all().filter((item) => item.status !== CASE_STATUS.CLOSED && (item.lead === id || item.agents.some((member) => member.user_id === id))).map((item) => ({ title: codedTitle(item), meta: [item.lead === id ? "Case lead" : "Case team", item.statusOf.label].join(" · "), tone: item.statusOf.tone, onOpen: () => openCase(item.id), openLabel: `Open ${item.code}` })),
+    open: cases.responsibilities(id)
   }] : [];
 
   return {

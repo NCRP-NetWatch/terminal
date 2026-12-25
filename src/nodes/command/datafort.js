@@ -1,5 +1,6 @@
 import { button, compose, countStrip, element, fillDays, keyList, linkButton, logTimeCell, part, statusCell, cell, writeTo } from "../../ui/dom.js";
 import { setOptions } from "../../ui/fields.js";
+import { REASON_NOTE } from "../../ui/forms.js";
 import { renderViews } from "../../ui/navigation.js";
 import { agentLabel, compareText, formatEddies, noneShown, plural, textMatcher, titleCase } from "../../rules/format.js";
 import { getWorldDateTimeLabel } from "../../rules/dates.js";
@@ -8,11 +9,11 @@ import { ACTION_TONES, LOG_VIEWS, categoryName, logChanges, logReason, mergeLog,
 
 export const DATAFORT_READERS = ["personnel.view", "armory.manage", "watchtower.control", "bridewell.control", "affairs.manage", "ncpd.manage", "affairs.internal", "affairs.officer", "budget.manage", "codex.manage", "documents.manage", "announcements.manage", "classifications.manage", "command.override"];
 
-const TONES = { ...ACTION_TONES, RETIRED: "warning", RESTORED: "case", RECLASSIFIED: "danger", SHARED: "case", ENDED: "warning", CLOSED: "warning", SANCTION: "warning", RANK: "case", FLAGS: "case", POST: "case", NODE: "case", SUBNODE: "case", STATUS: "warning", TRACE: "neutral", SENT: "case", FAILED: "danger", PENDING: "warning", SENDING: "neutral" };
+const TONES = { ...ACTION_TONES, RETIRED: "warning", RESTORED: "case", REASSIGNED: "case", RECLASSIFIED: "danger", SHARED: "case", ENDED: "warning", CLOSED: "warning", SANCTION: "warning", RANK: "case", FLAGS: "case", POST: "case", NODE: "case", SUBNODE: "case", STATUS: "warning", TRACE: "neutral", SENT: "case", FAILED: "danger", PENDING: "warning", SENDING: "neutral" };
 const ALL = { value: "", label: "All", match: () => true };
 const PERIODS = [ALL, ...[["Last 24 hours", 1], ["Last 7 days", 7], ["Last 30 days", 30]].map(([label, days]) => ({ value: String(days), label, match: (row) => Date.now() - Date.parse(row.at) <= days * 86400000 }))];
 
-const recordCell = (subject, detail) => cell(compose("div", "ledger-name", subject instanceof Node ? subject : element("strong", "", subject), detail && element("small", "", detail)));
+const recordCell = (subject, detail, action) => cell(compose("div", "ledger-name", subject instanceof Node ? subject : element("strong", "", subject), detail && element("small", "", detail), action));
 const shift = (label, from, to) => ({ term: label, description: compose("span", "", from !== undefined && `${from} → `, element("b", "", to ?? "—")) });
 const parseChanges = (text) => (text ? text.split("; ") : []).map((line) => {
   const [, label, from, to] = line.match(/^([^:]+): (.*) → (.*)$/) ?? [null, "Change", undefined, line];
@@ -67,13 +68,20 @@ export function createDatafort({ rootEl, rpc, can, sees, peer, ensure, openCase,
       }]
     });
   }
+  const openRestore = (entry) => dialog.formIn("COMMAND // DATAFORT")(entry.subject, {
+    submitLabel: "Restore record", note: text("records.restore"), fields: [REASON_NOTE],
+    run: async ({ reason }) => {
+      await rpc("record_restore", { p_entity: entry.entity, p_id: Number(entry.record), p_reason: reason });
+      reload();
+    }
+  });
   const discordTools = (state) => !can("command.override") ? [] : [
     button("Check webhook", () => act(() => rpc("discord_check"), () => "Webhook check queued. Its result appears here in a few seconds.")),
     button("Retry failed", () => act(() => rpc("discord_retry", { p_ids: null }), (count) => count ? `${plural(count, "notification")} queued again.` : "Nothing has failed.")),
     button("Settings", () => openRoutes(state))
   ];
 
-  const changeRow = (entry) => ({ at: entry.at, action: entry.action, area: entry.area, node: entry.node, record: recordCell(subjectOf(entry), entry.area), changes: parseChanges(entry.changes), reason: entry.reason, actor: authorOf(entry), search: [entry.subject, entry.area, entry.changes, entry.reason] });
+  const changeRow = (entry) => ({ at: entry.at, action: entry.action, area: entry.area, node: entry.node, record: recordCell(subjectOf(entry), entry.area, entry.restorable && linkButton("Restore", `Restore ${entry.subject}`, () => openRestore(entry))), changes: parseChanges(entry.changes), reason: entry.reason, actor: authorOf(entry), search: [entry.subject, entry.area, entry.changes, entry.reason] });
   const SOURCES = [
     {
       id: "changes", label: "Changes", capability: DATAFORT_READERS, at: "at",

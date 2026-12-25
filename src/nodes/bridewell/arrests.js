@@ -4,7 +4,7 @@ import { documentField } from "../../rules/markdown.js";
 import { createPicker, keepRecord } from "../../ui/navigation.js";
 import { historyBlock, notesList } from "../../ui/dialog.js";
 import { setOptions } from "../../ui/fields.js";
-import { removalForm } from "../../ui/forms.js";
+import { recordRemoval } from "../../ui/forms.js";
 import { byDay, fromWorldInputKeeping, getWorldDateLabel, getWorldDateTimeLabel, getWorldTimeLabel, toWorldInput } from "../../rules/dates.js";
 import { agentLabel, choices, codedTitle, noneShown, plural, textMatcher } from "../../rules/format.js";
 import { ARREST, noteField, traceBody, traceText } from "../../rules/watchtower.js";
@@ -15,7 +15,7 @@ import { caseLinkButton, fillBlank, idOrNull, missionNote, placeOf } from "./fie
 const VIEWS = choices([["", "All arrests"], ["unreported", "No report"], ["reported", "Reported"]]);
 const VIEW_TEST = { "": () => true, unreported: (arrest) => !arrest.report, reported: (arrest) => Boolean(arrest.report) };
 
-export function createArrestReports({ rootEl, dialog, can, write, wt, data, raw, codeOf, options, caseOptions, missionOptions, agentOptions, caseLink, openCase, goTo, submitEvidence, personnel }) {
+export function createArrestReports({ rootEl, dialog, can, text, write, wt, data, raw, codeOf, options, caseOptions, missionOptions, agentOptions, caseLink, openCase, goTo, submitEvidence, personnel }) {
   const searchEl = part(rootEl, "search");
   const viewEl = part(rootEl, "view");
   const listEl = part(rootEl, "list");
@@ -67,7 +67,7 @@ export function createArrestReports({ rootEl, dialog, can, write, wt, data, raw,
     });
   }
 
-  const openRemove = (arrest) => openForm(`${arrest.code} · ${nameOf(arrest)}`, removalForm("report", "Arrest Reports", () => write("bridewell_arrest_remove", { p_id: arrest.report.id, p_seen: arrest.report.updated_at })));
+  const openRemove = (arrest) => openForm(`${arrest.code} · ${nameOf(arrest)}`, recordRemoval("arrest", arrest.report, "report", { text, write }));
 
   function renderArrest(arrest) {
     detailEl.hidden = !arrest;

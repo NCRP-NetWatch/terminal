@@ -2,7 +2,7 @@ import { blockHeading } from "../../ui/dom.js";
 import { notesList } from "../../ui/dialog.js";
 import { writer } from "../../db.js";
 import { createCodeBook } from "../../rules/watchtower.js";
-import { agreementCode, agreementTitle, reviewDue } from "../../rules/agreements.js";
+import { agreementCode, agreementTitle, isActive, reviewDue } from "../../rules/agreements.js";
 import { createExternal } from "./external.js";
 
 const EMPTY = { codes: createCodeBook(), agreements: [], groups: [], targets: [], agents: [], notice: "Loading agreements…" };
@@ -20,7 +20,7 @@ export function createAffairs({ documents, paperwork, personnel, getAccess, root
     external.render();
   }
 
-  const write = (name, ...args) => writer(rpc, () => name === "reclassify" || name === "commission_agreement_remove"
+  const write = (name, ...args) => writer(rpc, () => name === "reclassify" || name === "record_remove"
     ? Promise.all([refresh(), documents.load(), paperwork.load()]) : refresh())(name, ...args);
 
   const external = createExternal({ paperwork, personnel, getAccess, rootEl, dialog, can, write, getData: () => data, openLetter, composeLetter, openGroup, openTarget });
@@ -41,8 +41,9 @@ export function createAffairs({ documents, paperwork, personnel, getAccess, root
     load: refresh,
     render: external.render,
     rows: () => visible(() => true),
+    assignments: (id) => can("affairs.view") ? [{ heading: "AGREEMENTS", notes: visible((row) => row.lead === id && isActive(row)).map(agreementNote), open: external.responsibilities(id) }] : [],
     options: () => visible(() => true).map((row) => ({ value: String(row.id), label: agreementTitle(row), classification: row.classification })),
-    pending: () => data === EMPTY ? undefined : visible(reviewDue).length,
+    pending: () => data === EMPTY ? undefined : visible((row) => reviewDue(row) || (can("affairs.manage") && row.lead_lapsed)).length,
     reset() { loadId++; data = EMPTY; external.reset(); }
   };
 }

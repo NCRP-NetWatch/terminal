@@ -7,7 +7,8 @@ import { fileTabs } from "./dossier.js";
 import { openLinks } from "./links.js";
 import { describe } from "./tips.js";
 import { transferredEntry, transferredSheet } from "./transferred.js";
-import { removalForm, revisionForm, showField } from "./forms.js";
+import { recordRemoval, removalForm, revisionForm, showField } from "./forms.js";
+import { handover, lapsed } from "./responsibility.js";
 import { fromWorldDateInput, getRelativeLabel, getWorldDateLabel, getWorldDateTimeLabel, getWorldStampPresentation, toWorldDateInput } from "../rules/dates.js";
 import { NONE, agentLabel, clipText, codedTitle, formatCount, formatEddies, groupByChoice, noneShown, personOptions, plural, recordCode, sumOf, textMatcher, toOptions } from "../rules/format.js";
 import { CASE_HOLDERS, CASE_STATUS, EVIDENCE, SITREP, TIP, TRANSFERRED, caseSearchFields, entryCode, holderLabel, memoCode, prepareCases, prepareMoved } from "../rules/cases.js";
@@ -82,9 +83,9 @@ export function createCases({ paperwork, rootEl, dialog, images, can, sees, text
     });
   }
 
-  const leadField = (item) => {
-    const eligible = agents.filter((agent) => agent.watchtower || agent.user_id === item?.lead);
-    const value = item?.lead ?? (eligible.some((agent) => agent.user_id === getAccess().userId) ? getAccess().userId : "");
+  const leadField = () => {
+    const eligible = agents.filter((agent) => agent.watchtower);
+    const value = eligible.some((agent) => agent.user_id === getAccess().userId) ? getAccess().userId : "";
     return { name: "lead", label: "Case lead", type: "select", required: true, value, options: [...(value ? [] : [{ value: "", label: "Choose a WATCHTOWER lead" }]), ...eligible.map((agent) => ({ value: agent.user_id, label: agent.agent_name }))] };
   };
 
@@ -95,7 +96,7 @@ export function createCases({ paperwork, rootEl, dialog, images, can, sees, text
       { name: "title", label: "Title", maxLength: 120, required: true, wide: true, value: item?.title ?? source.title ?? "" },
       ...(item ? [] : office?.fields(source) ?? []),
       { name: "grounds", label: "Grounds", type: "checkboxes", options: options("case_ground", item?.grounds), value: item?.grounds ?? [], required: holder === "watchtower" },
-      ...(holder === "watchtower" ? [leadField(item)] : []),
+      ...(holder === "watchtower" && !item?.lead ? [leadField()] : []),
       { name: "due", label: "Deadline", type: "date", value: toWorldDateInput(item?.due_on) },
       { name: "budget", label: "Budget (€$)", type: "number", min: 1, step: 0.01, value: item?.budget ?? "" },
       ...(item?.concerned.length || source?.report ? [] : [{ name: "team", label: "Case team", type: "checkboxes", options: memberOptions(false), value: ids(item?.agents ?? []) }]),
@@ -113,7 +114,7 @@ export function createCases({ paperwork, rootEl, dialog, images, can, sees, text
         p_summary: item ? null : values.summary,
         p_due: fromWorldDateInput(values.due),
         p_budget: values.budget ? Number(values.budget) : null,
-        p_lead: values.lead || null,
+        p_lead: values.lead || item?.lead || null,
         p_team: [...(values.team ?? []), ...(values.ncpd ?? ids(item?.ncpd ?? []))],
         p_seen: item?.updated_at ?? null
       }, (id) => picker.select(id))
@@ -148,21 +149,27 @@ export function createCases({ paperwork, rootEl, dialog, images, can, sees, text
     });
   }
 
+  const responsibility = (item) => ({ type: "cases", id: item.id, seen: item.updated_at, title: codedTitle(item), holder: item.lead, userId: getAccess().userId, options: personOptions(agents.filter((agent) => agent.watchtower)) });
+
+  function openFold(item, targets) {
+    const open = item.status === CASE_STATUS.OPEN;
+    statusChange(item, CASE_STATUS.CLOSED, "Fold into case", open ? { label: "Reason", required: true, note: text("watchtower.cases.fold") } : { label: "Note" }, [{ name: "into", label: "Case", type: "select", options: caseOptions(targets) }]);
+  }
+
   function caseActions(item) {
     const may = (act) => item.may.includes(act);
     const targets = linkable(item).filter((other) => other.node === item.node);
     return [
       ...(may("accept") ? [["Accept", () => statusChange(item, CASE_STATUS.OPEN, "Accept referral", { label: "Next step" })]] : []),
       ...(item.can_manage ? [["Edit case", () => openCaseForm(item)]] : []),
-      ...(may("decline") ? [
-        ...(targets.length ? [["Fold into case", () => statusChange(item, CASE_STATUS.CLOSED, "Fold into case", { label: "Note" }, [{ name: "into", label: "Case", type: "select", options: caseOptions(targets) }])]] : []),
-        ["Decline", () => statusChange(item, CASE_STATUS.CLOSED, "Decline referral", { label: "Reason for declining", required: true })]
-      ] : []),
+      ...(!office && may("assign") ? [["Change lead", () => openForm(item.code, "Change lead", handover(responsibility(item), { text, write }))]] : []),
+      ...(may("fold") && targets.length ? [["Fold into case", () => openFold(item, targets)]] : []),
+      ...(may("decline") ? [["Decline", () => statusChange(item, CASE_STATUS.CLOSED, "Decline referral", { label: "Reason for declining", required: true })]] : []),
       ...(may("transfer") ? [["Transfer", () => openTransfer(item)]] : []),
       ...(office?.actions(item) ?? []),
       ...(item.steps[0]?.stage === "CLOSE" ? [] : closeAction(item)),
       ...(may("reopen") ? [["Reopen", () => statusChange(item, CASE_STATUS.OPEN, "Reopen case", { label: "Reason", required: true })]] : []),
-      ...(may("remove") ? [["Remove", () => openForm(item.code, "Remove case", removalForm("case", "the Watchtower", () => write("case_remove", { p_id: item.id }), "Remove this case from the Watchtower? A copy stays in the database, and linked memos are unlinked."))]] : [])
+      ...(may("remove") ? [["Remove", () => openForm(item.code, "Remove case", recordRemoval("case", item, "case", { text, write }))]] : [])
     ];
   }
 
@@ -441,7 +448,7 @@ export function createCases({ paperwork, rootEl, dialog, images, can, sees, text
         key: "case-file",
         label: "CASE FILE",
         facts: [
-          { term: "Lead", description: personnel.link(item.lead, item.lead_name, item.lead_name ?? "Unassigned") },
+          { term: "Lead", description: compose("span", "", personnel.link(item.lead, item.lead_name, item.lead_name ?? "Unassigned"), lapsed(item, text)), tone: item.lead_lapsed ? "warning" : undefined },
           { term: "Held by", description: holderLabel(item) },
           { term: "Classification", description: recordMark("cases", item, item.code, (args) => write("reclassify", args)) },
           { term: "Deadline", description: item.due_on ? compose("span", "", getWorldDateLabel(item.due_on), item.overdue && element("small", "", "Overdue")) : "None", tone: item.overdue ? "danger" : undefined },
@@ -554,13 +561,14 @@ export function createCases({ paperwork, rootEl, dialog, images, can, sees, text
 
   for (const [control, event, handler] of [[searchEl, "input", render], [addEl, "click", () => openCaseForm()]]) control.addEventListener(event, handler);
 
-  const awaitsLead = (item) => item.status === CASE_STATUS.REFERRED || (item.status === CASE_STATUS.OPEN && !item.lead);
+  const awaitsLead = (item) => item.status === CASE_STATUS.REFERRED || (item.status === CASE_STATUS.OPEN && (!item.lead || item.lead_lapsed));
   office?.connect({ detailEl, openForm, openCaseForm, write, say, select: (key) => picker.select(key), all: () => cases });
 
   return {
     render,
     listed,
     all: () => cases,
+    responsibilities: (id) => cases.filter((item) => item.node === node && item.lead === id && item.may.includes("assign")).map(responsibility),
     awaiting: () => listed().filter((item) => item.node === node && (office?.awaits ?? awaitsLead)(item)).length + (office ? inbox.rows()?.length ?? 0 : 0),
     async setData(data) {
       office?.setData(data);

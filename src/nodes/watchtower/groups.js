@@ -1,6 +1,6 @@
 import { element, itemVisual, tag } from "../../ui/dom.js";
 import { isProtected, protectedField } from "../../ui/classification.js";
-import { revisionForm, removalForm } from "../../ui/forms.js";
+import { REASON_NOTE, recordRemoval, revisionForm } from "../../ui/forms.js";
 import { editTabs } from "../../ui/dialog.js";
 import { ENTRY_LIMIT, documentField } from "../../rules/markdown.js";
 import { formatList, toOptions } from "../../rules/format.js";
@@ -151,8 +151,18 @@ export function createGroupForms({ kicker, dialog, text, getCodes, write, say, f
     });
   }
 
-  const remove = (group) => openForm(group.name, { done: `${group.name} removed.`, ...removalForm("organization", "Cyberintelligence", () => write("watchtower_group_remove", { p_id: group.id })) });
+  const remove = (group) => openForm(group.name, { done: `${group.name} removed.`, ...recordRemoval("group", group, "organization", { text, write }) });
+  const merge = (group) => openForm(group.name, {
+    submitLabel: "Merge files",
+    note: text("watchtower.groups.merge"),
+    fields: [
+      { name: "duplicate", label: "Duplicate organization", type: "select", searchable: true, required: true, options: [{ value: "", label: "Choose organization" }, ...toOptions(getGroups().filter((other) => other.id !== group.id), (other) => other.name)] },
+      REASON_NOTE
+    ],
+    done: `The duplicate is merged into ${group.name}.`,
+    run: ({ duplicate, reason }) => write("watchtower_group_merge", { p_keep: group.id, p_merge: Number(duplicate), p_reason: reason })
+  });
   const run = (record, { label, block: { onSubmit, ...block } }) => openForm(record.name, { ...block, heading: label, done: "Changes saved.", run: onSubmit });
 
-  return { edit, assess, intel, members, locations, location, relations, remove, run };
+  return { edit, assess, intel, members, locations, location, relations, merge, remove, run };
 }

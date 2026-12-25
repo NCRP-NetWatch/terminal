@@ -1,10 +1,11 @@
 import { button, cell, compose, countStrip, fillDays, kickerOf, linkButton, logTimeCell, part, writeTo } from "../../ui/dom.js";
 import { editTabs } from "../../ui/dialog.js";
 import { setOptions } from "../../ui/fields.js";
-import { attempt, removalForm } from "../../ui/forms.js";
+import { attempt, recordRemoval } from "../../ui/forms.js";
+import { handover } from "../../ui/responsibility.js";
 import { prose } from "../../ui/markdown.js";
-import { fromWorldInputKeeping, toWorldInput, weekLater } from "../../rules/dates.js";
-import { agentLabel, choices, formatList, noneShown, plural, sumOf } from "../../rules/format.js";
+import { fromWorldInputKeeping, getWorldDateLabel, toWorldInput, weekLater } from "../../rules/dates.js";
+import { agentLabel, choices, formatList, noneShown, personOptions, plural, sumOf } from "../../rules/format.js";
 
 const LOADING = "Loading the training schedule…";
 const VIEWS = choices([["upcoming", "Upcoming shifts"], ["past", "Past shifts"]]);
@@ -12,13 +13,14 @@ const START_FIELD = { name: "starts", label: "Starts (Pacific)", type: "datetime
 const endOf = (shift) => Date.parse(shift.starts_at) + shift.minutes * 60_000;
 const lengthOf = (minutes) => minutes % 60 ? `${minutes} min` : plural(minutes / 60, "hour");
 
-export function createTraining({ rootEl, dialog, can, getAccess, write }) {
+export function createTraining({ rootEl, dialog, can, text, getAccess, write }) {
   const viewEl = part(rootEl, "view");
   const addEl = part(rootEl, "add");
   const tableEl = part(rootEl, "list");
   const kicker = kickerOf(rootEl);
   const say = writeTo(part(rootEl, "status"));
   let shifts = [];
+  let liaisons = [];
   let notice = LOADING;
 
   const signedUp = (shift) => shift.attendees.some(({ user_id: id }) => id === getAccess().userId);
@@ -33,12 +35,15 @@ export function createTraining({ rootEl, dialog, can, getAccess, write }) {
   const save = (shift) => ({ topic, starts, dates = [{ starts }], minutes, details }) => write("commission_shift_save", dates.map((date) => ({ p_id: shift?.id ?? null, p_topic: topic, p_details: details, p_starts: fromWorldInputKeeping(date.starts, shift?.starts_at), p_minutes: Number(minutes), p_seen: shift?.updated_at ?? null })));
   const shiftForm = (shift) => dialog.form({ submitLabel: shift ? "Save shift" : "Schedule shift", fields: fields(shift), run: save(shift) });
 
+  const responsibility = (shift) => ({ type: "shifts", id: shift.id, seen: shift.updated_at, title: `${shift.topic} · ${getWorldDateLabel(shift.starts_at)}`, label: "New supervisor", submitLabel: "Change supervisor", holder: shift.supervised_by, userId: getAccess().userId, options: personOptions(liaisons) });
+  const supervises = (shift) => liaisons.some(({ user_id: id }) => id !== shift.supervised_by) ? [{ id: "supervisor", label: "Supervisor", block: dialog.form(handover(responsibility(shift), { text, write })) }] : [];
+
   function openShift(shift) {
     if (!shift) return dialog.open({ kicker, title: "Schedule shift", blocks: [shiftForm()] });
     dialog.open({
       kicker,
       title: shift.topic,
-      blocks: [editTabs("shift", "Shift", shiftForm(shift), dialog.form(removalForm("shift", "the training schedule", () => write("commission_shift_remove", { p_id: shift.id, p_seen: shift.updated_at }))))]
+      blocks: [editTabs("shift", "Shift", shiftForm(shift), dialog.form(recordRemoval("shift", shift, "shift", { text, write })), "Remove", supervises(shift))]
     });
   }
 
@@ -78,13 +83,17 @@ export function createTraining({ rootEl, dialog, can, getAccess, write }) {
 
   return {
     render,
-    setData(rows) {
+    responsibilities: (id) => can("ncpd.manage") ? shifts.filter((shift) => shift.supervised_by === id && endOf(shift) > Date.now()).map(responsibility) : [],
+    assignments: (id) => can("ncpd.view") ? shifts.filter((shift) => shift.supervised_by === id && endOf(shift) > Date.now()).map((shift) => ({ title: shift.topic, addedAt: shift.starts_at, meta: "Shift supervisor" })) : [],
+    setData(rows, people = []) {
       shifts = rows;
+      liaisons = people;
       notice = "";
       render();
     },
     reset() {
       shifts = [];
+      liaisons = [];
       notice = LOADING;
       viewEl.value = VIEWS[0].value;
       say("");

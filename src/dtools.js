@@ -26,7 +26,7 @@ export function createDtools({ buttonEl, editingEls, maintenanceEl, stripEl, dia
     view = heldBy(access);
     const [rank, assignment] = access.view.split("/");
     buttonEl.hidden = !access.can("maintenance.control") && !access.views.length;
-    for (const el of editingEls) toned(Object.assign(el, { hidden: access.staffEditing === null, ariaPressed: String(Boolean(access.staffEditing)) }), access.staffEditing && "warning");
+    for (const el of editingEls) toned(Object.assign(el, { hidden: access.staffEditing === null && !(access.view && access.can("oversight")), disabled: Boolean(access.view), ariaPressed: String(Boolean(access.staffEditing)) }), access.staffEditing && "warning");
     stripEl.hidden = !access.view;
     if (access.view) part(stripEl, "name").textContent = nameOf(access.views.find(({ key }) => key === rank), assignment);
     try {

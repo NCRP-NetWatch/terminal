@@ -33,25 +33,25 @@ export function getBadgeFields(svgText) {
   return [...new Set(svgText.match(PLACEHOLDER_PATTERN) ?? [])];
 }
 
-const BADGE_PALETTE = {
-  gold: { accent: "#e0a63a", highlight: "#f6c65a", tone: "warning" },
-  blue: { accent: "#27dfee", highlight: "#5fdbe6", tone: "case" },
-  red: { accent: "#b8323a", highlight: "#e3a0a6", tone: "danger" },
-  ncpd: { accent: "#f0b537", highlight: "#38a9ff", tone: "case" }
+const COLOR_TOKEN = /#([A-Z_]+)#/g;
+const CARD = {
+  FIELD: "#96353a", FIELD_MID: "#742a2f", FIELD_EDGE: "#4b1c21", SPINE: "#3c1e21", PRINT: "#f2c8ca",
+  GLOBE: "#cf474d", GLOBE_WIRE: "#d9585d", MARK: "#27dfee",
+  STRIP: "#61c1c8", STRIP_SHADE: "#a6a8ad", STRIP_LIGHT: "#b4dfe1", STRIP_LINE: "#3f8790"
 };
-
+const NCPD = { tone: "case", RANK_ACCENT: "#f0b537", RANK_HIGHLIGHT: "#38a9ff" };
 const RANK_PALETTES = {
-  sac: BADGE_PALETTE.gold,
-  ssa: BADGE_PALETTE.gold,
-  "special-agent": BADGE_PALETTE.blue,
-  "senior-agent": BADGE_PALETTE.blue,
-  agent: BADGE_PALETTE.red,
-  "probationary-agent": BADGE_PALETTE.red,
-  "ncpd-command": BADGE_PALETTE.ncpd,
-  "ncpd-netsec": BADGE_PALETTE.ncpd
+  sac: { ...CARD, tone: "warning", RANK_ACCENT: "#e8b04a", RANK_HIGHLIGHT: "#ffd77a", FIELD: "#4a1418", FIELD_MID: "#2a0b0f", FIELD_EDGE: "#120508", SPINE: "#1a0a0c", PRINT: "#f0c878", GLOBE: "#a3282e", GLOBE_WIRE: "#c98a3c", MARK: "#fff0c4", STRIP: "#e0a63a", STRIP_SHADE: "#c99a4c", STRIP_LIGHT: "#ffe2a0", STRIP_LINE: "#8a5a18" },
+  ssa: { ...CARD, tone: "warning", RANK_ACCENT: "#e0a63a", RANK_HIGHLIGHT: "#f6c65a", FIELD: "#7c2429", FIELD_MID: "#561a1f", FIELD_EDGE: "#300f14", SPINE: "#2c1215" },
+  "special-agent": { ...CARD, tone: "case", RANK_ACCENT: "#27dfee", RANK_HIGHLIGHT: "#5fdbe6" },
+  "senior-agent": { ...CARD, tone: "case", RANK_ACCENT: "#5fc4cc", RANK_HIGHLIGHT: "#5fdbe6" },
+  agent: { ...CARD, tone: "danger", RANK_ACCENT: "#e3a0a6", RANK_HIGHLIGHT: "#e3a0a6" },
+  "probationary-agent": { ...CARD, tone: "danger", RANK_ACCENT: "#9b6a6e", RANK_HIGHLIGHT: "#c79a9e", FIELD: "#6d4144", FIELD_MID: "#553437", FIELD_EDGE: "#3a2427", GLOBE: "#8d4a4e", GLOBE_WIRE: "#a5666a", MARK: "#c9d4d6", STRIP: "#8fa3a6", STRIP_SHADE: "#a09b9d", STRIP_LIGHT: "#c5d0d1", STRIP_LINE: "#66797c" },
+  "ncpd-command": NCPD,
+  "ncpd-netsec": NCPD
 };
 
-export const getRankTone = (rankKey) => (RANK_PALETTES[rankKey] ?? BADGE_PALETTE.blue).tone;
+export const getRankTone = (rankKey) => (RANK_PALETTES[rankKey] ?? RANK_PALETTES["special-agent"]).tone;
 
 export const titled = ({ title, agentName }) => [title, agentName].filter(Boolean).join(" ");
 
@@ -75,7 +75,7 @@ export function withBuildings(template, artwork, ids = []) {
 function renderRankBadgeSvg(svgText, item, iconId) {
   const palette = RANK_PALETTES[item.id];
   if (!palette) throw new Error(`No color palette is configured for ${item.id}`);
-  svgText = svgText.replaceAll("#RANK_ACCENT#", palette.accent).replaceAll("#RANK_HIGHLIGHT#", palette.highlight);
+  svgText = svgText.replace(COLOR_TOKEN, (token, name) => palette[name] ?? token).replaceAll("RANK_KEY", item.id);
   if (item.nodeBadge && item.label.length >= 18) {
     svgText = svgText.replace(">[RANK NAME]</text>", ' textLength="416" lengthAdjust="spacingAndGlyphs">[RANK NAME]</text>');
   }

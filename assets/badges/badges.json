@@ -7,5 +7,6 @@
   { "id": "probationary-agent", "label": "PROBATIONARY AGENT", "file": "./rank-badge.svg?v=9", "nodeBadge": true },
   { "id": "ncpd-command", "label": "NCPD COMMAND", "file": "./ncpd-badge.svg?v=5", "iconId": "ncpd-command" },
   { "id": "ncpd-netsec", "label": "NCPD NETSEC", "file": "./ncpd-badge.svg?v=5", "iconId": "ncpd-netsec" },
+  { "id": "ncrp-staff", "label": "NCRP STAFF", "file": "./staff-badge.svg?v=1" },
   { "id": "gatehouse", "label": "GATEHOUSE", "file": "./gatehouse.svg?v=11" }
 ]

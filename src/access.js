@@ -49,6 +49,7 @@ function createAccess(record) {
     lists: record.lists ?? [],
     view: record.view ?? "",
     views: record.views ?? [],
+    staffEditing: record.staff_editing ?? null,
     can,
     sees,
     marks,

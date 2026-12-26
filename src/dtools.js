@@ -4,6 +4,8 @@ import { setOptions } from "./ui/fields.js";
 import { showField } from "./ui/forms.js";
 
 const KEY = "netwatch:view";
+const EDITING = "sac/";
+const heldBy = (access) => access.staffEditing ? EDITING : access.view;
 const titleOf = (id) => NODES.find((node) => node.id === id)?.title ?? "No assignment";
 const assignmentOption = (id) => ({ value: id, label: titleOf(id) });
 const nameOf = ({ label }, assignment) => [label, assignment && titleOf(assignment)].filter(Boolean).join(" · ");
@@ -17,15 +19,16 @@ function stored() {
   }
 }
 
-export function createDtools({ buttonEl, maintenanceEl, stripEl, dialog, maintenance, getAccess, refresh }) {
+export function createDtools({ buttonEl, editingEls, maintenanceEl, stripEl, dialog, maintenance, getAccess, refresh }) {
   let view = stored();
 
   function sync(access) {
-    view = access.view;
-    const [rank, assignment] = view.split("/");
+    view = heldBy(access);
+    const [rank, assignment] = access.view.split("/");
     buttonEl.hidden = !access.can("maintenance.control") && !access.views.length;
-    stripEl.hidden = !view;
-    if (view) part(stripEl, "name").textContent = nameOf(access.views.find(({ key }) => key === rank), assignment);
+    for (const el of editingEls) toned(Object.assign(el, { hidden: access.staffEditing === null, ariaPressed: String(Boolean(access.staffEditing)) }), access.staffEditing && "warning");
+    stripEl.hidden = !access.view;
+    if (access.view) part(stripEl, "name").textContent = nameOf(access.views.find(({ key }) => key === rank), assignment);
     try {
       sessionStorage.setItem(KEY, view);
     } catch (error) {
@@ -37,7 +40,7 @@ export function createDtools({ buttonEl, maintenanceEl, stripEl, dialog, mainten
     const previous = view;
     view = next;
     await refresh();
-    if (getAccess().view === next) return;
+    if (heldBy(getAccess()) === next) return;
     view = previous;
     await refresh();
     throw new Error("The view did not change. Try again.");
@@ -74,11 +77,13 @@ export function createDtools({ buttonEl, maintenanceEl, stripEl, dialog, mainten
   buttonEl.addEventListener("click", () => open());
   part(maintenanceEl, "control").addEventListener("click", () => open("maintenance"));
   part(stripEl, "change").addEventListener("click", () => open("view"));
-  part(stripEl, "end").addEventListener("click", async ({ currentTarget }) => {
+  const switchTo = (next) => async ({ currentTarget }) => {
     currentTarget.disabled = true;
-    await show("").catch(console.error);
+    await show(next()).catch(console.error);
     currentTarget.disabled = false;
-  });
+  };
+  part(stripEl, "end").addEventListener("click", switchTo(() => ""));
+  for (const el of editingEls) el.addEventListener("click", switchTo(() => view === EDITING ? "" : EDITING));
 
   return { sync, get view() { return view; } };
 }

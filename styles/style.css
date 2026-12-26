@@ -614,6 +614,7 @@ fieldset.field > legend { margin-bottom: var(--sp-1); padding: 0; }
 .credential h1 { color: var(--tone-ink); font-size: clamp(var(--type-lead), 2vw, 40px); }
 .credential h1 small { display: block; font: 700 var(--type-lead)/var(--lh-snug) var(--font-ui); }
 .credential .link-button { text-decoration-thickness: 1px; }
+.credential .ncfo-roster { justify-self: start; }
 .badge-card { flex: 0 0 auto; width: clamp(112px, 11vw, 200px); }
 .badge-card svg, .document-letter svg { display: block; width: 100%; }
 

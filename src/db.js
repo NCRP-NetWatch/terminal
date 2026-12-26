@@ -20,6 +20,24 @@ export async function unwrap(request) {
   return data;
 }
 
+export function createBatch(send) {
+  let waiting = [];
+  async function flush() {
+    const calls = waiting;
+    waiting = [];
+    try {
+      const answers = await send(calls.map(({ read }) => read));
+      calls.forEach(({ resolve, reject }, index) => answers[index].error ? reject(answers[index].error) : resolve(answers[index].data));
+    } catch (error) {
+      for (const { reject } of calls) reject(error);
+    }
+  }
+  return (read) => new Promise((resolve, reject) => {
+    if (!waiting.length) setTimeout(flush);
+    waiting.push({ read, resolve, reject });
+  });
+}
+
 export async function readHistory(table, columns, timestamp, ascending) {
   const page = (options) => table.select(columns, options).order(timestamp, { ascending }).order("id", { ascending });
   const { data: rows, count, error } = await page({ count: "exact" });

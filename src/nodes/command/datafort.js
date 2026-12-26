@@ -76,7 +76,7 @@ export function createDatafort({ rootEl, rpc, can, sees, peer, ensure, openCase,
     }
   });
   const discordTools = (state) => !can("command.override") ? [] : [
-    button("Check webhook", () => act(() => rpc("discord_check"), () => "Webhook check queued. Its result appears here in a few seconds.")),
+    button("Check webhook", () => act(() => rpc("discord_check", {}), () => "Webhook check queued. Its result appears here in a few seconds.")),
     button("Retry failed", () => act(() => rpc("discord_retry", { p_ids: null }), (count) => count ? `${plural(count, "notification")} queued again.` : "Nothing has failed.")),
     button("Settings", () => openRoutes(state))
   ];

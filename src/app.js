@@ -1,5 +1,5 @@
 import { NODES, NO_ACCESS, hostOf, loadAccess } from "./access.js";
-import { createTerminalClient, reloaded, unwrap } from "./db.js";
+import { createBatch, createTerminalClient, reloaded, unwrap } from "./db.js";
 import { createAnnouncements } from "./announcements.js";
 import { createDtools } from "./dtools.js";
 import { createHome } from "./home.js";
@@ -83,14 +83,16 @@ const shared = (name, key, run) => {
   track(name);
   const hit = reads.get(key);
   if (hit && !(hit.at < Date.now() - SHARED_FOR)) return hit.request;
-  const entry = { name, request: unwrap(run()) };
+  const entry = { name, request: run() };
   reads.set(key, entry);
   entry.request.then(() => { if (reads.get(key) === entry) entry.at = name === "my_access" ? 0 : Date.now(); }, () => { if (reads.get(key) === entry) reads.delete(key); });
   return entry.request;
 };
-const readRows = (name, columns) => shared(name, `${name}(${columns})`, () => supabaseClient.from(name).select(columns));
+const readTogether = createBatch((list) => unwrap(supabaseClient.rpc("terminal_reads", { p_reads: list })));
+const readRows = (name, columns) => shared(name, `${name}(${columns})`, () => readTogether({ name, columns: columns.split(", ") }));
 const rpc = (name, args) => {
-  if (!args || parameterizedReads.has(name)) return shared(name, args ? JSON.stringify([name, args]) : name, () => supabaseClient.rpc(name, args));
+  if (!args) return shared(name, name, () => readTogether({ name }));
+  if (parameterizedReads.has(name)) return shared(name, JSON.stringify([name, args]), () => unwrap(supabaseClient.rpc(name, args)));
   rpc.changed(name);
   return unwrap(supabaseClient.rpc(name, args)).finally(() => { rpc.changed(name); recount(); });
 };
@@ -209,7 +211,7 @@ const announcements = createAnnouncements({ ...nodeContext, rootEl: part(homeVie
 const roster = createRoster(nodeContext);
 const rosterButton = part(homeViewEl, "roster");
 const maintenance = createMaintenance({ screenEl: $("maintenance"), stripEl: $("maintenanceStrip"), buttonEl: part(homeViewEl, "dtools"), dialog, rpc });
-const dtools = createDtools({ buttonEl: part(homeViewEl, "dtools"), maintenanceEl: $("maintenanceStrip"), stripEl: $("viewStrip"), dialog, maintenance, getAccess: nodeContext.getAccess, refresh: () => { reads.clear(); return nodeContext.refreshAccess(); } });
+const dtools = createDtools({ buttonEl: part(homeViewEl, "dtools"), editingEls: terminalAppEl.querySelectorAll("[data-part=staff-editing]"), maintenanceEl: $("maintenanceStrip"), stripEl: $("viewStrip"), dialog, maintenance, getAccess: nodeContext.getAccess, refresh: () => { reads.clear(); return nodeContext.refreshAccess(); } });
 let pendingCounts = {};
 let activeUserId;
 let activeNodeId = "home";
@@ -420,6 +422,7 @@ async function activateSession(session) {
     clearTerminalData();
     activeUserId = undefined;
     maintenance.update(null);
+    dtools.sync(access);
     navigation.forget();
     return showAuthGate("Authenticate with Discord to access the NetWatch Terminal.", { signIn: true });
   }
